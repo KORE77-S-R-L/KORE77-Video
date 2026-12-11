@@ -47,7 +47,7 @@ function scalettaRegia(id, r, d) {
   const resto = chiavi.filter(k => k !== 'home');
   while (resto.length < 3) resto.push(resto.indexOf('articolo') < 0 ? 'articolo' : 'digital-core-check');
   return {
-    id, slug: id, musica: d.musica || '', lingua: 'it', articolo,
+    id, slug: id, musica: d.musica || '', lingua: 'it', articolo, modello: d.modello,
     formati: {
       desktop: chiavi.map(k => scena(k, 'desktop')),
       telefono: ['home', resto[0], resto[1], resto[resto.length - 1]].map(k => scena(k, 'telefono'))
@@ -98,7 +98,7 @@ function scalettaCliente(id, r, d) {
   const tratto = (u, da, a) => ({ url: u, passi: (da ? [{ scorri: da, s: 0.04 }] : []).concat([{ pausa: 1.5 }, { scorri: a, s: 3.2 }, { pausa: 2 }]) });
   const did = Array.isArray(r.didascalie) ? r.didascalie : [];
   return {
-    id, slug: id, musica: d.musica || '', lingua: 'it', articolo, domini: [home.hostname],
+    id, slug: id, musica: d.musica || '', lingua: 'it', articolo, modello: d.modello, domini: [home.hostname],
     formati: {
       desktop,
       telefono: [
