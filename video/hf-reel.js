@@ -21,8 +21,8 @@ const { execFileSync } = require('child_process');
 const W = 1080, H = 1920, FPS = 30;
 const TEMI = {
   notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
-  avorio:     { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#2E3B44', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#C9A962', bottoneTesto: '#1F2A30', finale: '#F6EEDD' },
-  editoriale: { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#0F172A', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#0F172A', bottoneTesto: '#F6EEDD', finale: '#F6EEDD' }
+  avorio:     { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.93)', titolo: '#2E3B44', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#C9A962', bottoneTesto: '#1F2A30', finale: '#F6EEDD' },
+  editoriale: { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.93)', titolo: '#0F172A', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#0F172A', bottoneTesto: '#F6EEDD', finale: '#F6EEDD' }
 };
 // Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
 const R = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, SX: 72, DX: 960 };
@@ -189,7 +189,8 @@ function reel(d, assets) {
   let h = '';
   let yT;
   if (cop) {
-    const fh = altezzaRiquadro(cop, d.fotoBox, L + 48, 790), y0 = 250 + Math.round((790 - fh) / 2);
+    // foto bassa (16:9): il blocco foto e testi scende verso il centro della zona sicura invece di lasciare vuota la meta in basso
+    const fh = altezzaRiquadro(cop, d.fotoBox, L + 48, 790), y0 = 250 + Math.round((790 - fh) * 0.65);
     h += riquadroFoto('cop-ph', cop, d.fotoBox, R.SX, y0, L + 48, fh, 20);
     h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
     h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
