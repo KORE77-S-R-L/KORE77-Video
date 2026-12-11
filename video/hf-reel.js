@@ -3,7 +3,7 @@
  * https://github.com/heygen-com/hyperframes), al posto dei filtri di ffmpeg di video/storia.js (2026-12-11, scelta di Dino:
  * niente zoom forti ne effetti anni 90, soggetti e scritte mai tagliati).
  *
- * Uso: node video/hf-reel.js dati.json cartella-progetto uscita.mp4 [reel|storia]
+ * Uso: node video/hf-reel.js dati.json cartella-progetto uscita.mp4 [reel|reel45|storia] (reel45: 1080x1350 per LinkedIn)
  * dati.json come per video/storia.js (occhiello, titolo, sottotitolo, modello, punti, chiusuraTitolo, chiusuraTesto, foto, logo,
  * cuore, musica) piu:
  *   fotoBox: [x1, y1, x2, y2] (0-1) riquadro del soggetto della foto di copertina, che resta sempre intero (facoltativo)
@@ -18,7 +18,15 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const W = 1080, H = 1920, FPS = 30;
+const W = 1080, FPS = 30;
+let H = 1920;
+// Geometria (2026-12-11): reel 9:16 di Instagram e Facebook, con le zone dell interfaccia in alto e in basso; reel45 4:5
+// (1080x1350) per la pagina LinkedIn, che nel feed da computer mostra male il 9:16. Stessi testi, tempi e animazioni.
+const GEO = {
+  reel:   { H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 730, fTesto: 1110, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
+  reel45: { H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 540, fTesto: 760, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 }
+};
+let G = GEO.reel;
 const TEMI = {
   notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
   avorio:     { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.93)', titolo: '#2E3B44', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#C9A962', bottoneTesto: '#1F2A30', finale: '#F6EEDD' },
@@ -190,15 +198,15 @@ function reel(d, assets) {
   let yT;
   if (cop) {
     // foto bassa (16:9): il blocco foto e testi scende verso il centro della zona sicura invece di lasciare vuota la meta in basso
-    const fh = altezzaRiquadro(cop, d.fotoBox, L + 48, 790), y0 = 250 + Math.round((790 - fh) * 0.65);
+    const fh = altezzaRiquadro(cop, d.fotoBox, L + 48, G.copFoto), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
     h += riquadroFoto('cop-ph', cop, d.fotoBox, R.SX, y0, L + 48, fh, 20);
     h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
     h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = y0 + fh + 118;
   } else {
-    h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:600px;width:160px;"></div>`;
-    h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:640px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
-    yT = 710;
+    h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:${G.copRiga}px;width:160px;"></div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:${G.copRiga + 40}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    yT = G.copRiga + 110;
   }
   h += `<div class="col" style="left:${R.SX}px;top:${yT}px;width:${L}px;">` +
     `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;text-align:${al};">${parole(String(d.titolo || '').toUpperCase())}</div>` +
@@ -219,8 +227,8 @@ function reel(d, assets) {
 
   // barra di avanzamento dei 3 punti e logo piccolo in alto
   el.push(`<div id="s-barra" class="clip" data-start="${R.COP}" data-duration="${r2(R.C0 - R.COP)}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">` +
-    [0, 1, 2].map(k => `<div class="barra" style="left:${R.SX + k * Math.round((L + 48) / 3)}px;top:250px;width:${Math.round((L + 48) / 3) - 12}px;"><i id="b${k}"></i></div>`).join('') +
-    `<img id="logo" src="assets/logo.png" alt="" style="position:absolute;left:${R.SX}px;top:278px;width:220px;"></div>`);
+    [0, 1, 2].map(k => `<div class="barra" style="left:${R.SX + k * Math.round((L + 48) / 3)}px;top:${G.barra}px;width:${Math.round((L + 48) / 3) - 12}px;"><i id="b${k}"></i></div>`).join('') +
+    `<img id="logo" src="assets/logo.png" alt="" style="position:absolute;left:${R.SX}px;top:${G.logo}px;width:220px;"></div>`);
   tl.push(`tl.fromTo('#logo', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${R.COP});`);
   [0, 1, 2].forEach(k => tl.push(`tl.fromTo('#b${k}', { scaleX: 0 }, { scaleX: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(R.COP + k * R.PUNTO)});`));
 
@@ -231,14 +239,14 @@ function reel(d, assets) {
     let x = '';
     let y0;
     if (conFoto) {
-      x += riquadroFoto(id + '-ph', conFoto, p.box, R.SX, 350, L + 48, 730, 20);
-      y0 = 1110;
-    } else y0 = 330;
-    const nPt = conFoto ? 64 : 220;
-    x += `<div class="col" style="left:${R.SX}px;top:${y0}px;width:${L}px;${conFoto ? '' : 'height:1150px;justify-content:center;'}"><div class="num" id="${id}-n" style="font-size:${nPt}px;margin-bottom:${conFoto ? 12 : 30}px;">0${k + 1}</div>`;
-    const tPt = corpo(p.titolo, L, conFoto ? 50 : 72, 38, 0.68, conFoto ? 2 : 3);
+      x += riquadroFoto(id + '-ph', conFoto, p.box, R.SX, G.fTop, L + 48, G.fH, 20);
+      y0 = G.fTesto;
+    } else y0 = G.pTop;
+    const nPt = conFoto ? 64 : G.num;
+    x += `<div class="col" style="left:${R.SX}px;top:${y0}px;width:${L}px;${conFoto ? '' : 'height:' + G.pAlt + 'px;justify-content:center;'}"><div class="num" id="${id}-n" style="font-size:${nPt}px;margin-bottom:${conFoto ? 12 : 30}px;">0${k + 1}</div>`;
+    const tPt = corpo(p.titolo, L, conFoto ? 50 : G.tit, 38, 0.68, conFoto ? 2 : 3);
     const testo = breve(p.testo, 110);
-    const xPt = corpo(testo, L, conFoto ? 38 : 50, 30, 0.53, conFoto ? 3 : 4);
+    const xPt = corpo(testo, L, conFoto ? 38 : G.txt, 30, 0.53, conFoto ? 3 : 4);
     x += `<div class="tit" id="${id}-t" style="width:${L}px;font-size:${tPt}px;text-transform:none;">${parole(p.titolo)}</div>`;
     x += `<div class="txt" id="${id}-x" style="width:${L}px;font-size:${xPt}px;margin-top:22px;">${esc(testo)}</div></div>`;
     clip('s-' + id, a, b, x, '', 2);
@@ -254,9 +262,9 @@ function reel(d, assets) {
 
   // 3) chiusura
   const ca = R.C0, cb = R.FINE + 0.6;
-  const ctPt = corpo(d.chiusuraTitolo, L, 80, 48, 0.68, 4), cxPt = corpo(d.chiusuraTesto, L, 42, 30, 0.53, 3);
+  const ctPt = corpo(d.chiusuraTitolo, L, G.cTit, 48, 0.68, 4), cxPt = corpo(d.chiusuraTesto, L, 42, 30, 0.53, 3);
   let c = '';
-  c += `<div class="col" style="left:${R.SX}px;top:330px;height:1150px;justify-content:center;width:${L}px;">` +
+  c += `<div class="col" style="left:${R.SX}px;top:${G.cTop}px;height:${G.cAlt}px;justify-content:center;width:${L}px;">` +
     `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;">${parole(d.chiusuraTitolo)}</div>` +
     `<div class="txt" id="c-x" style="width:${L}px;font-size:${cxPt}px;margin-top:30px;">${esc(d.chiusuraTesto)}</div>` +
     `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>` +
@@ -361,7 +369,9 @@ function main() {
   const [datiFile, dir, uscita, tipo] = process.argv.slice(2);
   if (!datiFile || !dir || !uscita) { console.error('uso: node video/hf-reel.js dati.json cartella-progetto uscita.mp4 [reel|storia]'); process.exit(2); }
   const d = JSON.parse(fs.readFileSync(datiFile, 'utf8'));
-  if ((tipo || 'reel') === 'reel') {
+  // reel45: lo stesso reel in 4:5 per LinkedIn
+  if (tipo === 'reel45') { G = GEO.reel45; H = G.H; }
+  if ((tipo || 'reel') === 'reel' || tipo === 'reel45') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
     // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
     if (d.scene && new Set(d.scene.map(s => s.file)).size < 2) delete d.scene;
@@ -370,7 +380,7 @@ function main() {
   }
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const v = progetto(d, dir, tipo || 'reel');
+  const v = progetto(d, dir, tipo === 'storia' ? 'storia' : 'reel');
   process.env.HYPERFRAMES_NO_TELEMETRY = '1'; process.env.DO_NOT_TRACK = '1';   // niente dati d uso a HeyGen
   const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
   execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', path.resolve(uscita), '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });

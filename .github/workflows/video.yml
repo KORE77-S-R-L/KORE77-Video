@@ -105,6 +105,12 @@ jobs:
         continue-on-error: true
         run: node video/hf-reel.js lavoro/dati.json hf-reel reel.mp4 reel || node video/storia.js lavoro/dati.json lavoro-reel reel.mp4 reel
 
+      # lo stesso reel in 4:5 (1080x1350) per la pagina LinkedIn (2026-12-11), anche per i video del sito; se non riesce LinkedIn aspetta
+      - name: Reel 4:5 per LinkedIn
+        if: steps.dati.outputs.reel == 'true'
+        continue-on-error: true
+        run: node video/hf-reel.js lavoro/dati.json hf-reel45 reel-45.mp4 reel45
+
       - name: Artefatto
         uses: actions/upload-artifact@v4
         with:
@@ -112,6 +118,7 @@ jobs:
           path: |
             storia.mp4
             reel.mp4
+            reel-45.mp4
             controllo-*.jpg
           retention-days: 3
           if-no-files-found: error
