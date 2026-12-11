@@ -21,8 +21,8 @@ const { execFileSync } = require('child_process');
 const W = 1080, H = 1920, FPS = 30;
 const TEMI = {
   notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
-  avorio:     { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#2E3B44', testo: '#4F5F69', accento: '#8A6A1F', bottone: '#C9A962', bottoneTesto: '#1F2A30', finale: '#F6EEDD' },
-  editoriale: { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#0F172A', testo: '#4F5F69', accento: '#8A6A1F', bottone: '#0F172A', bottoneTesto: '#F6EEDD', finale: '#F6EEDD' }
+  avorio:     { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#2E3B44', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#C9A962', bottoneTesto: '#1F2A30', finale: '#F6EEDD' },
+  editoriale: { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#0F172A', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#0F172A', bottoneTesto: '#F6EEDD', finale: '#F6EEDD' }
 };
 // Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
 const R = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, SX: 72, DX: 960 };
@@ -39,6 +39,7 @@ function corpo(testo, larghezza, max, min, em, maxRighe) {
   const parole = String(testo || '').split(/\s+/).filter(Boolean);
   for (let pt = max; pt >= min; pt -= 2) {
     const cap = Math.max(1, Math.floor(larghezza / (pt * em)));
+    if (pt > min && parole.some(p => p.length > cap)) continue;   // una parola lunga (DELL'E-COMMERCE) non va a capo a meta
     let righe = 0, cur = -1;
     parole.forEach(p => { if (cur < 0 || cur + 1 + p.length > cap) { righe++; cur = p.length; } else cur += 1 + p.length; });
     if (righe <= maxRighe) return pt;
@@ -153,6 +154,17 @@ function css(T) {
   `;
 }
 
+/**
+ * Testo da leggere in pochi secondi (2026-12-11, Dino: i punti del carosello sono troppo lunghi per 4,5 s): di solito arriva gia corto
+ * dalla regia di Claude (corti); altrimenti, oltre max caratteri, la prima frase se sta in max + 30, se no il testo intero (corpo piu piccolo).
+ */
+function breve(s, max) {
+  s = String(s || '').trim();
+  if (s.length <= max) return s;
+  const prima = (s.match(/^.+?[.!?](?=\s|$)/) || [s])[0];
+  return prima.length <= max + 30 ? prima : s;
+}
+
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', L = R.DX - R.SX;
@@ -172,7 +184,8 @@ function reel(d, assets) {
 
   // 1) copertina
   const titPt = corpo(String(d.titolo || '').toUpperCase(), L, formato === 'testo' ? 96 : 66, 44, 0.72, formato === 'testo' ? 5 : 3);
-  const sotPt = corpo(d.sottotitolo, L, formato === 'testo' ? 38 : 32, 26, 0.53, formato === 'testo' ? 4 : 2);
+  const sot = breve(d.sottotitolo, 120);
+  const sotPt = corpo(sot, L, formato === 'testo' ? 40 : 36, 30, 0.53, 3);
   let h = '';
   let yT;
   if (cop) {
@@ -188,7 +201,7 @@ function reel(d, assets) {
   }
   h += `<div class="col" style="left:${R.SX}px;top:${yT}px;width:${L}px;">` +
     `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;text-align:${al};">${parole(String(d.titolo || '').toUpperCase())}</div>` +
-    `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(d.sottotitolo)}</div></div>`;
+    `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(sot)}</div></div>`;
   clip('s-cop', 0, R.COP, h, '', 2);
   if (cop) {
     tl.push(`tl.fromTo('#cop-ph', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 0);`);
@@ -223,9 +236,10 @@ function reel(d, assets) {
     const nPt = conFoto ? 64 : 220;
     x += `<div class="col" style="left:${R.SX}px;top:${y0}px;width:${L}px;${conFoto ? '' : 'height:1150px;justify-content:center;'}"><div class="num" id="${id}-n" style="font-size:${nPt}px;margin-bottom:${conFoto ? 12 : 30}px;">0${k + 1}</div>`;
     const tPt = corpo(p.titolo, L, conFoto ? 50 : 72, 38, 0.68, conFoto ? 2 : 3);
-    const xPt = corpo(p.testo, L, conFoto ? 32 : 44, 26, 0.53, conFoto ? 3 : 6);
+    const testo = breve(p.testo, 110);
+    const xPt = corpo(testo, L, conFoto ? 38 : 50, 30, 0.53, conFoto ? 3 : 4);
     x += `<div class="tit" id="${id}-t" style="width:${L}px;font-size:${tPt}px;text-transform:none;">${parole(p.titolo)}</div>`;
-    x += `<div class="txt" id="${id}-x" style="width:${L}px;font-size:${xPt}px;margin-top:22px;">${esc(p.testo)}</div></div>`;
+    x += `<div class="txt" id="${id}-x" style="width:${L}px;font-size:${xPt}px;margin-top:22px;">${esc(testo)}</div></div>`;
     clip('s-' + id, a, b, x, '', 2);
     if (conFoto) {
       tl.push(`tl.fromTo('#${id}-ph', { opacity: 0, clipPath: 'inset(0 0 100% 0 round 20px)' }, { opacity: 1, clipPath: 'inset(0 0 0% 0 round 20px)', duration: 0.8, ease: 'power3.out' }, ${r2(a)});`);
@@ -361,4 +375,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { inquadra, box, boxDaZoom, corpo, progetto, TEMI, R, S };
+module.exports = { inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S };
