@@ -362,6 +362,8 @@ function main() {
   const d = JSON.parse(fs.readFileSync(datiFile, 'utf8'));
   if ((tipo || 'reel') === 'reel') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
+    // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
+    if (d.scene && new Set(d.scene.map(s => s.file)).size < 2) delete d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');
   }
