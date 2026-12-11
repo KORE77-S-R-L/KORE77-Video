@@ -40,6 +40,7 @@ jobs:
         timeout-minutes: 13
         run: |
           APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # sorgente Microsoft non serve: il 2026-12-11 un suo 403 ha fermato apt
           for i in 1 2 3; do
             if timeout 90 sudo apt-get update -qq $APT && timeout 150 sudo apt-get install -y -qq --no-install-recommends $APT ffmpeg fonts-montserrat fonts-inter fontconfig > /dev/null; then break; fi
             if [ "$i" = 3 ]; then echo "apt non ha risposto dopo 3 tentativi"; exit 1; fi
