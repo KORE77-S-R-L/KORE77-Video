@@ -149,7 +149,9 @@ async function main() {
   const id = String(d.id || '');
   if (!/^[a-z0-9-]{1,120}$/.test(id)) errore('id non valido');
   const foto = String(d.foto || '');
-  if (!FOTO_RE.test(foto)) errore('foto non valida: solo le copertine di kore77.com');
+  // senza foto (2026-12-11): ammesso solo per il reel solo testo, la storia resta l immagine di K-Hub
+  const senzaFoto = !foto && d.solo === 'reel' && d.regia && d.regia.formato === 'testo';
+  if (!senzaFoto && !FOTO_RE.test(foto)) errore('foto non valida: solo le copertine di kore77.com');
   const mov = Number(d.movimento);
   const dati = {
     id,
@@ -168,6 +170,7 @@ async function main() {
   if (reel) { dati.punti = punti; dati.chiusuraTitolo = corto(d.chiusuraTitolo, 80); dati.chiusuraTesto = corto(d.chiusuraTesto, 200); }
   // solo il reel: la storia e gia nella cartella del carosello (K-Hub la tiene), si monta solo il reel
   const soloReel = reel && d.solo === 'reel';
+  if (senzaFoto && !reel) errore('senza foto si monta solo il reel solo testo, che vuole i 3 punti');
   const lavoro = path.resolve('lavoro');
   fs.mkdirSync(lavoro, { recursive: true });
   // regia: video del sito (scaletta fissa del repo o scelta di Claude dal catalogo) o racconto per immagini
@@ -189,10 +192,10 @@ async function main() {
   }
   // formato testo (2026-12-11): solo parole animate, video/hf-reel.js
   if (!scaletta && !dati.scene && regia.formato === 'testo' && reel) dati.formato = 'testo';
-  await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
+  if (!senzaFoto) await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
   await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
   await scarica(CUORE, path.join(lavoro, 'sorgente-cuore.png'));
-  dati.foto = path.join(lavoro, 'sorgente-foto.jpg');
+  dati.foto = senzaFoto ? '' : path.join(lavoro, 'sorgente-foto.jpg');
   dati.logo = path.join(lavoro, 'sorgente-logo.png');
   dati.cuore = path.join(lavoro, 'sorgente-cuore.png');
   dati.fontTitolo = font('Montserrat:bold');
