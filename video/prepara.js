@@ -187,6 +187,8 @@ async function main() {
         movimento: MOVIMENTI.indexOf(s.movimento) >= 0 ? s.movimento : 'avvicina', titolo: corto(s.titolo, 45), testo: corto(s.testo, 140) }));
     } else console.log('regia delle foto incompleta: reel con i 3 punti');
   }
+  // formato testo (2026-12-11): solo parole animate, video/hf-reel.js
+  if (!scaletta && !dati.scene && regia.formato === 'testo' && reel) dati.formato = 'testo';
   await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
   await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
   await scarica(CUORE, path.join(lavoro, 'sorgente-cuore.png'));

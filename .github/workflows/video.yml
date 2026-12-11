@@ -53,7 +53,7 @@ jobs:
         run: |
           if [ -z "$CHIAVE" ]; then echo "chiave delle musiche mancante: video senza musica"; rm -f video/musica/*.json; exit 0; fi
           printf '%s' "$CHIAVE" > /tmp/chiave && chmod 600 /tmp/chiave
-          for f in video/musica/*.mp3.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/tmp/chiave -in "$f" -out "${f%.enc}"; done
+          for f in video/musica/*.mp3.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave -in "$f" -out "${f%.enc}"; done
           rm -f /tmp/chiave
           ls video/musica/*.mp3 | wc -l
 
