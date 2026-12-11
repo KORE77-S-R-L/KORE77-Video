@@ -1,0 +1,202 @@
+/**
+ * Workflow storia-video: controlla i dati mandati da K-Hub (repository_dispatch) o scritti a mano (workflow_dispatch),
+ * scarica la foto dell articolo e i loghi dal sito, trova i font installati e scrive lavoro/dati.json per video/storia.js.
+ * Accetta solo testi brevi e foto delle copertine di kore77.com: i dati arrivano da fuori, nessun comando viene da loro.
+ *
+ * Regia (dal 2026-12-09): il reel e la storia possono diventare
+ *  - un video del sito: scaletta fissa in video/scalette/*.json con "slug" uguale all id (scritta a mano, vince sempre), oppure
+ *    regia.formato "sito" di Claude con le scene scelte SOLO tra le chiavi di video/scene-sito.json (mai indirizzi o selettori);
+ *    scrive lavoro/scaletta.json e l output sito=true (il workflow riprende kore77.com e monta con video/sito-montaggio.js);
+ *  - un racconto per immagini: regia.formato "foto", 3 scene con una foto dell articolo (solo immagini di kore77.com),
+ *    il punto da inquadrare, lo zoom, il movimento e i testi; storia.js le monta al posto dei 3 punti del reel.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const FOTO_RE = /^https:\/\/www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg$/;
+const LOGO = 'https://www.kore77.com/images/KORE77_footer.png';
+const CUORE = 'https://www.kore77.com/images/KORE77_logo.png';
+const MODELLI = ['notte', 'avorio', 'editoriale'];
+const IMG_RE = /^https:\/\/www\.kore77\.com\/images\/blog\/(covers\/[A-Za-z0-9_-]+-og\.jpg|[0-9]+-[0-9]+\.webp)$/;
+const MOVIMENTI = ['avvicina', 'allontana', 'scorri'];
+const num = (v, m, M, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(m, Math.min(M, v)) : d; };
+
+/** Scaletta fissa del repo per questo articolo (campo "slug"), o null. */
+function scalettaFissa(id) {
+  const dir = path.join(__dirname, 'scalette');
+  let el = [];
+  try { el = fs.readdirSync(dir).filter(n => /\.json$/.test(n)); } catch (e) { el = []; }
+  for (const n of el) {
+    try { const j = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (j && j.slug === id) return j; } catch (e) { console.log('scaletta ' + n + ' non leggibile: ' + e.message); }
+  }
+  return null;
+}
+
+/** Scaletta del video del sito dalla regia di Claude: solo chiavi del catalogo, testi tagliati. Null se la regia non regge. */
+function scalettaRegia(id, r, d) {
+  const cat = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene-sito.json'), 'utf8')).scene;
+  const articolo = 'https://www.kore77.com/insights/' + id + '/';
+  const chiavi = (Array.isArray(r.scene) ? r.scene : []).filter((k, i, a) => typeof k === 'string' && cat[k] && a.indexOf(k) === i).slice(0, 6);
+  if (chiavi.length < 3) return null;
+  const did = Array.isArray(r.didascalie) ? r.didascalie : [];
+  const punti = (Array.isArray(r.punti) ? r.punti : []).slice(0, 3).map(p => ({ titolo: corto(p && p.titolo, 45), testo: corto(p && p.testo, 90) })).filter(p => p.titolo);
+  if (punti.length !== 3) return null;
+  const scena = (k, fmt) => { const s = JSON.parse(JSON.stringify(cat[k][fmt])); s.url = s.url.replace('{articolo}', articolo); return s; };
+  const resto = chiavi.filter(k => k !== 'home');
+  while (resto.length < 3) resto.push(resto.indexOf('articolo') < 0 ? 'articolo' : 'digital-core-check');
+  return {
+    id, slug: id, musica: d.musica || '', lingua: 'it', articolo,
+    formati: {
+      desktop: chiavi.map(k => scena(k, 'desktop')),
+      telefono: ['home', resto[0], resto[1], resto[resto.length - 1]].map(k => scena(k, 'telefono'))
+    },
+    testi: {
+      titolo: corto(r.titolo, 40) || corto(d.titolo, 40),
+      sottotitolo: corto(r.sottotitolo, 90),
+      didascalie: chiavi.map((k, i) => Object.assign({ titolo: corto(did[i] && did[i].titolo, 40), testo: corto(did[i] && did[i].testo, 90) }, cat[k].zoom ? { zoom: cat[k].zoom } : {})),
+      telefono: { titolo: corto(r.telefono && r.telefono.titolo, 40) || 'Anche dal telefono', testo: corto(r.telefono && r.telefono.testo, 90) },
+      punti,
+      chiusura: corto(r.chiusura, 60) || 'Leggete l articolo su kore77.com'
+    }
+  };
+}
+
+/**
+ * Indirizzo di un sito cliente ammesso nella ripresa: https, host con un punto, niente credenziali, porte, indirizzi IP o kore77.com.
+ * K-Hub lo manda solo se compare tra i link dell articolo; qui si ricontrolla la forma.
+ */
+function sitoCliente(u) {
+  try {
+    const x = new URL(String(u || ''));
+    if (x.protocol !== 'https:' || x.username || x.password || x.port || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(x.hostname)) return null;
+    if (/(^|\.)kore77\.com$/i.test(x.hostname) || /^[0-9.]+$/.test(x.hostname) || /localhost/i.test(x.hostname)) return null;
+    return x;
+  } catch (e) { return null; }
+}
+
+/**
+ * Scaletta del formato cliente (2026-12-09): il sito del cliente linkato nell articolo, solo guardato (pause e scorrimenti, mai clic),
+ * home ed eventualmente una seconda pagina dello stesso sito, poi l articolo su kore77.com. Telefono: tre tratti del sito del cliente
+ * (aggancio e 3 punti) e l articolo nella chiusura. Null se la regia non regge.
+ */
+function scalettaCliente(id, r, d) {
+  const home = sitoCliente(r.url);
+  if (!home) return null;
+  // stesso criterio di K-Hub (_igvRegia_): seconda pagina diversa dalla home anche a meno della barra finale
+  const senzaBarra = u => u.replace(/\/+$/, '');
+  const pag = sitoCliente(r.pagina), seconda = pag && pag.hostname === home.hostname && senzaBarra(pag.href) !== senzaBarra(home.href) ? pag.href : '';
+  const punti = (Array.isArray(r.punti) ? r.punti : []).slice(0, 3).map(p => ({ titolo: corto(p && p.titolo, 45), testo: corto(p && p.testo, 90) })).filter(p => p.titolo);
+  if (punti.length !== 3) return null;
+  const cat = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene-sito.json'), 'utf8')).scene;
+  const articolo = 'https://www.kore77.com/insights/' + id + '/';
+  const art = fmt => { const s = JSON.parse(JSON.stringify(cat.articolo[fmt])); s.url = articolo; return s; };
+  const desktop = [{ url: home.href, passi: [{ pausa: 1.5 }, { scorri: 800, s: 3 }, { pausa: 1 }, { scorri: 1700, s: 3 }, { pausa: 1.5 }] }];
+  if (seconda) desktop.push({ url: seconda, passi: [{ pausa: 1.5 }, { scorri: 700, s: 3 }, { pausa: 1.5 }] });
+  desktop.push(art('desktop'));
+  const tratto = (u, da, a) => ({ url: u, passi: (da ? [{ scorri: da, s: 0.04 }] : []).concat([{ pausa: 1.5 }, { scorri: a, s: 3.2 }, { pausa: 2 }]) });
+  const did = Array.isArray(r.didascalie) ? r.didascalie : [];
+  return {
+    id, slug: id, musica: d.musica || '', lingua: 'it', articolo, domini: [home.hostname],
+    formati: {
+      desktop,
+      telefono: [
+        { url: home.href, passi: [{ pausa: 2 }, { scorri: 700, s: 3 }, { pausa: 1.5 }, { scorri: 1500, s: 3 }, { pausa: 2 }] },
+        seconda ? tratto(seconda, 0, 900) : tratto(home.href, 1700, 2500),
+        tratto(home.href, seconda ? 1700 : 2700, seconda ? 2500 : 3500),
+        art('telefono')
+      ]
+    },
+    testi: {
+      titolo: corto(r.titolo, 40) || corto(d.titolo, 40),
+      sottotitolo: corto(r.sottotitolo, 90),
+      didascalie: desktop.map((s, i) => ({ titolo: corto(did[i] && did[i].titolo, 40) || (i === desktop.length - 1 ? 'Il progetto su kore77.com' : ''), testo: corto(did[i] && did[i].testo, 90) })),
+      telefono: { titolo: corto(r.telefono && r.telefono.titolo, 40) || 'Anche dal telefono', testo: corto(r.telefono && r.telefono.testo, 90) },
+      punti,
+      chiusura: corto(r.chiusura, 60) || 'Il progetto su kore77.com'
+    }
+  };
+}
+
+function errore(msg) { console.error('::error::' + msg); process.exit(1); }
+/** Testi del reel: tagliati invece di fermare il workflow, cosi un testo lungo non fa perdere la storia. */
+function corto(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().substring(0, max); }
+function testo(v, max, nome) {
+  const s = String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length > max) errore(nome + ' troppo lungo (' + s.length + ' caratteri, massimo ' + max + ')');
+  return s;
+}
+async function scarica(url, file) {
+  const r = await fetch(url, { redirect: 'follow' });
+  if (!r.ok) errore('download non riuscito: ' + url + ' (HTTP ' + r.status + ')');
+  const b = Buffer.from(await r.arrayBuffer());
+  if (b.length < 1000 || b.length > 15 * 1024 * 1024) errore('file inatteso da ' + url + ' (' + b.length + ' byte)');
+  fs.writeFileSync(file, b);
+}
+function font(nome) {
+  const f = execFileSync('fc-match', ['-f', '%{file}', nome], { encoding: 'utf8' }).trim();
+  const famiglia = nome.split(':')[0].toLowerCase();
+  if (!f || path.basename(f).toLowerCase().indexOf(famiglia) < 0) errore('font ' + nome + ' non installato (trovato ' + f + ')');
+  return f;
+}
+
+async function main() {
+  let d;
+  try { d = JSON.parse(process.env.PAYLOAD && process.env.PAYLOAD !== 'null' && process.env.PAYLOAD !== '{}' ? process.env.PAYLOAD : (process.env.INPUT || '{}')); }
+  catch (e) { errore('dati non leggibili: ' + e.message); }
+  if (!d || typeof d !== 'object') errore('dati mancanti');
+  const id = String(d.id || '');
+  if (!/^[a-z0-9-]{1,120}$/.test(id)) errore('id non valido');
+  const foto = String(d.foto || '');
+  if (!FOTO_RE.test(foto)) errore('foto non valida: solo le copertine di kore77.com');
+  const mov = Number(d.movimento);
+  const dati = {
+    id,
+    occhiello: testo(d.occhiello, 60, 'occhiello'),
+    titolo: testo(d.titolo, 140, 'titolo'),
+    sottotitolo: testo(d.sottotitolo, 260, 'sottotitolo'),
+    modello: MODELLI.indexOf(d.modello) >= 0 ? d.modello : 'notte',
+    movimento: Number.isInteger(mov) && mov >= 0 && mov < 5 ? mov : 0,
+    musica: d.musica === false ? false : (typeof d.musica === 'string' && /^[a-z0-9-]+\.mp3$/.test(d.musica) ? d.musica : ''),
+    spessore: 0
+  };
+  if (!dati.titolo) errore('titolo mancante');
+  // reel (facoltativo): i 3 punti e la chiusura del carosello; senza, si monta solo la storia
+  const punti = (Array.isArray(d.punti) ? d.punti : []).slice(0, 3).map(p => ({ titolo: corto(p && p.titolo, 80), testo: corto(p && p.testo, 300) })).filter(p => p.titolo);
+  const reel = punti.length === 3;
+  if (reel) { dati.punti = punti; dati.chiusuraTitolo = corto(d.chiusuraTitolo, 80); dati.chiusuraTesto = corto(d.chiusuraTesto, 200); }
+  // solo il reel: la storia e gia nella cartella del carosello (K-Hub la tiene), si monta solo il reel
+  const soloReel = reel && d.solo === 'reel';
+  const lavoro = path.resolve('lavoro');
+  fs.mkdirSync(lavoro, { recursive: true });
+  // regia: video del sito (scaletta fissa del repo o scelta di Claude dal catalogo) o racconto per immagini
+  const regia = d.regia && typeof d.regia === 'object' ? d.regia : {};
+  let scaletta = scalettaFissa(id);
+  if (!scaletta && regia.formato === 'sito') { scaletta = scalettaRegia(id, regia, dati); if (!scaletta) console.log('regia del sito incompleta: formato standard'); }
+  if (!scaletta && regia.formato === 'cliente') { scaletta = scalettaCliente(id, regia, dati); if (!scaletta) console.log('regia del sito cliente incompleta: formato standard'); }
+  if (scaletta) fs.writeFileSync(path.join(lavoro, 'scaletta.json'), JSON.stringify(scaletta, null, 2));
+  if (!scaletta && regia.formato === 'foto' && reel) {
+    const sc = (Array.isArray(regia.scene) ? regia.scene : []).slice(0, 3);
+    if (sc.length === 3 && sc.every(s => s && IMG_RE.test(String(s.immagine || '')) && corto(s.titolo, 45))) {
+      const scaricate = {};
+      for (const s of sc) {
+        if (!scaricate[s.immagine]) { scaricate[s.immagine] = path.join(lavoro, 'scena-' + Object.keys(scaricate).length + (/\.webp$/.test(s.immagine) ? '.webp' : '.jpg')); await scarica(s.immagine, scaricate[s.immagine]); }
+      }
+      dati.scene = sc.map(s => ({ file: scaricate[s.immagine], x: num(s.x, 0, 1, 0.5), y: num(s.y, 0, 1, 0.5), zoom: num(s.zoom, 1, 2.5, 1.4),
+        movimento: MOVIMENTI.indexOf(s.movimento) >= 0 ? s.movimento : 'avvicina', titolo: corto(s.titolo, 45), testo: corto(s.testo, 140) }));
+    } else console.log('regia delle foto incompleta: reel con i 3 punti');
+  }
+  await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
+  await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
+  await scarica(CUORE, path.join(lavoro, 'sorgente-cuore.png'));
+  dati.foto = path.join(lavoro, 'sorgente-foto.jpg');
+  dati.logo = path.join(lavoro, 'sorgente-logo.png');
+  dati.cuore = path.join(lavoro, 'sorgente-cuore.png');
+  dati.fontTitolo = font('Montserrat:bold');
+  dati.fontTesto = font('Inter:regular');
+  fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=storia-' + id + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\n');
+  console.log('dati pronti per ' + id + (scaletta ? ' con il video del sito' : dati.scene ? ' con il racconto per immagini' : reel ? ' con il reel' : '') + (soloReel ? ', solo il reel' : '') + ' (' + dati.modello + ', movimento ' + dati.movimento + ', font ' + path.basename(dati.fontTitolo) + ' e ' + path.basename(dati.fontTesto) + ')');
+}
+main().catch(e => errore(e.message));

@@ -1,0 +1,364 @@
+/**
+ * Reel (26 s) e storia (13 s) di Instagram e Facebook con HyperFrames (HTML e GSAP resi fotogramma per fotogramma, Apache 2.0,
+ * https://github.com/heygen-com/hyperframes), al posto dei filtri di ffmpeg di video/storia.js (2026-12-11, scelta di Dino:
+ * niente zoom forti ne effetti anni 90, soggetti e scritte mai tagliati).
+ *
+ * Uso: node video/hf-reel.js dati.json cartella-progetto uscita.mp4 [reel|storia]
+ * dati.json come per video/storia.js (occhiello, titolo, sottotitolo, modello, punti, chiusuraTitolo, chiusuraTesto, foto, logo,
+ * cuore, musica) piu:
+ *   fotoBox: [x1, y1, x2, y2] (0-1) riquadro del soggetto della foto di copertina, che resta sempre intero (facoltativo)
+ *   formato: 'standard' (3 punti con la foto di copertina), 'foto' (3 scene ognuna con la sua foto) o 'testo' (solo parole animate)
+ *   scene: per 'foto', 3 scene { file, box, titolo, testo }
+ * Inquadratura: la foto si vede intera dentro il riquadro, oppure ritagliata solo fuori dal riquadro del soggetto; lo spazio che
+ * resta lo riempie la stessa foto sfocata e scurita (come le copertine del sito, scripts/blog-covers.mjs). Movimento: un solo
+ * avvicinamento lento (4%) per scena, entrate dei testi parola per parola, dissolvenze.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const W = 1080, H = 1920, FPS = 30;
+const TEMI = {
+  notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
+  avorio:     { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#2E3B44', testo: '#4F5F69', accento: '#8A6A1F', bottone: '#C9A962', bottoneTesto: '#1F2A30', finale: '#F6EEDD' },
+  editoriale: { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.86)', titolo: '#0F172A', testo: '#4F5F69', accento: '#8A6A1F', bottone: '#0F172A', bottoneTesto: '#F6EEDD', finale: '#F6EEDD' }
+};
+// Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
+const R = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, SX: 72, DX: 960 };
+R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FINE + 3.4) * 10) / 10;
+// Storia: foto, titolo, LINK IN BIO, cuore.
+const S = { FINE: 9.6, DUR: 13 };
+
+const r2 = x => Math.round(x * 100) / 100;
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const profilo = d => /^profilo-/.test(String((d && d.id) || ''));
+
+/** Corpo piu grande (da max a min, a passi di 2) con cui il testo sta in maxRighe, con una stima della larghezza dei caratteri. */
+function corpo(testo, larghezza, max, min, em, maxRighe) {
+  const parole = String(testo || '').split(/\s+/).filter(Boolean);
+  for (let pt = max; pt >= min; pt -= 2) {
+    const cap = Math.max(1, Math.floor(larghezza / (pt * em)));
+    let righe = 0, cur = -1;
+    parole.forEach(p => { if (cur < 0 || cur + 1 + p.length > cap) { righe++; cur = p.length; } else cur += 1 + p.length; });
+    if (righe <= maxRighe) return pt;
+  }
+  return min;
+}
+
+/** Larghezza e altezza di un immagine (ffprobe, che arriva con ffmpeg). */
+function misure(file) {
+  const o = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', file], { encoding: 'utf8' }).trim();
+  const m = o.match(/(\d+)x(\d+)/);
+  if (!m) throw new Error('misure non lette: ' + file);
+  return { w: Number(m[1]), h: Number(m[2]) };
+}
+
+/**
+ * Riquadro del soggetto dalla regia di prima (punto x, y e zoom di video/storia.js): la parte di foto che lo zoom mostrava, che qui
+ * resta intera (mai piu tagli) e si allarga solo per riempire il riquadro.
+ */
+function boxDaZoom(s) {
+  if (Array.isArray(s.box)) return s.box;
+  const z = Math.max(1, Math.min(2.5, Number(s.zoom) || 1)), x = Math.max(0, Math.min(1, Number(s.x) || 0.5)), y = Math.max(0, Math.min(1, Number(s.y) || 0.5));
+  if (z <= 1.05) return [0, 0, 1, 1];
+  const m = 0.5 / Math.min(z, 1.8);   // zoom forti (fino a 2,5) tagliavano i soggetti: al massimo 1,8
+  return [Math.max(0, x - m), Math.max(0, y - m), Math.min(1, x + m), Math.min(1, y + m)];
+}
+
+/** Riquadro del soggetto valido (0-1, almeno 5% per lato) o tutta la foto. */
+function box(b) {
+  if (!Array.isArray(b) || b.length !== 4) return [0, 0, 1, 1];
+  const v = b.map(Number);
+  if (v.some(x => !Number.isFinite(x) || x < 0 || x > 1) || v[2] - v[0] < 0.05 || v[3] - v[1] < 0.05) return [0, 0, 1, 1];
+  return v;
+}
+
+/**
+ * Posizione della foto dentro un riquadro fw x fh: si parte dal riquadro del soggetto allargato del 6% (margine per l avvicinamento
+ * del 4%), lo si porta alle proporzioni del riquadro senza uscire dalla foto e lo si mostra intero (contain). Ritorna left, top,
+ * width, height dell immagine in px del riquadro e il centro del soggetto per l origine dell avvicinamento.
+ */
+function inquadra(dim, b, fw, fh) {
+  const iw = dim.w, ih = dim.h, A = fw / fh;
+  let [x1, y1, x2, y2] = box(b).map((v, i) => v * (i % 2 ? ih : iw));
+  const mx = (x2 - x1) * 0.06, my = (y2 - y1) * 0.06;
+  x1 = Math.max(0, x1 - mx); x2 = Math.min(iw, x2 + mx); y1 = Math.max(0, y1 - my); y2 = Math.min(ih, y2 + my);
+  let w = x2 - x1, h = y2 - y1;
+  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+  // allarga il lato corto fino alle proporzioni del riquadro, dentro la foto
+  if (w / h < A) w = Math.min(iw, h * A); else h = Math.min(ih, w / A);
+  let rx = Math.max(0, Math.min(iw - w, cx - w / 2)), ry = Math.max(0, Math.min(ih - h, cy - h / 2));
+  // la regione (rx, ry, w, h) va intera nel riquadro: scala di contain
+  const s = Math.min(fw / w, fh / h);
+  const left = (fw - w * s) / 2 - rx * s, top = (fh - h * s) / 2 - ry * s;
+  return { left: r2(left), top: r2(top), width: r2(iw * s), height: r2(ih * s), ox: r2(left + cx * s), oy: r2(top + cy * s) };
+}
+
+/** Altezza del riquadro: con il soggetto che e tutta la foto, le proporzioni della foto (niente bande sfocate), tra 520 px e max. */
+function altezzaRiquadro(f, b, w, max) {
+  const v = box(b);
+  if (v[0] > 0.01 || v[1] > 0.01 || v[2] < 0.99 || v[3] < 0.99) return max;
+  return Math.max(520, Math.min(max, Math.round(w * f.dim.h / f.dim.w)));
+}
+
+/** Copia la foto nel progetto e ne fa la versione sfocata e scurita per il fondo (ffmpeg: HyperFrames vuole la sfocatura sul file). */
+function preparaFoto(src, assets, nome) {
+  const est = path.extname(src).toLowerCase() || '.jpg';
+  const dest = path.join(assets, nome + est);
+  fs.copyFileSync(src, dest);
+  const sf = path.join(assets, nome + '-sfocata.jpg');
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', dest, '-vf', 'scale=540:-2,gblur=sigma=28,eq=brightness=-0.06:saturation=0.85', '-q:v', '4', sf]);
+  return { file: 'assets/' + nome + est, sfocata: 'assets/' + nome + '-sfocata.jpg', dim: misure(dest) };
+}
+
+/** Parole in maschera per l entrata dal basso: <span class="pm"><span class="pi">parola</span></span>. */
+function parole(testo, cls) {
+  return String(testo || '').split(/\s+/).filter(Boolean).map(p => `<span class="pm"><span class="pi ${cls || ''}">${esc(p)}</span></span>`).join(' ');
+}
+
+/** Riquadro con la foto: fondo sfocato, foto inquadrata e strato per l avvicinamento. */
+function riquadroFoto(id, f, b, x, y, w, h, raggio) {
+  const q = inquadra(f.dim, b, w, h);
+  return `<div class="ph" id="${id}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${raggio}px;">` +
+    `<img class="ph-sf" src="${f.sfocata}" alt="">` +
+    `<div class="ph-z" id="${id}-z" style="transform-origin:${q.ox}px ${q.oy}px;">` +
+    `<img class="ph-img" src="${f.file}" alt="" style="left:${q.left}px;top:${q.top}px;width:${q.width}px;height:${q.height}px;"></div></div>`;
+}
+
+function css(T) {
+  return `
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: ${W}px; height: ${H}px; overflow: hidden; background: ${T.fondo}; }
+  #root { position: relative; width: ${W}px; height: ${H}px; overflow: hidden; font-family: Inter, sans-serif; }
+  .fill { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; }
+  .ph { position: absolute; overflow: hidden; background: ${T.fondo}; box-shadow: 0 24px 60px rgba(0,0,0,0.28); }
+  .ph-sf { position: absolute; left: -4%; top: -4%; width: 108%; height: 108%; object-fit: cover; opacity: 0.9; }
+  .ph-z { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .ph-img { position: absolute; }
+  .col { position: absolute; display: flex; flex-direction: column; align-items: flex-start; }
+  .col > * { position: relative !important; left: auto !important; top: auto !important; }
+  .pm { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; }
+  .pi { display: inline-block; }
+  .occ { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: ${T.accento}; font-size: 30px; }
+  .tit { position: absolute; font-family: Montserrat, sans-serif; font-weight: 800; text-transform: uppercase; color: ${T.titolo}; line-height: 1.12; letter-spacing: -0.01em; }
+  .txt { position: absolute; color: ${T.testo}; line-height: 1.42; font-weight: 400; }
+  .num { position: absolute; font-family: Montserrat, sans-serif; font-weight: 800; color: ${T.accento}; line-height: 1; }
+  .riga { position: absolute; height: 4px; background: ${T.accento}; transform-origin: 0 50%; }
+  .barra { position: absolute; height: 4px; border-radius: 2px; background: rgba(201,169,98,0.28); overflow: hidden; }
+  .barra i { position: absolute; left: 0; top: 0; height: 100%; width: 100%; background: ${T.accento}; transform-origin: 0 50%; }
+  .btn { position: absolute; height: 100px; border-radius: 50px; background: ${T.bottone}; color: ${T.bottoneTesto}; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 32px; letter-spacing: 0.06em; display: flex; align-items: center; justify-content: center; }
+  .url { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.12em; color: ${T.accento}; }
+  .glow { position: absolute; width: 1400px; height: 1400px; border-radius: 50%; background: radial-gradient(circle, rgba(201,169,98,0.22) 0%, rgba(201,169,98,0) 62%); }
+  `;
+}
+
+/** Reel. Ritorna { html, script } del progetto. */
+function reel(d, assets) {
+  const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', L = R.DX - R.SX;
+  const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
+  const cop = formato === 'testo' ? null : preparaFoto(d.foto, assets, 'copertina');
+  const fotoScena = {};   // la stessa foto in piu scene si prepara una volta
+  const scene = formato === 'foto' ? d.scene.map((s, k) => Object.assign({}, s, { box: boxDaZoom(s), f: fotoScena[s.file] || (fotoScena[s.file] = preparaFoto(s.file, assets, 'scena-' + k)) })) : null;
+  const punti = scene || d.punti;
+  const al = ed ? 'left' : 'left';
+  const el = [], tl = [];
+  const clip = (id, a, b, html, stile, z) => el.push(`<div id="${id}" class="clip" data-start="${r2(a)}" data-duration="${r2(b - a)}" data-track-index="${z || 1}" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:${z || 1};${stile || ''}">${html}</div>`);
+
+  // fondo: colore del tema e, con le foto, la copertina sfocata sotto un velo; nel formato testo un alone oro che si sposta piano
+  el.push(`<div class="fill" style="background:${T.fondo};"></div>`);
+  if (cop) el.push(`<img class="fill" src="${cop.sfocata}" alt="" style="object-fit:cover;opacity:0.55;"><div class="fill" style="background:${T.velo};"></div>`);
+  else el.push(`<div class="glow" id="glow" style="left:-300px;top:200px;"></div>`);
+
+  // 1) copertina
+  const titPt = corpo(String(d.titolo || '').toUpperCase(), L, formato === 'testo' ? 96 : 66, 44, 0.72, formato === 'testo' ? 5 : 3);
+  const sotPt = corpo(d.sottotitolo, L, formato === 'testo' ? 38 : 32, 26, 0.53, formato === 'testo' ? 4 : 2);
+  let h = '';
+  let yT;
+  if (cop) {
+    const fh = altezzaRiquadro(cop, d.fotoBox, L + 48, 790), y0 = 250 + Math.round((790 - fh) / 2);
+    h += riquadroFoto('cop-ph', cop, d.fotoBox, R.SX, y0, L + 48, fh, 20);
+    h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    yT = y0 + fh + 118;
+  } else {
+    h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:600px;width:160px;"></div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:640px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    yT = 710;
+  }
+  h += `<div class="col" style="left:${R.SX}px;top:${yT}px;width:${L}px;">` +
+    `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;text-align:${al};">${parole(String(d.titolo || '').toUpperCase())}</div>` +
+    `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(d.sottotitolo)}</div></div>`;
+  clip('s-cop', 0, R.COP, h, '', 2);
+  if (cop) {
+    tl.push(`tl.fromTo('#cop-ph', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 0);`);
+    tl.push(`tl.fromTo('#cop-ph-z', { scale: 1 }, { scale: 1.04, duration: ${R.COP}, ease: 'none' }, 0);`);
+  } else {
+    tl.push(`tl.fromTo('#glow', { x: 0, y: 0 }, { x: 260, y: 520, duration: ${R.DUR}, ease: 'none' }, 0);`);
+  }
+  tl.push(`tl.fromTo('#cop-riga', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power3.out' }, 0.3);`);
+  tl.push(`tl.fromTo('#cop-occ', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, 0.45);`);
+  tl.push(`tl.fromTo('#cop-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07 }, 0.6);`);
+  tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, 1.9);`);
+  // misura il titolo vero per mettere il sottotitolo subito sotto (lo stesso calcolo a ogni fotogramma: nessuna casualita)
+  tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(R.COP - 0.4)});`);
+
+  // barra di avanzamento dei 3 punti e logo piccolo in alto
+  el.push(`<div id="s-barra" class="clip" data-start="${R.COP}" data-duration="${r2(R.C0 - R.COP)}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">` +
+    [0, 1, 2].map(k => `<div class="barra" style="left:${R.SX + k * Math.round((L + 48) / 3)}px;top:250px;width:${Math.round((L + 48) / 3) - 12}px;"><i id="b${k}"></i></div>`).join('') +
+    `<img id="logo" src="assets/logo.png" alt="" style="position:absolute;left:${R.SX}px;top:278px;width:220px;"></div>`);
+  tl.push(`tl.fromTo('#logo', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${R.COP});`);
+  [0, 1, 2].forEach(k => tl.push(`tl.fromTo('#b${k}', { scaleX: 0 }, { scaleX: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(R.COP + k * R.PUNTO)});`));
+
+  // 2) i 3 punti
+  punti.forEach((p, k) => {
+    const a = R.COP + k * R.PUNTO, b = a + R.PUNTO, id = 'p' + k;
+    const conFoto = scene ? p.f : null;
+    let x = '';
+    let y0;
+    if (conFoto) {
+      x += riquadroFoto(id + '-ph', conFoto, p.box, R.SX, 350, L + 48, 730, 20);
+      y0 = 1110;
+    } else y0 = 330;
+    const nPt = conFoto ? 64 : 220;
+    x += `<div class="col" style="left:${R.SX}px;top:${y0}px;width:${L}px;${conFoto ? '' : 'height:1150px;justify-content:center;'}"><div class="num" id="${id}-n" style="font-size:${nPt}px;margin-bottom:${conFoto ? 12 : 30}px;">0${k + 1}</div>`;
+    const tPt = corpo(p.titolo, L, conFoto ? 50 : 72, 38, 0.68, conFoto ? 2 : 3);
+    const xPt = corpo(p.testo, L, conFoto ? 32 : 44, 26, 0.53, conFoto ? 3 : 6);
+    x += `<div class="tit" id="${id}-t" style="width:${L}px;font-size:${tPt}px;text-transform:none;">${parole(p.titolo)}</div>`;
+    x += `<div class="txt" id="${id}-x" style="width:${L}px;font-size:${xPt}px;margin-top:22px;">${esc(p.testo)}</div></div>`;
+    clip('s-' + id, a, b, x, '', 2);
+    if (conFoto) {
+      tl.push(`tl.fromTo('#${id}-ph', { opacity: 0, clipPath: 'inset(0 0 100% 0 round 20px)' }, { opacity: 1, clipPath: 'inset(0 0 0% 0 round 20px)', duration: 0.8, ease: 'power3.out' }, ${r2(a)});`);
+      tl.push(`tl.fromTo('#${id}-ph-z', { scale: 1 }, { scale: 1.04, duration: ${R.PUNTO}, ease: 'none' }, ${r2(a)});`);
+    }
+    tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
+    tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + 0.35)});`);
+    tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + 1.0)});`);
+    tl.push(`tl.to('#s-${id} .ph, #s-${id} .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(b - 0.4)});`);
+  });
+
+  // 3) chiusura
+  const ca = R.C0, cb = R.FINE + 0.6;
+  const ctPt = corpo(d.chiusuraTitolo, L, 80, 48, 0.68, 4), cxPt = corpo(d.chiusuraTesto, L, 42, 30, 0.53, 3);
+  let c = '';
+  c += `<div class="col" style="left:${R.SX}px;top:330px;height:1150px;justify-content:center;width:${L}px;">` +
+    `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;">${parole(d.chiusuraTitolo)}</div>` +
+    `<div class="txt" id="c-x" style="width:${L}px;font-size:${cxPt}px;margin-top:30px;">${esc(d.chiusuraTesto)}</div>` +
+    `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>` +
+    `<div class="url" id="c-u" style="margin-top:34px;">${profilo(d) ? 'KORE77.COM' : 'KORE77.COM/INSIGHTS'}</div></div>`;
+  clip('s-chiusura', ca, cb, c, '', 2);
+  tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + 0.1)});`);
+  tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + 0.7)});`);
+  tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.1)});`);
+  tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
+
+  finale(el, tl, T, R.FINE, R.DUR);
+  return { el, tl, dur: R.DUR, T };
+}
+
+/** Finale comune: velo avorio, cuore di KORE77 che batte due volte, dissolvenza. */
+function finale(el, tl, T, fine, dur) {
+  el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
+    `<div id="fine-velo" class="fill" style="background:${T.finale};"></div>` +
+    `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;"></div>`);
+  tl.push(`tl.fromTo('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, ${r2(fine)});`);
+  tl.push(`tl.fromTo('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.4)});`);
+  [fine + 1.1, fine + 2.1].forEach(t => {
+    tl.push(`tl.to('#cuore', { scale: 1.13, duration: 0.09, ease: 'power2.out' }, ${r2(t)}); tl.to('#cuore', { scale: 1, duration: 0.14, ease: 'power2.in' }, ${r2(t + 0.09)});`);
+    tl.push(`tl.to('#cuore', { scale: 1.08, duration: 0.08, ease: 'power2.out' }, ${r2(t + 0.26)}); tl.to('#cuore', { scale: 1, duration: 0.16, ease: 'power2.in' }, ${r2(t + 0.34)});`);
+  });
+  tl.push(`tl.to('#cuore', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
+}
+
+/** Storia (13 s): foto inquadrata, occhiello, titolo, sottotitolo, LINK IN BIO (SEGUI KORE77 per i post del profilo), cuore. */
+function storia(d, assets) {
+  const T = TEMI[d.modello] || TEMI.notte, L = 920;
+  const cop = preparaFoto(d.foto, assets, 'copertina');
+  const el = [], tl = [];
+  el.push(`<div class="fill" style="background:${T.fondo};"></div>`);
+  el.push(`<img class="fill" src="${cop.sfocata}" alt="" style="object-fit:cover;opacity:0.5;"><div class="fill" style="background:${T.velo};"></div>`);
+  const titPt = corpo(String(d.titolo || '').toUpperCase(), L, 66, 46, 0.72, 4), sotPt = corpo(d.sottotitolo, L, 34, 28, 0.53, 3);
+  let h = riquadroFoto('st-ph', cop, d.fotoBox, 80, 250, L, 700, 20);
+  h += `<div class="riga" id="st-riga" style="left:80px;top:1000px;width:120px;"></div>`;
+  h += `<div class="occ" id="st-occ" style="left:80px;top:1030px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+  h += `<div class="col" style="left:80px;top:1086px;width:${L}px;"><div class="tit" id="st-tit" style="width:${L}px;font-size:${titPt}px;">${parole(String(d.titolo || '').toUpperCase())}</div>` +
+    `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;">${esc(d.sottotitolo)}</div></div>`;
+  h += `<div class="btn" id="st-b" style="left:${(W - 460) / 2}px;top:1590px;width:460px;">${profilo(d) ? 'SEGUI KORE77' : 'LINK IN BIO'}</div>`;
+  el.push(`<div id="s-st" class="clip" data-start="0" data-duration="${r2(S.FINE + 0.6)}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:2;">${h}</div>`);
+  tl.push(`tl.fromTo('#st-ph', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 0);`);
+  tl.push(`tl.fromTo('#st-ph-z', { scale: 1 }, { scale: 1.05, duration: ${S.FINE}, ease: 'none' }, 0);`);
+  tl.push(`tl.fromTo('#st-riga', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power3.out' }, 0.5);`);
+  tl.push(`tl.fromTo('#st-occ', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5 }, 0.7);`);
+  tl.push(`tl.fromTo('#st-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07 }, 0.9);`);
+  tl.push(`tl.fromTo('#st-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6 }, 2.6);`);
+  tl.push(`tl.fromTo('#st-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, 4.6);`);
+  finale(el, tl, T, S.FINE, S.DUR);
+  return { el, tl, dur: S.DUR, T };
+}
+
+/** Musica: come video/storia.js (scegliMusica), copiata nel progetto con inizio e volume del suo .json. */
+function musica(d, assets) {
+  const { scegliMusica } = require('./storia.js');
+  const m = scegliMusica(d);
+  if (!m.file) return null;
+  fs.copyFileSync(m.file, path.join(assets, 'musica.mp3'));
+  return m;
+}
+
+function progetto(d, dir, tipo) {
+  const assets = path.join(dir, 'assets');
+  fs.mkdirSync(assets, { recursive: true });
+  fs.copyFileSync(d.logo, path.join(assets, 'logo.png'));
+  fs.copyFileSync(d.cuore, path.join(assets, 'cuore.png'));
+  fs.copyFileSync(d.gsap || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
+  const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
+  const m = musica(d, assets);
+  const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${m.da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
+  const html = `<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=${W}, height=${H}">
+<script src="assets/gsap.min.js"></script>
+<style>${css(v.T)}</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
+${v.el.join('\n')}
+${audio}
+</div>
+<script>
+var tl = gsap.timeline({ paused: true });
+${v.tl.join('\n')}
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+tl.seek(0);
+</script>
+</body>
+</html>
+`;
+  fs.writeFileSync(path.join(dir, 'index.html'), html, 'utf8');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'kore77-video', private: true, type: 'module' }, null, 2));
+  return v;
+}
+
+function main() {
+  const [datiFile, dir, uscita, tipo] = process.argv.slice(2);
+  if (!datiFile || !dir || !uscita) { console.error('uso: node video/hf-reel.js dati.json cartella-progetto uscita.mp4 [reel|storia]'); process.exit(2); }
+  const d = JSON.parse(fs.readFileSync(datiFile, 'utf8'));
+  if ((tipo || 'reel') === 'reel') {
+    if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
+    const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
+    if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const v = progetto(d, dir, tipo || 'reel');
+  process.env.HYPERFRAMES_NO_TELEMETRY = '1'; process.env.DO_NOT_TRACK = '1';   // niente dati d uso a HeyGen
+  const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
+  execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', path.resolve(uscita), '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });
+  console.log('ok', uscita, tipo || 'reel', d.formato || 'standard', v.dur + ' s');
+}
+
+if (require.main === module) main();
+module.exports = { inquadra, box, boxDaZoom, corpo, progetto, TEMI, R, S };

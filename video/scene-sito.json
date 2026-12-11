@@ -1,0 +1,56 @@
+{
+  "_nota": "Catalogo delle scene di kore77.com per i video del sito scelti dalla regia di Claude (K-Hub - Instagram Video.gs, _igvRegia_): Claude sceglie solo le chiavi, mai indirizzi o selettori. {articolo} diventa l'indirizzo dell'articolo. Ogni scena ha la ripresa desktop (1440x810) e telefono (393x699) e una descrizione per Claude.",
+  "scene": {
+    "home": {
+      "descrizione": "Home: titolo, manifesto e servizi (apertura generale sul sito)",
+      "desktop": { "url": "https://www.kore77.com/", "passi": [{ "pausa": 1.5 }, { "scorri": "#manifesto", "s": 3 }, { "pausa": 1 }, { "scorri": "#servizi", "s": 2.5 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "https://www.kore77.com/", "passi": [{ "pausa": 1.2 }, { "scorri": "#manifesto", "s": 2.5 }, { "pausa": 1.2 }, { "scorri": "#servizi", "s": 2.2 }, { "pausa": 1 }, { "scorri": "#insights", "s": 2.4, "margine": 60 }, { "pausa": 1.2 }] }
+    },
+    "articolo": {
+      "descrizione": "L'articolo stesso su Insights: titolo, copertina e primo paragrafo",
+      "desktop": { "url": "{articolo}", "passi": [{ "pausa": 1 }, { "scorri": 640, "s": 3 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "{articolo}", "passi": [{ "pausa": 0.8 }, { "scorri": 520, "s": 2.6 }, { "pausa": 1.2 }] }
+    },
+    "insights": {
+      "descrizione": "Pagina Insights con gli articoli piu recenti",
+      "desktop": { "url": "https://www.kore77.com/insights/", "passi": [{ "pausa": 1 }, { "scorri": 560, "s": 2.5 }, { "pausa": 1.5 }] },
+      "telefono": { "url": "https://www.kore77.com/insights/", "passi": [{ "pausa": 0.8 }, { "scorri": 700, "s": 2.6 }, { "pausa": 1.2 }] }
+    },
+    "servizi": {
+      "descrizione": "Pagina Servizi: consulenza, integrazione dei sistemi, insourcing",
+      "desktop": { "url": "https://www.kore77.com/servizi", "passi": [{ "pausa": 1 }, { "scorri": 700, "s": 3 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "https://www.kore77.com/servizi", "passi": [{ "pausa": 0.8 }, { "scorri": 640, "s": 2.6 }, { "pausa": 1.2 }] }
+    },
+    "digital-core-check": {
+      "descrizione": "Digital Core Check: il primo passo in due settimane, cosa si analizza",
+      "desktop": { "url": "https://www.kore77.com/digital-core-check", "passi": [{ "pausa": 1 }, { "scorri": 760, "s": 3 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "https://www.kore77.com/digital-core-check", "passi": [{ "pausa": 0.6 }, { "scorri": 560, "s": 2.4 }, { "pausa": 0.8 }] }
+    },
+    "k-orchestrator": {
+      "descrizione": "K-Orchestrator: il middleware di KORE77 per prezzi, giacenze e canali",
+      "desktop": { "url": "https://www.kore77.com/k-orchestrator", "passi": [{ "pausa": 1 }, { "scorri": 720, "s": 3 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "https://www.kore77.com/k-orchestrator", "passi": [{ "pausa": 0.8 }, { "scorri": 600, "s": 2.6 }, { "pausa": 1 }] }
+    },
+    "chi-siamo": {
+      "descrizione": "Chi siamo: le persone e il metodo di KORE77",
+      "desktop": { "url": "https://www.kore77.com/chi-siamo", "passi": [{ "pausa": 1 }, { "scorri": 700, "s": 3 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "https://www.kore77.com/chi-siamo", "passi": [{ "pausa": 0.8 }, { "scorri": 600, "s": 2.6 }, { "pausa": 1 }] }
+    },
+    "manifesto": {
+      "descrizione": "Manifesto: i principi di KORE77 (autonomia, una sola fonte di verita)",
+      "desktop": { "url": "https://www.kore77.com/manifesto", "passi": [{ "pausa": 1 }, { "scorri": 700, "s": 3 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "https://www.kore77.com/manifesto", "passi": [{ "pausa": 0.8 }, { "scorri": 600, "s": 2.6 }, { "pausa": 1 }] }
+    },
+    "contatti": {
+      "descrizione": "Contatti: modulo e recapiti",
+      "desktop": { "url": "https://www.kore77.com/contatti", "passi": [{ "pausa": 1 }, { "scorri": 500, "s": 2.5 }, { "pausa": 1.2 }] },
+      "telefono": { "url": "https://www.kore77.com/contatti", "passi": [{ "pausa": 0.8 }, { "scorri": 500, "s": 2.4 }, { "pausa": 1 }] }
+    },
+    "whatsapp": {
+      "descrizione": "Pulsante WhatsApp che a uffici chiusi dice quando riapriamo",
+      "zoom": { "da": 1.3, "durata": 1.4, "fattore": 2.2, "x": 1, "y": 1 },
+      "desktop": { "url": "https://www.kore77.com/", "passi": [{ "pausa": 0.6 }, { "clic": "button[aria-controls='office-closed-bubble']", "s": 3 }] },
+      "telefono": { "url": "https://www.kore77.com/", "passi": [{ "pausa": 0.5 }, { "clic": "button[aria-controls='office-closed-bubble']", "s": 3.5 }] }
+    }
+  }
+}

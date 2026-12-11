@@ -1,0 +1,14 @@
+# KORE77-Video
+
+Motore dei video social di [KORE77](https://www.kore77.com): reel (26 s) e storie (13 s) di Instagram e Facebook, 1080x1920, dai caroselli degli articoli di Insights.
+
+- `video/hf-reel.js`: monta reel e storie con [HyperFrames](https://github.com/heygen-com/hyperframes) (Apache 2.0): pagine HTML animate con GSAP e rese fotogramma per fotogramma. Le foto restano intere attorno al soggetto, lo spazio che resta lo riempie la stessa foto sfocata, con un avvicinamento lento del 4%.
+- `video/storia.js`: montaggio di riserva con ffmpeg.
+- `video/sito-ripresa.js` e `video/sito-montaggio.js`: video che mostrano le pagine di kore77.com (Playwright).
+- `video/prepara.js`: controlla i dati ricevuti (solo testi brevi e immagini di kore77.com) e scarica foto e loghi.
+
+I video partono da K-Hub, lo strumento interno di KORE77, con `repository_dispatch`; il risultato resta come artefatto per 3 giorni.
+
+Le musiche sono tracce di [Pixabay](https://pixabay.com/service/license-summary/) (autori e pagine nei file `.json`): la licenza non ammette la ridistribuzione dei file da soli, quindi qui sono cifrate e si aprono solo nel workflow.
+
+© KORE77 S.R.L. Codice per uso interno, pubblicato per trasparenza.

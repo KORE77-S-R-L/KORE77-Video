@@ -1,0 +1,242 @@
+{
+  "id": "7535610355453165568",
+  "slug": "nuovo-sito-kore77-primo-cliente-noi",
+  "articolo": "https://www.kore77.com/insights/nuovo-sito-kore77-primo-cliente-noi/",
+  "musica": "ambient-electronic.mp3",
+  "formati": {
+    "desktop": [
+      {
+        "url": "https://www.kore77.com/",
+        "passi": [
+          {
+            "pausa": 1.5
+          },
+          {
+            "scorri": "#manifesto",
+            "s": 3
+          },
+          {
+            "pausa": 1
+          },
+          {
+            "scorri": "#servizi",
+            "s": 2.5
+          },
+          {
+            "pausa": 1
+          },
+          {
+            "scorri": "#insights",
+            "s": 3.5,
+            "margine": 40
+          },
+          {
+            "pausa": 2
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/insights/",
+        "passi": [
+          {
+            "pausa": 1
+          },
+          {
+            "scorri": 560,
+            "s": 2.5
+          },
+          {
+            "pausa": 1.5
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/insights/nuovo-sito-kore77-primo-cliente-noi/",
+        "passi": [
+          {
+            "pausa": 1
+          },
+          {
+            "scorri": 640,
+            "s": 3
+          },
+          {
+            "pausa": 1.2
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/en",
+        "passi": [
+          {
+            "pausa": 1
+          },
+          {
+            "scorri": "#manifesto",
+            "s": 2.5
+          },
+          {
+            "pausa": 0.8
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/digital-core-check",
+        "passi": [
+          {
+            "pausa": 1
+          },
+          {
+            "scorri": 760,
+            "s": 3
+          },
+          {
+            "pausa": 1.2
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/",
+        "passi": [
+          {
+            "pausa": 0.6
+          },
+          {
+            "clic": "button[aria-controls='office-closed-bubble']",
+            "s": 3
+          }
+        ]
+      }
+    ],
+    "telefono": [
+      {
+        "url": "https://www.kore77.com/",
+        "passi": [
+          {
+            "pausa": 1.2
+          },
+          {
+            "scorri": "#manifesto",
+            "s": 2.5
+          },
+          {
+            "pausa": 1.2
+          },
+          {
+            "scorri": "#servizi",
+            "s": 2.2
+          },
+          {
+            "pausa": 1
+          },
+          {
+            "scorri": "#insights",
+            "s": 2.4,
+            "margine": 60
+          },
+          {
+            "pausa": 1.2
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/insights/nuovo-sito-kore77-primo-cliente-noi/",
+        "passi": [
+          {
+            "pausa": 0.8
+          },
+          {
+            "scorri": 520,
+            "s": 2.6
+          },
+          {
+            "pausa": 1.2
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/",
+        "passi": [
+          {
+            "pausa": 0.5
+          },
+          {
+            "clic": "button[aria-controls='office-closed-bubble']",
+            "s": 3.5
+          }
+        ]
+      },
+      {
+        "url": "https://www.kore77.com/digital-core-check",
+        "passi": [
+          {
+            "pausa": 0.6
+          },
+          {
+            "scorri": 560,
+            "s": 2.4
+          },
+          {
+            "pausa": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "testi": {
+    "titolo": "Il nuovo kore77.com",
+    "sottotitolo": "Rifatto da zero: il primo cliente siamo stati noi",
+    "didascalie": [
+      {
+        "titolo": "Il nuovo kore77.com",
+        "testo": "Rifatto da zero, con il nostro metodo"
+      },
+      {
+        "titolo": "Una sola fonte di verità",
+        "testo": "Ogni post LinkedIn diventa un articolo, in italiano e in inglese"
+      },
+      {
+        "titolo": "Scritto anche per le macchine",
+        "testo": "Ogni pagina spiega anche a un assistente AI chi siamo e cosa facciamo"
+      },
+      {
+        "titolo": "In italiano e in inglese",
+        "testo": "Lo stesso contenuto, nelle due lingue"
+      },
+      {
+        "titolo": "Il Digital Core Check",
+        "testo": "Il primo passo, in due settimane"
+      },
+      {
+        "titolo": "WhatsApp sa gli orari",
+        "testo": "A uffici chiusi vi dice quando riapriamo",
+        "zoom": {
+          "da": 1.3,
+          "durata": 1.4,
+          "fattore": 2.2,
+          "x": 1,
+          "y": 1
+        }
+      }
+    ],
+    "telefono": {
+      "titolo": "Anche dal telefono",
+      "testo": "Stessa cura, su ogni schermo"
+    },
+    "punti": [
+      {
+        "titolo": "Letto anche dalle macchine",
+        "testo": "Ogni pagina spiega chi siamo agli assistenti AI"
+      },
+      {
+        "titolo": "Una sola fonte di verità",
+        "testo": "Ogni post LinkedIn diventa un articolo del sito"
+      },
+      {
+        "titolo": "WhatsApp sa gli orari",
+        "testo": "A uffici chiusi vi dice quando riapriamo"
+      }
+    ],
+    "chiusura": "Il Digital Core Check è il primo passo"
+  }
+}
