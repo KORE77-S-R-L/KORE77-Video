@@ -86,7 +86,9 @@ jobs:
       - name: Montaggio del video del sito
         if: steps.dati.outputs.sito == 'true'
         run: |
-          node video/sito-montaggio.js lavoro/scaletta.json lavoro-sito uscita-sito
+          # HyperFrames come i reel del carosello (video/hf-sito.js, dal 2026-12-11); se non riesce, ffmpeg come prima
+          SOLO="${{ steps.dati.outputs.solo }}"; if grep -q '"domini"' lavoro/scaletta.json; then SOLO=""; fi
+          node video/hf-sito.js lavoro/scaletta.json lavoro-sito uscita-sito "$SOLO" || node video/sito-montaggio.js lavoro/scaletta.json lavoro-sito uscita-sito
           if [ "${{ steps.dati.outputs.solo }}" != "reel" ]; then cp uscita-sito/storia.mp4 storia.mp4; fi
           cp uscita-sito/reel.mp4 reel.mp4
           if grep -q '"domini"' lavoro/scaletta.json; then

@@ -375,4 +375,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S };
+module.exports = { inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS };
