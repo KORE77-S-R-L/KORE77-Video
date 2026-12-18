@@ -22,9 +22,11 @@ const W = 1080, FPS = 30;
 let H = 1920;
 // Geometria (2026-12-11): reel 9:16 di Instagram e Facebook, con le zone dell interfaccia in alto e in basso; reel45 4:5
 // (1080x1350) per la pagina LinkedIn, che nel feed da computer mostra male il 9:16. Stessi testi, tempi e animazioni.
+// sx/dx: colonna dei testi e dei loghi; fx/fw: riquadro delle foto. Nel 4:5 (2026-12-18) testi e loghi stanno tra 130 e 950 px
+// (12% per lato): l app LinkedIn da telefono mostra il video nel feed a circa 0,69 e ne taglia il 7% per lato; regge anche il 2:3.
 const GEO = {
-  reel:   { H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 730, fTesto: 1110, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
-  reel45: { H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 540, fTesto: 760, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 }
+  reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 730, fTesto: 1110, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
+  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 540, fTesto: 760, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 }
 };
 let G = GEO.reel;
 const TEMI = {
@@ -175,7 +177,7 @@ function breve(s, max) {
 
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
-  const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', L = R.DX - R.SX;
+  const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
   const cop = formato === 'testo' ? null : preparaFoto(d.foto, assets, 'copertina');
   const fotoScena = {};   // la stessa foto in piu scene si prepara una volta
@@ -198,17 +200,17 @@ function reel(d, assets) {
   let yT;
   if (cop) {
     // foto bassa (16:9): il blocco foto e testi scende verso il centro della zona sicura invece di lasciare vuota la meta in basso
-    const fh = altezzaRiquadro(cop, d.fotoBox, L + 48, G.copFoto), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
-    h += riquadroFoto('cop-ph', cop, d.fotoBox, R.SX, y0, L + 48, fh, 20);
-    h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
-    h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    const fh = altezzaRiquadro(cop, d.fotoBox, FW, G.copFoto), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
+    h += riquadroFoto('cop-ph', cop, d.fotoBox, FX, y0, FW, fh, 20);
+    h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = y0 + fh + 118;
   } else {
-    h += `<div class="riga" id="cop-riga" style="left:${R.SX}px;top:${G.copRiga}px;width:160px;"></div>`;
-    h += `<div class="occ" id="cop-occ" style="left:${R.SX}px;top:${G.copRiga + 40}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = G.copRiga + 110;
   }
-  h += `<div class="col" style="left:${R.SX}px;top:${yT}px;width:${L}px;">` +
+  h += `<div class="col" style="left:${SX}px;top:${yT}px;width:${L}px;">` +
     `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;text-align:${al};">${parole(String(d.titolo || '').toUpperCase())}</div>` +
     `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(sot)}</div></div>`;
   clip('s-cop', 0, R.COP, h, '', 2);
@@ -226,9 +228,10 @@ function reel(d, assets) {
   tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(R.COP - 0.4)});`);
 
   // barra di avanzamento dei 3 punti e logo piccolo in alto
+  const BW = G.sx === FX ? FW : L;
   el.push(`<div id="s-barra" class="clip" data-start="${R.COP}" data-duration="${r2(R.C0 - R.COP)}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">` +
-    [0, 1, 2].map(k => `<div class="barra" style="left:${R.SX + k * Math.round((L + 48) / 3)}px;top:${G.barra}px;width:${Math.round((L + 48) / 3) - 12}px;"><i id="b${k}"></i></div>`).join('') +
-    `<img id="logo" src="assets/logo.png" alt="" style="position:absolute;left:${R.SX}px;top:${G.logo}px;width:220px;"></div>`);
+    [0, 1, 2].map(k => `<div class="barra" style="left:${SX + k * Math.round(BW / 3)}px;top:${G.barra}px;width:${Math.round(BW / 3) - 12}px;"><i id="b${k}"></i></div>`).join('') +
+    `<img id="logo" src="assets/logo.png" alt="" style="position:absolute;left:${SX}px;top:${G.logo}px;width:220px;"></div>`);
   tl.push(`tl.fromTo('#logo', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${R.COP});`);
   [0, 1, 2].forEach(k => tl.push(`tl.fromTo('#b${k}', { scaleX: 0 }, { scaleX: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(R.COP + k * R.PUNTO)});`));
 
@@ -239,11 +242,11 @@ function reel(d, assets) {
     let x = '';
     let y0;
     if (conFoto) {
-      x += riquadroFoto(id + '-ph', conFoto, p.box, R.SX, G.fTop, L + 48, G.fH, 20);
+      x += riquadroFoto(id + '-ph', conFoto, p.box, FX, G.fTop, FW, G.fH, 20);
       y0 = G.fTesto;
     } else y0 = G.pTop;
     const nPt = conFoto ? 64 : G.num;
-    x += `<div class="col" style="left:${R.SX}px;top:${y0}px;width:${L}px;${conFoto ? '' : 'height:' + G.pAlt + 'px;justify-content:center;'}"><div class="num" id="${id}-n" style="font-size:${nPt}px;margin-bottom:${conFoto ? 12 : 30}px;">0${k + 1}</div>`;
+    x += `<div class="col" style="left:${SX}px;top:${y0}px;width:${L}px;${conFoto ? '' : 'height:' + G.pAlt + 'px;justify-content:center;'}"><div class="num" id="${id}-n" style="font-size:${nPt}px;margin-bottom:${conFoto ? 12 : 30}px;">0${k + 1}</div>`;
     const tPt = corpo(p.titolo, L, conFoto ? 50 : G.tit, 38, 0.68, conFoto ? 2 : 3);
     const testo = breve(p.testo, 110);
     const xPt = corpo(testo, L, conFoto ? 38 : G.txt, 30, 0.53, conFoto ? 3 : 4);
@@ -264,7 +267,7 @@ function reel(d, assets) {
   const ca = R.C0, cb = R.FINE + 0.6;
   const ctPt = corpo(d.chiusuraTitolo, L, G.cTit, 48, 0.68, 4), cxPt = corpo(d.chiusuraTesto, L, 42, 30, 0.53, 3);
   let c = '';
-  c += `<div class="col" style="left:${R.SX}px;top:${G.cTop}px;height:${G.cAlt}px;justify-content:center;width:${L}px;">` +
+  c += `<div class="col" style="left:${SX}px;top:${G.cTop}px;height:${G.cAlt}px;justify-content:center;width:${L}px;">` +
     `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;">${parole(d.chiusuraTitolo)}</div>` +
     `<div class="txt" id="c-x" style="width:${L}px;font-size:${cxPt}px;margin-top:30px;">${esc(d.chiusuraTesto)}</div>` +
     `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>` +
