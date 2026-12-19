@@ -35,8 +35,39 @@ const TEMI = {
   editoriale: { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.93)', titolo: '#0F172A', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#0F172A', bottoneTesto: '#F6EEDD', finale: '#F6EEDD' }
 };
 // Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
-const R = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, SX: 72, DX: 960 };
+const R0 = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4 };
+const TITOLO = 0.25, TITOLO_ST = 0.35;   // secondo in cui parte il titolo del reel (e il colpo della rifinitura)
+const R = { COP: R0.COP, PUNTO: R0.PUNTO, CHIUSURA: R0.CHIUSURA, SX: 72, DX: 960 };
 R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FINE + 3.4) * 10) / 10;
+
+/**
+ * Tagli sul battito (2026-12-19): con bpm e battito nel .json della musica, copertina, punti e chiusura durano un numero intero di
+ * battiti (il piu vicino ai tempi di sempre) e la musica parte dal primo battito utile, cosi ogni scena entra sul battere e il cuore
+ * finale batte a tempo. Senza bpm (o fuori 60-180) restano i tempi fissi. Ritorna il secondo del brano da cui partire.
+ */
+function ritmo(m) {
+  const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
+  const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
+  const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
+  R.COP = nb(R0.COP); R.PUNTO = nb(R0.PUNTO); R.CHIUSURA = nb(R0.CHIUSURA); R.BATTITO = ok ? p : 0;
+  R.C0 = r2(R.COP + 3 * R.PUNTO); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + 3.4) * 10) / 10;
+  if (!ok) return m ? m.da : 0;
+  const da = Number(m.da) || 0;
+  return r2(bt >= da ? bt - Math.floor((bt - da) / p) * p : bt + Math.ceil((da - bt) / p) * p);   // il battito piu vicino dopo "da"
+}
+
+/** Tempi dei tagli e dei battiti del cuore, per la rifinitura (effetti sonori a tempo, video/rifinitura.js). */
+function tempiReel() {
+  return { dur: R.DUR, tagli: [R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE], cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
+}
+function tempiStoria() { return { dur: S.DUR, tagli: [S.FINE], cuore: battitiCuore(S.FINE, 0), titolo: TITOLO_ST }; }
+
+/** Secondi dei due doppi battiti del cuore finale: un secondo dopo l arrivo e il secondo dopo, sul battito della musica se c e. */
+function battitiCuore(fine, p) {
+  if (!p) return [r2(fine + 1.1), r2(fine + 2.1)];
+  const a = fine + Math.ceil(1.0 / p) * p, b = a + Math.max(1, Math.round(1.0 / p)) * p;
+  return [r2(a), r2(b)];
+}
 // Storia: foto, titolo, LINK IN BIO, cuore.
 const S = { FINE: 9.6, DUR: 13 };
 
@@ -113,11 +144,21 @@ function altezzaRiquadro(f, b, w, max) {
   return Math.max(520, Math.min(max, Math.round(w * f.dim.h / f.dim.w)));
 }
 
-/** Copia la foto nel progetto e ne fa la versione sfocata e scurita per il fondo (ffmpeg: HyperFrames vuole la sfocatura sul file). */
+/**
+ * Colore unico del marchio (2026-12-19): ombre appena fredde (blu notte), mezzitoni appena caldi (oro), contrasto +4%, saturazione -7%.
+ * Le luci non si toccano, cosi bianchi e grafiche restano neutri; foto di Pixabay e copertine sembrano dello stesso servizio.
+ */
+const COLORE = 'eq=contrast=1.04:saturation=0.93,colorbalance=rs=-0.035:gs=-0.01:bs=0.045:rm=0.025:gm=0.008:bm=-0.025';
+
+/** Copia la foto nel progetto (con il colore del marchio) e ne fa la versione sfocata e scurita per il fondo (HyperFrames vuole la sfocatura sul file). */
 function preparaFoto(src, assets, nome) {
-  const est = path.extname(src).toLowerCase() || '.jpg';
-  const dest = path.join(assets, nome + est);
-  fs.copyFileSync(src, dest);
+  let est = path.extname(src).toLowerCase() || '.jpg';
+  let dest = path.join(assets, nome + est);
+  try {
+    const jpg = path.join(assets, nome + '.jpg');
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vf', COLORE, '-q:v', '2', jpg]);
+    dest = jpg; est = '.jpg';
+  } catch (eC) { fs.copyFileSync(src, dest); }   // se il filtro non riesce resta la foto com e
   const sf = path.join(assets, nome + '-sfocata.jpg');
   execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', dest, '-vf', 'scale=540:-2,gblur=sigma=28,eq=brightness=-0.06:saturation=0.85', '-q:v', '4', sf]);
   return { file: 'assets/' + nome + est, sfocata: 'assets/' + nome + '-sfocata.jpg', dim: misure(dest) };
@@ -132,7 +173,7 @@ function parole(testo, cls) {
 function riquadroFoto(id, f, b, x, y, w, h, raggio) {
   const q = inquadra(f.dim, b, w, h);
   return `<div class="ph" id="${id}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${raggio}px;">` +
-    `<img class="ph-sf" src="${f.sfocata}" alt="">` +
+    `<img class="ph-sf" id="${id}-sf" src="${f.sfocata}" alt="">` +
     `<div class="ph-z" id="${id}-z" style="transform-origin:${q.ox}px ${q.oy}px;">` +
     `<img class="ph-img" src="${f.file}" alt="" style="left:${q.left}px;top:${q.top}px;width:${q.width}px;height:${q.height}px;"></div></div>`;
 }
@@ -189,7 +230,7 @@ function reel(d, assets) {
 
   // fondo: colore del tema e, con le foto, la copertina sfocata sotto un velo; nel formato testo un alone oro che si sposta piano
   el.push(`<div class="fill" style="background:${T.fondo};"></div>`);
-  if (cop) el.push(`<img class="fill" src="${cop.sfocata}" alt="" style="object-fit:cover;opacity:0.55;"><div class="fill" style="background:${T.velo};"></div>`);
+  if (cop) el.push(`<img class="fill" id="fondo-sf" src="${cop.sfocata}" alt="" style="object-fit:cover;opacity:0.55;"><div class="fill" style="background:${T.velo};"></div>`);
   else el.push(`<div class="glow" id="glow" style="left:-300px;top:200px;"></div>`);
 
   // 1) copertina
@@ -215,15 +256,20 @@ function reel(d, assets) {
     `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(sot)}</div></div>`;
   clip('s-cop', 0, R.COP, h, '', 2);
   if (cop) {
-    tl.push(`tl.fromTo('#cop-ph', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 0);`);
+    // attacco (2026-12-19): la foto c e gia nel primo fotogramma (chi scorre decide in un secondo e mezzo), arriva con un leggero scatto
+    tl.push(`tl.fromTo('#cop-ph', { opacity: 0.55, y: 18, scale: 1.03 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
     tl.push(`tl.fromTo('#cop-ph-z', { scale: 1 }, { scale: 1.04, duration: ${R.COP}, ease: 'none' }, 0);`);
+    // profondita a piani (2026-12-19): il fondo sfocato si allontana piano e scivola al contrario della foto, i testi restano fermi
+    tl.push(`tl.fromTo('#fondo-sf', { scale: 1.12, y: -30 }, { scale: 1, y: 30, duration: ${R.DUR}, ease: 'none' }, 0);`);
+    tl.push(`tl.fromTo('#cop-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.COP}, ease: 'none' }, 0);`);
   } else {
     tl.push(`tl.fromTo('#glow', { x: 0, y: 0 }, { x: 260, y: 520, duration: ${R.DUR}, ease: 'none' }, 0);`);
   }
-  tl.push(`tl.fromTo('#cop-riga', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power3.out' }, 0.3);`);
-  tl.push(`tl.fromTo('#cop-occ', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, 0.45);`);
-  tl.push(`tl.fromTo('#cop-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07 }, 0.6);`);
-  tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, 1.9);`);
+  // gancio (occhiello) visibile dal primo fotogramma, titolo subito dopo: niente secondi vuoti in apertura
+  tl.push(`tl.fromTo('#cop-riga', { scaleX: 0.3 }, { scaleX: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
+  tl.push(`tl.fromTo('#cop-occ', { opacity: 0.6, y: 8 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 0);`);
+  tl.push(`tl.fromTo('#cop-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, ${TITOLO});`);
+  tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, 1.5);`);
   // misura il titolo vero per mettere il sottotitolo subito sotto (lo stesso calcolo a ogni fotogramma: nessuna casualita)
   tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(R.COP - 0.4)});`);
 
@@ -256,6 +302,7 @@ function reel(d, assets) {
     if (conFoto) {
       tl.push(`tl.fromTo('#${id}-ph', { opacity: 0, clipPath: 'inset(0 0 100% 0 round 20px)' }, { opacity: 1, clipPath: 'inset(0 0 0% 0 round 20px)', duration: 0.8, ease: 'power3.out' }, ${r2(a)});`);
       tl.push(`tl.fromTo('#${id}-ph-z', { scale: 1 }, { scale: 1.04, duration: ${R.PUNTO}, ease: 'none' }, ${r2(a)});`);
+      tl.push(`tl.fromTo('#${id}-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(a)});`);   // fondo del riquadro al contrario: profondita
     }
     tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
     tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + 0.35)});`);
@@ -278,18 +325,18 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.1)});`);
   tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
 
-  finale(el, tl, T, R.FINE, R.DUR);
+  finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
   return { el, tl, dur: R.DUR, T };
 }
 
 /** Finale comune: velo avorio, cuore di KORE77 che batte due volte, dissolvenza. */
-function finale(el, tl, T, fine, dur) {
+function finale(el, tl, T, fine, dur, battito) {
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
     `<div id="fine-velo" class="fill" style="background:${T.finale};"></div>` +
     `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;"></div>`);
   tl.push(`tl.fromTo('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, ${r2(fine)});`);
   tl.push(`tl.fromTo('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.4)});`);
-  [fine + 1.1, fine + 2.1].forEach(t => {
+  battitiCuore(fine, battito || 0).forEach(t => {
     tl.push(`tl.to('#cuore', { scale: 1.13, duration: 0.09, ease: 'power2.out' }, ${r2(t)}); tl.to('#cuore', { scale: 1, duration: 0.14, ease: 'power2.in' }, ${r2(t + 0.09)});`);
     tl.push(`tl.to('#cuore', { scale: 1.08, duration: 0.08, ease: 'power2.out' }, ${r2(t + 0.26)}); tl.to('#cuore', { scale: 1, duration: 0.16, ease: 'power2.in' }, ${r2(t + 0.34)});`);
   });
@@ -311,12 +358,13 @@ function storia(d, assets) {
     `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;">${esc(d.sottotitolo)}</div></div>`;
   h += `<div class="btn" id="st-b" style="left:${(W - 460) / 2}px;top:1590px;width:460px;">${profilo(d) ? 'SEGUI KORE77' : 'LINK IN BIO'}</div>`;
   el.push(`<div id="s-st" class="clip" data-start="0" data-duration="${r2(S.FINE + 0.6)}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:2;">${h}</div>`);
-  tl.push(`tl.fromTo('#st-ph', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' }, 0);`);
+  tl.push(`tl.fromTo('#st-ph', { opacity: 0.55, y: 18, scale: 1.03 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0);`);   // attacco: la foto c e dal primo fotogramma
   tl.push(`tl.fromTo('#st-ph-z', { scale: 1 }, { scale: 1.05, duration: ${S.FINE}, ease: 'none' }, 0);`);
-  tl.push(`tl.fromTo('#st-riga', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power3.out' }, 0.5);`);
-  tl.push(`tl.fromTo('#st-occ', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5 }, 0.7);`);
-  tl.push(`tl.fromTo('#st-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07 }, 0.9);`);
-  tl.push(`tl.fromTo('#st-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6 }, 2.6);`);
+  tl.push(`tl.fromTo('#st-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${S.FINE}, ease: 'none' }, 0);`);   // profondita a piani, come nel reel
+  tl.push(`tl.fromTo('#st-riga', { scaleX: 0.3 }, { scaleX: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
+  tl.push(`tl.fromTo('#st-occ', { opacity: 0.6, y: 8 }, { opacity: 1, y: 0, duration: 0.35 }, 0);`);
+  tl.push(`tl.fromTo('#st-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, ${TITOLO_ST});`);
+  tl.push(`tl.fromTo('#st-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6 }, 1.8);`);
   tl.push(`tl.fromTo('#st-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, 4.6);`);
   finale(el, tl, T, S.FINE, S.DUR);
   return { el, tl, dur: S.DUR, T };
@@ -337,9 +385,11 @@ function progetto(d, dir, tipo) {
   fs.copyFileSync(d.logo, path.join(assets, 'logo.png'));
   fs.copyFileSync(d.cuore, path.join(assets, 'cuore.png'));
   fs.copyFileSync(d.gsap || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
-  const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
   const m = musica(d, assets);
-  const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${m.da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
+  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m);   // il reel taglia sul battito: tempi calcolati prima del montaggio
+  const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
+  v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
+  const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
   const html = `<!doctype html>
 <html lang="it">
 <head>
@@ -387,8 +437,9 @@ function main() {
   process.env.HYPERFRAMES_NO_TELEMETRY = '1'; process.env.DO_NOT_TRACK = '1';   // niente dati d uso a HeyGen
   const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
   execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', path.resolve(uscita), '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });
-  console.log('ok', uscita, tipo || 'reel', d.formato || 'standard', v.dur + ' s');
+  fs.writeFileSync(path.resolve(uscita).replace(/\.mp4$/i, '') + '.tempi.json', JSON.stringify(v.tempi));   // per video/rifinitura.js
+  console.log('ok', uscita, tipo || 'reel', d.formato || 'standard', v.dur + ' s', R.BATTITO ? 'sul battito (' + r2(60 / R.BATTITO) + ' bpm)' : '');
 }
 
 if (require.main === module) main();
-module.exports = { inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS };
+module.exports = { inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };

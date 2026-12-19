@@ -112,6 +112,13 @@ jobs:
         continue-on-error: true
         run: node video/hf-reel.js lavoro/dati.json hf-reel45 reel-45.mp4 reel45
 
+      # rifinitura (2026-12-19): effetti sonori a tempo e volume a -14 LUFS (video/rifinitura.js); se non riesce resta il video com e
+      - name: Rifinitura dell audio
+        continue-on-error: true
+        run: |
+          for v in reel reel-45 storia; do [ -f $v.mp4 ] && node video/rifinitura.js $v.mp4 "$( [ -f $v.tempi.json ] && echo $v.tempi.json )"; done
+          true
+
       - name: Artefatto
         uses: actions/upload-artifact@v4
         with:

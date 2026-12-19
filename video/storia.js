@@ -291,7 +291,7 @@ function scegliMusica(dati) {
   let info = {};
   try { info = JSON.parse(fs.readFileSync(path.join(dir, nome.replace(/\.mp3$/, '.json')), 'utf8')) || {}; } catch (e) { info = {}; }
   const da = Number(info.da) || 0, vol = Number(info.volume) || 0.85;
-  return { file: path.join(dir, nome), nome, da: Math.max(0, Math.min(120, da)), volume: Math.max(0.2, Math.min(1.5, vol)) };
+  return { file: path.join(dir, nome), nome, da: Math.max(0, Math.min(120, da)), volume: Math.max(0.2, Math.min(1.5, vol)), bpm: Number(info.bpm) || 0, battito: Number(info.battito) };   // bpm e battito: tagli sul battito in video/hf-reel.js
 }
 
 function main() {
