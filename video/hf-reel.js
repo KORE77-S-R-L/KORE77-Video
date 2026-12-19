@@ -35,8 +35,10 @@ const TEMI = {
   editoriale: { fondo: '#F6EEDD', velo: 'rgba(246,238,221,0.93)', titolo: '#0F172A', testo: '#3B4A54', accento: '#8A6A1F', bottone: '#0F172A', bottoneTesto: '#F6EEDD', finale: '#F6EEDD' }
 };
 // Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
-const R0 = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4 };
-const TITOLO = 0.25, TITOLO_ST = 0.35;   // secondo in cui parte il titolo del reel (e il colpo della rifinitura)
+const R0 = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, CODA: 3.4 };
+const R0_BREVE = { COP: 3.8, PUNTO: 3.5, CHIUSURA: 2.6, CODA: 2.8 };   // reel breve (circa 20 s), scelto da K-Hub dai tempi di visione
+const TITOLO = 0.25, TITOLO_ST = 0.35;
+const ANELLO = 0.7;   // secondi finali del reel che tornano all apertura (reel ad anello)   // secondo in cui parte il titolo del reel (e il colpo della rifinitura)
 const R = { COP: R0.COP, PUNTO: R0.PUNTO, CHIUSURA: R0.CHIUSURA, SX: 72, DX: 960 };
 R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FINE + 3.4) * 10) / 10;
 
@@ -45,12 +47,13 @@ R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FI
  * battiti (il piu vicino ai tempi di sempre) e la musica parte dal primo battito utile, cosi ogni scena entra sul battere e il cuore
  * finale batte a tempo. Senza bpm (o fuori 60-180) restano i tempi fissi. Ritorna il secondo del brano da cui partire.
  */
-function ritmo(m) {
+function ritmo(m, durata) {
+  const B = durata === 'breve' ? R0_BREVE : R0;
   const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
   const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
   const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
-  R.COP = nb(R0.COP); R.PUNTO = nb(R0.PUNTO); R.CHIUSURA = nb(R0.CHIUSURA); R.BATTITO = ok ? p : 0;
-  R.C0 = r2(R.COP + 3 * R.PUNTO); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + 3.4) * 10) / 10;
+  R.COP = nb(B.COP); R.PUNTO = nb(B.PUNTO); R.CHIUSURA = nb(B.CHIUSURA); R.BATTITO = ok ? p : 0;
+  R.C0 = r2(R.COP + 3 * R.PUNTO); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + B.CODA) * 10) / 10;
   if (!ok) return m ? m.da : 0;
   const da = Number(m.da) || 0;
   return r2(bt >= da ? bt - Math.floor((bt - da) / p) * p : bt + Math.ceil((da - bt) / p) * p);   // il battito piu vicino dopo "da"
@@ -238,13 +241,17 @@ function reel(d, assets) {
   const sot = breve(d.sottotitolo, 120);
   const sotPt = corpo(sot, L, formato === 'testo' ? 40 : 36, 30, 0.53, 3);
   let h = '';
-  let yT;
+  let yT, ritorno = '';
   if (cop) {
     // foto bassa (16:9): il blocco foto e testi scende verso il centro della zona sicura invece di lasciare vuota la meta in basso
     const fh = altezzaRiquadro(cop, d.fotoBox, FW, G.copFoto), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
     h += riquadroFoto('cop-ph', cop, d.fotoBox, FX, y0, FW, fh, 20);
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
     h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    // ritorno (2026-12-19): la stessa apertura com e nel primo fotogramma, per l ultimo istante del reel (vedi anello)
+    ritorno = riquadroFoto('rit-ph', cop, d.fotoBox, FX, y0, FW, fh, 20) +
+      `<div class="riga" id="rit-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>` +
+      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = y0 + fh + 118;
   } else {
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
@@ -260,7 +267,7 @@ function reel(d, assets) {
     tl.push(`tl.fromTo('#cop-ph', { opacity: 0.55, y: 18, scale: 1.03 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
     tl.push(`tl.fromTo('#cop-ph-z', { scale: 1 }, { scale: 1.04, duration: ${R.COP}, ease: 'none' }, 0);`);
     // profondita a piani (2026-12-19): il fondo sfocato si allontana piano e scivola al contrario della foto, i testi restano fermi
-    tl.push(`tl.fromTo('#fondo-sf', { scale: 1.12, y: -30 }, { scale: 1, y: 30, duration: ${R.DUR}, ease: 'none' }, 0);`);
+    tl.push(`tl.fromTo('#fondo-sf', { scale: 1.12, y: -30 }, { scale: 1, y: 30, duration: ${r2(R.DUR - ANELLO)}, ease: 'none' }, 0);`);
     tl.push(`tl.fromTo('#cop-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.COP}, ease: 'none' }, 0);`);
   } else {
     tl.push(`tl.fromTo('#glow', { x: 0, y: 0 }, { x: 260, y: 520, duration: ${R.DUR}, ease: 'none' }, 0);`);
@@ -326,7 +333,20 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
+  if (ritorno) anello(el, tl, ritorno);
   return { el, tl, dur: R.DUR, T };
+}
+
+/**
+ * Anello (2026-12-19): negli ultimi ANELLO secondi il velo del finale si apre sull apertura del reel (foto, riga e gancio nello stato del
+ * primo fotogramma) e il fondo torna dov era all inizio: quando Instagram riparte da capo non c e stacco e il reel si riguarda.
+ */
+function anello(el, tl, ritorno) {
+  const a = r2(R.DUR - ANELLO);
+  el.push(`<div id="s-rit" class="clip" data-start="${a}" data-duration="${ANELLO}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">${ritorno}</div>`);
+  tl.push(`tl.set('#rit-ph', { opacity: 0.55, y: 18, scale: 1.03 }, 0); tl.set('#rit-ph-sf', { scale: 1.1 }, 0); tl.set('#rit-riga', { scaleX: 0.3 }, 0); tl.set('#rit-occ', { opacity: 0.6, y: 8 }, 0);`);
+  tl.push(`tl.to('#fondo-sf', { scale: 1.12, y: -30, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
+  tl.push(`tl.to('#fine-velo', { opacity: 0, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
 }
 
 /** Finale comune: velo avorio, cuore di KORE77 che batte due volte, dissolvenza. */
@@ -386,7 +406,7 @@ function progetto(d, dir, tipo) {
   fs.copyFileSync(d.cuore, path.join(assets, 'cuore.png'));
   fs.copyFileSync(d.gsap || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
   const m = musica(d, assets);
-  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m);   // il reel taglia sul battito: tempi calcolati prima del montaggio
+  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, d.durata);   // il reel taglia sul battito: tempi calcolati prima del montaggio
   const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
   v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
   const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';

@@ -165,7 +165,8 @@ async function main() {
     modello: MODELLI.indexOf(d.modello) >= 0 ? d.modello : 'notte',
     movimento: Number.isInteger(mov) && mov >= 0 && mov < 5 ? mov : 0,
     musica: d.musica === false ? false : (typeof d.musica === 'string' && /^[a-z0-9-]+\.mp3$/.test(d.musica) ? d.musica : ''),
-    spessore: 0
+    spessore: 0,
+    durata: d.durata === 'breve' ? 'breve' : 'standard'   // reel breve (circa 20 s) scelto da K-Hub dai tempi di visione (2026-12-19)
   };
   if (!dati.titolo) errore('titolo mancante');
   // reel (facoltativo): i 3 punti e la chiusura del carosello; senza, si monta solo la storia

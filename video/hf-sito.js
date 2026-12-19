@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { corpo, breve, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS } = require('./hf-reel');
+const { corpo, breve, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo } = require('./hf-reel');
 
 const r2 = x => Math.round(x * 100) / 100;
 const SX = R.SX, L = R.DX - R.SX;   // colonna dei testi: da 72 a 960 px (zona sicura di Instagram)
@@ -138,7 +138,7 @@ function reel(sc, lavoro, assets, clip) {
   tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.0)});`);
   tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.4)});`);
 
-  finale(el, tl, T, R.FINE, R.DUR);
+  finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
   return { el, tl, dur: R.DUR, T };
 }
 
@@ -179,9 +179,11 @@ function progetto(sc, lavoro, dir, tipo) {
   fs.copyFileSync(require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
   // clip del telefono n, o l ultimo che c e (una scaletta fissa puo averne meno di 4)
   const clip = n => { for (let k = n; k >= 1; k--) if (fs.existsSync(path.join(lavoro, `telefono-${k}.mp4`))) return `telefono-${k}.mp4`; throw new Error('manca telefono-1.mp4'); };
-  const v = tipo === 'storia' ? storia(sc, lavoro, assets, clip) : reel(sc, lavoro, assets, clip);
+  // tagli sul battito anche nei video del sito (2026-12-19): prima la musica, poi i tempi del reel (R) come in hf-reel.js
   const m = musica({ id: sc.id, musica: sc.musica }, assets);
-  const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${m.da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
+  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m);
+  const v = tipo === 'storia' ? storia(sc, lavoro, assets, clip) : reel(sc, lavoro, assets, clip);
+  const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
   const html = `<!doctype html>
 <html lang="${sc.lingua === 'en' ? 'en' : 'it'}">
 <head>
