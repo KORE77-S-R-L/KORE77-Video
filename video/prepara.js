@@ -15,7 +15,8 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const FOTO_RE = /^https:\/\/www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg$/;
+// copertine di kore77.com o foto di Pixabay copiate da K-Hub su Drive (indirizzo pubblico lh3, K-Hub - Social Foto.gs)
+const FOTO_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg|lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{20,80})$/;
 const LOGO = 'https://www.kore77.com/images/KORE77_footer.png';
 const CUORE = 'https://www.kore77.com/images/KORE77_logo.png';
 const MODELLI = ['notte', 'avorio', 'editoriale'];
@@ -23,13 +24,16 @@ const IMG_RE = /^https:\/\/www\.kore77\.com\/images\/blog\/(covers\/[A-Za-z0-9_-
 const MOVIMENTI = ['avvicina', 'allontana', 'scorri'];
 const num = (v, m, M, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(m, Math.min(M, v)) : d; };
 
+/** Slug dell articolo dall id del carosello: --rAAAAMM e un carosello nuovo di un articolo aggiornato (K-Hub - Sito Articoli.gs). */
+const slugArticolo = id => String(id).replace(/--r\d{6}$/, '');
+
 /** Scaletta fissa del repo per questo articolo (campo "slug"), o null. */
 function scalettaFissa(id) {
   const dir = path.join(__dirname, 'scalette');
   let el = [];
   try { el = fs.readdirSync(dir).filter(n => /\.json$/.test(n)); } catch (e) { el = []; }
   for (const n of el) {
-    try { const j = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (j && j.slug === id) return j; } catch (e) { console.log('scaletta ' + n + ' non leggibile: ' + e.message); }
+    try { const j = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (j && j.slug === slugArticolo(id)) return j; } catch (e) { console.log('scaletta ' + n + ' non leggibile: ' + e.message); }
   }
   return null;
 }
@@ -37,7 +41,7 @@ function scalettaFissa(id) {
 /** Scaletta del video del sito dalla regia di Claude: solo chiavi del catalogo, testi tagliati. Null se la regia non regge. */
 function scalettaRegia(id, r, d) {
   const cat = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene-sito.json'), 'utf8')).scene;
-  const articolo = 'https://www.kore77.com/insights/' + id + '/';
+  const articolo = 'https://www.kore77.com/insights/' + slugArticolo(id) + '/';
   const chiavi = (Array.isArray(r.scene) ? r.scene : []).filter((k, i, a) => typeof k === 'string' && cat[k] && a.indexOf(k) === i).slice(0, 6);
   if (chiavi.length < 3) return null;
   const did = Array.isArray(r.didascalie) ? r.didascalie : [];
@@ -90,7 +94,7 @@ function scalettaCliente(id, r, d) {
   const punti = (Array.isArray(r.punti) ? r.punti : []).slice(0, 3).map(p => ({ titolo: corto(p && p.titolo, 45), testo: corto(p && p.testo, 90) })).filter(p => p.titolo);
   if (punti.length !== 3) return null;
   const cat = JSON.parse(fs.readFileSync(path.join(__dirname, 'scene-sito.json'), 'utf8')).scene;
-  const articolo = 'https://www.kore77.com/insights/' + id + '/';
+  const articolo = 'https://www.kore77.com/insights/' + slugArticolo(id) + '/';
   const art = fmt => { const s = JSON.parse(JSON.stringify(cat.articolo[fmt])); s.url = articolo; return s; };
   const desktop = [{ url: home.href, passi: [{ pausa: 1.5 }, { scorri: 800, s: 3 }, { pausa: 1 }, { scorri: 1700, s: 3 }, { pausa: 1.5 }] }];
   if (seconda) desktop.push({ url: seconda, passi: [{ pausa: 1.5 }, { scorri: 700, s: 3 }, { pausa: 1.5 }] });
@@ -151,7 +155,7 @@ async function main() {
   const foto = String(d.foto || '');
   // senza foto (2026-12-11): ammesso solo per il reel solo testo, la storia resta l immagine di K-Hub
   const senzaFoto = !foto && d.solo === 'reel' && d.regia && d.regia.formato === 'testo';
-  if (!senzaFoto && !FOTO_RE.test(foto)) errore('foto non valida: solo le copertine di kore77.com');
+  if (!senzaFoto && !FOTO_RE.test(foto)) errore('foto non valida: solo le copertine di kore77.com o le foto di K-Hub su Drive');
   const mov = Number(d.movimento);
   const dati = {
     id,
