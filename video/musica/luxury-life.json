@@ -3,5 +3,7 @@
   "autore": "Kulakovka",
   "pagina": "https://pixabay.com/music/house-luxury-life-620531/",
   "da": 16,
-  "volume": 0.85
+  "volume": 0.85,
+  "bpm": 120,
+  "battito": 16.026
 }

@@ -3,5 +3,7 @@
   "autore": "AudioDollar (compositore Vladislav Litvinenko)",
   "pagina": "https://pixabay.com/music/corporate-ambient-electronic-ambient-532665/",
   "da": 2,
-  "volume": 0.8
+  "volume": 0.8,
+  "bpm": 108,
+  "battito": 2.25
 }
