@@ -1,0 +1,50 @@
+name: Encrypt music
+# Adds new Pixabay tracks to video/musica without the key ever leaving GitHub: each track is downloaded from
+# cdn.pixabay.com, checked against the SHA-256 of the file KORE77 reviewed, encrypted with the MUSICA_CHIAVE secret
+# (same parameters the Video social workflow uses to decrypt) and published as an artifact holding only .enc files.
+# The plain mp3 files are never stored here: the Pixabay license does not allow redistributing them on their own.
+on:
+  workflow_dispatch:
+    inputs:
+      elenco:
+        description: 'Tracks separated by ";": name YYYY/MM/DD/audio_xxxxxxxxxx.mp3 sha256'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cifra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download, check and encrypt
+        env:
+          ELENCO: ${{ inputs.elenco }}
+          CHIAVE: ${{ secrets.MUSICA_CHIAVE }}
+        run: |
+          set -eu
+          if [ -z "$CHIAVE" ]; then echo "MUSICA_CHIAVE missing"; exit 1; fi
+          printf '%s' "$CHIAVE" > /tmp/chiave && chmod 600 /tmp/chiave
+          mkdir -p uscita
+          printf '%s' "$ELENCO" | tr ';' '\n' | while read -r nome percorso hash; do
+            [ -z "${nome:-}" ] && continue
+            echo "$nome" | grep -Eq '^[a-z0-9-]{2,60}$' || { echo "invalid name"; exit 1; }
+            echo "$percorso" | grep -Eq '^20[0-9]{2}/[0-9]{2}/[0-9]{2}/audio_[0-9a-f]{10}\.mp3$' || { echo "invalid path for $nome"; exit 1; }
+            echo "$hash" | grep -Eq '^[0-9a-f]{64}$' || { echo "invalid hash for $nome"; exit 1; }
+            curl -sSfL --retry 3 -o "/tmp/$nome.mp3" "https://cdn.pixabay.com/download/audio/$percorso"
+            echo "$hash  /tmp/$nome.mp3" | sha256sum -c --quiet
+            openssl enc -aes-256-cbc -salt -pbkdf2 -md sha256 -pass file:/tmp/chiave -in "/tmp/$nome.mp3" -out "uscita/$nome.mp3.enc"
+            openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave -in "uscita/$nome.mp3.enc" | sha256sum | grep -q "^$hash" || { echo "round trip failed for $nome"; exit 1; }
+            rm -f "/tmp/$nome.mp3"
+            echo "ok $nome"
+          done
+          rm -f /tmp/chiave
+          ls -la uscita
+      - name: Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: musiche-cifrate
+          path: uscita/*.mp3.enc
+          retention-days: 1
+          if-no-files-found: error
