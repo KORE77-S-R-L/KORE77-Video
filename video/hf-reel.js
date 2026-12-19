@@ -256,6 +256,8 @@ function reel(d, assets) {
   } else {
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
     h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    ritorno = `<div class="riga" id="rit-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>` +
+      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = G.copRiga + 110;
   }
   h += `<div class="col" style="left:${SX}px;top:${yT}px;width:${L}px;">` +
@@ -270,7 +272,7 @@ function reel(d, assets) {
     tl.push(`tl.fromTo('#fondo-sf', { scale: 1.12, y: -30 }, { scale: 1, y: 30, duration: ${r2(R.DUR - ANELLO)}, ease: 'none' }, 0);`);
     tl.push(`tl.fromTo('#cop-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.COP}, ease: 'none' }, 0);`);
   } else {
-    tl.push(`tl.fromTo('#glow', { x: 0, y: 0 }, { x: 260, y: 520, duration: ${R.DUR}, ease: 'none' }, 0);`);
+    tl.push(`tl.fromTo('#glow', { x: 0, y: 0 }, { x: 260, y: 520, duration: ${r2(R.DUR - ANELLO)}, ease: 'none' }, 0);`);
   }
   // gancio (occhiello) visibile dal primo fotogramma, titolo subito dopo: niente secondi vuoti in apertura
   tl.push(`tl.fromTo('#cop-riga', { scaleX: 0.3 }, { scaleX: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
@@ -333,7 +335,7 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
-  if (ritorno) anello(el, tl, ritorno);
+  if (ritorno) anello(el, tl, ritorno, !!cop);
   return { el, tl, dur: R.DUR, T };
 }
 
@@ -341,11 +343,13 @@ function reel(d, assets) {
  * Anello (2026-12-19): negli ultimi ANELLO secondi il velo del finale si apre sull apertura del reel (foto, riga e gancio nello stato del
  * primo fotogramma) e il fondo torna dov era all inizio: quando Instagram riparte da capo non c e stacco e il reel si riguarda.
  */
-function anello(el, tl, ritorno) {
+function anello(el, tl, ritorno, foto) {
   const a = r2(R.DUR - ANELLO);
   el.push(`<div id="s-rit" class="clip" data-start="${a}" data-duration="${ANELLO}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">${ritorno}</div>`);
-  tl.push(`tl.set('#rit-ph', { opacity: 0.55, y: 18, scale: 1.03 }, 0); tl.set('#rit-ph-sf', { scale: 1.1 }, 0); tl.set('#rit-riga', { scaleX: 0.3 }, 0); tl.set('#rit-occ', { opacity: 0.6, y: 8 }, 0);`);
-  tl.push(`tl.to('#fondo-sf', { scale: 1.12, y: -30, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
+  if (foto) tl.push(`tl.set('#rit-ph', { opacity: 0.55, y: 18, scale: 1.03 }, 0); tl.set('#rit-ph-sf', { scale: 1.1 }, 0);`);
+  tl.push(`tl.set('#rit-riga', { scaleX: 0.3 }, 0); tl.set('#rit-occ', { opacity: 0.6, y: 8 }, 0);`);
+  // il fondo torna dov era all inizio: la foto sfocata o, nel formato testo, l alone oro
+  tl.push(foto ? `tl.to('#fondo-sf', { scale: 1.12, y: -30, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});` : `tl.to('#glow', { x: 0, y: 0, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
   tl.push(`tl.to('#fine-velo', { opacity: 0, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
 }
 
