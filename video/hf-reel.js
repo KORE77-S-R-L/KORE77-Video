@@ -9,6 +9,7 @@
  *   fotoBox: [x1, y1, x2, y2] (0-1) riquadro del soggetto della foto di copertina, che resta sempre intero (facoltativo)
  *   formato: 'standard' (3 punti con la foto di copertina), 'foto' (3 scene ognuna con la sua foto) o 'testo' (solo parole animate)
  *   scene: per 'foto', 3 scene { file, box, titolo, testo }
+ *   altre: per 'foto', da 2 a 5 foto in piu (momento della squadra, 2026-12-20): sequenza rapida a tempo di musica dopo le 3 scene
  * Inquadratura: la foto si vede intera dentro il riquadro, oppure ritagliata solo fuori dal riquadro del soggetto; lo spazio che
  * resta lo riempie la stessa foto sfocata e scurita (come le copertine del sito, scripts/blog-covers.mjs). Movimento: un solo
  * avvicinamento lento (4%) per scena, entrate dei testi parola per parola, dissolvenze.
@@ -38,6 +39,7 @@ const TEMI = {
 const R0 = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, CODA: 3.4 };
 const R0_BREVE = { COP: 3.8, PUNTO: 3.5, CHIUSURA: 2.6, CODA: 2.8 };   // reel breve (circa 20 s), scelto da K-Hub dai tempi di visione
 const TITOLO = 0.25, TITOLO_ST = 0.35;
+const ALTRA = 0.8;    // secondi per foto della sequenza rapida (sul battito: il numero intero di battiti piu vicino)
 const ANELLO = 0.7;   // secondi finali del reel che tornano all apertura (reel ad anello)   // secondo in cui parte il titolo del reel (e il colpo della rifinitura)
 const R = { COP: R0.COP, PUNTO: R0.PUNTO, CHIUSURA: R0.CHIUSURA, SX: 72, DX: 960 };
 R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FINE + 3.4) * 10) / 10;
@@ -47,13 +49,15 @@ R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FI
  * battiti (il piu vicino ai tempi di sempre) e la musica parte dal primo battito utile, cosi ogni scena entra sul battere e il cuore
  * finale batte a tempo. Senza bpm (o fuori 60-180) restano i tempi fissi. Ritorna il secondo del brano da cui partire.
  */
-function ritmo(m, durata) {
+function ritmo(m, durata, nAltre) {
   const B = durata === 'breve' ? R0_BREVE : R0;
   const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
   const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
   const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
   R.COP = nb(B.COP); R.PUNTO = nb(B.PUNTO); R.CHIUSURA = nb(B.CHIUSURA); R.BATTITO = ok ? p : 0;
-  R.C0 = r2(R.COP + 3 * R.PUNTO); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + B.CODA) * 10) / 10;
+  const na = Math.max(0, Math.min(5, Math.floor(Number(nAltre) || 0)));
+  R.ALTRA = na ? nb(ALTRA) : 0; R.RAF = r2(na * R.ALTRA);   // sequenza rapida tra i 3 punti e la chiusura
+  R.C0 = r2(R.COP + 3 * R.PUNTO + R.RAF); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + B.CODA) * 10) / 10;
   if (!ok) return m ? m.da : 0;
   const da = Number(m.da) || 0;
   return r2(bt >= da ? bt - Math.floor((bt - da) / p) * p : bt + Math.ceil((da - bt) / p) * p);   // il battito piu vicino dopo "da"
@@ -61,7 +65,8 @@ function ritmo(m, durata) {
 
 /** Tempi dei tagli e dei battiti del cuore, per la rifinitura (effetti sonori a tempo, video/rifinitura.js). */
 function tempiReel() {
-  return { dur: R.DUR, tagli: [R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE], cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
+  const raf = R.RAF ? [r2(R.COP + 3 * R.PUNTO)] : [];   // la sequenza rapida ha un solo fruscio, all inizio: i tagli dopo li porta la musica
+  return { dur: R.DUR, tagli: [R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO)].concat(raf, [R.C0, R.FINE]), cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
 }
 function tempiStoria() { return { dur: S.DUR, tagli: [S.FINE], cuore: battitiCuore(S.FINE, 0), titolo: TITOLO_ST }; }
 
@@ -319,6 +324,15 @@ function reel(d, assets) {
     tl.push(`tl.to('#s-${id} .ph, #s-${id} .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(b - 0.4)});`);
   });
 
+  // 2b) sequenza rapida (momento della squadra, 2026-12-20): le altre foto a tutto schermo, una per battito, prima della chiusura
+  const altre = scene && R.RAF && Array.isArray(d.altre) ? d.altre.slice(0, 5) : [];
+  altre.forEach((file, k) => {
+    const f = preparaFoto(file, assets, 'altra-' + k), a = r2(R.COP + 3 * R.PUNTO + k * R.ALTRA), id = 'a' + k;
+    clip('s-' + id, a, r2(a + R.ALTRA), riquadroFoto(id + '-ph', f, [0, 0, 1, 1], 0, 0, W, H, 0), '', 2);
+    tl.push(`tl.fromTo('#${id}-ph', { opacity: ${k ? 0.6 : 0}, scale: 1.06 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'power3.out' }, ${a});`);
+    tl.push(`tl.fromTo('#${id}-ph-z', { scale: 1 }, { scale: 1.05, duration: ${R.ALTRA}, ease: 'none' }, ${a});`);
+  });
+
   // 3) chiusura
   const ca = R.C0, cb = R.FINE + 0.6;
   const ctPt = corpo(d.chiusuraTitolo, L, G.cTit, 48, 0.68, 4), cxPt = corpo(d.chiusuraTesto, L, 42, 30, 0.53, 3);
@@ -410,7 +424,7 @@ function progetto(d, dir, tipo) {
   fs.copyFileSync(d.cuore, path.join(assets, 'cuore.png'));
   fs.copyFileSync(d.gsap || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
   const m = musica(d, assets);
-  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, d.durata);   // il reel taglia sul battito: tempi calcolati prima del montaggio
+  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, d.durata, Array.isArray(d.scene) && Array.isArray(d.altre) ? d.altre.length : 0);   // il reel taglia sul battito: tempi calcolati prima del montaggio
   const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
   v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
   const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
@@ -452,6 +466,8 @@ function main() {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
     // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
     if (d.scene && new Set(d.scene.map(s => s.file)).size < 2) delete d.scene;
+    // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
+    if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');
   }

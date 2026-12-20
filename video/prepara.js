@@ -193,6 +193,15 @@ async function main() {
       }
       dati.scene = sc.map(s => ({ file: scaricate[s.immagine], x: num(s.x, 0, 1, 0.5), y: num(s.y, 0, 1, 0.5), zoom: num(s.zoom, 1, 2.5, 1.4),
         movimento: MOVIMENTI.indexOf(s.movimento) >= 0 ? s.movimento : 'avvicina', titolo: corto(s.titolo, 45), testo: corto(s.testo, 140) }));
+      // sequenza rapida di un momento della squadra (2026-12-20): da 2 a 5 altre foto dell articolo dopo le 3 scene
+      const altre = (Array.isArray(regia.altre) ? regia.altre : []).filter((u, i, a) => typeof u === 'string' && IMG_RE.test(u) && a.indexOf(u) === i && !scaricate[u]).slice(0, 5);
+      if (altre.length >= 2) {
+        try {
+          const file = [];
+          for (const [k, u] of altre.entries()) { const f = path.join(lavoro, 'altra-' + k + (/\.webp$/.test(u) ? '.webp' : '.jpg')); await scarica(u, f); file.push(f); }
+          dati.altre = file;
+        } catch (eA) { console.log('altre foto non scaricate, reel con le 3 scene: ' + eA.message); }
+      }
     } else console.log('regia delle foto incompleta: reel con i 3 punti');
   }
   // formato testo (2026-12-11): solo parole animate, video/hf-reel.js
