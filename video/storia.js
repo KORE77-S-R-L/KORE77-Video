@@ -29,6 +29,8 @@ const TEMI = {
 /** A capo per parole con una stima della larghezza dei caratteri (em medio), come _igRighe_ in K-Hub. */
 // Post del profilo LinkedIn personale (id profilo-...): nessun articolo sul sito, niente link in bio ne inviti a leggere.
 const profilo = dati => /^profilo-/.test(String((dati && dati.id) || ''));
+// Indirizzo sotto il pulsante: per i post del profilo nessuno (decisione di Dino del 2026-12-21: SEGUI KORE77 e basta, niente dominio)
+const urlFinale = dati => profilo(dati) ? '' : 'KORE77.COM/INSIGHTS';
 
 function aCapo(testo, larghezza, pt, em) {
   const max = Math.max(1, Math.floor(larghezza / (pt * em))), righe = [];
@@ -118,7 +120,7 @@ function costruisci(dati, lavoro) {
   testi.push(`drawbox=x=${bx}:y=${btnY}:w=${bw}:h=96:color=0x${T.bottone}@1:t=fill:enable='gte(t,5.2)'`);
   testi.push(dt({ font: 'f-titolo.ttf', file: file('btn.txt', profilo(dati) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'), colore: T.bottoneTesto, pt: 34, bordo: sp ? 2 : 0, x: `${bx}+(${bw}-text_w)/2`, y: `${btnY + 30}`, da: 5.2 }));
   const u = entra(5.8, 0.6, 0);
-  testi.push(dt({ font: 'f-titolo.ttf', file: file('url.txt', profilo(dati) ? 'KORE77.COM' : 'KORE77.COM/INSIGHTS'), colore: T.url, pt: 28, bordo: sp ? 1 : 0, x: ed ? `${M}` : '(w-text_w)/2', y: `${btnY + 130}`, alpha: u.alpha }));
+  if (urlFinale(dati)) testi.push(dt({ font: 'f-titolo.ttf', file: file('url.txt', urlFinale(dati)), colore: T.url, pt: 28, bordo: sp ? 1 : 0, x: ed ? `${M}` : '(w-text_w)/2', y: `${btnY + 130}`, alpha: u.alpha }));
   f.push(`[b]${testi.join(',')}[c]`);
   // Finale: velo del colore del finale sopra tutto, poi il cuore al centro che batte (scala per fotogramma) e dissolvenza nello stesso colore.
   // Nel tema notte il finale è avorio: sul blu la metà scura del cuore si perderebbe, e il logo non si ricolora né si mette su un disco.
@@ -263,7 +265,7 @@ function costruisciReel(dati, lavoro) {
   corpo.push(`drawbox=x=${bx}:y=${yc}:w=${bw}:h=96:color=0x${T.bottone}@1:t=fill:enable='between(t,${bOn},${cb})'`);
   corpo.push(dt({ font: 'f-titolo.ttf', file: file('r-btn.txt', profilo(dati) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'), colore: T.bottoneTesto, pt: 32, bordo: sp ? 2 : 0, x: `${bx}+(${bw}-text_w)/2`, y: `${yc + 30}`, en: `'between(t,${bOn},${cb})'` }));
   const u = finestra(ca + 1.4, cb, 0);
-  corpo.push(dt({ font: 'f-titolo.ttf', file: file('r-url.txt', profilo(dati) ? 'KORE77.COM' : 'KORE77.COM/INSIGHTS'), colore: T.url, pt: 32, bordo: sp ? 1 : 0, x: xt, y: `${yc + 140}`, alpha: u.alpha, en: u.en }));
+  if (urlFinale(dati)) corpo.push(dt({ font: 'f-titolo.ttf', file: file('r-url.txt', urlFinale(dati)), colore: T.url, pt: 32, bordo: sp ? 1 : 0, x: xt, y: `${yc + 140}`, alpha: u.alpha, en: u.en }));
   f.push(`${gal ? '[dgal]' : '[d]'}${corpo.join(',')}[e0]`);
 
   // 4) finale come nella storia: velo avorio (anche nel tema notte), il cuore che batte due volte e dissolvenza
@@ -325,4 +327,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { costruisci, costruisciReel, inquadra, aCapo, adatta, scegliMusica, MOVIMENTI, TEMI, R };
+module.exports = { urlFinale, costruisci, costruisciReel, inquadra, aCapo, adatta, scegliMusica, MOVIMENTI, TEMI, R };
