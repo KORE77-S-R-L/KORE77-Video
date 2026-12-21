@@ -82,6 +82,8 @@ const S = { FINE: 9.6, DUR: 13 };
 const r2 = x => Math.round(x * 100) / 100;
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const profilo = d => /^profilo-/.test(String((d && d.id) || ''));
+// Indirizzo sotto il pulsante del finale: per i post del profilo nessuno (decisione di Dino del 2026-12-21: SEGUI KORE77 e basta, niente dominio)
+const urlFinale = d => profilo(d) ? '' : 'KORE77.COM/INSIGHTS';
 
 /** Corpo piu grande (da max a min, a passi di 2) con cui il testo sta in maxRighe, con una stima della larghezza dei caratteri. */
 function corpo(testo, larghezza, max, min, em, maxRighe) {
@@ -341,12 +343,12 @@ function reel(d, assets) {
     `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;">${parole(d.chiusuraTitolo)}</div>` +
     `<div class="txt" id="c-x" style="width:${L}px;font-size:${cxPt}px;margin-top:30px;">${esc(d.chiusuraTesto)}</div>` +
     `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>` +
-    `<div class="url" id="c-u" style="margin-top:34px;">${profilo(d) ? 'KORE77.COM' : 'KORE77.COM/INSIGHTS'}</div></div>`;
+    (urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>';
   clip('s-chiusura', ca, cb, c, '', 2);
   tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + 0.1)});`);
   tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + 0.7)});`);
   tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.1)});`);
-  tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
+  if (urlFinale(d)) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
   if (ritorno) anello(el, tl, ritorno, !!cop);
@@ -483,4 +485,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
+module.exports = { urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
