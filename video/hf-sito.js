@@ -142,7 +142,7 @@ function reel(sc, lavoro, assets, clip) {
   return { el, tl, dur: R.DUR, T };
 }
 
-/** Storia (13 s): occhiello, titolo, LINK IN BIO, il sito nel telefono, cuore. */
+/** Storia (13 s): occhiello, titolo, LEGGI SU KORE77.COM (anche su Facebook, che non ha la bio), il sito nel telefono, cuore. */
 function storia(sc, lavoro, assets, clip) {
   const T = TEMI[sc.modello] || TEMI.notte, X = sc.testi;
   const el = [], tl = [];
@@ -159,7 +159,7 @@ function storia(sc, lavoro, assets, clip) {
     `<div class="occ" id="st-occ" style="width:${L}px;margin-bottom:16px;text-align:center;">KORE77 Insights</div>` +
     `<div class="tit" id="st-tit" style="width:${L}px;font-size:${titPt}px;text-align:center;">${parole(titolo)}</div>` +
     (sot ? `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:18px;text-align:center;">${esc(sot)}</div>` : '') +
-    `<div class="btn" id="st-b" style="width:460px;margin-top:40px;">LINK IN BIO</div></div>`);
+    `<div class="btn" id="st-b" style="width:640px;margin-top:40px;">${sc.lingua === 'en' ? 'READ ON KORE77.COM' : 'LEGGI SU KORE77.COM'}</div></div>`);
   tl.push(`tl.fromTo('#st-riga', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power3.out' }, 0.4);`);
   tl.push(`tl.fromTo('#st-occ', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5 }, 0.6);`);
   tl.push(`tl.fromTo('#st-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07 }, 0.8);`);
