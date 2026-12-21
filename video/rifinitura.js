@@ -10,7 +10,9 @@
  *   - colpo morbido e basso quando entra il titolo;
  *   - doppio battito sordo (lub-dub) sul cuore finale di KORE77.
  * Volume: loudnorm in due passate a -14 LUFS integrati, picco vero -1,5 dB (il livello di Instagram, Facebook e LinkedIn), cosi ogni
- * reel suona come gli altri qualunque sia la musica. Il video non si ricodifica (copia del flusso).
+ * reel suona come gli altri qualunque sia la musica. Il video non si ricodifica (copia del flusso), tranne quando pesa troppo:
+ * oltre MAX_MBPS di media (foto con molta grana o molto dettaglio, es. team-remoto-stesso-tavolo il 2026-12-21: 5,7 Mbit/s contro
+ * i soliti 2-3, artefatto da 50 MB che K-Hub non puo scaricare) si ricodifica con il tetto TETTO_MBPS. Gli altri restano identici.
  * Se qualcosa non riesce il video resta quello di prima: la rifinitura non ferma mai un montaggio.
  */
 'use strict';
@@ -20,6 +22,7 @@ const { execFileSync } = require('child_process');
 
 const SR = 48000;
 const LUFS = -14, PICCO = -1.5, LRA = 11;
+const MAX_MBPS = 5, TETTO_MBPS = 4;   // video sopra MAX_MBPS ricodificati a TETTO_MBPS: 3 video (storia e due reel, 71 s) restano sotto 40 MB
 const LIV = { fruscio: 0.11, colpo: 0.32, cuore: 0.34 };   // picchi degli effetti (0-1): sotto la musica, si sentono senza disturbare
 
 /** Generatore pseudocasuale con seme (stesso suono a ogni montaggio). */
@@ -91,6 +94,18 @@ function wav(ch, file) {
 }
 
 function durata(file) { return Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim()); }
+/** Bitrate medio del flusso video in Mbit/s (dal flusso, o dal file intero se ffprobe non lo dice). */
+function mbpsVideo(file, dur) {
+  const s = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=bit_rate', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim();
+  const b = Number(s);
+  return Number.isFinite(b) && b > 0 ? b / 1e6 : fs.statSync(file).size * 8 / dur / 1e6;
+}
+/** Argomenti del video: copia del flusso, o ricodifica con il tetto se il video pesa troppo. */
+function argomentiVideo(mbps) {
+  if (!(mbps > MAX_MBPS)) return ['-c:v', 'copy'];
+  const t = TETTO_MBPS * 1000;
+  return ['-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', t + 'k', '-bufsize', (2 * t) + 'k', '-profile:v', 'high', '-pix_fmt', 'yuv420p'];
+}
 function haAudio(file) { return /audio/.test(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', file], { encoding: 'utf8' })); }
 
 /** Cambi di scena dal log di ffmpeg (select scene + showinfo, video del sito): almeno 1,2 s l uno dall altro, al massimo 12. */
@@ -127,11 +142,13 @@ function main() {
     const m = misure(p1.stderr);
     const ln = 'loudnorm=I=' + LUFS + ':TP=' + PICCO + ':LRA=' + LRA + (m ? ':measured_I=' + m.input_i + ':measured_TP=' + m.input_tp + ':measured_LRA=' + m.input_lra + ':measured_thresh=' + m.input_thresh + ':offset=' + m.target_offset + ':linear=true' : '');
     const tmp = path.join(dir, 'uscita.mp4');
+    const mbps = mbpsVideo(video, dur), argV = argomentiVideo(mbps);
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', video, '-i', fx, '-filter_complex', mix + ln + ',aresample=48000[a]', '-map', '0:v', '-map', '[a]',
-      '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-t', String(dur), '-movflags', '+faststart', tmp], { stdio: 'inherit' });
+      ...argV, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-t', String(dur), '-movflags', '+faststart', tmp], { stdio: 'inherit' });
     if (Math.abs(durata(tmp) - dur) > 0.3) throw new Error('durata cambiata');
     fs.copyFileSync(tmp, video);
-    console.log('rifinitura ok', video, (tempi.tagli || []).length + ' tagli', (tempi.cuore || []).length ? 'cuore' : '', m ? 'da ' + m.input_i + ' a ' + LUFS + ' LUFS' : 'loudnorm in una passata');
+    console.log('rifinitura ok', video, (tempi.tagli || []).length + ' tagli', (tempi.cuore || []).length ? 'cuore' : '', m ? 'da ' + m.input_i + ' a ' + LUFS + ' LUFS' : 'loudnorm in una passata',
+      argV[1] === 'copy' ? '' : 'video ricodificato da ' + mbps.toFixed(1) + ' a ' + mbpsVideo(video, dur).toFixed(1) + ' Mbit/s');
   } catch (e) {
     console.log('rifinitura non riuscita, resta il video di prima: ' + e.message);
   } finally {
@@ -140,4 +157,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { tracciaEffetti, tagliDaLog, misure, fruscio, colpo, cuore };
+module.exports = { tracciaEffetti, tagliDaLog, misure, fruscio, colpo, cuore, argomentiVideo };
