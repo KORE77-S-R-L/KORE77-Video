@@ -76,7 +76,7 @@ function battitiCuore(fine, p) {
   const a = fine + Math.ceil(1.0 / p) * p, b = a + Math.max(1, Math.round(1.0 / p)) * p;
   return [r2(a), r2(b)];
 }
-// Storia: foto, titolo, LINK IN BIO, cuore.
+// Storia: foto, titolo, LEGGI SU KORE77.COM, cuore.
 const S = { FINE: 9.6, DUR: 13 };
 
 const r2 = x => Math.round(x * 100) / 100;
@@ -381,7 +381,8 @@ function finale(el, tl, T, fine, dur, battito) {
   tl.push(`tl.to('#cuore', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
 }
 
-/** Storia (13 s): foto inquadrata, occhiello, titolo, sottotitolo, LINK IN BIO (SEGUI KORE77 per i post del profilo), cuore. */
+/** Storia (13 s): foto inquadrata, occhiello, titolo, sottotitolo, LEGGI SU KORE77.COM (SEGUI KORE77 per i post del profilo), cuore.
+ *  Fino al 2026-12-21 LINK IN BIO: la storia esce anche su Facebook, dove la pagina non ha la bio. */
 function storia(d, assets) {
   const T = TEMI[d.modello] || TEMI.notte, L = 920;
   const cop = preparaFoto(d.foto, assets, 'copertina');
@@ -394,7 +395,7 @@ function storia(d, assets) {
   h += `<div class="occ" id="st-occ" style="left:80px;top:1030px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
   h += `<div class="col" style="left:80px;top:1086px;width:${L}px;"><div class="tit" id="st-tit" style="width:${L}px;font-size:${titPt}px;">${parole(String(d.titolo || '').toUpperCase())}</div>` +
     `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;">${esc(d.sottotitolo)}</div></div>`;
-  h += `<div class="btn" id="st-b" style="left:${(W - 460) / 2}px;top:1590px;width:460px;">${profilo(d) ? 'SEGUI KORE77' : 'LINK IN BIO'}</div>`;
+  h += `<div class="btn" id="st-b" style="left:${(W - 640) / 2}px;top:1590px;width:640px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`;
   el.push(`<div id="s-st" class="clip" data-start="0" data-duration="${r2(S.FINE + 0.6)}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:2;">${h}</div>`);
   tl.push(`tl.fromTo('#st-ph', { opacity: 0.55, y: 18, scale: 1.03 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0);`);   // attacco: la foto c e dal primo fotogramma
   tl.push(`tl.fromTo('#st-ph-z', { scale: 1 }, { scale: 1.05, duration: ${S.FINE}, ease: 'none' }, 0);`);
