@@ -4,7 +4,7 @@
  *
  * Uso: node video/storia.js dati.json cartella-lavoro uscita.mp4 [reel]
  * Con "reel" monta il reel (26 s, costruisciReel) dagli stessi dati piu punti, chiusuraTitolo e chiusuraTesto del carosello.
- * Struttura (13 s): foto in movimento, logo e testi che entrano, pulsante LINK IN BIO; dal secondo 9,6 il cuore di KORE77 che batte.
+ * Struttura (13 s): foto in movimento, logo e testi che entrano, pulsante LEGGI SU KORE77.COM; dal secondo 9,6 il cuore di KORE77 che batte.
  * dati.json: { occhiello, titolo, sottotitolo, modello: notte|avorio|editoriale, movimento: 0-4, musica: nome file in video/musica (facoltativo),
  *              foto: percorso locale della foto, logo e cuore: percorsi locali dei loghi, fontTitolo, fontTesto, spessore: 0 (font statici) o 3 (font variabili in locale) }
  *              scene (facoltative, solo reel, regia di Claude): 3 scene { file, x, y, zoom, movimento, titolo, testo } al posto dei 3 punti
@@ -114,9 +114,9 @@ function costruisci(dati, lavoro) {
     testi.push(dt({ font: 'f-testo.ttf', file: file(`s${i}.txt`, r), colore: T.testo, pt: sot.pt, bordo: sp ? 1 : 0, y: `${y + i * hs}`, alpha: a.alpha }));
   });
   // Pulsante e indirizzo in basso, sopra la zona coperta dalla risposta di Instagram (circa 250 px).
-  const btnY = 1590, bw = 460, bx = ed ? M : (W - bw) / 2;
+  const btnY = 1590, bw = 640, bx = ed ? M : (W - bw) / 2;
   testi.push(`drawbox=x=${bx}:y=${btnY}:w=${bw}:h=96:color=0x${T.bottone}@1:t=fill:enable='gte(t,5.2)'`);
-  testi.push(dt({ font: 'f-titolo.ttf', file: file('btn.txt', profilo(dati) ? 'SEGUI KORE77' : 'LINK IN BIO'), colore: T.bottoneTesto, pt: 34, bordo: sp ? 2 : 0, x: `${bx}+(${bw}-text_w)/2`, y: `${btnY + 30}`, da: 5.2 }));
+  testi.push(dt({ font: 'f-titolo.ttf', file: file('btn.txt', profilo(dati) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'), colore: T.bottoneTesto, pt: 34, bordo: sp ? 2 : 0, x: `${bx}+(${bw}-text_w)/2`, y: `${btnY + 30}`, da: 5.2 }));
   const u = entra(5.8, 0.6, 0);
   testi.push(dt({ font: 'f-titolo.ttf', file: file('url.txt', profilo(dati) ? 'KORE77.COM' : 'KORE77.COM/INSIGHTS'), colore: T.url, pt: 28, bordo: sp ? 1 : 0, x: ed ? `${M}` : '(w-text_w)/2', y: `${btnY + 130}`, alpha: u.alpha }));
   f.push(`[b]${testi.join(',')}[c]`);
