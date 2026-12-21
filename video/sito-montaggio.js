@@ -6,7 +6,7 @@
  * e cuore.png (li prepara prepara() da kore77.com e fc-match). Esce con:
  *   sito-16x9.mp4      1920x1080, per l articolo (e la versione sito-16x9-720.mp4 a 1280x720 per il sito)
  *   reel.mp4           1080x1920, circa 25 s: aggancio, i 3 punti, chiusura con LEGGI SU KORE77.COM, cuore che batte
- *   storia.mp4         1080x1920, 13 s: aggancio, LINK IN BIO, cuore che batte
+ *   storia.mp4         1080x1920, 13 s: aggancio, LEGGI SU KORE77.COM, cuore che batte
  * Stessi colori, font, musiche e finale delle storie e dei reel del carosello (video/storia.js).
  */
 'use strict';
@@ -210,12 +210,12 @@ function verticale(sc, uscita, musica) {
     dt({ t: sc.lingua === 'en' ? 'READ ON KORE77.COM' : 'LEGGI SU KORE77.COM', c: C.bottoneTesto, pt: 32, x: `${bx}+(${bw}-text_w)/2`, y: by + 30, alpha: entra(0.6, 0.01) })]));
   rs.push(finale('v-finale', W, H, 3.4, 'KORE77.COM'));
   const totReel = unisci(rs, path.join(uscita, 'reel.mp4'), musica, W, 20);
-  // storia: aggancio con LINK IN BIO sotto il testo, poi il cuore
+  // storia: aggancio con LEGGI SU KORE77.COM sotto il testo (anche su Facebook, che non ha la bio), poi il cuore
   const dSt = 10.1, st = blocco({ allinea: 'centro', W, x: 0, y: R.ALTO + 20, w: TW, occhiello: 'KORE77 Insights', ptOcc: 30, titolo: T.titolo, testo: T.sottotitolo, ptTit: 58, ptTx: 34, righeTit: 2, righeTx: 2, da: 0.2 });
-  const sb = 420, sx = (W - sb) / 2, sy = R.ALTO + 20 + st.h + 36, pyS = sy + 88 + 60, PHs = Math.min(1220, H - pyS - 90);
+  const sb = 640, sx = (W - sb) / 2, sy = R.ALTO + 20 + st.h + 36, pyS = sy + 88 + 60, PHs = Math.min(1220, H - pyS - 90);
   const s1 = scenaTelefono('s-aggancio', W, H, 'telefono-1.mp4', 0, dSt, PHs, Math.round((W - PHs * 1080 / 1920) / 2), pyS, [...st.filtri,
     `drawbox=x=${sx}:y=${sy}:w=${sb}:h=88:color=0x${C.bottone}@1:t=fill:enable='gte(t,2.5)'`,
-    dt({ t: 'LINK IN BIO', c: C.bottoneTesto, pt: 32, x: `${sx}+(${sb}-text_w)/2`, y: sy + 27, alpha: entra(2.5, 0.01) })]);
+    dt({ t: sc.lingua === 'en' ? 'READ ON KORE77.COM' : 'LEGGI SU KORE77.COM', c: C.bottoneTesto, pt: 32, x: `${sx}+(${sb}-text_w)/2`, y: sy + 27, alpha: entra(2.5, 0.01) })]);
   const totSt = unisci([s1, finale('s-finale', W, H, 3.4, 'KORE77.COM/INSIGHTS')], path.join(uscita, 'storia.mp4'), musica, W, 20);
   return { totReel, totSt };
 }
