@@ -17,6 +17,8 @@ grafie }] (da 1 a 6), diz, varianti }, al massimo MAX_LETTURE letture (grafie x 
 [{ parola, esito, motivo, grafie: [...] }] }, audio tar-P-G.mp3.enc. Il formato con una sola parola resta come prima.
 Ogni grafia porta anche sentite: { trascrizione della sola parola: volte }, per le candidate del giro successivo.
 esito.json si riscrive dopo ogni parola (esito 'parziale'): se il tempo finisce restano le parole gia fatte.
+In parallelo (2026-12-23, workflow): --solo N fa solo la parola N (da 0) in un job della matrice e scrive esito.json come
+{ esito, parola, grafie } con audio tar-(N+1)-G.mp3; video/unisci.py mette insieme le parti nell esito del run.
 """
 import sys, os, re, json, difflib, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +51,7 @@ def leggi_parola(d):
     return parola, frasi, grafie
 
 
-def leggi(d):
+def leggi(d, tetto=True):
     """Dati completi: (multi, [(parola, frasi, grafie) o Errore per parola]). Dizionario e varianti confermati entrano una volta."""
     if not isinstance(d, dict): raise Errore('dati non validi')
     multi = 'parole' in d
@@ -61,7 +63,9 @@ def leggi(d):
         except Errore as e:
             if not multi: raise
             voci.append(e)
-    if sum(len(v[1]) * len(v[2]) for v in voci if isinstance(v, tuple)) > MAX_LETTURE: raise Errore('troppe grafie per un run')
+    # tetto sulle letture: per tutto il run in fila, per parola quando ogni parola ha il suo job (--solo)
+    for gruppo in ([voci] if tetto else [[v] for v in voci]):
+        if sum(len(v[1]) * len(v[2]) for v in gruppo if isinstance(v, tuple)) > MAX_LETTURE: raise Errore('troppe grafie per un run')
     V.dati_voce({'diz': d.get('diz') or [], 'varianti': d.get('varianti') or {}})
     return multi, voci
 
@@ -158,8 +162,11 @@ def tara(m, wm, ta, parola, frasi, grafie, nome):
     return risultati
 
 
-def main(dati_f, rif):
-    multi, voci = leggi(json.load(open(dati_f)))
+def main(dati_f, rif, solo=None):
+    multi, voci = leggi(json.load(open(dati_f)), tetto=solo is None)
+    if solo is not None:
+        if not 0 <= solo < len(voci): raise Errore('parola fuori elenco')
+        if isinstance(voci[solo], Errore): raise voci[solo]
     import torchaudio as ta
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
@@ -167,6 +174,11 @@ def main(dati_f, rif):
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
     base = list(V.DIZ)
+    if solo is not None:
+        parola, frasi, grafie = voci[solo]
+        V.DIZ[:] = senza(parola)
+        scrivi({'esito': 'ok', 'parola': parola, 'grafie': tara(m, wm, ta, parola, frasi, grafie, lambda g: f'tar-{solo + 1}-{g + 1}.mp3')})
+        return
     if not multi:
         parola, frasi, grafie = voci[0]
         V.DIZ[:] = senza(parola)
@@ -230,13 +242,18 @@ def prova():
     r = valuta('CRM', fr, [['i dati arrivano nel siarem', 'I dati arrivano nel CRM.', 'i dati arrivano nel pippo'],
                            ['il pluto cresce', 'il CRM cresce', 'il ciarem cresce']])
     assert r['varianti'] == [] and not r['passa'], r
+    # job paralleli: il tetto vale per parola (2 parole da 30 letture passano, in fila no)
+    tante = {'parole': [{'parola': 'W' + str(i), 'frasi': ['Il {}.', 'Un {}.', 'Del {}.'], 'grafie': list('abcdefghij')} for i in range(2)]}
+    try: leggi(tante); assert False
+    except Errore: pass
+    assert len(leggi(tante, tetto=False)[1]) == 2
     print('prova della taratura: ok')
 
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--prova']: prova(); sys.exit(0)
     try:
-        main(sys.argv[1], sys.argv[2])
+        main(sys.argv[1], sys.argv[2], int(sys.argv[4]) if sys.argv[3:4] == ['--solo'] and sys.argv[4:5] and sys.argv[4].isdigit() else None)
     except Errore as e:
         print('taratura non fatta:', e, flush=True); scrivi({'esito': 'errore', 'motivo': str(e)})
     except Exception as e:

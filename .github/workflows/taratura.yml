@@ -1,16 +1,17 @@
 name: Taratura della voce
 
-# Taratura delle parole della voce di Dino (2026-12-23, video/taratura.py): K-Hub manda una parola, 2-3 frasi e da 1 a 4 grafie;
-# ogni grafia si legge con la voce dei reel e Whisper la rilegge (3 prese per frase). Le grafie che passano escono in mp3
-# nell artefatto <id> per 1 giorno: K-Hub lo scarica, Dino ascolta e conferma in Impostazioni > Social, poi K-Hub cancella
-# artefatto e run. Nel log solo indici e numeri (repository pubblico). Una taratura alla volta.
+# Taratura delle parole della voce di Dino (2026-12-23, video/taratura.py): K-Hub manda una o piu parole, ognuna con 2-3 frasi e
+# da 1 a 10 grafie; ogni grafia si legge con la voce dei reel e Whisper la rilegge (3 prese per frase). Le grafie che passano
+# escono in mp3 cifrati nell artefatto <id> per 1 giorno: K-Hub lo scarica, Dino ascolta e conferma in Impostazioni > Social,
+# poi K-Hub cancella il run (e con lui tutti i suoi artefatti). Nel log solo indici e numeri (repository pubblico).
+# Una taratura alla volta; dentro il run ogni parola ha il suo job in parallelo (fino a 6), poi "unisci" scrive l esito unico.
 # Avvio da K-Hub con workflow_dispatch (il token dei video ha solo Actions in scrittura, audit dell 8/12), dati = JSON con id,
-# parola, frasi, grafie, diz, varianti; repository_dispatch taratura-voce resta per le prove a mano.
+# parola, frasi, grafie (oppure parole: [...]), diz, varianti; repository_dispatch taratura-voce resta per le prove a mano.
 on:
   workflow_dispatch:
     inputs:
       dati:
-        description: 'Dati in JSON: id (taratura-...), parola, frasi (2-3 con {}), grafie (1-10), diz e varianti facoltativi'
+        description: 'Dati in JSON: id (taratura-...), parola, frasi (2-3 con {}), grafie (1-10) oppure parole (1-6), diz e varianti facoltativi'
         required: true
         type: string
   repository_dispatch:
@@ -23,31 +24,71 @@ concurrency:
   group: taratura-voce
   cancel-in-progress: false
 
+env:
+  DATI: ${{ github.event.inputs.dati || toJSON(github.event.client_payload) }}
+
 jobs:
-  taratura:
+  # dati e chiave controllati una volta, prima di accendere i job delle parole
+  prepara:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75   # fino a 10 grafie x 3 frasi x 3 prese su CPU; minuti gratuiti (repository pubblico)
+    timeout-minutes: 5
+    outputs:
+      artefatto: ${{ steps.dati.outputs.artefatto }}
+      indici: ${{ steps.chiave.outputs.indici }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Dati
         id: dati
-        env:
-          DATI: ${{ github.event.inputs.dati || toJSON(github.event.client_payload) }}
         run: |
           printf '%s' "$DATI" > /tmp/dati.json
           ID=$(python3 -c "import json, re; i = str(json.load(open('/tmp/dati.json')).get('id') or ''); print(i if re.fullmatch(r'taratura-[a-z0-9-]{1,51}', i) else 'taratura-senza-id')")
           echo "artefatto=$ID" >> "$GITHUB_OUTPUT"
           echo '{"esito": "errore", "motivo": "taratura non partita"}' > esito.json
           python3 video/taratura.py --prova
-          python3 -I video/cifra.py --prova
+          /usr/bin/python3 -I -S video/cifra.py --prova
+          /usr/bin/python3 -I -S video/unisci.py --prova
+          # indici delle parole per la matrice; dati non validi: esito di errore subito, senza job delle parole
+          python3 video/indici.py /tmp/dati.json > /tmp/indici
+          echo "indici=$(cat /tmp/indici)" >> "$GITHUB_OUTPUT"
+          echo "parole: $(cat /tmp/indici)"
 
       # la chiave della taratura (cifra gli mp3 per K-Hub) si controlla prima dei 20 minuti di lavoro e non arriva mai a Python
       - name: Chiave della taratura
+        id: chiave
         env:
           TARATURA_CHIAVE: ${{ secrets.TARATURA_CHIAVE }}
+          INDICI: ${{ steps.dati.outputs.indici }}
         run: |
-          if [ ${#TARATURA_CHIAVE} -ne 64 ]; then echo '{"esito": "errore", "motivo": "chiave della taratura mancante"}' > esito.json; echo "chiave della taratura mancante"; exit 1; fi
+          if [ ${#TARATURA_CHIAVE} -ne 64 ]; then echo '{"esito": "errore", "motivo": "chiave della taratura mancante"}' > esito.json; echo "indici=[]" >> "$GITHUB_OUTPUT"; echo "chiave della taratura mancante"; exit 0; fi
+          echo "indici=$INDICI" >> "$GITHUB_OUTPUT"
+
+      - name: Esito senza parole
+        if: always() && (steps.chiave.outputs.indici == '[]' || steps.chiave.outputs.indici == '')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.dati.outputs.artefatto || 'taratura-senza-id' }}
+          path: esito.json
+          retention-days: 1
+          overwrite: true
+
+  parola:
+    needs: prepara
+    if: needs.prepara.outputs.indici != '' && needs.prepara.outputs.indici != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75   # fino a 10 grafie x 3 frasi x 3 prese su CPU; minuti gratuiti (repository pubblico)
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        indice: ${{ fromJSON(needs.prepara.outputs.indici) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Dati
+        run: |
+          printf '%s' "$DATI" > /tmp/dati.json
+          echo '{"esito": "errore", "motivo": "taratura non partita"}' > esito.json
 
       - name: ffmpeg
         timeout-minutes: 8
@@ -76,14 +117,15 @@ jobs:
         timeout-minutes: 55
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
+          INDICE: ${{ matrix.indice }}
         run: |
           echo '{"esito": "errore", "motivo": "taratura non finita (tempo scaduto o errore)"}' > esito.json
           if [ -z "$CHIAVE" ]; then echo '{"esito": "errore", "motivo": "chiave della voce mancante"}' > esito.json; exit 0; fi
           printf '%s' "$CHIAVE" > /tmp/chiave-voce && chmod 600 /tmp/chiave-voce
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           rm -f /tmp/chiave-voce; unset CHIAVE
-          # tempo massimo di Python sotto quello del passo: esito.json (anche parziale) e mp3 fatti restano per la cifratura
-          timeout 52m python video/taratura.py /tmp/dati.json /tmp/rif.flac || echo "taratura fermata dal tempo massimo"
+          # tempo massimo di Python sotto quello del passo: se scade, la parola resta senza esito e unisci la segna non finita
+          timeout 52m python video/taratura.py /tmp/dati.json /tmp/rif.flac --solo "$INDICE" || echo "taratura fermata dal tempo massimo"
           rm -f /tmp/rif.flac /tmp/rif.wav
 
       # voce di Dino mai in chiaro nell artefatto (repository pubblico): mp3 cifrati con video/cifra.py, solo libreria standard;
@@ -94,21 +136,55 @@ jobs:
         run: |
           if ls tar-*.mp3 > /dev/null 2>&1; then /usr/bin/python3 -I -S video/cifra.py --esito esito.json || { rm -f tar-*.mp3 tar-*.enc; echo '{"esito": "errore", "motivo": "cifratura non riuscita"}' > esito.json; }; fi
 
-      - name: Esito
+      - name: Esito della parola
         if: always()
         run: |
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/chiave-voce /tmp/t-*.wav tar-*.mp3
-          grep -qE '"esito": "(ok|parziale)"' esito.json 2>/dev/null || rm -f tar-*.enc
-          python3 -c "import json; d = json.load(open('esito.json')); g = d.get('grafie', []) + [x for p in d.get('parole', []) for x in p.get('grafie', [])]; print('taratura:', d.get('esito'), d.get('motivo', ''), len([x for x in g if x.get('passa')]), 'grafie passano')" || true
+          grep -q '"esito": "ok"' esito.json 2>/dev/null || rm -f tar-*.enc
+          python3 -c "import json; d = json.load(open('esito.json')); print('parola:', d.get('esito'), d.get('motivo', ''), len([x for x in d.get('grafie', []) if x.get('passa')]), 'grafie passano')" || true
 
-      - name: Artefatto
+      - name: Parte
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ steps.dati.outputs.artefatto }}
+          name: ${{ needs.prepara.outputs.artefatto }}-parte-${{ matrix.indice }}
           path: |
             esito.json
             tar-*.mp3.enc
-          retention-days: 1   # repository pubblico: K-Hub scarica e poi cancella artefatto e run
+          retention-days: 1
+          if-no-files-found: warn
+          overwrite: true
+
+  # esito unico del run nel formato di K-Hub; senza chiave e con la sola libreria standard (gli audio sono gia cifrati)
+  unisci:
+    needs: [prepara, parola]
+    if: always() && needs.prepara.outputs.indici != '' && needs.prepara.outputs.indici != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
+        with:
+          pattern: ${{ needs.prepara.outputs.artefatto }}-parte-*
+          path: /tmp/parti
+
+      - name: Unione
+        env:
+          ID: ${{ needs.prepara.outputs.artefatto }}
+        run: |
+          printf '%s' "$DATI" > /tmp/dati.json
+          mkdir -p /tmp/parti
+          /usr/bin/python3 -I -S video/unisci.py /tmp/dati.json /tmp/parti "$ID"
+
+      - name: Artefatto
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ needs.prepara.outputs.artefatto }}
+          path: |
+            esito.json
+            tar-*.mp3.enc
+          retention-days: 1   # repository pubblico: K-Hub scarica e poi cancella il run con tutti i suoi artefatti
           if-no-files-found: warn
           overwrite: true
