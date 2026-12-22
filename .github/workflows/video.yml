@@ -3,7 +3,7 @@ name: Video social
 # Reel (26 s) e storia (13 s) di un carosello Instagram e Facebook di KORE77, 1080x1920. Li monta HyperFrames (HTML e GSAP resi
 # fotogramma per fotogramma, video/hf-reel.js); se HyperFrames non riesce, ffmpeg come prima (video/storia.js). Il video del sito
 # riprende kore77.com con Playwright (video/sito-ripresa.js, video/sito-montaggio.js). Il risultato resta come artefatto
-# "storia-<id>" per 3 giorni: K-Hub (Apps Script interno di KORE77) lo scarica con l API di GitHub.
+# "storia-<id>" per 1 giorno: K-Hub (Apps Script interno di KORE77) lo scarica con l API di GitHub.
 # Avvio: K-Hub con repository_dispatch (evento storia-video) o a mano con i dati in JSON. I dati sono solo testi brevi e immagini
 # di kore77.com, controllati da video/prepara.js: nessun comando viene da loro.
 # Repository pubblico: i minuti di GitHub Actions sono gratuiti. Le musiche (Pixabay, licenza che non ammette la ridistribuzione
@@ -75,11 +75,10 @@ jobs:
           echo "HYPERFRAMES_BROWSER_PATH=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
           echo "NODE_PATH=/tmp/hf/node_modules" >> "$GITHUB_ENV"
 
+      # dati letti dal file dell evento e non da variabili d ambiente (2026-12-22): GitHub stampa le variabili nel log, che in questo
+      # repository pubblico vede chiunque (testi non ancora pubblicati); gli indirizzi sensibili sono mascherati (video/prepara.js)
       - name: Dati, foto e loghi
         id: dati
-        env:
-          PAYLOAD: ${{ toJson(github.event.client_payload) }}
-          INPUT: ${{ github.event.inputs.dati }}
         run: node video/prepara.js
 
       - name: Playwright (video del sito)
@@ -139,6 +138,24 @@ jobs:
           for v in reel reel-45 storia reel-tt; do [ -f $v.mp4 ] && node video/rifinitura.js $v.mp4 "$( [ -f $v.tempi.json ] && echo $v.tempi.json )"; done
           true
 
+      # fotogrammi di verifica di tutti gli altri video (2026-12-18): K-Hub li fa guardare a Claude prima di usare reel e storia
+      # (K-Hub - Social Video Controllo.gs); i video del sito di un cliente hanno gia i loro controllo-N.jpg
+      - name: Fotogrammi di verifica
+        continue-on-error: true
+        run: |
+          if ls controllo-*.jpg > /dev/null 2>&1; then exit 0; fi
+          n=1
+          # tempi in proporzione alla durata (reel brevi da circa 20 s, 2026-12-19): 26 s danno 1,5 7 13 20 come prima
+          dur() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null || echo 26; }
+          at() { awk -v d="$1" -v f="$2" 'BEGIN { printf "%.2f", d * f }'; }
+          if [ -f reel.mp4 ]; then D=$(dur reel.mp4); for s in 1.5 $(at $D 0.27) $(at $D 0.5) $(at $D 0.77); do ffmpeg -v error -y -ss "$s" -i reel.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
+          if [ -f storia.mp4 ]; then for s in 2.5 8; do ffmpeg -v error -y -ss "$s" -i storia.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
+          # reel 4:5 della pagina LinkedIn (2026-12-19): stesso montaggio con un altro ritaglio, due fotogrammi per i testi tagliati
+          if [ -f reel-45.mp4 ]; then D=$(dur reel-45.mp4); for s in 1.5 $(at $D 0.81); do ffmpeg -v error -y -ss "$s" -i reel-45.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
+          # versione per TikTok (solo se chiesta): gancio e un punto
+          if [ -f reel-tt.mp4 ]; then D=$(dur reel-tt.mp4); for s in 1.5 $(at $D 0.4); do ffmpeg -v error -y -ss "$s" -i reel-tt.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
+          ls -la verifica-*.jpg || true
+
       - name: Artefatto
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -149,6 +166,7 @@ jobs:
             reel-45.mp4
             reel-tt.mp4
             controllo-*.jpg
-          retention-days: 3
+            verifica-*.jpg
+          retention-days: 1   # repository pubblico: K-Hub scarica ogni ora e poi cancella l artefatto
           if-no-files-found: error
           overwrite: true

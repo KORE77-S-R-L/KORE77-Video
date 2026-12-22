@@ -145,11 +145,37 @@ function font(nome) {
   return f;
 }
 
+/**
+ * Dati dall evento di GitHub (2026-12-22): nel repository pubblico KORE77-Video il workflow non li passa piu come variabili
+ * d ambiente, che GitHub stampa nel log visibile a tutti (testi non ancora pubblicati, regia, indirizzi). Si leggono dal file
+ * dell evento: workflow_dispatch (inputs.dati) o repository_dispatch (client_payload).
+ */
+function datiEvento() {
+  try {
+    const ev = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH || '', 'utf8'));
+    if (ev && ev.client_payload && typeof ev.client_payload === 'object' && Object.keys(ev.client_payload).length) return JSON.stringify(ev.client_payload);
+    if (ev && ev.inputs && typeof ev.inputs.dati === 'string') return ev.inputs.dati;
+  } catch (e) { /* nessun evento: dati vuoti */ }
+  return '{}';
+}
+/** Nasconde nel log di GitHub (::add-mask::) gli indirizzi che non devono comparire: foto su Drive, siti dei clienti, altre immagini. */
+function mascheraSensibili(d) {
+  if (!process.env.GITHUB_ACTIONS) return;
+  const r = d && typeof d.regia === 'object' && d.regia ? d.regia : {}, v = [];
+  const add = u => { if (typeof u === 'string' && u.length > 3 && !/\s/.test(u)) v.push(u); };
+  if (!/^https:\/\/www\.kore77\.com\//.test(String(d.foto || ''))) add(d.foto);
+  [r.url, r.seconda].forEach(u => { add(u); try { add(new URL(u).hostname); add(new URL(u).hostname.replace(/^www\./, '')); } catch (e) { /* non e un indirizzo */ } });
+  (Array.isArray(r.scene) ? r.scene : []).forEach(s => add(s && s.immagine));
+  (Array.isArray(r.altre) ? r.altre : []).forEach(add);
+  v.forEach(x => console.log('::add-mask::' + x));
+}
+
 async function main() {
   let d;
-  try { d = JSON.parse(process.env.PAYLOAD && process.env.PAYLOAD !== 'null' && process.env.PAYLOAD !== '{}' ? process.env.PAYLOAD : (process.env.INPUT || '{}')); }
+  try { d = JSON.parse(process.env.PAYLOAD && process.env.PAYLOAD !== 'null' && process.env.PAYLOAD !== '{}' ? process.env.PAYLOAD : (process.env.INPUT || datiEvento())); }
   catch (e) { errore('dati non leggibili: ' + e.message); }
   if (!d || typeof d !== 'object') errore('dati mancanti');
+  mascheraSensibili(d);
   const id = String(d.id || '');
   if (!/^[a-z0-9-]{1,120}$/.test(id)) errore('id non valido');
   const foto = String(d.foto || '');
