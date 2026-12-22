@@ -28,7 +28,7 @@ PULIZIA = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
 # prodotti K-: la K si legge chèi (Dino, 22/12)
 DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
        ('fashion', 'fescion'), ('luxury', 'luxury'), ('digital core', 'digital còr'), ('kpi', 'kèipiài'), ('api', 'èi pi ài'),
-       ('b2b', 'bitubì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nou-àu'), ('tech', 'tèk'),
+       ('b2b', 'bitubì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nóuhau'), ('tech', 'tèk'),
        ('e-commerce', 'i-còmmers'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
        ('k-hub', 'chèi-hab'), ('k-orchestrator', 'chèi-orchestrèitor'), ('k-platform', 'chèi-plàtform')]
 VIDEO = [('reel.mp4', 'testi'), ('reel-45.mp4', 'testi'), ('reel-tt.mp4', 'testiTt')]
@@ -349,6 +349,10 @@ def prova():
     assert vt('Misurate il ROI di ogni campagna, non solo i clic.', 'misurate i roi di ogni campagna, non solo i click.') == 1.0
     assert vt('Il fashion vive di stagioni.', 'Il fescion vive di stagioni.') == 1.0
     assert vt('Il concorso premia il tecnico.', 'Il concorre premia il tec.') < SOGLIA   # varianti solo se la parola e nel testo
+    # grafie scelte da Dino all ascolto della prova 20 e 21 (22/12): non cambiarle senza una sua nuova scelta
+    scelte = {'kore77': 'kòresettantasette', 'know-how': 'nóuhau', 'lock-in': 'lòk-in', 'tech': 'tèk', 'fashion': 'fescion', 'b2b': 'bitubì', 'luxury': 'luxury'}
+    assert all(dict(DIZ)[k] == v for k, v in scelte.items()), 'grafia diversa dalla scelta di Dino'
+    assert 'nóuhau' in pron('Il know-how resta.')
     print('prova della voce: ok')
 
 
