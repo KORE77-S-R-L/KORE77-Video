@@ -3,6 +3,7 @@ Taratura delle parole della voce di Dino (2026-12-23): K-Hub manda una parola (e
 da 1 a 4 grafie da provare (es. "i ar pi"); qui ogni grafia si legge con la voce dei reel in ogni frase, 3 prese, e Whisper la
 rilegge con lo stesso voto della produzione (video/voce.py: norm, ammesse, SOGLIA). Le grafie che passano escono in mp3: Dino le
 ascolta in K-Hub (Impostazioni > Social) e ne conferma una con un clic; grafia e varianti entrano nel dizionario come dati.
+Gli mp3 escono solo cifrati (video/cifra.py, passo a parte nel workflow): in esito.json audio = 'tar-N.mp3.enc'.
 
   python video/taratura.py dati.json rif.flac   (scrive esito.json e tar-N.mp3 nella cartella corrente)
   python video/taratura.py --prova              (controlli senza modelli: dati, varianti, voto)
@@ -126,7 +127,7 @@ def main(dati_f, rif):
             cat = ''.join(f'[a{i}]' for i in range(len(migliori))) + f'concat=n={len(migliori)}:v=0:a=1,loudnorm=I=-16:TP=-1.5[o]'
             subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ingressi + ['-filter_complex', ';'.join(filtri) + ';' + cat, '-map', '[o]',
                             '-ar', '44100', '-ac', '1', '-b:a', '96k', out], check=True)
-            r['audio'] = out
+            r['audio'] = out + '.enc'
         risultati.append(r)
     for x in os.listdir('/tmp'):
         if x.startswith('t-') and x.endswith('.wav'): os.remove('/tmp/' + x)
