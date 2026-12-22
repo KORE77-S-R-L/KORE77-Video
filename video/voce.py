@@ -99,7 +99,7 @@ def norm(t):
 # Come Whisper trascrive le pronunce approvate da Dino (prove 20 e 22 del 2026-12-22): valgono come la parola giusta, solo se la
 # parola e nel testo. Sostituita solo la sequenza esatta: le parole vicine restano nel confronto e un loro errore abbassa il voto.
 VARIANTI = {'lock-in': ['l occhin', 'locchino', 'locchin', 'lo chin', 'locking', 'lock in'],
-            'know-how': ['no wow', 'nuwow', 'nu wow', 'nou au', 'no au', 'now how', 'no how']}
+            'know-how': ['no wow', 'nuwow', 'nu wow', 'nou au', 'no au', 'now how', 'no how', 'nuau', 'nu au']}   # nuau e nu au: prova del 23/12
 
 
 def ammesse(testo, sentito):
@@ -337,6 +337,8 @@ def prova():
     assert pron('Il CRM del brand su kore77.com') == 'Il sì ar èm del brend su kòresettantasette puntocòm'
     assert 'erp' not in dict(DIZ) and VARIANTI['crm'] == ['siarem'] and 'saas' not in VARIANTI
     DIZ[:] = diz0; VARIANTI.clear(); VARIANTI.update(var0)
+    assert difflib.SequenceMatcher(None, norm('Il know-how tecnico resta vostro.'), ammesse('Il know-how tecnico resta vostro.', 'Il NUAU tecnico resta vostro.')).ratio() == 1.0
+    assert difflib.SequenceMatcher(None, norm('Il know-how tecnico resta vostro.'), ammesse('Il know-how tecnico resta vostro.', 'Il NU AU Tecnico resta vostro.')).ratio() == 1.0
     print('prova della voce: ok')
 
 
