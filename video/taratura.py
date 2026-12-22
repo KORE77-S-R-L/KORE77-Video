@@ -11,6 +11,12 @@ Gli mp3 escono solo cifrati (video/cifra.py, passo a parte nel workflow): in esi
 Passa: in ogni frase almeno 2 prese su 3 sopra SOGLIA, contando le varianti proposte. Varianti proposte: come Whisper trascrive il
 solo pezzo della parola quando il resto della frase e giusto, se la stessa trascrizione torna in almeno 2 prese di 2 frasi.
 Repository pubblico: nel log solo indici e numeri, mai frasi o grafie.
+
+Piu parole per run (2026-12-23, per tarare in poche ore le parole registrate da Dino): dati = { id, parole: [{ parola, frasi,
+grafie }] (da 1 a 6), diz, varianti }, al massimo MAX_LETTURE letture (grafie x frasi) in tutto; esito.json = { esito, parole:
+[{ parola, esito, motivo, grafie: [...] }] }, audio tar-P-G.mp3.enc. Il formato con una sola parola resta come prima.
+Ogni grafia porta anche sentite: { trascrizione della sola parola: volte }, per le candidate del giro successivo.
+esito.json si riscrive dopo ogni parola (esito 'parziale'): se il tempo finisce restano le parole gia fatte.
 """
 import sys, os, re, json, difflib, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,14 +25,16 @@ import voce as V
 ID_OK = re.compile(r'taratura-[a-z0-9-]{1,51}')
 FRASE_OK = re.compile(r"[A-Za-z0-9\u00c0-\u00ff {}.,;:!?'-]{3,100}")
 PRESE = 3
+MAX_PAROLE = 6
+MAX_LETTURE = 40   # grafie x frasi di tutto il run: circa 1 minuto e mezzo ciascuna su CPU (3 prese e Whisper)
 
 
 class Errore(Exception):
     pass
 
 
-def leggi(d):
-    """Dati di K-Hub controllati: ogni campo con il suo formato, altrimenti Errore con un motivo breve."""
+def leggi_parola(d):
+    """Una parola dei dati di K-Hub controllata: ogni campo con il suo formato, altrimenti Errore con un motivo breve."""
     if not isinstance(d, dict): raise Errore('dati non validi')
     parola = str(d.get('parola') or '').strip()
     if not V.PAROLA_OK.fullmatch(parola): raise Errore('parola non valida')
@@ -38,10 +46,29 @@ def leggi(d):
     grafie = list(dict.fromkeys(str(g).strip() for g in grafie))
     # fino a 10 grafie (regola di Dino del 23/12: prima di passare all italiano si provano davvero tutte le pronunce possibili)
     if not 1 <= len(grafie) <= 10 or not all(V.GRAFIA_OK.fullmatch(g) for g in grafie): raise Errore('servono da 1 a 10 grafie valide')
-    V.dati_voce({'diz': d.get('diz') or [], 'varianti': d.get('varianti') or {}})
-    # la parola in prova non deve essere sostituita dal dizionario attuale: la sua grafia e quella da provare
-    V.DIZ[:] = [(a, b) for a, b in V.DIZ if a != parola.lower()]
     return parola, frasi, grafie
+
+
+def leggi(d):
+    """Dati completi: (multi, [(parola, frasi, grafie) o Errore per parola]). Dizionario e varianti confermati entrano una volta."""
+    if not isinstance(d, dict): raise Errore('dati non validi')
+    multi = 'parole' in d
+    elenco = d.get('parole') if multi else [d]
+    if not isinstance(elenco, list) or not 1 <= len(elenco) <= MAX_PAROLE: raise Errore('servono da 1 a 6 parole')
+    voci = []
+    for p in elenco:
+        try: voci.append(leggi_parola(p))
+        except Errore as e:
+            if not multi: raise
+            voci.append(e)
+    if sum(len(v[1]) * len(v[2]) for v in voci if isinstance(v, tuple)) > MAX_LETTURE: raise Errore('troppe grafie per un run')
+    V.dati_voce({'diz': d.get('diz') or [], 'varianti': d.get('varianti') or {}})
+    return multi, voci
+
+
+def senza(parola):
+    """Dizionario per la parola in prova: la sua grafia e quella da provare, non quella attuale."""
+    return [(a, b) for a, b in V.DIZ if a != parola.lower()]
 
 
 def pezzo(testo, parola, sentito):
@@ -70,11 +97,12 @@ def voto(testo, sentito):
 
 def valuta(parola, frasi, sentiti):
     """sentiti[f][k]: trascrizione della presa k nella frase f. Varianti proposte, voti contandole ed esito."""
-    in_frasi, volte = {}, {}
+    in_frasi, volte, sentite = {}, {}, {}
     for f, prese in enumerate(sentiti):
         for s in prese:
             v = pezzo(frasi[f].replace('{}', parola), parola, s)
             if v:
+                sentite[v] = sentite.get(v, 0) + 1
                 in_frasi.setdefault(v, set()).add(f)
                 volte[v] = volte.get(v, 0) + 1
     varianti = sorted(v for v in in_frasi if len(in_frasi[v]) >= 2 and volte[v] >= 2 and len(v) >= 4)   # come dati_voce in voce.py
@@ -88,17 +116,11 @@ def valuta(parola, frasi, sentiti):
         else: V.VARIANTI.pop(k, None)
     passa = all(sum(1 for x in vv if x >= V.SOGLIA) >= 2 for vv in voti)
     tutti = [x for vv in voti for x in vv]
-    return {'voti': voti, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti}
+    return {'voti': voti, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti, 'sentite': sentite}
 
 
-def main(dati_f, rif):
-    parola, frasi, grafie = leggi(json.load(open(dati_f)))
-    import torchaudio as ta
-    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
-    from faster_whisper import WhisperModel
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
-    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
-    wm = WhisperModel('medium', device='cpu', compute_type='int8')
+def tara(m, wm, ta, parola, frasi, grafie, nome):
+    """Tutte le grafie di una parola: voti, varianti, mp3 delle grafie che passano (nome(g) senza .enc)."""
     risultati = []
     for g, grafia in enumerate(grafie):
         sentiti, migliori = [], []
@@ -119,7 +141,7 @@ def main(dati_f, rif):
         print(f'grafia {g + 1}: voti {r["voti"]} media {r["media"]} passa {r["passa"]} varianti {len(r["varianti"])}', flush=True)
         r['grafia'], r['audio'] = grafia, None
         if r['passa']:
-            out = f'tar-{g + 1}.mp3'
+            out = nome(g)
             ingressi, filtri = [], []
             for i, clip in enumerate(migliori):
                 ingressi += ['-i', clip]
@@ -130,10 +152,41 @@ def main(dati_f, rif):
                             '-ar', '44100', '-ac', '1', '-b:a', '96k', out], check=True)
             r['audio'] = out + '.enc'
         risultati.append(r)
-    for x in os.listdir('/tmp'):
-        if x.startswith('t-') and x.endswith('.wav'): os.remove('/tmp/' + x)
+        for x in os.listdir('/tmp'):
+            if x.startswith('t-') and x.endswith('.wav'): os.remove('/tmp/' + x)
     risultati.sort(key=lambda r: (not r['passa'], -r['media']))
-    scrivi({'esito': 'ok', 'parola': parola, 'grafie': risultati})
+    return risultati
+
+
+def main(dati_f, rif):
+    multi, voci = leggi(json.load(open(dati_f)))
+    import torchaudio as ta
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+    from faster_whisper import WhisperModel
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
+    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+    wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    base = list(V.DIZ)
+    if not multi:
+        parola, frasi, grafie = voci[0]
+        V.DIZ[:] = senza(parola)
+        scrivi({'esito': 'ok', 'parola': parola, 'grafie': tara(m, wm, ta, parola, frasi, grafie, lambda g: f'tar-{g + 1}.mp3')})
+        return
+    fatte = []
+    for p, v in enumerate(voci):
+        if isinstance(v, Errore):
+            fatte.append({'parola': '', 'esito': 'errore', 'motivo': str(v), 'grafie': []})
+        else:
+            parola, frasi, grafie = v
+            print(f'parola {p + 1}', flush=True)
+            V.DIZ[:] = senza(parola)
+            try:
+                fatte.append({'parola': parola, 'esito': 'ok', 'grafie': tara(m, wm, ta, parola, frasi, grafie, lambda g, p=p: f'tar-{p + 1}-{g + 1}.mp3')})
+            except Exception as e:
+                print('dettaglio:', type(e).__name__, V.PERCORSI.sub('...', str(e))[:300], flush=True)
+                fatte.append({'parola': parola, 'esito': 'errore', 'motivo': 'taratura della parola non riuscita', 'grafie': []})
+            V.DIZ[:] = base
+        scrivi({'esito': 'ok' if p + 1 == len(voci) else 'parziale', 'parole': fatte})
 
 
 def scrivi(d):
@@ -142,7 +195,15 @@ def scrivi(d):
 
 def prova():
     assert leggi({'parola': 'ERP', 'frasi': ['Colleghiamo Shopify al vostro {}.', 'Il {} gestisce gli ordini.'], 'grafie': ['ì ar pì', 'iarpì', 'ì ar pì']}) == \
-        ('ERP', ['Colleghiamo Shopify al vostro {}.', 'Il {} gestisce gli ordini.'], ['ì ar pì', 'iarpì'])
+        (False, [('ERP', ['Colleghiamo Shopify al vostro {}.', 'Il {} gestisce gli ordini.'], ['ì ar pì', 'iarpì'])])
+    # piu parole: una sbagliata resta come errore, le altre si fanno; tetti di parole e letture
+    multi, voci = leggi({'parole': [{'parola': 'CRM', 'frasi': ['Il {}.', 'Nel {} ci sono i dati.'], 'grafie': ['sì ar èm']},
+                                    {'parola': 'PIM', 'frasi': ['Il {}.'], 'grafie': ['pìm']}]})
+    assert multi and voci[0][0] == 'CRM' and isinstance(voci[1], Errore)
+    for cattivo in [{'parole': []}, {'parole': [{}] * 7}, {'parole': 'x'},
+                    {'parole': [{'parola': 'W' + str(i), 'frasi': ['Il {}.', 'Un {}.', 'Del {}.'], 'grafie': ['a', 'b', 'c']} for i in range(5)]}]:
+        try: leggi(cattivo); assert False, cattivo
+        except Errore: pass
     for cattivo in [{'parola': 'ERP', 'frasi': ['Una {}.'], 'grafie': ['a']},
                     {'parola': 'ERP', 'frasi': ['Una {} e {}.', 'Il {}.'], 'grafie': ['a']},
                     {'parola': 'ERP', 'frasi': ['Una {}.', 'Il {} $(rm).'], 'grafie': ['a']},
@@ -152,8 +213,8 @@ def prova():
         except Errore: pass
     # la parola in prova esce dal dizionario attuale, le altre restano
     diz0 = list(V.DIZ)
-    leggi({'parola': 'B2B', 'frasi': ['Il {} del brand.', 'Nel {}.'], 'grafie': ['bi tu bi']})
-    assert V.pron('Il {} del brand.').replace('{}', 'bi tu bi') == 'Il bi tu bi del brènd.'
+    V.DIZ[:] = senza('B2B')
+    assert V.pron('Il {} del brand e il B2B.').replace('{}', 'bi tu bi') == 'Il bi tu bi del brènd e il B2B.'
     V.DIZ[:] = diz0
     assert pezzo('I dati arrivano nel CRM.', 'CRM', 'i dati arrivano nel siarem') == 'siarem'
     assert pezzo('I dati arrivano nel CRM.', 'CRM', 'I dati arrivano nel CRM.') is None
@@ -164,7 +225,7 @@ def prova():
     fr = ['I dati arrivano nel {}.', 'Il {} cresce.']
     r = valuta('CRM', fr, [['i dati arrivano nel siarem', 'I dati arrivano nel CRM.', 'i dati arrivano nel siarem'],
                            ['il siarem cresce', 'il CRM cresce', 'il ciarem cresce']])
-    assert r['varianti'] == ['siarem'] and r['passa'] and r['minimo'] < V.SOGLIA, r
+    assert r['varianti'] == ['siarem'] and r['passa'] and r['minimo'] < V.SOGLIA and r['sentite'] == {'siarem': 3, 'ciarem': 1}, r
     assert 'crm' not in V.VARIANTI
     r = valuta('CRM', fr, [['i dati arrivano nel siarem', 'I dati arrivano nel CRM.', 'i dati arrivano nel pippo'],
                            ['il pluto cresce', 'il CRM cresce', 'il ciarem cresce']])

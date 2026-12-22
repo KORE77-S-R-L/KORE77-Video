@@ -82,7 +82,8 @@ jobs:
           printf '%s' "$CHIAVE" > /tmp/chiave-voce && chmod 600 /tmp/chiave-voce
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           rm -f /tmp/chiave-voce; unset CHIAVE
-          python video/taratura.py /tmp/dati.json /tmp/rif.flac
+          # tempo massimo di Python sotto quello del passo: esito.json (anche parziale) e mp3 fatti restano per la cifratura
+          timeout 52m python video/taratura.py /tmp/dati.json /tmp/rif.flac || echo "taratura fermata dal tempo massimo"
           rm -f /tmp/rif.flac /tmp/rif.wav
 
       # voce di Dino mai in chiaro nell artefatto (repository pubblico): mp3 cifrati con video/cifra.py, solo libreria standard;
@@ -97,8 +98,8 @@ jobs:
         if: always()
         run: |
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/chiave-voce /tmp/t-*.wav tar-*.mp3
-          grep -q '"esito": "ok"' esito.json 2>/dev/null || rm -f tar-*.enc
-          python3 -c "import json; d = json.load(open('esito.json')); print('taratura:', d.get('esito'), d.get('motivo', ''), len([g for g in d.get('grafie', []) if g.get('passa')]), 'grafie passano')" || true
+          grep -qE '"esito": "(ok|parziale)"' esito.json 2>/dev/null || rm -f tar-*.enc
+          python3 -c "import json; d = json.load(open('esito.json')); g = d.get('grafie', []) + [x for p in d.get('parole', []) for x in p.get('grafie', [])]; print('taratura:', d.get('esito'), d.get('motivo', ''), len([x for x in g if x.get('passa')]), 'grafie passano')" || true
 
       - name: Artefatto
         if: always()
