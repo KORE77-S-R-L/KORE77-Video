@@ -39,7 +39,7 @@ GRAFIA_OK = re.compile(r"[a-zA-Z\u00c0-\u00ff' -]{1,40}")
 
 
 # grafie scelte da Dino all ascolto delle prove 20 e 21 (22/12): fisse, i dati di K-Hub non le cambiano mai
-SCELTE = {'kore77': 'kòresettantasette', 'know-how': 'nóuhau', 'lock-in': 'lòk-in', 'tech': 'tèk', 'fashion': 'fescion', 'b2b': 'bitubì',
+SCELTE = {'kore77.com': 'kòresettantasette puntocòm', 'kore77': 'kòresettantasette', 'know-how': 'nóuhau', 'lock-in': 'lòk-in', 'tech': 'tèk', 'fashion': 'fescion', 'b2b': 'bitubì',
           'luxury': 'luxury'}
 
 
@@ -357,8 +357,8 @@ def prova():
     assert vt('Il concorso premia il tecnico.', 'Il concorre premia il tec.') < SOGLIA   # varianti solo se la parola e nel testo
     # grafie scelte da Dino all ascolto della prova 20 e 21 (22/12): non cambiarle senza una sua nuova scelta
     assert all(dict(DIZ)[k] == v for k, v in SCELTE.items()), 'grafia diversa dalla scelta di Dino'
-    dati_voce({'diz': [['know-how', 'nou-àu'], ['KORE77', 'kòre settantasette']]})
-    assert dict(DIZ)['know-how'] == 'nóuhau' and dict(DIZ)['kore77'] == 'kòresettantasette'   # i dati non toccano le scelte
+    dati_voce({'diz': [['know-how', 'nou-àu'], ['KORE77', 'kòre settantasette'], ['kore77.com', 'kòre settantasette punto com']]})
+    assert dict(DIZ)['know-how'] == 'nóuhau' and dict(DIZ)['kore77'] == 'kòresettantasette' and dict(DIZ)['kore77.com'] == 'kòresettantasette puntocòm'   # i dati non toccano le scelte
     assert 'nóuhau' in pron('Il know-how resta.')
     print('prova della voce: ok')
 
