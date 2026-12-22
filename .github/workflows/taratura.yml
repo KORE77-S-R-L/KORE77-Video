@@ -92,7 +92,7 @@ jobs:
         env:
           TARATURA_CHIAVE: ${{ secrets.TARATURA_CHIAVE }}
         run: |
-          if ls tar-*.mp3 > /dev/null 2>&1; then /usr/bin/python3 -I -S video/cifra.py tar-*.mp3 || { rm -f tar-*.mp3 tar-*.enc; echo '{"esito": "errore", "motivo": "cifratura non riuscita"}' > esito.json; }; fi
+          if ls tar-*.mp3 > /dev/null 2>&1; then /usr/bin/python3 -I -S video/cifra.py --esito esito.json || { rm -f tar-*.mp3 tar-*.enc; echo '{"esito": "errore", "motivo": "cifratura non riuscita"}' > esito.json; }; fi
 
       - name: Esito
         if: always()
