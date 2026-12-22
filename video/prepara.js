@@ -125,7 +125,8 @@ function scalettaCliente(id, r, d) {
 
 /**
  * Voce di Dino nel reel (2026-12-22, video/voce.py): K-Hub manda voce = { testi: [5 frasi: copertina, 3 punti, chiusura],
- * testi_tt: [5 frasi brevi per TikTok, facoltative] } solo con l interruttore acceso. Qui si accettano solo 5 frasi brevi di testo
+ * testi_tt: [5 frasi brevi per TikTok, facoltative], diz: [[parola, grafia]] e varianti: { parola: [trascrizioni] } confermate da
+ * Dino con la taratura (facoltativi, controllati in voce.py) } solo con l interruttore acceso. Qui si accettano solo 5 frasi brevi di testo
  * (al massimo 16 parole, 8 per TikTok); altrimenti niente voce e il reel resta solo musica, come oggi. Null se non c e voce.
  */
 function voceDati(d) {
@@ -137,7 +138,14 @@ function voceDati(d) {
   };
   const testi = frasi(v.testi, 16);
   if (!testi) { console.log('voce: servono 5 frasi brevi, reel solo musica'); return null; }
-  return { testi, testiTt: frasi(v.testi_tt || v.testiTt, 8) || [] };
+  const out = { testi, testiTt: frasi(v.testi_tt || v.testiTt, 8) || [] };
+  // dizionario e varianti confermati in K-Hub (2026-12-23): passano come testo corto, il formato lo controlla voce.py
+  if (Array.isArray(v.diz)) out.diz = v.diz.slice(0, 300).filter(x => Array.isArray(x) && x.length === 2).map(x => [corto(x[0], 40), corto(x[1], 40)]);
+  if (v.varianti && typeof v.varianti === 'object' && !Array.isArray(v.varianti)) {
+    out.varianti = {};
+    Object.keys(v.varianti).slice(0, 300).forEach(k => { if (Array.isArray(v.varianti[k])) out.varianti[corto(k, 40)] = v.varianti[k].slice(0, 12).map(x => corto(x, 40)); });
+  }
+  return out;
 }
 
 function errore(msg) { console.error('::error::' + msg); process.exit(1); }

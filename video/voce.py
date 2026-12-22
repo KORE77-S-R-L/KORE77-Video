@@ -34,6 +34,31 @@ DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettanta
 VIDEO = [('reel.mp4', 'testi'), ('reel-45.mp4', 'testi'), ('reel-tt.mp4', 'testiTt')]
 
 
+PAROLA_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .'-]{0,39}")
+GRAFIA_OK = re.compile(r"[a-zA-Z\u00c0-\u00ff' -]{1,40}")
+
+
+def dati_voce(v):
+    """Dizionario e varianti confermati da Dino con la taratura di K-Hub (dati.voce.diz e varianti, 2026-12-23): completano DIZ e
+    VARIANTI senza un rilascio. Una parola gia nel dizionario prende la grafia confermata; le voci malformate si scartano."""
+    nuove, scarti = 0, 0
+    for x in v.get('diz') or []:
+        a, b = (str(x[0]).strip(), str(x[1]).strip()) if isinstance(x, (list, tuple)) and len(x) == 2 else ('', '')
+        if not PAROLA_OK.fullmatch(a) or not GRAFIA_OK.fullmatch(b): scarti += 1; continue
+        k = a.lower()
+        i = next((j for j, (c, _) in enumerate(DIZ) if c == k), None)
+        if i is None: DIZ.append((k, b)); nuove += 1
+        else: DIZ[i] = (k, b)
+    if nuove: DIZ.sort(key=lambda x: -len(x[0]))   # parole lunghe prima: kore77.com prima di kore77
+    var = v.get('varianti') if isinstance(v.get('varianti'), dict) else {}
+    for p, lista in var.items():
+        if not PAROLA_OK.fullmatch(str(p)) or not isinstance(lista, list): scarti += 1; continue
+        ok = [str(x).strip() for x in lista if GRAFIA_OK.fullmatch(str(x).strip())]
+        scarti += len(lista) - len(ok)
+        if ok: VARIANTI.setdefault(str(p).lower(), []).extend(x for x in ok if x not in VARIANTI.get(str(p).lower(), []))
+    if scarti: print('dizionario dai dati: voci scartate', scarti, flush=True)
+
+
 def pron(t):
     for a, b in DIZ:
         t = re.sub(r'(?<![\w-])' + re.escape(a) + r'(?![\w-])', b, t, flags=re.I)
@@ -231,6 +256,7 @@ FASE = ['avvio della voce non riuscito']   # motivo breve per voce.json, registr
 
 def main(voce_f, rif, lora=None):
     v = json.load(open(voce_f))
+    dati_voce(v)
     lavori = []   # (video, tempi, chiave dei testi)
     for video, chiave in VIDEO:
         testi = v.get(chiave) or []
@@ -303,6 +329,13 @@ def prova():
     assert voto('Niente lock-in.', "Niente l'occhin rosso.") < SOGLIA
     assert voto('Il know-how resta in azienda.', 'Il no wow resta in Spagna.') < SOGLIA
     assert ammesse('Niente rischi.', 'niente locchino') == ['niente', 'locchino']
+    # dizionario dai dati di K-Hub: parole nuove, grafia confermata che cambia, voci malformate scartate (2026-12-23)
+    diz0, var0 = list(DIZ), {k: list(x) for k, x in VARIANTI.items()}
+    dati_voce({'diz': [['CRM', 'sì ar èm'], ['brand', 'brend'], ['x<script>', 'a'], ['ERP', 'ì ar pì;rm'], 'rotto'],
+               'varianti': {'CRM': ['siarem', 'C R M <b>'], 'SaaS': 'non una lista'}})
+    assert pron('Il CRM del brand su kore77.com') == 'Il sì ar èm del brend su kòresettantasette puntocòm'
+    assert 'erp' not in dict(DIZ) and VARIANTI['crm'] == ['siarem'] and 'saas' not in VARIANTI
+    DIZ[:] = diz0; VARIANTI.clear(); VARIANTI.update(var0)
     print('prova della voce: ok')
 
 
