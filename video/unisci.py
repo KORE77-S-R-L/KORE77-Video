@@ -37,7 +37,10 @@ def parti(dati, cartella, ident):
         voci.append(v)
 
     if multi:
-        esito = {'esito': 'ok' if all(v.get('motivo') != 'taratura della parola non finita' for v in voci) else 'parziale', 'parole': voci}
+        # parziale se una parola non e finita: parte mancante o tempo scaduto nel job (revisione del 23/12)
+        esito = {'esito': 'parziale' if any(v.get('esito') == 'errore' and 'non finita' in str(v.get('motivo', '')) for v in voci) else 'ok',
+                 'parole': voci}
+        assert esito['esito'] in ('ok', 'parziale')
     else:
         v = voci[0]
         esito = {'esito': v['esito'], 'parola': v['parola'], 'grafie': v['grafie']}
@@ -57,6 +60,12 @@ def prova():
     assert e['esito'] == 'parziale' and [v['esito'] for v in e['parole']] == ['ok', 'errore', 'errore'], e
     assert e['parole'][1]['parola'] == 'PIM' and e['parole'][2]['parola'] == 'UX' and e['parole'][2]['motivo'] == 'taratura non riuscita'
     assert [g['audio'] for g in e['parole'][0]['grafie']] == ['tar-1-1.mp3.enc', None, None, None] and [os.path.basename(x) for x in c] == ['tar-1-1.mp3.enc']
+    json.dump({'esito': 'errore', 'motivo': 'taratura non finita (tempo scaduto o errore)'}, open(d + '/t-parte-1/esito.json', 'w')) if os.makedirs(d + '/t-parte-1') is None else None
+    e, c = parti({'parole': [{'parola': 'CRM'}, {'parola': 'PIM'}]}, d, 't')
+    assert e['esito'] == 'parziale' and e['parole'][1]['esito'] == 'errore', e   # tempo scaduto nel job: parziale
+    json.dump({'esito': 'errore', 'motivo': 'taratura non riuscita'}, open(d + '/t-parte-1/esito.json', 'w'))
+    e, c = parti({'parole': [{'parola': 'CRM'}, {'parola': 'PIM'}]}, d, 't')
+    assert e['esito'] == 'ok', e   # errore vero della parola: il run e finito
     e, c = parti({'parola': 'CRM'}, d, 't')
     assert e['esito'] == 'ok' and e['parola'] == 'CRM' and 'parole' not in e
     e, c = parti({'parola': 'PIM'}, d + '/vuota', 't')
