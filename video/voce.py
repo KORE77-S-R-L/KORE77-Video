@@ -17,16 +17,20 @@ Impostazioni scelte da Dino sui video di prova del 22/12: espressivita 0.45, cfg
 con pulizia leggera (il podcast suonava metallico), musica abbassata sotto la voce, -14 LUFS. Ogni frase: migliore di 3 tentativi
 riletti da Whisper; sotto SOGLIA il paracadute, cosi non esce mai una frase sbagliata. Nel log solo i voti, mai i testi
 (repository pubblico: i testi non sono ancora pubblicati).
+Parole imparate (2026-12-22): quando una frase e bocciata, voce.json porta anche parole: [...] con le parole straniere sbagliate
+in tutti i tentativi (confronto fra testo e trascrizione); K-Hub le aggiunge da solo alle parole da evitare nel parlato.
 """
 import sys, os, re, json, difflib, unicodedata, subprocess
 
 SOGLIA = 0.9
 PULIZIA = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
-# pronunce scelte da Dino a orecchio (prove del 21-22/12); le parole si cercano intere, senza distinguere maiuscole
+# pronunce scelte da Dino a orecchio (prove del 21-22/12); le parole si cercano intere, senza distinguere maiuscole;
+# prodotti K-: la K si legge chèi (Dino, 22/12)
 DIZ = [('kore77.com', 'kòre settantasette puntocòm'), ('kore77', 'kòre settantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
        ('fashion', 'fescion'), ('luxury', 'làkshuri'), ('digital core', 'digital còr'), ('kpi', 'kèipiài'), ('api', 'èi pi ài'),
        ('b2b', 'bi tu bì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nou-àu'), ('tech', 'tèk'),
-       ('e-commerce', 'i-còmmers'), ('team', 'tìm'), ('ai', 'intelligenza artificiale')]
+       ('e-commerce', 'i-còmmers'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
+       ('k-hub', 'chèi-hab'), ('k-orchestrator', 'chèi-orchestrèitor'), ('k-platform', 'chèi-plàtform')]
 VIDEO = [('reel.mp4', 'testi'), ('reel-45.mp4', 'testi'), ('reel-tt.mp4', 'testiTt')]
 
 
@@ -55,7 +59,39 @@ def esito(dati):
     print('voce:', dati.get('esito'), dati.get('motivo', ''), ' '.join(dati.get('file', [])), flush=True)
 
 
-class Paracadute(Exception): pass
+class Paracadute(Exception):
+    def __init__(self, msg, parole=None):
+        super().__init__(msg); self.parole = parole or []
+
+
+# forme italiane tronche che finiscono in consonante: mai fra le parole da evitare (revisione di audit-dicembre, 22/12)
+TRONCHE = {'quel', 'buon', 'nessun', 'alcun', 'ciascun', 'qual', 'gran', 'signor', 'dottor', 'ingegner', 'professor', 'amor', 'cuor',
+           'bel', 'san', 'ben', 'mal', 'fin', 'pur', 'son', 'han', 'tal', 'ognun', 'qualcun', 'veder', 'aver', 'esser', 'far', 'dir'}
+
+
+def straniera(p):
+    """Parola da imparare: nel dizionario, sigla, con lettere non italiane o finale in consonante (piu di 3 lettere).
+    Le parole italiane comuni e i numeri non finiscono mai fra quelle da evitare."""
+    q = ''.join(c for c in unicodedata.normalize('NFKD', p.lower()) if not unicodedata.combining(c))
+    if any(q == a for a, _ in DIZ): return True
+    if re.fullmatch(r'[0-9.,%]+', q) or q in TRONCHE: return False
+    if re.search(r'[A-Z].*[A-Z0-9]', p) and len(p) >= 2: return True
+    return bool(re.search(r'[kwxyj]', q)) or (len(q) > 3 and q[-1] not in 'aeiou')
+
+
+def sbagliate(testo, sentito):
+    """Parole straniere del testo che la trascrizione non ritrova (sostituite o mancanti)."""
+    pezzi = []   # (parola normalizzata, parola originale)
+    for tok in testo.split():
+        orig = tok.strip('.,;:!?"()\'')
+        for n in norm(tok): pezzi.append((n, orig))
+    ok = difflib.SequenceMatcher(None, [n for n, _ in pezzi], norm(sentito), autojunk=False).get_opcodes()
+    out = []
+    for op, i1, i2, _, _ in ok:
+        if op in ('replace', 'delete'):
+            for _, orig in pezzi[i1:i2]:
+                if orig and straniera(orig) and orig not in out: out.append(orig)
+    return out
 
 
 def durata(f):
@@ -66,16 +102,21 @@ def genera(m, wm, testi, nome):
     import torchaudio as ta
     clip = []
     for i, testo in enumerate(testi):
-        migliore = None
+        migliore, sbagli = None, None
         for k in range(3):
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
             ta.save('/tmp/f.wav', w, m.sr)
             seg, _ = wm.transcribe('/tmp/f.wav', language='it', beam_size=5)
-            voto = difflib.SequenceMatcher(None, norm(testo), norm(' '.join(s.text for s in seg))).ratio()
+            sentito = ' '.join(s.text for s in seg)
+            voto = difflib.SequenceMatcher(None, norm(testo), norm(sentito)).ratio()
+            try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
+            except Exception: sb = []
+            sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {voto:.2f}', flush=True)
             if not migliore or voto > migliore[0]: migliore = (voto, w)
             if voto >= 0.97: break
-        if migliore[0] < SOGLIA: raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})')
+        if migliore[0] < SOGLIA:
+            raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
         ta.save('/tmp/g.wav', migliore[1], m.sr)
         out = f'/tmp/voce-{nome}-{i}.wav'
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/g.wav', '-af', PULIZIA + ',silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-16:TP=-1.5', '-ar', '48000', out], check=True)
@@ -130,7 +171,7 @@ def main(voce_f, rif, lora=None):
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if lora: adatta(m, lora)
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
-    fatti = []
+    fatti, parole = [], []
     # prima reel e 4:5 (voce generata una volta sola, stessi tempi): se non riesce, paracadute per tutti
     clip = genera(m, wm, v['testi'], 'reel')
     for video, tempi, chiave in lavori:
@@ -144,17 +185,26 @@ def main(voce_f, rif, lora=None):
             except Paracadute as e:
                 if os.path.exists(uscita): os.remove(uscita)
                 print('TikTok senza voce:', e, flush=True)
-    esito({'esito': 'ok', 'file': fatti})
+                parole = e.parole
+    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {})))
 
 
 def prova():
     assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòre settantasette su kòre settantasette puntocòm'
     assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bi tu bì'
     assert pron('Said, aida, brandy') == 'Said, aida, brandy'   # solo parole intere
+    assert pron('K-Hub e K-Orchestrator') == 'chèi-hab e chèi-orchestrèitor'
     assert norm("L'articolo è su Core 77.com") == ['l', 'articolo', 'e', 'su', 'kore77', 'com']
     assert inizi({'tagli': [5.6, 10.1, 14.6, 19.1, 22.5]}) == [0.4, 5.8, 10.3, 14.8, 19.3]
     assert inizi({'tagli': [5.6, 10.1, 14.6, 19.1, 22.3, 25.7]})[4] == 22.5   # con la sequenza rapida la chiusura e il penultimo taglio
     assert inizi({'tagli': [3.0]}) is None
+    assert sbagliate('Per un brand B2B contano i numeri.', 'per un brand bitubi contano i numeri') == ['B2B']
+    assert sbagliate('Lavoriamo con il luxury, nel fashion.', 'lavoriamo con il lacsuri nel fescion') == ['luxury', 'fashion']
+    assert sbagliate('Il sito non ha mai rallentato.', 'il sito non ha rallentato') == []   # parole italiane mai imparate
+    assert sbagliate('Ordini in 2500 giorni.', 'ordini in duemila giorni') == []
+    assert sbagliate('Il know-how resta.', 'il nou au resta') == ['know-how']
+    assert not straniera('per') and not straniera('Il') and straniera('KPI') and straniera('Shopify') and straniera('checkout') and not straniera('città')
+    assert not straniera('nessun') and not straniera('quel') and not straniera('Signor') and straniera('Julian')
     print('prova della voce: ok')
 
 
@@ -164,7 +214,7 @@ if __name__ == '__main__':
     except Paracadute as e:
         for f in os.listdir('.'):
             if f.endswith('-voce.mp4'): os.remove(f)
-        esito({'esito': 'paracadute', 'motivo': str(e)})
+        esito(dict({'esito': 'paracadute', 'motivo': str(e)}, **({'parole': e.parole} if e.parole else {})))
     except Exception as e:
         for f in os.listdir('.'):
             if f.endswith('-voce.mp4'): os.remove(f)

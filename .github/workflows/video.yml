@@ -185,7 +185,9 @@ jobs:
         run: |
           rm -f /tmp/rif.flac /tmp/lora.pt /tmp/chiave-voce
           grep -q '"esito": "ok"' voce.json 2>/dev/null || rm -f ./*-voce.mp4
-          cat voce.json 2>/dev/null || echo '{"esito": "paracadute", "motivo": "voce non partita"}' > voce.json
+          [ -f voce.json ] || echo '{"esito": "paracadute", "motivo": "voce non partita"}' > voce.json
+          # nel log solo esito e motivo: le parole sbagliate restano nell artefatto (repo pubblico)
+          python3 -c "import json; d = json.load(open('voce.json')); print('voce:', d.get('esito'), d.get('motivo', ''))" || true
 
       # fotogrammi di verifica di tutti gli altri video (2026-12-18): K-Hub li fa guardare a Claude prima di usare reel e storia
       # (K-Hub - Social Video Controllo.gs); i video del sito di un cliente hanno gia i loro controllo-N.jpg
