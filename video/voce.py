@@ -63,7 +63,8 @@ def dati_voce(v):
         ok = [str(x).strip() for x in lista if GRAFIA_OK.fullmatch(str(x).strip()) and len(str(x).strip()) >= 4]
         scarti += len(lista) - len(ok)
         if ok: VARIANTI.setdefault(str(p).lower(), []).extend(x for x in ok if x not in VARIANTI.get(str(p).lower(), []))
-    if scarti: print('dizionario dai dati: voci scartate', scarti, flush=True)
+    # su stderr (23/12): indici.py scrive su stdout solo la lista per la matrice del workflow
+    if scarti: print('dizionario dai dati: voci scartate', scarti, file=sys.stderr, flush=True)
 
 
 def pron(t):
