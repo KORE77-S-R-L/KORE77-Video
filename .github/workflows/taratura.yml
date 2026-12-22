@@ -4,7 +4,15 @@ name: Taratura della voce
 # ogni grafia si legge con la voce dei reel e Whisper la rilegge (3 prese per frase). Le grafie che passano escono in mp3
 # nell artefatto <id> per 1 giorno: K-Hub lo scarica, Dino ascolta e conferma in Impostazioni > Social, poi K-Hub cancella
 # artefatto e run. Nel log solo indici e numeri (repository pubblico). Una taratura alla volta.
+# Avvio da K-Hub con workflow_dispatch (il token dei video ha solo Actions in scrittura, audit dell 8/12), dati = JSON con id,
+# parola, frasi, grafie, diz, varianti; repository_dispatch taratura-voce resta per le prove a mano.
 on:
+  workflow_dispatch:
+    inputs:
+      dati:
+        description: 'Dati in JSON: id (taratura-...), parola, frasi (2-3 con {}), grafie (1-4), diz e varianti facoltativi'
+        required: true
+        type: string
   repository_dispatch:
     types: [taratura-voce]
 
@@ -25,7 +33,7 @@ jobs:
       - name: Dati
         id: dati
         env:
-          DATI: ${{ toJSON(github.event.client_payload) }}
+          DATI: ${{ github.event.inputs.dati || toJSON(github.event.client_payload) }}
         run: |
           printf '%s' "$DATI" > /tmp/dati.json
           ID=$(python3 -c "import json, re; i = str(json.load(open('/tmp/dati.json')).get('id') or ''); print(i if re.fullmatch(r'taratura-[a-z0-9-]{1,51}', i) else 'taratura-senza-id')")
