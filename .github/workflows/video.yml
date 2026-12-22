@@ -168,14 +168,17 @@ jobs:
         timeout-minutes: 25
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
+          GUASTO: ${{ steps.dati.outputs.guasto }}   # solo nei collaudi (id collaudo-...): chiave o modello che mancano per finta
         run: |
           echo '{"esito": "paracadute", "motivo": "voce non finita (tempo scaduto o errore)"}' > voce.json
+          if [ "$GUASTO" = chiave ]; then CHIAVE=''; fi
           if [ -z "$CHIAVE" ]; then echo '{"esito": "paracadute", "motivo": "chiave della voce mancante"}' > voce.json; exit 0; fi
           printf '%s' "$CHIAVE" > /tmp/chiave-voce && chmod 600 /tmp/chiave-voce
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           # voce addestrata su Kaggle (adattamento LoRA cifrato, pochi MB): se manca, voce clonata dal solo riferimento
           if [ -f video/voce/lora.pt.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/lora.pt.enc -out /tmp/lora.pt; fi
           rm -f /tmp/chiave-voce; unset CHIAVE
+          if [ "$GUASTO" = modello ]; then rm -f /tmp/rif.flac /tmp/lora.pt; fi   # collaudo: riferimento assente, voce.py va nel paracadute
           python video/voce.py lavoro/voce.json /tmp/rif.flac /tmp/lora.pt
           rm -f /tmp/rif.flac /tmp/lora.pt
 
