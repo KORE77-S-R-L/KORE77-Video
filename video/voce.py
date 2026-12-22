@@ -101,7 +101,9 @@ def norm(t):
 VARIANTI = {'lock-in': ['l occhin', 'locchino', 'locchin', 'lo chin', 'locking', 'lock in'],
             'know-how': ['no wow', 'nuwow', 'nu wow', 'nou au', 'no au', 'now how', 'no how', 'nuau', 'nu au'],   # nuau e nu au: prova del 23/12
             # controllo delle 18 frasi del 23/12 (6 prese): pronunce giuste che Whisper scrive in un altro modo
-            'tech': ['tec'], 'fashion': ['fescion'], 'clic': ['click'], 'con kore77': ['concorre 77'], 'il roi': ['i roi']}
+            'tech': ['tec'], 'fashion': ['fescion'], 'clic': ['click'], 'il roi': ['i roi']}
+# 'con kore77' sentito 'concorre 77' NON e una variante (revisione del 23/12): la fusione si sente anche a orecchio, la regia evita
+# 'con KORE77' finche la taratura non trova una grafia che regge
 
 
 def ammesse(testo, sentito):
@@ -342,7 +344,8 @@ def prova():
     assert difflib.SequenceMatcher(None, norm('Il know-how tecnico resta vostro.'), ammesse('Il know-how tecnico resta vostro.', 'Il NUAU tecnico resta vostro.')).ratio() == 1.0
     assert difflib.SequenceMatcher(None, norm('Il know-how tecnico resta vostro.'), ammesse('Il know-how tecnico resta vostro.', 'Il NU AU Tecnico resta vostro.')).ratio() == 1.0
     vt = lambda t, s: difflib.SequenceMatcher(None, norm(t), ammesse(t, s)).ratio()
-    assert vt('Ogni progetto tech con KORE77 parte in trenta giorni.', 'Ogni progetto TEC concorre 77 parte in 30 giorni.') == 1.0
+    assert vt('Ogni progetto tech con KORE77 parte in trenta giorni.', 'Ogni progetto TEC con CORE77 parte in 30 giorni.') == 1.0
+    assert vt('Ogni progetto tech con KORE77 parte in trenta giorni.', 'Ogni progetto TEC concorre 77 parte in 30 giorni.') < SOGLIA
     assert vt('Misurate il ROI di ogni campagna, non solo i clic.', 'misurate i roi di ogni campagna, non solo i click.') == 1.0
     assert vt('Il fashion vive di stagioni.', 'Il fescion vive di stagioni.') == 1.0
     assert vt('Il concorso premia il tecnico.', 'Il concorre premia il tec.') < SOGLIA   # varianti solo se la parola e nel testo
