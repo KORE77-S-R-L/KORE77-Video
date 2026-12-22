@@ -173,6 +173,9 @@ async function main() {
   const punti = (Array.isArray(d.punti) ? d.punti : []).slice(0, 3).map(p => ({ titolo: corto(p && p.titolo, 80), testo: corto(p && p.testo, 300) })).filter(p => p.titolo);
   const reel = punti.length === 3;
   if (reel) { dati.punti = punti; dati.chiusuraTitolo = corto(d.chiusuraTitolo, 80); dati.chiusuraTesto = corto(d.chiusuraTesto, 200); }
+  // TikTok (2026-12-22): versione in piu del reel solo se K-Hub la chiede, con il gancio scritto per TikTok; senza, dati.json identico
+  const tiktok = reel && d.tiktok === true;
+  if (tiktok) { dati.tiktok = true; const g = corto(d.gancio, 90); if (g) dati.gancio = g; }
   // solo il reel: la storia e gia nella cartella del carosello (K-Hub la tiene), si monta solo il reel
   const soloReel = reel && d.solo === 'reel';
   if (senzaFoto && !reel) errore('senza foto si monta solo il reel solo testo, che vuole i 3 punti');
@@ -215,7 +218,7 @@ async function main() {
   dati.fontTitolo = font('Montserrat:bold');
   dati.fontTesto = font('Inter:regular');
   fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=storia-' + id + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\n');
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=storia-' + id + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\n');
   console.log('dati pronti per ' + id + (scaletta ? ' con il video del sito' : dati.scene ? ' con il racconto per immagini' : reel ? ' con il reel' : '') + (soloReel ? ', solo il reel' : '') + ' (' + dati.modello + ', movimento ' + dati.movimento + ', font ' + path.basename(dati.fontTitolo) + ' e ' + path.basename(dati.fontTesto) + ')');
 }
 main().catch(e => errore(e.message));

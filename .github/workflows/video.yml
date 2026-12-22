@@ -31,6 +31,14 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # spazio su disco (2026-12-22): lo spazio libero va nel log; sotto i 10 GB si liberano le cartelle che questi video non
+      # usano (dotnet e android, circa 50 s), cosi un aggiornamento dei pacchetti non fa fallire il montaggio senza un motivo chiaro
+      - name: Spazio su disco
+        run: |
+          L=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+          echo "spazio libero all avvio: ${L} GB"; df -h / | tail -1
+          if [ "$L" -lt 10 ]; then sudo rm -rf /usr/share/dotnet /usr/local/lib/android; echo "liberate dotnet e android"; df -h / | tail -1; fi
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -80,6 +88,11 @@ jobs:
           cd /tmp/hf && npm i --no-audit --no-fund playwright@1.65.2 > /dev/null
           npx playwright install --with-deps chromium > /dev/null
 
+      - name: Spazio dopo le installazioni
+        run: |
+          L=$(df --output=avail -BG / | tail -1 | tr -dc 0-9); df -h / | tail -1
+          if [ "$L" -lt 3 ]; then echo "spazio su disco insufficiente: ${L} GB liberi dopo le installazioni"; exit 1; fi
+
       - name: Ripresa del sito
         if: steps.dati.outputs.sito == 'true'
         run: node video/sito-ripresa.js lavoro/scaletta.json lavoro-sito
@@ -112,11 +125,18 @@ jobs:
         continue-on-error: true
         run: node video/hf-reel.js lavoro/dati.json hf-reel45 reel-45.mp4 reel45
 
+      # versione per TikTok (2026-12-22), solo se K-Hub la chiede ("tiktok": true nei dati): zone sicure di TikTok, gancio in
+      # copertina, schede di 3 s, logo nel finale (video/hf-reel.js, profilo tiktok). Gli altri video non cambiano.
+      - name: Reel per TikTok
+        if: steps.dati.outputs.tiktok == 'true' && steps.dati.outputs.sito != 'true'
+        continue-on-error: true
+        run: node video/hf-reel.js lavoro/dati.json hf-reeltt reel-tt.mp4 tiktok
+
       # rifinitura (2026-12-19): effetti sonori a tempo e volume a -14 LUFS (video/rifinitura.js); se non riesce resta il video com e
       - name: Rifinitura dell audio
         continue-on-error: true
         run: |
-          for v in reel reel-45 storia; do [ -f $v.mp4 ] && node video/rifinitura.js $v.mp4 "$( [ -f $v.tempi.json ] && echo $v.tempi.json )"; done
+          for v in reel reel-45 storia reel-tt; do [ -f $v.mp4 ] && node video/rifinitura.js $v.mp4 "$( [ -f $v.tempi.json ] && echo $v.tempi.json )"; done
           true
 
       - name: Artefatto
@@ -127,6 +147,7 @@ jobs:
             storia.mp4
             reel.mp4
             reel-45.mp4
+            reel-tt.mp4
             controllo-*.jpg
           retention-days: 3
           if-no-files-found: error

@@ -27,8 +27,14 @@ let H = 1920;
 // (12% per lato): l app LinkedIn da telefono mostra il video nel feed a circa 0,69 e ne taglia il 7% per lato; regge anche il 2:3.
 const GEO = {
   reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 730, fTesto: 1110, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
-  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 540, fTesto: 760, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 }
+  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 540, fTesto: 760, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 },
+  // tiktok (2026-12-22, solo se richiesto): zone sicure di TikTok, piu larghe di quelle di Instagram: libera la fascia alta (240 px,
+  // schede Per te e Seguiti), la colonna destra (170 px: cuore, commenti, condividi) e il basso (480 px: nome, didascalia, suono)
+  tiktok: { sx: 72, dx: 900, fx: 72, fw: 828, H: 1920, copTop: 250, copFoto: 600, copCentra: 0.5, copRiga: 560, barra: 250, logo: 278, pTop: 290, pAlt: 1100, fTop: 290, fH: 600, fTesto: 930, num: 200, tit: 68, txt: 48, cTop: 290, cAlt: 1100, cTit: 76 }
 };
+// profilo tiktok attivo (main, tipo 'tiktok'): gancio a schermo come titolo della copertina, schede di 3 s, testi piu corti, niente
+// logo piccolo durante i punti e logo nel finale sotto il cuore. Spento per reel, reel45 e storia: per loro il progetto resta identico.
+let TT = false;
 let G = GEO.reel;
 const TEMI = {
   notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
@@ -38,6 +44,7 @@ const TEMI = {
 // Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
 const R0 = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, CODA: 3.4 };
 const R0_BREVE = { COP: 3.8, PUNTO: 3.5, CHIUSURA: 2.6, CODA: 2.8 };   // reel breve (circa 20 s), scelto da K-Hub dai tempi di visione
+const R0_TT = { COP: 3.0, PUNTO: 3.0, CHIUSURA: 2.8, CODA: 3.4 };      // TikTok: gancio entro 3 s e schede di 2-3 s (circa 19 s)
 const TITOLO = 0.25, TITOLO_ST = 0.35;
 const ALTRA = 0.8;    // secondi per foto della sequenza rapida (sul battito: il numero intero di battiti piu vicino)
 const ANELLO = 0.7;   // secondi finali del reel che tornano all apertura (reel ad anello)   // secondo in cui parte il titolo del reel (e il colpo della rifinitura)
@@ -50,7 +57,7 @@ R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FI
  * finale batte a tempo. Senza bpm (o fuori 60-180) restano i tempi fissi. Ritorna il secondo del brano da cui partire.
  */
 function ritmo(m, durata, nAltre) {
-  const B = durata === 'breve' ? R0_BREVE : R0;
+  const B = TT ? R0_TT : durata === 'breve' ? R0_BREVE : R0;
   const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
   const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
   const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
@@ -244,8 +251,10 @@ function reel(d, assets) {
   else el.push(`<div class="glow" id="glow" style="left:-300px;top:200px;"></div>`);
 
   // 1) copertina
-  const titPt = corpo(String(d.titolo || '').toUpperCase(), L, formato === 'testo' ? 96 : 66, 44, 0.72, formato === 'testo' ? 5 : 3);
-  const sot = breve(d.sottotitolo, 120);
+  // TikTok: il gancio (scritto per TikTok da K-Hub) e il titolo grande della copertina, il titolo dell articolo va sotto
+  const titCop = TT && d.gancio ? d.gancio : d.titolo;
+  const titPt = corpo(String(titCop || '').toUpperCase(), L, formato === 'testo' ? 96 : 66, 44, 0.72, formato === 'testo' ? 5 : TT ? 4 : 3);
+  const sot = TT && d.gancio ? breve(d.titolo, 90) : breve(d.sottotitolo, 120);
   const sotPt = corpo(sot, L, formato === 'testo' ? 40 : 36, 30, 0.53, 3);
   let h = '';
   let yT, ritorno = '';
@@ -268,7 +277,7 @@ function reel(d, assets) {
     yT = G.copRiga + 110;
   }
   h += `<div class="col" style="left:${SX}px;top:${yT}px;width:${L}px;">` +
-    `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;text-align:${al};">${parole(String(d.titolo || '').toUpperCase())}</div>` +
+    `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;text-align:${al};">${parole(String(titCop || '').toUpperCase())}</div>` +
     `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(sot)}</div></div>`;
   clip('s-cop', 0, R.COP, h, '', 2);
   if (cop) {
@@ -285,7 +294,7 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#cop-riga', { scaleX: 0.3 }, { scaleX: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
   tl.push(`tl.fromTo('#cop-occ', { opacity: 0.6, y: 8 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 0);`);
   tl.push(`tl.fromTo('#cop-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, ${TITOLO});`);
-  tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, 1.5);`);
+  tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${TT ? 0.9 : 1.5});`);
   // misura il titolo vero per mettere il sottotitolo subito sotto (lo stesso calcolo a ogni fotogramma: nessuna casualita)
   tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(R.COP - 0.4)});`);
 
@@ -293,8 +302,8 @@ function reel(d, assets) {
   const BW = G.sx === FX ? FW : L;
   el.push(`<div id="s-barra" class="clip" data-start="${R.COP}" data-duration="${r2(R.C0 - R.COP)}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">` +
     [0, 1, 2].map(k => `<div class="barra" style="left:${SX + k * Math.round(BW / 3)}px;top:${G.barra}px;width:${Math.round(BW / 3) - 12}px;"><i id="b${k}"></i></div>`).join('') +
-    `<img id="logo" src="assets/logo.png" alt="" style="position:absolute;left:${SX}px;top:${G.logo}px;width:220px;"></div>`);
-  tl.push(`tl.fromTo('#logo', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${R.COP});`);
+    (TT ? '' : `<img id="logo" src="assets/logo.png" alt="" style="position:absolute;left:${SX}px;top:${G.logo}px;width:220px;">`) + '</div>');
+  if (!TT) tl.push(`tl.fromTo('#logo', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${R.COP});`);
   [0, 1, 2].forEach(k => tl.push(`tl.fromTo('#b${k}', { scaleX: 0 }, { scaleX: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(R.COP + k * R.PUNTO)});`));
 
   // 2) i 3 punti
@@ -310,7 +319,7 @@ function reel(d, assets) {
     const nPt = conFoto ? 64 : G.num;
     x += `<div class="col" style="left:${SX}px;top:${y0}px;width:${L}px;${conFoto ? '' : 'height:' + G.pAlt + 'px;justify-content:center;'}"><div class="num" id="${id}-n" style="font-size:${nPt}px;margin-bottom:${conFoto ? 12 : 30}px;">0${k + 1}</div>`;
     const tPt = corpo(p.titolo, L, conFoto ? 50 : G.tit, 38, 0.68, conFoto ? 2 : 3);
-    const testo = breve(p.testo, 110);
+    const testo = breve(p.testo, TT ? 80 : 110);
     const xPt = corpo(testo, L, conFoto ? 38 : G.txt, 30, 0.53, conFoto ? 3 : 4);
     x += `<div class="tit" id="${id}-t" style="width:${L}px;font-size:${tPt}px;text-transform:none;">${parole(p.titolo)}</div>`;
     x += `<div class="txt" id="${id}-x" style="width:${L}px;font-size:${xPt}px;margin-top:22px;">${esc(testo)}</div></div>`;
@@ -322,7 +331,7 @@ function reel(d, assets) {
     }
     tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
     tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + 0.35)});`);
-    tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + 1.0)});`);
+    tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + (TT ? 0.7 : 1.0))});`);
     tl.push(`tl.to('#s-${id} .ph, #s-${id} .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(b - 0.4)});`);
   });
 
@@ -373,7 +382,9 @@ function anello(el, tl, ritorno, foto) {
 function finale(el, tl, T, fine, dur, battito) {
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
     `<div id="fine-velo" class="fill" style="background:${T.finale};"></div>` +
-    `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;"></div>`);
+    `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">` +
+    (TT ? `<img id="fine-logo" src="assets/logo.png" alt="" style="position:absolute;left:${(W - 360) / 2}px;top:${(H - 300) / 2 + 300}px;width:360px;">` : '') + '</div>');
+  if (TT) tl.push(`tl.fromTo('#fine-logo', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.7)}); tl.to('#fine-logo', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
   tl.push(`tl.fromTo('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, ${r2(fine)});`);
   tl.push(`tl.fromTo('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.4)});`);
   battitiCuore(fine, battito || 0).forEach(t => {
@@ -465,7 +476,8 @@ function main() {
   const d = JSON.parse(fs.readFileSync(datiFile, 'utf8'));
   // reel45: lo stesso reel in 4:5 per LinkedIn
   if (tipo === 'reel45') { G = GEO.reel45; H = G.H; }
-  if ((tipo || 'reel') === 'reel' || tipo === 'reel45') {
+  if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; }   // solo quando il workflow lo chiede (dati con tiktok)
+  if ((tipo || 'reel') === 'reel' || tipo === 'reel45' || tipo === 'tiktok') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
     // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
     if (d.scene && new Set(d.scene.map(s => s.file)).size < 2) delete d.scene;
@@ -485,4 +497,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
+module.exports = { GEO, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
