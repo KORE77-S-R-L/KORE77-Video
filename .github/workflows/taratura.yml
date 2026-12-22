@@ -81,7 +81,8 @@ jobs:
     needs: prepara
     if: needs.prepara.outputs.indici != '' && needs.prepara.outputs.indici != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 75   # fino a 10 grafie x 3 frasi x 3 prese su CPU; minuti gratuiti (repository pubblico)
+    # 10 grafie x 3 frasi x 3 prese su CPU: 47-53 minuti il 22/12 (SEO, team e KPI scaduti a 52), ora margine fino a 40 letture
+    timeout-minutes: 110   # minuti gratuiti (repository pubblico)
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -119,7 +120,7 @@ jobs:
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1
 
       - name: Taratura
-        timeout-minutes: 55
+        timeout-minutes: 90
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
           INDICE: ${{ matrix.indice }}
@@ -130,7 +131,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           rm -f /tmp/chiave-voce; unset CHIAVE
           # tempo massimo di Python sotto quello del passo: se scade, la parola resta senza esito e unisci la segna non finita
-          timeout 52m python video/taratura.py /tmp/dati.json /tmp/rif.flac --solo "$INDICE" || echo "taratura fermata dal tempo massimo"
+          timeout 85m python video/taratura.py /tmp/dati.json /tmp/rif.flac --solo "$INDICE" || echo "taratura fermata dal tempo massimo"
           rm -f /tmp/rif.flac /tmp/rif.wav
 
       # voce di Dino mai in chiaro nell artefatto (repository pubblico): mp3 cifrati con video/cifra.py, solo libreria standard;
