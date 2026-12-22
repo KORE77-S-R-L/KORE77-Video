@@ -38,6 +38,11 @@ PAROLA_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .'-]{0,39}")
 GRAFIA_OK = re.compile(r"[a-zA-Z\u00c0-\u00ff' -]{1,40}")
 
 
+# grafie scelte da Dino all ascolto delle prove 20 e 21 (22/12): fisse, i dati di K-Hub non le cambiano mai
+SCELTE = {'kore77': 'kòresettantasette', 'know-how': 'nóuhau', 'lock-in': 'lòk-in', 'tech': 'tèk', 'fashion': 'fescion', 'b2b': 'bitubì',
+          'luxury': 'luxury'}
+
+
 def dati_voce(v):
     """Dizionario e varianti confermati da Dino con la taratura di K-Hub (dati.voce.diz e varianti, 2026-12-23): completano DIZ e
     VARIANTI senza un rilascio. Una parola gia nel dizionario prende la grafia confermata; le voci malformate si scartano."""
@@ -46,6 +51,7 @@ def dati_voce(v):
         a, b = (str(x[0]).strip(), str(x[1]).strip()) if isinstance(x, (list, tuple)) and len(x) == 2 else ('', '')
         if not PAROLA_OK.fullmatch(a) or not GRAFIA_OK.fullmatch(b): scarti += 1; continue
         k = a.lower()
+        if k in SCELTE: scarti += 1; continue   # scelta di Dino: cambia solo con un rilascio e una sua nuova scelta
         i = next((j for j, (c, _) in enumerate(DIZ) if c == k), None)
         if i is None: DIZ.append((k, b)); nuove += 1
         else: DIZ[i] = (k, b)
@@ -350,8 +356,9 @@ def prova():
     assert vt('Il fashion vive di stagioni.', 'Il fescion vive di stagioni.') == 1.0
     assert vt('Il concorso premia il tecnico.', 'Il concorre premia il tec.') < SOGLIA   # varianti solo se la parola e nel testo
     # grafie scelte da Dino all ascolto della prova 20 e 21 (22/12): non cambiarle senza una sua nuova scelta
-    scelte = {'kore77': 'kòresettantasette', 'know-how': 'nóuhau', 'lock-in': 'lòk-in', 'tech': 'tèk', 'fashion': 'fescion', 'b2b': 'bitubì', 'luxury': 'luxury'}
-    assert all(dict(DIZ)[k] == v for k, v in scelte.items()), 'grafia diversa dalla scelta di Dino'
+    assert all(dict(DIZ)[k] == v for k, v in SCELTE.items()), 'grafia diversa dalla scelta di Dino'
+    dati_voce({'diz': [['know-how', 'nou-àu'], ['KORE77', 'kòre settantasette']]})
+    assert dict(DIZ)['know-how'] == 'nóuhau' and dict(DIZ)['kore77'] == 'kòresettantasette'   # i dati non toccano le scelte
     assert 'nóuhau' in pron('Il know-how resta.')
     print('prova della voce: ok')
 
