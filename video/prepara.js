@@ -123,6 +123,23 @@ function scalettaCliente(id, r, d) {
   };
 }
 
+/**
+ * Voce di Dino nel reel (2026-12-22, video/voce.py): K-Hub manda voce = { testi: [5 frasi: copertina, 3 punti, chiusura],
+ * testi_tt: [5 frasi brevi per TikTok, facoltative] } solo con l interruttore acceso. Qui si accettano solo 5 frasi brevi di testo
+ * (al massimo 16 parole, 8 per TikTok); altrimenti niente voce e il reel resta solo musica, come oggi. Null se non c e voce.
+ */
+function voceDati(d) {
+  const v = d && typeof d.voce === 'object' && d.voce ? d.voce : null;
+  if (!v) return null;
+  const frasi = (a, maxParole) => {
+    const x = (Array.isArray(a) ? a : []).map(t => corto(t, 140));
+    return x.length === 5 && x.every(t => t && t.split(' ').length <= maxParole) ? x : null;
+  };
+  const testi = frasi(v.testi, 16);
+  if (!testi) { console.log('voce: servono 5 frasi brevi, reel solo musica'); return null; }
+  return { testi, testiTt: frasi(v.testi_tt || v.testiTt, 8) || [] };
+}
+
 function errore(msg) { console.error('::error::' + msg); process.exit(1); }
 /** Testi del reel: tagliati invece di fermare il workflow, cosi un testo lungo non fa perdere la storia. */
 function corto(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().substring(0, max); }
@@ -244,7 +261,11 @@ async function main() {
   dati.fontTitolo = font('Montserrat:bold');
   dati.fontTesto = font('Inter:regular');
   fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=storia-' + id + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\n');
+  // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
+  const voce = reel && !scaletta ? voceDati(d) : null;
+  if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=storia-' + id + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\nvoce=' + (voce ? 'true' : 'false') + '\n');
   console.log('dati pronti per ' + id + (scaletta ? ' con il video del sito' : dati.scene ? ' con il racconto per immagini' : reel ? ' con il reel' : '') + (soloReel ? ', solo il reel' : '') + ' (' + dati.modello + ', movimento ' + dati.movimento + ', font ' + path.basename(dati.fontTitolo) + ' e ' + path.basename(dati.fontTesto) + ')');
 }
-main().catch(e => errore(e.message));
+if (require.main === module) main().catch(e => errore(e.message));
+module.exports = { voceDati };
