@@ -76,7 +76,7 @@ def valuta(parola, frasi, sentiti):
             if v:
                 in_frasi.setdefault(v, set()).add(f)
                 volte[v] = volte.get(v, 0) + 1
-    varianti = sorted(v for v in in_frasi if len(in_frasi[v]) >= 2 and volte[v] >= 2)
+    varianti = sorted(v for v in in_frasi if len(in_frasi[v]) >= 2 and volte[v] >= 2 and len(v) >= 4)   # come dati_voce in voce.py
     k = parola.lower()
     prima = list(V.VARIANTI.get(k, []))
     if varianti: V.VARIANTI[k] = prima + [v for v in varianti if v not in prima]

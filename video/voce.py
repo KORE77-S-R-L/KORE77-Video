@@ -53,7 +53,8 @@ def dati_voce(v):
     var = v.get('varianti') if isinstance(v.get('varianti'), dict) else {}
     for p, lista in var.items():
         if not PAROLA_OK.fullmatch(str(p)) or not isinstance(lista, list): scarti += 1; continue
-        ok = [str(x).strip() for x in lista if GRAFIA_OK.fullmatch(str(x).strip())]
+        # almeno 4 caratteri (revisione del 23/12): una variante corta come "no" o "lo" nasconderebbe errori veri
+        ok = [str(x).strip() for x in lista if GRAFIA_OK.fullmatch(str(x).strip()) and len(str(x).strip()) >= 4]
         scarti += len(lista) - len(ok)
         if ok: VARIANTI.setdefault(str(p).lower(), []).extend(x for x in ok if x not in VARIANTI.get(str(p).lower(), []))
     if scarti: print('dizionario dai dati: voci scartate', scarti, flush=True)
@@ -332,7 +333,7 @@ def prova():
     # dizionario dai dati di K-Hub: parole nuove, grafia confermata che cambia, voci malformate scartate (2026-12-23)
     diz0, var0 = list(DIZ), {k: list(x) for k, x in VARIANTI.items()}
     dati_voce({'diz': [['CRM', 'sì ar èm'], ['brand', 'brend'], ['x<script>', 'a'], ['ERP', 'ì ar pì;rm'], 'rotto'],
-               'varianti': {'CRM': ['siarem', 'C R M <b>'], 'SaaS': 'non una lista'}})
+               'varianti': {'CRM': ['siarem', 'C R M <b>', 'no'], 'SaaS': 'non una lista'}})
     assert pron('Il CRM del brand su kore77.com') == 'Il sì ar èm del brend su kòresettantasette puntocòm'
     assert 'erp' not in dict(DIZ) and VARIANTI['crm'] == ['siarem'] and 'saas' not in VARIANTI
     DIZ[:] = diz0; VARIANTI.clear(); VARIANTI.update(var0)

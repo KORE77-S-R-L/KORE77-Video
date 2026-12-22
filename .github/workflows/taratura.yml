@@ -42,6 +42,13 @@ jobs:
           python3 video/taratura.py --prova
           python3 -I video/cifra.py --prova
 
+      # la chiave della taratura (cifra gli mp3 per K-Hub) si controlla prima dei 20 minuti di lavoro e non arriva mai a Python
+      - name: Chiave della taratura
+        env:
+          TARATURA_CHIAVE: ${{ secrets.TARATURA_CHIAVE }}
+        run: |
+          if [ ${#TARATURA_CHIAVE} -ne 64 ]; then echo '{"esito": "errore", "motivo": "chiave della taratura mancante"}' > esito.json; echo "chiave della taratura mancante"; exit 1; fi
+
       - name: ffmpeg
         timeout-minutes: 8
         run: |
@@ -65,13 +72,6 @@ jobs:
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1
 
-      # la chiave della taratura (cifra gli mp3 per K-Hub) si controlla prima dei 20 minuti di lavoro e non arriva mai a Python
-      - name: Chiave della taratura
-        env:
-          TARATURA_CHIAVE: ${{ secrets.TARATURA_CHIAVE }}
-        run: |
-          if [ ${#TARATURA_CHIAVE} -ne 64 ]; then echo '{"esito": "errore", "motivo": "chiave della taratura mancante"}' > esito.json; echo "chiave della taratura mancante"; exit 1; fi
-
       - name: Taratura
         timeout-minutes: 30
         env:
@@ -85,12 +85,13 @@ jobs:
           python video/taratura.py /tmp/dati.json /tmp/rif.flac
           rm -f /tmp/rif.flac /tmp/rif.wav
 
-      # voce di Dino mai in chiaro nell artefatto (repository pubblico): mp3 cifrati con video/cifra.py, solo libreria standard
+      # voce di Dino mai in chiaro nell artefatto (repository pubblico): mp3 cifrati con video/cifra.py, solo libreria standard;
+      # Python di sistema senza site (-S, revisione del 23/12): i .pth delle librerie di pip non girano mai con la chiave
       - name: Cifratura
         env:
           TARATURA_CHIAVE: ${{ secrets.TARATURA_CHIAVE }}
         run: |
-          if ls tar-*.mp3 > /dev/null 2>&1; then python3 -I video/cifra.py tar-*.mp3 || { rm -f tar-*.mp3 tar-*.enc; echo '{"esito": "errore", "motivo": "cifratura non riuscita"}' > esito.json; }; fi
+          if ls tar-*.mp3 > /dev/null 2>&1; then /usr/bin/python3 -I -S video/cifra.py tar-*.mp3 || { rm -f tar-*.mp3 tar-*.enc; echo '{"esito": "errore", "motivo": "cifratura non riuscita"}' > esito.json; }; fi
 
       - name: Esito
         if: always()
