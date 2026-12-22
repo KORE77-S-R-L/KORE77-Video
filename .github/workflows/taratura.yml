@@ -49,7 +49,12 @@ jobs:
           /usr/bin/python3 -I -S video/cifra.py --prova
           /usr/bin/python3 -I -S video/unisci.py --prova
           # indici delle parole per la matrice; dati non validi: esito di errore subito, senza job delle parole
+          python3 video/indici.py --prova
           python3 video/indici.py /tmp/dati.json > /tmp/indici
+          # solo una lista di numeri su una riga arriva all output del passo (revisione del 23/12): mai altre righe o variabili
+          if [ "$(wc -l < /tmp/indici)" -ne 1 ] || ! grep -qxE '\[[0-9, ]*\]' /tmp/indici; then
+            echo '[]' > /tmp/indici; echo '{"esito": "errore", "motivo": "indici non validi"}' > esito.json
+          fi
           echo "indici=$(cat /tmp/indici)" >> "$GITHUB_OUTPUT"
           echo "parole: $(cat /tmp/indici)"
 
