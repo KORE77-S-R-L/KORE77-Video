@@ -26,9 +26,9 @@ SOGLIA = 0.9
 PULIZIA = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
 # pronunce scelte da Dino a orecchio (prove del 21-22/12); le parole si cercano intere, senza distinguere maiuscole;
 # prodotti K-: la K si legge chèi (Dino, 22/12)
-DIZ = [('kore77.com', 'kòre settantasette puntocòm'), ('kore77', 'kòre settantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
-       ('fashion', 'fescion'), ('luxury', 'làkshuri'), ('digital core', 'digital còr'), ('kpi', 'kèipiài'), ('api', 'èi pi ài'),
-       ('b2b', 'bi tu bì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nou-àu'), ('tech', 'tèk'),
+DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
+       ('fashion', 'fescion'), ('luxury', 'luxury'), ('digital core', 'digital còr'), ('kpi', 'kèipiài'), ('api', 'èi pi ài'),
+       ('b2b', 'bitubì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nou-àu'), ('tech', 'tèk'),
        ('e-commerce', 'i-còmmers'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
        ('k-hub', 'chèi-hab'), ('k-orchestrator', 'chèi-orchestrèitor'), ('k-platform', 'chèi-plàtform')]
 VIDEO = [('reel.mp4', 'testi'), ('reel-45.mp4', 'testi'), ('reel-tt.mp4', 'testiTt')]
@@ -40,10 +40,54 @@ def pron(t):
     return t
 
 
+UNITA = 'zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove'.split()
+DECINE = ' _ venti trenta quaranta cinquanta sessanta settanta ottanta novanta'.split(' ')
+
+
+def numero(n):
+    """Numero in lettere come lo scrive Claude nei testi (2500 = duemilacinquecento): Whisper scrive spesso le cifre."""
+    if n < 20:
+        return UNITA[n]
+    if n < 100:
+        d, u = DECINE[n // 10], n % 10
+        return (d[:-1] if u in (1, 8) else d) + (UNITA[u] if u else '')
+    if n < 1000:
+        c, r = n // 100, n % 100
+        s = 'cento' if c == 1 else UNITA[c] + 'cento'
+        return s + ((numero(r)[1:] if r // 10 == 8 else numero(r)) if r else '')
+    if n < 1000000:
+        m, r = n // 1000, n % 1000
+        return ('mille' if m == 1 else numero(m) + 'mila') + (numero(r) if r else '')
+    m, r = n // 1000000, n % 1000000
+    return ('un milione' if m == 1 else numero(m) + ' milioni') + (' ' + numero(r) if r else '')
+
+
 def norm(t):
     t = unicodedata.normalize('NFKD', t.lower()); t = ''.join(c for c in t if not unicodedata.combining(c))
     t = t.replace('kore 77', 'kore77').replace('core 77', 'kore77').replace('core77', 'kore77')
+    t = re.sub(r'(?<=\d)[.,](?=\d{3}\b)', '', t).replace('%', ' per cento')
+    t = re.sub(r'\b\d{1,9}\b', lambda x: numero(int(x.group())), t)
     return re.sub(r'[^a-z0-9 ]+', ' ', t).split()
+
+
+# Come Whisper trascrive le pronunce approvate da Dino (prove 20 e 22 del 2026-12-22): valgono come la parola giusta, solo se la
+# parola e nel testo. Sostituita solo la sequenza esatta: le parole vicine restano nel confronto e un loro errore abbassa il voto.
+VARIANTI = {'lock-in': ['l occhin', 'locchino', 'locchin', 'lo chin', 'locking', 'lock in'],
+            'know-how': ['no wow', 'nuwow', 'nu wow', 'nou au', 'no au', 'now how', 'no how']}
+
+
+def ammesse(testo, sentito):
+    """Parole sentite da Whisper con le varianti approvate riportate alla parola scritta."""
+    t, s = norm(testo), norm(sentito)
+    for parola, varianti in VARIANTI.items():
+        p = norm(parola)
+        if not any(t[i:i + len(p)] == p for i in range(len(t))): continue
+        for v in sorted((norm(x) for x in varianti), key=len, reverse=True):
+            i = 0
+            while i + len(v) <= len(s):
+                if s[i:i + len(v)] == v: s = s[:i] + p + s[i + len(v):]; i += len(p)
+                else: i += 1
+    return s
 
 
 def inizi(tempi):
@@ -109,7 +153,7 @@ def genera(m, wm, testi, nome):
             ta.save('/tmp/f.wav', w, m.sr)
             seg, _ = wm.transcribe('/tmp/f.wav', language='it', beam_size=5)
             sentito = ' '.join(s.text for s in seg)
-            voto = difflib.SequenceMatcher(None, norm(testo), norm(sentito)).ratio()
+            voto = difflib.SequenceMatcher(None, norm(testo), ammesse(testo, sentito)).ratio()
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
@@ -125,20 +169,46 @@ def genera(m, wm, testi, nome):
     return clip
 
 
+ALLUNGA_MAX = 2.0   # secondi di scheda finale aggiunti al TikTok (durata libera); i reel di IG, FB e LinkedIn non si allungano
+ATEMPO_MAX = 1.05   # accelerazione massima, ultimo rimedio prima del paracadute (Dino vuole la voce naturale)
+
+
+def posa(start, durate, dur, allunga=0.0):
+    """Dove posare le frasi: (inizi, secondi aggiunti al video, tempo) oppure None. Rimedi in ordine, se la voce sfora la fine
+    (dur - 0,5 s): pause fra le frasi da 0,3 a 0,15 s, poi la scheda finale allungata fino ad allunga, poi la voce accelerata
+    al massimo di ATEMPO_MAX (2026-12-22, TikTok senza voce per una frase finale lunga)."""
+    def calcola(pausa, tempo):
+        ini, fine = [], 0.0
+        for j, d in enumerate(durate):
+            s = max(start[j], fine + pausa) if j else start[j]   # mai due frasi sovrapposte: se una sfora, la successiva slitta
+            ini.append(round(s, 3)); fine = s + d / tempo
+        return ini, fine - (dur - 0.5)
+    for pausa, tempo, al in ((0.3, 1.0, 0.0), (0.15, 1.0, 0.0), (0.15, 1.0, allunga), (0.15, ATEMPO_MAX, allunga)):
+        ini, oltre = calcola(pausa, tempo)
+        if oltre <= al: return ini, (round(oltre, 3) if oltre > 0 else 0.0), tempo
+    return None
+
+
 def mixa(video, tempi, clip, uscita):
     start = inizi(tempi)
     if not start: raise Paracadute('tempi delle scene mancanti per ' + video)
-    ing, d, fine, n = ['-i', video], '', 0.0, len(clip)
+    dur = float(tempi.get('dur', 0))
+    p = posa(start, [durata(f) for f in clip], dur, ALLUNGA_MAX if video == 'reel-tt.mp4' else 0.0)
+    if not p: raise Paracadute(f'voce di {video} oltre il reel anche con pause brevi e scheda allungata')
+    ini, extra, tempo = p
+    ing, d, n = ['-i', video], '', len(clip)
     for j, f in enumerate(clip):
-        s = max(start[j], fine + 0.3)   # mai due frasi sovrapposte: se una sfora, la successiva slitta
-        fine = s + durata(f)
-        ing += ['-i', f]; d += f'[{j + 1}]adelay={round(s * 1000)}:all=1[s{j}];'
-    if fine > float(tempi.get('dur', 0)) - 0.5: raise Paracadute(f'voce di {video} lunga {fine:.1f} s oltre il reel')
+        ing += ['-i', f]; d += f'[{j + 1}]' + (f'atempo={tempo},' if tempo != 1.0 else '') + f'adelay={round(ini[j] * 1000)}:all=1[s{j}];'
+    vid = []
+    if extra:   # scheda finale allungata: ultimo fotogramma fermo, musica che continua nel silenzio
+        d += f'[0:v]tpad=stop_mode=clone:stop_duration={extra}[vv];'
+        vid = ['-map', '[vv]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p']
     fc = (d + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
-          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];'
+          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo' + (f',apad=pad_dur={extra}' if extra else '') + '[mu];'
           '[mu][v1]sidechaincompress=threshold=0.015:ratio=10:attack=15:release=450:makeup=1[md];'
           '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5[out]')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc, '-map', '0:v', '-map', '[out]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita], check=True)
+    if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
 
 
 def adatta(m, lora):
@@ -155,6 +225,10 @@ def adatta(m, lora):
     print('voce addestrata caricata', flush=True)
 
 
+PERCORSI = re.compile(r"""/(?:tmp|home)/[^\s'"]*""")   # percorsi tolti dal dettaglio degli errori nel log pubblico
+FASE = ['avvio della voce non riuscito']   # motivo breve per voce.json, registro e mail; il dettaglio tecnico solo nel log
+
+
 def main(voce_f, rif, lora=None):
     v = json.load(open(voce_f))
     lavori = []   # (video, tempi, chiave dei testi)
@@ -168,15 +242,19 @@ def main(voce_f, rif, lora=None):
     import torch  # noqa: F401
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
+    FASE[0] = 'riferimento della voce non leggibile'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
+    FASE[0] = 'modello della voce non caricato'
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if lora: adatta(m, lora)
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
     # prima reel e 4:5 (voce generata una volta sola, stessi tempi): se non riesce, paracadute per tutti
     clip = genera(m, wm, v['testi'], 'reel')
     for video, tempi, chiave in lavori:
         if chiave == 'testi':
+            FASE[0] = 'montaggio della voce non riuscito'
             uscita = video[:-4] + '-voce.mp4'; mixa(video, tempi, clip, uscita); fatti.append(uscita)
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
@@ -191,10 +269,21 @@ def main(voce_f, rif, lora=None):
 
 
 def prova():
-    assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòre settantasette su kòre settantasette puntocòm'
-    assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bi tu bì'
+    assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòresettantasette su kòresettantasette puntocòm'   # attaccato, scelta di Dino del 2026-12-22
+    assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bitubì'
     assert pron('Said, aida, brandy') == 'Said, aida, brandy'   # solo parole intere
     assert pron('K-Hub e K-Orchestrator') == 'chèi-hab e chèi-orchestrèitor'
+    # cifre di Whisper uguali ai numeri in lettere dei testi (TikTok senza voce per 2500 contro duemilacinquecento, 2026-12-22)
+    assert norm('2.500 ordini in un giorno, il 30% su kore77.com') == norm('Duemilacinquecento ordini in un giorno, il trenta per cento su kore77.com')
+    # rimedi in ordine quando la voce sfora: pause brevi, scheda allungata (solo TikTok), voce accelerata al massimo del 5%
+    assert posa([0.4, 3, 6, 9, 12], [2, 2, 2, 2, 2], 20) == ([0.4, 3, 6, 9, 12], 0.0, 1.0)
+    assert posa([0.4, 3, 6, 9, 12], [2.9, 2.9, 2.9, 2.9, 2.5], 15.8) == ([0.4, 3.45, 6.5, 9.55, 12.6], 0.0, 1.0)   # pause da 0,15 s
+    assert posa([0.4, 3, 6, 9, 12], [2.9, 2.9, 2.9, 2.9, 2.5], 15.8, 2.0)[1:] == (0.0, 1.0)   # se basta la pausa, niente scheda
+    assert posa([0.4, 3, 6, 9, 12], [3, 3, 3, 3, 4.2], 15.8, 2.0)[1:] == (1.9, 1.0)   # scheda allungata, voce intatta
+    assert posa([0.4, 3, 6, 9, 12], [2.9, 2.9, 2.9, 2.9, 2.75], 15.8)[2] == ATEMPO_MAX   # reel IG: accelerata del 5%
+    assert posa([0.4, 3, 6, 9, 12], [3, 3, 3, 3, 4.5], 15.8) is None
+    assert posa([0.4, 3, 6, 9, 12], [3, 3, 3, 3, 9], 15.8, 2.0) is None   # troppo lunga anche cosi: paracadute
+    assert [numero(n) for n in (1, 21, 28, 100, 180, 1000, 1001, 2026, 21000, 1500000)] == ['uno', 'ventuno', 'ventotto', 'cento', 'centottanta', 'mille', 'milleuno', 'duemilaventisei', 'ventunomila', 'un milione cinquecentomila']
     assert norm("L'articolo è su Core 77.com") == ['l', 'articolo', 'e', 'su', 'kore77', 'com']
     assert inizi({'tagli': [5.6, 10.1, 14.6, 19.1, 22.5]}) == [0.4, 5.8, 10.3, 14.8, 19.3]
     assert inizi({'tagli': [5.6, 10.1, 14.6, 19.1, 22.3, 25.7]})[4] == 22.5   # con la sequenza rapida la chiusura e il penultimo taglio
@@ -206,6 +295,14 @@ def prova():
     assert sbagliate('Il know-how resta.', 'il nou au resta') == ['know-how']
     assert not straniera('per') and not straniera('Il') and straniera('KPI') and straniera('Shopify') and straniera('checkout') and not straniera('città')
     assert not straniera('nessun') and not straniera('quel') and not straniera('Signor') and straniera('Julian')
+    assert PERCORSI.sub('...', "Command '['ffmpeg', '-i', '/tmp/rif.flac']' returned 254") == "Command '['ffmpeg', '-i', '...']' returned 254"
+    # varianti delle pronunce approvate: valgono solo se la parola e nel testo, la soglia resta 0,9 e gli errori vicini contano
+    voto = lambda a, b: difflib.SequenceMatcher(None, norm(a), ammesse(a, b)).ratio()
+    assert voto('Niente lock-in.', "Niente l'occhin.") == 1.0 and voto('Niente lock-in.', 'Niente locchino.') == 1.0
+    assert voto('Il know-how resta in azienda.', 'Il no wow resta in azienda.') == 1.0
+    assert voto('Niente lock-in.', "Niente l'occhin rosso.") < SOGLIA
+    assert voto('Il know-how resta in azienda.', 'Il no wow resta in Spagna.') < SOGLIA
+    assert ammesse('Niente rischi.', 'niente locchino') == ['niente', 'locchino']
     print('prova della voce: ok')
 
 
@@ -219,4 +316,5 @@ if __name__ == '__main__':
     except Exception as e:
         for f in os.listdir('.'):
             if f.endswith('-voce.mp4'): os.remove(f)
-        esito({'esito': 'paracadute', 'motivo': 'errore: ' + type(e).__name__ + ' ' + str(e)[:200]})
+        print('dettaglio:', type(e).__name__, PERCORSI.sub('...', str(e))[:300], flush=True)
+        esito({'esito': 'paracadute', 'motivo': FASE[0]})
