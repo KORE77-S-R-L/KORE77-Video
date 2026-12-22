@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       dati:
-        description: 'Dati in JSON: id (taratura-...), parola, frasi (2-3 con {}), grafie (1-4), diz e varianti facoltativi'
+        description: 'Dati in JSON: id (taratura-...), parola, frasi (2-3 con {}), grafie (1-10), diz e varianti facoltativi'
         required: true
         type: string
   repository_dispatch:
@@ -26,7 +26,7 @@ concurrency:
 jobs:
   taratura:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75   # fino a 10 grafie x 3 frasi x 3 prese su CPU; minuti gratuiti (repository pubblico)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -73,7 +73,7 @@ jobs:
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1
 
       - name: Taratura
-        timeout-minutes: 30
+        timeout-minutes: 55
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
         run: |

@@ -1,6 +1,6 @@
 """
 Taratura delle parole della voce di Dino (2026-12-23): K-Hub manda una parola (es. ERP), 2-3 frasi con {} al posto della parola e
-da 1 a 4 grafie da provare (es. "i ar pi"); qui ogni grafia si legge con la voce dei reel in ogni frase, 3 prese, e Whisper la
+da 1 a 10 grafie da provare (es. "i ar pi"); qui ogni grafia si legge con la voce dei reel in ogni frase, 3 prese, e Whisper la
 rilegge con lo stesso voto della produzione (video/voce.py: norm, ammesse, SOGLIA). Le grafie che passano escono in mp3: Dino le
 ascolta in K-Hub (Impostazioni > Social) e ne conferma una con un clic; grafia e varianti entrano nel dizionario come dati.
 Gli mp3 escono solo cifrati (video/cifra.py, passo a parte nel workflow): in esito.json audio = 'tar-N.mp3.enc'.
@@ -36,7 +36,8 @@ def leggi(d):
         raise Errore('servono 2 o 3 frasi con {} al posto della parola')
     grafie = d.get('grafie') if isinstance(d.get('grafie'), list) else []
     grafie = list(dict.fromkeys(str(g).strip() for g in grafie))
-    if not 1 <= len(grafie) <= 4 or not all(V.GRAFIA_OK.fullmatch(g) for g in grafie): raise Errore('servono da 1 a 4 grafie valide')
+    # fino a 10 grafie (regola di Dino del 23/12: prima di passare all italiano si provano davvero tutte le pronunce possibili)
+    if not 1 <= len(grafie) <= 10 or not all(V.GRAFIA_OK.fullmatch(g) for g in grafie): raise Errore('servono da 1 a 10 grafie valide')
     V.dati_voce({'diz': d.get('diz') or [], 'varianti': d.get('varianti') or {}})
     # la parola in prova non deve essere sostituita dal dizionario attuale: la sua grafia e quella da provare
     V.DIZ[:] = [(a, b) for a, b in V.DIZ if a != parola.lower()]
