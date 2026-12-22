@@ -65,8 +65,9 @@ class Paracadute(Exception):
 
 
 # forme italiane tronche che finiscono in consonante: mai fra le parole da evitare (revisione di audit-dicembre, 22/12)
-TRONCHE = {'quel', 'buon', 'nessun', 'alcun', 'ciascun', 'qual', 'gran', 'signor', 'dottor', 'ingegner', 'professor', 'amor', 'cuor',
-           'bel', 'san', 'ben', 'mal', 'fin', 'pur', 'son', 'han', 'tal', 'ognun', 'qualcun', 'veder', 'aver', 'esser', 'far', 'dir'}
+TRONCHE = {'alcun', 'allor', 'amor', 'ancor', 'andar', 'aver', 'bel', 'ben', 'buon', 'ciascun', 'cuor', 'dir', 'dottor',
+           'dover', 'esser', 'far', 'fin', 'gran', 'han', 'ingegner', 'mal', 'nessun', 'nord', 'ognun', 'ovest', 'poter',
+           'professor', 'pur', 'qual', 'qualcun', 'quel', 'san', 'saper', 'signor', 'son', 'tal', 'tener', 'veder', 'voler'}
 
 
 def straniera(p):
