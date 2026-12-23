@@ -353,12 +353,12 @@ def mixa(video, tempi, clip, uscita):
     try: v1 = volume(uscita)
     except (AttributeError, ValueError) as e:
         v1 = None; print(f'{video}: picco non misurato,', type(e).__name__, flush=True); AVVISI.append(f'picco di {video} non misurato')
-    tp = ritocco(v1['picco']) if v1 else None
-    if tp is not None:   # picco vero oltre -1 dBTP dopo l AAC (collaudo del 23/12: -0,9 con TP -2): una sola seconda passata
+    lim = ritocco(v1['picco']) if v1 else None
+    if lim is not None:   # picco vero oltre -1 dBTP dopo l AAC (collaudo del 23/12: -0,9 con TP -2): una sola seconda passata
         if fc.count('loudnorm=I=-14:TP=-2[out]') != 1: raise Paracadute(f'seconda passata del picco di {video}: loudnorm del mix non trovato')
-        subprocess.run(cmd(fc.replace('loudnorm=I=-14:TP=-2[out]', f'loudnorm=I=-14:TP={tp}[out]')), check=True)
+        subprocess.run(cmd(fc.replace('loudnorm=I=-14:TP=-2[out]', f'loudnorm=I=-14:TP=-2,aresample=192000,alimiter=limit={lim}:level=0:attack=1:release=50,aresample=48000[out]')), check=True)
         v2 = volume(uscita)
-        print(f'{video}: picco {v1["picco"]:.1f} dBTP e {v1["lufs"]:.1f} LUFS, con TP {tp}: {v2["picco"]:.1f} dBTP e {v2["lufs"]:.1f} LUFS', flush=True)
+        print(f'{video}: picco {v1["picco"]:.1f} dBTP e {v1["lufs"]:.1f} LUFS, con il limitatore a {20 * math.log10(lim):.1f} dB: {v2["picco"]:.1f} dBTP e {v2["lufs"]:.1f} LUFS', flush=True)
         if v2['picco'] > -1.0: raise Paracadute(f'picco di {video} oltre -1 dBTP anche dopo la seconda passata')
         if abs(v2['lufs'] + 14) > 0.5: raise Paracadute(f'volume di {video} a {v2["lufs"]:.1f} LUFS dopo la seconda passata del picco')
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
@@ -366,9 +366,11 @@ def mixa(video, tempi, clip, uscita):
 
 
 def ritocco(picco):
-    """Se il picco vero supera -1 dBTP (soglia del criterio 3), il TP della seconda e ultima passata: loudnorm con il limite piu basso
-    tiene i -14 LUFS e taglia solo i picchi (un volume piu basso, con un picco a -0,1, toglierebbe 1,4 LU). None se non serve."""
-    return -3.5 if picco > -1.0 else None
+    """Se il picco vero supera -1 dBTP (soglia del criterio 3), il limite (lineare) del limitatore della seconda e ultima passata, None
+    se non serve. Stesso loudnorm, poi un limitatore a -3,5 dB su 192 kHz (cosi tiene anche i picchi fra i campioni) che tocca solo
+    i picchi: il volume resta quello di loudnorm. Con loudnorm a TP -3,5 i collaudi del 23/12 davano -14,4, -14,6 e -14,7 LUFS (fuori
+    dalla tolleranza di 0,5) e un picco di partenza a +0,3: il limite di loudnorm non e rigido."""
+    return round(10 ** (-3.5 / 20), 3) if picco > -1.0 else None
 
 
 def volume(f):
@@ -670,7 +672,7 @@ def prova():
     # con la musica sotto (23/12): passa, passa con la musica piu bassa, paracadute
     assert conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci') == (2, 0, 1), conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci')
     assert conta('buone feste a tutti', 'buone feste') == (0, 2, 0) and conta('a b', 'a b') == (0, 0, 0)
-    assert ritocco(-0.9) == -3.5 and ritocco(-0.1) == -3.5 and ritocco(0.3) == -3.5 and ritocco(-1.0) is None and ritocco(-1.9) is None
+    assert ritocco(-0.9) == 0.668 and ritocco(-0.1) == 0.668 and ritocco(0.3) == 0.668 and ritocco(-1.0) is None and ritocco(-1.9) is None
     MIX['duck'] = DUCK; rif = []
     assert con_musica(lambda: [1.0, 0.95], lambda: rif.append(1)) == ([1.0, 0.95], 'normale') and not rif and MIX['duck'] == DUCK
     seq = iter([[1.0, 0.89], [1.0, 1.0]])
