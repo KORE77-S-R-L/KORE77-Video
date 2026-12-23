@@ -83,6 +83,29 @@ def scatti_voce(f):
 def mmss(t): return f'{int(t // 60)}:{t % 60:05.2f}'
 
 
+VICINO_SCATTO, VICINO_PIATTO = 25.0, 0.22   # traguardo di audit (23/12): sopra questi valori la frase e da rifare, anche se passa
+
+
+def piatto_frase(f):
+    """Tratto piatto piu lungo (s) in una sola presa, con la stessa misura del controllo sulla voce intera: finestre con flatness
+    da RUMORE_PIATTO in su e livello sopra quello della presa meno 20 dB. Per la scelta delle prese dei video lunghi (23/12)."""
+    v = stats(f)
+    liv = sorted(r.get('RMS_level', -120) for r in v if r.get('RMS_level', -120) > -60)
+    voce = liv[int(len(liv) * 0.95)] if liv else -20
+    run, peggiore = 0, 0
+    for r in v + [{}]:
+        if r.get('flatness', 0) >= RUMORE_PIATTO and r.get('RMS_level', -120) > voce - 20: run += 1
+        else: peggiore = max(peggiore, run * FIN_V); run = 0
+    return peggiore
+
+
+def frase(T, t):
+    """Numero (da 1) della frase che contiene il secondo t, 0 se cade fra due frasi."""
+    for i, f in enumerate(T.get('frasi', [])):
+        if f['start'] - 0.05 <= t <= f['start'] + f['dur'] + 0.05: return i + 1
+    return 0
+
+
 def main(d):
     T = json.load(open(os.path.join(d, 'tempi.json')))
     difetti = []
@@ -90,13 +113,14 @@ def main(d):
     v = stats(os.path.join(d, 'voce-sola.wav'))
     liv = sorted(r.get('RMS_level', -120) for r in v if r.get('RMS_level', -120) > -60)
     voce = liv[int(len(liv) * 0.95)] if liv else -20
-    run, da, peggiore = 0, 0, 0
+    run, da, peggiore, vicini = 0, 0, 0, []
     for i, r in enumerate(v + [{}]):
         if r.get('flatness', 0) >= RUMORE_PIATTO and r.get('RMS_level', -120) > voce - 20:
             if not run: da = i
             run += 1
         else:
             if run * FIN_V >= RUMORE_S: difetti.append(f'rumore nella voce a {mmss(da * FIN_V)} per {run * FIN_V:.2f} s')
+            if run * FIN_V >= VICINO_PIATTO: vicini.append(f'piatto {run * FIN_V:.2f} s a {mmss(da * FIN_V)} (frase {frase(T, da * FIN_V)})')
             peggiore = max(peggiore, run * FIN_V); run = 0
     if os.environ.get('PROFILO'):   # solo per tarare: flatness e livello della voce in un intervallo, es. PROFILO=216:223
         a, b = (float(x) for x in os.environ['PROFILO'].split(':'))
@@ -122,7 +146,13 @@ def main(d):
     pieno = sum(1 for r in m if r.get('Peak_level', -120) > -0.1)
     _, mxm = picchi(os.path.join(d, 'audio.wav'))
     if pieno: difetti.append(f'{pieno} finestre a fondo scala nel mix')
+    r = scatti_blocchi(os.path.join(d, 'voce-sola.wav')); ultimo = -1
+    for j, x in enumerate(r):
+        if x is not None and x >= VICINO_SCATTO:
+            if j * BLOCCO - ultimo > 0.05: vicini.append(f'scatto {x:.1f} dB a {mmss(j * BLOCCO)} (frase {frase(T, j * BLOCCO)})')
+            ultimo = j * BLOCCO
     print(f'voce: scatto piu forte {mxv:.1f} dB (soglia {SCATTO_MAX:.0f}, misura dei reel)', flush=True)
+    print(f'voce: vicino alla soglia (scatto da {VICINO_SCATTO:.0f} dB, piatto da {VICINO_PIATTO} s): {"; ".join(vicini[:20]) or "niente"}', flush=True)
     print(f'mix: finestre a fondo scala {pieno}, alte frequenze scarto massimo {mxm:.1f} dB (solo informativo: la musica ha i suoi colpi)', flush=True)
     # 3. letto musicale
     lf = os.path.join(d, 'letto.wav')

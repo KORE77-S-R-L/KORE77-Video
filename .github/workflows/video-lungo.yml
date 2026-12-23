@@ -40,6 +40,10 @@ jobs:
       - name: Prepara e montaggio dell esempio
         run: |
           node --check lungo/prepara.js && node --check lungo/montaggio.js
+          # scatto a 25 solo nei video lunghi (23/12, audit): il processo dei reel resta a 30 e solo voce_tutorial.py lo cambia
+          python3 -c "import sys; sys.path.insert(0, 'video'); import voce as V; assert V.SCATTO_MAX == 30.0, V.SCATTO_MAX"
+          test "$(grep -rlE 'SCATTO_MAX *= ' video tutorial lungo | sort | tr '\n' ' ')" = 'tutorial/voce_tutorial.py video/voce.py '
+          python3 -c "import ast; [ast.parse(open(f).read()) for f in ('tutorial/voce_tutorial.py', 'tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/misura_tutorial.py')]"
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
           test "$(wc -c < /tmp/lav/media.tsv)" -le 1   # il dominio fuori da pixabay.com e scartato

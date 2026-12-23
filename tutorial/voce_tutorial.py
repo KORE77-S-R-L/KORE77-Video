@@ -22,12 +22,16 @@ def main(cop_f, parte, parti, rif, uscita):
     for a, b in cop.get('diz', []):
         if a.lower() not in dict(V.DIZ): V.DIZ.append((a.lower(), b))
     V.DIZ.sort(key=lambda x: -len(x[0]))
+    # 23/12, audit: in 5 minuti la soglia dei reel (30) lascia passare per caso prese al bordo; nei video lunghi una presa con lo scatto
+    # oltre 25 si rifa (stessa misura V.scatto). Solo questo processo: i reel restano a 30.
+    V.SCATTO_MAX = float(os.environ.get('SCATTO_VOCE', '25'))
     tutte = frasi(cop)
     mie = [i for i in range(len(tutte)) if i % parti == parte]
     rifai = [int(x) - 1 for x in os.environ.get('RIFAI', '').split(',') if x.strip()]   # solo queste frasi (1 = la prima), le altre restano del run base
     if rifai: mie = [i for i in mie if i in rifai]
     scegli = os.environ.get('SCEGLI') == '1'   # 23/12, audit: fino a 6 prese per frase, tenuta quella che somiglia di piu (>= 0,48)
     if scegli: import somiglianza as S
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import controllo_mix as CM   # tratto piatto per presa (23/12)
     os.makedirs(uscita, exist_ok=True)
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
@@ -53,10 +57,12 @@ def main(cop_f, parte, parti, rif, uscita):
                 if cadute >= 2 and not migliore: raise
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
-            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f}', flush=True) if scegli else None
-            if not migliore or sm > migliore[0]:
-                migliore = (sm, V.FRASI[-1]['voto']); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
-            if not scegli or sm >= 0.56: break
+            pt = CM.piatto_frase(clip[0]); ok = pt < CM.VICINO_PIATTO   # 23/12, audit: una presa con un tratto piatto da 0,22 s si rifa, come lo scatto
+            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s', flush=True)
+            if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
+                migliore = (sm, V.FRASI[-1]['voto'], ok, pt); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
+            if ok and (not scegli or sm >= 0.56): break
+        if not migliore[2]: print(f'AVVISO: frase {i + 1} con un tratto piatto di {migliore[3]:.2f} s in tutte le prese, tenuta la migliore', flush=True)
         voti[i] = migliore[1]
         if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
