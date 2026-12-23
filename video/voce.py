@@ -317,14 +317,16 @@ def durata(f):
     return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True, check=True).stdout)
 
 
-def genera(m, wm, testi, nome):
+def genera(m, wm, testi, nome, solo=None, tentativi=3):
+    """Prese di ogni frase. Con solo=j rifa la sola frase j (ripresa per la musica, 23/12): stesso file, le altre restano."""
     import torch, torchaudio as ta
     clip = []
-    if nome == 'reel': FRASI.clear(); MIX['testi'] = list(testi)   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
+    if nome == 'reel' and solo is None: FRASI.clear(); MIX['testi'] = list(testi)   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
     for i, testo in enumerate(testi):
-        migliore, sbagli = None, None
-        out, scatti = f'/tmp/voce-{nome}-{i}.wav', 0
-        for k in range(3):
+        out = f'/tmp/voce-{nome}-{i}.wav'
+        if solo is not None and i != solo: clip.append(out); continue
+        migliore, sbagli, scatti = None, None, 0
+        for k in range(tentativi):
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
             ta.save('/tmp/f.wav', w, m.sr)
             seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5, word_timestamps=True)[0])
@@ -346,12 +348,14 @@ def genera(m, wm, testi, nome):
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else ''), flush=True)
             if meglio((v, k, sc, sim), migliore): migliore = (v, k, sc, sim)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN): break   # meno somigliante: si rifa finche restano tentativi
-        if nome == 'reel': FRASI.append(dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {})))
+        esito_f = dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {}))
+        if nome == 'reel' and solo is None: FRASI.append(esito_f)
         if migliore[0] < SOGLIA and scatti == k + 1:
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
         if migliore[0] < SOGLIA:
             raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
         shutil.copyfile(f'/tmp/r{migliore[1]}.wav', out)
+        if nome == 'reel' and solo is not None and solo < len(FRASI): FRASI[solo].update(esito_f, tentativi=FRASI[solo].get('tentativi', 0) + k + 1)
         clip.append(out)
     return clip
 
@@ -491,7 +495,15 @@ def scrivi_musica(v):
             if j < len(MIX['conta']): FRASI[j]['diversa_importante'] = bool(MIX['conta'][j][3])
 
 
-def con_musica(misura, rimixa):
+def male(j, v, conti):
+    """Regola A (23/12): la frase j non si capisce con la musica sotto."""
+    return v[j] < SOGLIA and (v[j] < CON_MUSICA_MIN or conti[j][0] or conti[j][1] or conti[j][3])
+
+
+RIPRESE_MAX = 2   # nuove prese di una frase che non si capisce con la musica sotto, una sola frase per reel (audit del 23/12)
+
+
+def con_musica(misura, rimixa, riprendi=None):
     """Ogni frase deve capirsi anche con la musica sotto (23/12, collaudo v7: una frase a 0,89 con la musica e 1,00 da sola). Se no il
     mix si rifa con l abbassata della v5. Se anche cosi una frase resta sotto SOGLIA, paracadute (meglio il reel solo musica che una
     parola non capita) se vale almeno una (regola A dell audit, 23/12): voto sotto CON_MUSICA_MIN, parole in piu o mancanti, parola
@@ -501,8 +513,18 @@ def con_musica(misura, rimixa):
     if min(v) >= SOGLIA: scrivi_musica(v); return v, 'normale'
     print(f'frase {v.index(min(v)) + 1} con la musica sotto: {min(v):.2f}, musica piu bassa', flush=True)
     MIX['duck'] = DUCK_FORTE; rimixa(); v = misura(); scrivi_musica(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
+    cattive = [j for j in range(len(v)) if male(j, v, conti)]
+    if riprendi and len(cattive) == 1:   # una presa sfortunata: prima del paracadute, nuove prese della sola frase (al massimo 2)
+        j = cattive[0]
+        for t in range(RIPRESE_MAX):
+            if not riprendi(j): continue
+            rimixa(); v = misura(); scrivi_musica(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
+            if not male(j, v, conti): break
+        passata = not any(male(i, v, conti) for i in range(len(v)))
+        print(f'frase {j + 1} ripresa per la musica: {"passata" if passata else "non passata"} ({t + 1} prese)', flush=True)
+        if j < len(FRASI): FRASI[j]['ripresa_musica'] = 'passata' if passata else 'non passata'
     for j, x in enumerate(v):
-        if x < SOGLIA and (x < CON_MUSICA_MIN or conti[j][0] or conti[j][1] or conti[j][3]):
+        if male(j, v, conti):
             raise Paracadute(f'frase {j + 1} non si capisce con la musica sotto')
     if min(v) < SOGLIA: print(f'frase {v.index(min(v)) + 1}: uguale con la musica piu bassa, una parola letta diversa, voce tenuta', flush=True)
     return v, 'forte'
@@ -512,7 +534,15 @@ def controlla_principale(video, tempi, clip, uscita, r):
     """Dopo il montaggio del formato principale: rilettura con la musica sotto (decide l abbassata anche per gli altri formati), poi
     voce sopra la musica e volume del 9:16, solo informazione (23/12)."""
     FASE[0] = 'controllo della voce con la musica non riuscito'
-    voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, r[0], clip, r[1]), lambda: mixa(video, tempi, clip, uscita))
+    R = [r]   # la ripresa cambia la durata della frase: inizi e tempo si rileggono dall ultimo mix
+
+    def rimixa(): R[0] = mixa(video, tempi, clip, uscita)
+
+    def riprendi(j):
+        try: genera(MIX['m'], MIX['wm'], MIX['testi'], 'reel', solo=j, tentativi=1); return True
+        except Paracadute as e: print(f'frase {j + 1} ripresa per la musica: presa non valida ({e})', flush=True); return False
+    voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, R[0][0], clip, R[0][1]), rimixa, riprendi=riprendi if MIX.get('m') else None)
+    r = R[0]
     FASE[0] = 'montaggio della voce non riuscito'
     if video == 'reel.mp4':
         try:
@@ -578,7 +608,7 @@ def main(voce_f, rif, lora=None):
     FASE[0] = 'modello della voce non caricato'
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if lora: adatta(m, lora)
-    wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm
+    wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm; MIX['m'] = m
     SIM['f'] = prepara_somiglianza()
     if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     FASE[0] = 'sintesi della voce non riuscita'
@@ -756,6 +786,17 @@ def prova():
         except Paracadute as e: assert 'frase 2' in str(e)
     assert importante('il 30% degli ordini', 'il 13% degli ordini') and importante('prova con shopify oggi', 'prova con spotify oggi')
     assert not importante('giacenze e listini sotto controllo', 'giacenza e listini sotto controllo')
+    # ripresa per la musica (23/12): una frase che non passa si riprende (al massimo 2 volte), due frasi cattive vanno subito al paracadute
+    FRASI[:] = [{'voto': 1.0}, {'voto': 1.0}]; MIX['conta'] = [(0, 0, 0, False), (0, 0, 0, False)]; prese = []
+    seq = iter([[1.0, 0.8], [1.0, 0.8], [1.0, 1.0]])
+    assert con_musica(lambda: next(seq), lambda: None, riprendi=lambda j: prese.append(j) or True)[1] == 'forte' and prese == [1] and FRASI[1]['ripresa_musica'] == 'passata'
+    FRASI[:] = [{'voto': 1.0}, {'voto': 1.0}]; prese = []
+    try: con_musica(lambda: [1.0, 0.8], lambda: None, riprendi=lambda j: prese.append(j) or True); assert False
+    except Paracadute as e: assert 'frase 2' in str(e) and prese == [1, 1] and FRASI[1]['ripresa_musica'] == 'non passata'
+    prese = []
+    try: con_musica(lambda: [0.8, 0.8], lambda: None, riprendi=lambda j: prese.append(j) or True); assert False
+    except Paracadute as e: assert 'frase 1' in str(e) and prese == []
+    FRASI.clear(); MIX['duck'] = DUCK
     MIX['conta'] = []
     MIX['duck'] = DUCK
     # scelta della presa (23/12): la lettura viene prima della somiglianza
