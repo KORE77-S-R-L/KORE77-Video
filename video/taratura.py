@@ -20,13 +20,15 @@ esito.json si riscrive dopo ogni parola (esito 'parziale'): se il tempo finisce 
 In parallelo (2026-12-23, workflow): --solo N fa solo la parola N (da 0) in un job della matrice e scrive esito.json come
 { esito, parola, grafie } con audio tar-(N+1)-G.mp3; video/unisci.py mette insieme le parti nell esito del run.
 """
-import sys, os, re, json, difflib, subprocess
+import sys, os, re, json, time, difflib, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import voce as V
 
 ID_OK = re.compile(r'taratura-[a-z0-9-]{1,51}')
 FRASE_OK = re.compile(r"[A-Za-z0-9\u00c0-\u00ff {}.,;:!?'-]{3,100}")
 PRESE = 3
+INIZIO = time.time()
+MINUTI_SOLO = 75   # una parola per job (--solo): Python ha 85 minuti in taratura.yml, 10 restano per mp3, cifratura e caricamento
 MAX_PAROLE = 6
 MAX_LETTURE = 40   # grafie x frasi di tutto il run: circa 1 minuto e mezzo ciascuna su CPU (3 prese e Whisper)
 
@@ -143,11 +145,18 @@ def valuta(parola, frasi, sentiti):
     return {'voti': voti, 'voti_puri': puri, 'parola_pura': giuste, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti, 'sentite': sentite}
 
 
-def tara(m, wm, ta, parola, frasi, grafie, nome):
-    """Tutte le grafie di una parola: voti, varianti, mp3 delle grafie che passano (nome(g) senza .enc)."""
-    risultati = []
+def tara(m, wm, ta, parola, frasi, grafie, nome, scadenza=None, dopo=None):
+    """Tutte le grafie di una parola: voti, varianti, mp3 delle grafie che passano (nome(g) senza .enc).
+    PIM e KPI del 22-23/12 (10 grafie x 3 frasi lunghe x 3 prese, 25-55 s a presa) non finivano in tempo:
+    - una grafia si ferma appena una frase non puo piu avere 2 prese giuste su 3 (non passerebbe comunque, interrotta);
+    - con scadenza (secondi da epoca) non si comincia una grafia che non finirebbe in tempo: restano in non_provate;
+    - dopo(risultati, non_provate) dopo ogni grafia, per scrivere l esito man mano."""
+    risultati, t0 = [], time.time()
     for g, grafia in enumerate(grafie):
-        sentiti, migliori = [], []
+        if scadenza and risultati and time.time() + (time.time() - t0) / len(risultati) * 1.2 > scadenza:
+            if dopo: dopo(sorted(risultati, key=lambda r: (not r['passa'], -r['media'])), grafie[g:])
+            break
+        sentiti, migliori, interrotta = [], [], False
         for f, frase in enumerate(frasi):
             prese, best = [], None
             for k in range(PRESE):
@@ -159,9 +168,13 @@ def tara(m, wm, ta, parola, frasi, grafie, nome):
                 prese.append(s)
                 vt = voto(frase.replace('{}', parola), s)
                 if best is None or vt > best[0]: best = (vt, tmp)
+                if sum(1 for x in prese if voto(frase.replace('{}', parola), x) >= V.SOGLIA) + PRESE - k - 1 < 2:
+                    interrotta = True; break
             sentiti.append(prese)
             migliori.append(best[1])
+            if interrotta: break
         r = valuta(parola, frasi, sentiti)
+        if interrotta: r['passa'], r['interrotta'] = False, True
         print(f'grafia {g + 1}: voti {r["voti"]} media {r["media"]} passa {r["passa"]} varianti {len(r["varianti"])}', flush=True)
         r['grafia'], r['audio'] = grafia, None
         if r['passa']:
@@ -178,6 +191,7 @@ def tara(m, wm, ta, parola, frasi, grafie, nome):
         risultati.append(r)
         for x in os.listdir('/tmp'):
             if x.startswith('t-') and x.endswith('.wav'): os.remove('/tmp/' + x)
+        if dopo: dopo(sorted(risultati, key=lambda r: (not r['passa'], -r['media'])), [])
     risultati.sort(key=lambda r: (not r['passa'], -r['media']))
     return risultati
 
@@ -197,7 +211,12 @@ def main(dati_f, rif, solo=None):
     if solo is not None:
         parola, frasi, grafie = voci[solo]
         V.DIZ[:] = senza(parola)
-        scrivi({'esito': 'ok', 'parola': parola, 'grafie': tara(m, wm, ta, parola, frasi, grafie, lambda g: f'tar-{solo + 1}-{g + 1}.mp3')})
+        # esito scritto dopo ogni grafia: se il job scade restano quelle finite (non_provate: grafie da rimandare)
+        def dopo(fatte, non_provate):
+            d = {'esito': 'ok', 'parola': parola, 'grafie': fatte}
+            if non_provate: d['non_provate'] = non_provate
+            scrivi(d)
+        tara(m, wm, ta, parola, frasi, grafie, lambda g: f'tar-{solo + 1}-{g + 1}.mp3', scadenza=INIZIO + MINUTI_SOLO * 60, dopo=dopo)
         return
     if not multi:
         parola, frasi, grafie = voci[0]
@@ -286,6 +305,32 @@ def prova():
     assert parola_pura('know-how', f.replace('{}', 'Know-How')) and parola_pura('e-commerce', 'Il negozio ecommerce cresce.')
     assert not parola_pura('KORE77', 'Il metodo di core 77 cresce.') and parola_pura('KORE77', 'Il metodo di Kore77, cresce.')
     assert not parola_pura('UI', 'La guida conta.') and parola_pura('UI', 'La U.I. conta.')   # parole intere, non pezzi
+    # tara con modello finto: grafia che non puo piu passare interrotta dopo 2 prese, scadenza che lascia grafie non provate
+    class Wav: shape = (1, 16000)
+    class Mod:
+        sr, n, t = 16000, 0, ''
+        def generate(self, t, **k): self.n += 1; self.t = t; return Wav()
+    class Seg:
+        def __init__(self, t): self.text = t
+    class Wh:
+        def transcribe(self, p, **k): return ([Seg(mod.t.replace('buona', 'CRM').replace('brutta', 'zzz'))], None)
+    class Ta:
+        @staticmethod
+        def save(p, w, sr): open(p, 'w').close()
+    mod, run, visti = Mod(), subprocess.run, []
+    subprocess.run = lambda *a, **k: None
+    try:
+        r = tara(mod, Wh(), Ta, 'CRM', ['Il {} raccoglie i clienti.', 'Nel {} ci sono i dati.'], ['brutta', 'buona'], lambda g: f'/tmp/p-{g}.mp3')
+        assert mod.n == 2 + 6, mod.n   # brutta: 2 prese e basta; buona: 2 frasi x 3 prese
+        b = {x['grafia']: x for x in r}
+        assert b['brutta']['interrotta'] and not b['brutta']['passa'] and b['buona']['passa'] and b['buona']['audio'] == '/tmp/p-1.mp3.enc'
+        assert 'interrotta' not in b['buona'] and len(b['buona']['voti']) == 2 and len(b['brutta']['voti']) == 1
+        mod.n = 0
+        tara(mod, Wh(), Ta, 'CRM', ['Il {} raccoglie i clienti.'], ['buona', 'brutta', 'buona'], lambda g: f'/tmp/p-{g}.mp3',
+             scadenza=time.time() - 1, dopo=lambda f, n: visti.append((len(f), n)))
+        assert mod.n == 3 and visti == [(1, []), (1, ['brutta', 'buona'])], (mod.n, visti)   # la prima grafia si fa sempre
+    finally:
+        subprocess.run = run
     print('prova della taratura: ok')
 
 

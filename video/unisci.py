@@ -34,6 +34,9 @@ def parti(dati, cartella, ident):
             else: g['audio'] = None
         v = {'parola': e.get('parola') or nome, 'esito': e['esito'], 'grafie': grafie}
         if e.get('motivo'): v['motivo'] = e['motivo']
+        # grafie non provate per il tempo (taratura.py, 23/12): K-Hub le rimanda in un run dopo
+        np = [str(x) for x in (e.get('non_provate') or []) if isinstance(x, str) and 0 < len(x) <= 40][:10] if isinstance(e.get('non_provate'), list) else []
+        if np: v['non_provate'] = np
         voci.append(v)
 
     if multi:
@@ -68,6 +71,9 @@ def prova():
     assert e['esito'] == 'ok', e   # errore vero della parola: il run e finito
     e, c = parti({'parola': 'CRM'}, d, 't')
     assert e['esito'] == 'ok' and e['parola'] == 'CRM' and 'parole' not in e
+    json.dump({'esito': 'ok', 'parola': 'PIM', 'grafie': [], 'non_provate': ['pim', 7, 'x' * 41]}, open(d + '/t-parte-1/esito.json', 'w'))
+    e, c = parti({'parole': [{'parola': 'CRM'}, {'parola': 'PIM'}]}, d, 't')
+    assert e['parole'][1]['non_provate'] == ['pim'] and 'non_provate' not in e['parole'][0], e
     e, c = parti({'parola': 'PIM'}, d + '/vuota', 't')
     assert e == {'esito': 'errore', 'parola': 'PIM', 'grafie': [], 'motivo': 'taratura della parola non finita'}
     shutil.rmtree(d)
