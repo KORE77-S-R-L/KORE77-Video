@@ -5,6 +5,9 @@ name: Prova video lungo, varianti di tono (temporanea)
 # un brano in loop, controllo del mix e misura con le soglie dei reel. Esce solo cifrato con tutorial/consegna.pem.
 on:
   workflow_dispatch:
+  push:   # un workflow nuovo non si lancia a mano finche non e sul ramo principale: parte al push di questo file
+    branches: [prova-tutorial]
+    paths: ['.github/workflows/prova-varianti.yml']
 
 permissions:
   contents: read
