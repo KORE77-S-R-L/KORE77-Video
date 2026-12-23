@@ -26,6 +26,9 @@ def main(cop_f, parte, parti, rif, uscita):
     cop = json.load(open(cop_f, encoding='utf-8'))
     for a, b in cop.get('diz', []):
         if a.lower() not in dict(V.DIZ): V.DIZ.append((a.lower(), b))
+    # grafie di prova solo per le frasi di questo run (23/12 notte, audit: marketplace senza t), es. GRAFIE=marketplace=marchiplèis
+    for voce_g in [x for x in os.environ.get('GRAFIE', '').split(';') if '=' in x]:
+        a, b = voce_g.split('=', 1); V.DIZ[:] = [(p, (b if p == a else g)) for p, g in V.DIZ]; print(f'grafia di prova: {a} -> {b}', flush=True)
     V.DIZ.sort(key=lambda x: -len(x[0]))
     # 23/12, audit: in 5 minuti la soglia dei reel (30) lascia passare per caso prese al bordo; nei video lunghi una presa con lo scatto
     # oltre 25 si rifa (stessa misura V.scatto). Solo questo processo: i reel restano a 30.

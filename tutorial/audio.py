@@ -120,6 +120,9 @@ def livella(cop, voce):
         if len(idx) < 2: continue
         L_ = {i: livello(os.path.join(voce, f'f-{i}.wav')) for i in idx}
         med = sorted(v[0] for v in L_.values())[len(idx) // 2]
+        # se una frase piu bassa non puo salire (picco), la fascia scende: le piu forti si abbassano (23/12 notte, guadagni fermi a +0,5)
+        su = {i: min(LIVELLA_MAX, -1.0 - L_[i][1]) for i in idx}
+        med = min([med] + [L_[i][0] + su[i] + LIVELLA_DB for i in idx if L_[i][0] < med - LIVELLA_DB])
         for i in idx:
             v, pk = L_[i]; d = v - med
             if abs(d) <= LIVELLA_DB: continue

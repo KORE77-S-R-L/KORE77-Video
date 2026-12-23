@@ -17,6 +17,9 @@ on:
       base:
         description: "run base da cui prendere le altre frasi"
         default: ""
+      grafie:
+        description: "grafie di prova per le frasi rifatte, es. marketplace=màrchiplèis (separate da ;)"
+        default: ""
       tono:
         description: "vuoto = 0,45,0,4 di voce.py del ramo; b = 0,55,0,4 (scelta di Dino del 23/12)"
         default: ""
@@ -84,13 +87,15 @@ jobs:
       - name: Voce
         timeout-minutes: 55
         env:
+          GRAFIE_IN: ${{ inputs.grafie }}   # dall ambiente, non nel testo dello script
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
         run: |
           printf '%s' "$CHIAVE" > /tmp/chiave-voce && chmod 600 /tmp/chiave-voce; unset CHIAVE
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           rm -f /tmp/chiave-voce
           case "${{ inputs.tono }}" in "") ;; b) export ESPRESSIVITA=0.55,0.4 ;; *) echo "tono non valido"; exit 1 ;; esac
-          SCEGLI=1 RIFAI="${{ inputs.rifai }}" python tutorial/voce_tutorial.py tutorial/copione.json ${{ matrix.parte }} 8 /tmp/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
+          G="$GRAFIE_IN"; [ -z "$G" ] || echo "$G" | grep -Eq '^([a-z-]+=[a-zàèéìòóù-]+;?)+$' || { echo "grafie non valide"; exit 1; }
+          SCEGLI=1 GRAFIE="$G" RIFAI="${{ inputs.rifai }}" python tutorial/voce_tutorial.py tutorial/copione.json ${{ matrix.parte }} 8 /tmp/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/f.wav /tmp/g.wav /tmp/tenuto.flac
           test -f /tmp/frasi/voti-${{ matrix.parte }}.json || test -f /tmp/frasi/voti-r${{ matrix.parte }}.json
       # la chiave torna solo dopo, in un passo senza le librerie di pip
@@ -207,7 +212,7 @@ jobs:
           while IFS=$'\t' read -r n tipo url; do
             [ -n "$n" ] || continue; url=${url%$'\r'}; tipo=${tipo%$'\r'}
             echo "$n" | grep -Eq '^[0-9]+$' && echo "$url" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: riga scartata"; continue; }
-            f=/tmp/m-$n; u=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
+            f=/tmp/m-$n; u=$(curl -fsSL --retry 4 --retry-delay 15 --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
             echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; continue; }
             if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
             else ffmpeg -nostdin -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
