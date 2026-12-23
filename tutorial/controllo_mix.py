@@ -13,14 +13,18 @@ Usa solo ffmpeg e il Python di sistema. Nel log solo tempi e numeri.
 """
 import sys, os, json, subprocess
 
-FIN = 1024 / 48000          # una finestra di analisi (21 ms)
+FIN = 1024 / 48000          # una finestra di analisi del mix (21 ms)
+FIN_V = 512 / 16000         # una finestra della voce (32 ms)
 RUMORE_S, RUMORE_PIATTO = 0.30, 0.30
 PICCO_DB = 12.0
-SALTO_DB = 9.0
+SALTO_DB = 6.0
 
 
 def stats(f, spettro=True, prima=''):
-    filtro = prima + 'aformat=sample_rates=48000:channel_layouts=mono,asetnsamples=n=1024:p=0,' + ('aspectralstats=win_size=1024:overlap=0:measure=flatness,' if spettro else '') + \
+    # la voce si guarda a 16 kHz (finestre di 512 = 32 ms): le frasi nascono a 24 kHz e sopra 12 kHz non c e niente, che a 48 kHz
+    # schiaccerebbe la flatness anche di un fruscio vero
+    sr, n = (16000, 512) if spettro else (48000, 1024)
+    filtro = prima + f'aformat=sample_rates={sr}:channel_layouts=mono,asetnsamples=n={n}:p=0,' + (f'aspectralstats=win_size={n}:overlap=0:measure=flatness,' if spettro else '') + \
         'astats=metadata=1:reset=1:measure_overall=RMS_level+Peak_level+Number_of_samples:measure_perchannel=none,ametadata=print:file=/tmp/st.txt'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', filtro, '-f', 'null', '-'], check=True)
     righe, cur = [], {}
@@ -53,8 +57,11 @@ def main(d):
             if not run: da = i
             run += 1
         else:
-            if run * FIN >= RUMORE_S: difetti.append(f'rumore nella voce a {mmss(da * FIN)} per {run * FIN:.2f} s')
-            peggiore = max(peggiore, run * FIN); run = 0
+            if run * FIN_V >= RUMORE_S: difetti.append(f'rumore nella voce a {mmss(da * FIN_V)} per {run * FIN_V:.2f} s')
+            peggiore = max(peggiore, run * FIN_V); run = 0
+    if os.environ.get('PROFILO'):   # solo per tarare: flatness e livello della voce in un intervallo, es. PROFILO=216:223
+        a, b = (float(x) for x in os.environ['PROFILO'].split(':'))
+        print('profilo:', ' '.join(f'{i * FIN_V:.2f}:{r.get("flatness", 0):.2f}/{r.get("RMS_level", -120):.0f}' for i, r in enumerate(v) if a <= i * FIN_V <= b), flush=True)
     print(f'voce: livello {voce:.1f} dBFS, tratto piatto piu lungo {peggiore:.2f} s (soglia {RUMORE_S})', flush=True)
     # 2. picchi improvvisi nel mix
     m = stats(os.path.join(d, 'audio.wav'), spettro=False)
