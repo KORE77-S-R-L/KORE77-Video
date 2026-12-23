@@ -195,6 +195,22 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: mix
+      # foto e clip di Pixabay scelte da K-Hub (tutorial/media.tsv: scena, tipo, url), stesse regole di video-lungo.yml: solo https e
+      # pixabay.com anche dopo i rinvii, al massimo 40 MB, di una clip un fotogramma; un media che non si scarica lascia la scena senza foto
+      - name: Media di Pixabay
+        timeout-minutes: 10
+        run: |
+          mkdir -p tutorial/media; touch tutorial/media.tsv
+          while IFS=$'\t' read -r n tipo url; do
+            [ -n "$n" ] || continue
+            echo "$n" | grep -Eq '^[0-9]+$' && echo "$url" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: riga scartata"; continue; }
+            f=/tmp/m-$n; u=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
+            echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; continue; }
+            if [ "$tipo" = video ]; then ffmpeg -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
+            else ffmpeg -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
+            rm -f "$f"
+          done < tutorial/media.tsv
+          echo "media pronti: $(ls tutorial/media | wc -l), scene $(ls tutorial/media | sed 's/.jpg//' | sort -n | tr '\n' ' ')"
       - name: Montaggio
         timeout-minutes: 60
         run: |

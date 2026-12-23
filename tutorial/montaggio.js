@@ -60,6 +60,8 @@ function css() {
   table.tb { position: absolute; border-collapse: separate; border-spacing: 8px; font-size: 24px; }
   table.tb td, table.tb th { background: ${C.carta}; border-radius: 10px; padding: 16px 18px; height: 78px; color: ${C.avorio}; text-align: left; vertical-align: middle; border: 2px solid transparent; }
   table.tb th { background: transparent; color: ${C.oro}; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 21px; letter-spacing: 0.08em; text-transform: uppercase; height: 60px; }
+  .foto { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; object-fit: cover; opacity: 0.22; filter: saturate(0.7); }
+  .velo { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; background: linear-gradient(90deg, rgba(15,23,42,0.97) 30%, rgba(15,23,42,0.7)); }
   table.tb td.rl { font-family: Montserrat, sans-serif; font-weight: 800; color: ${C.oro}; font-size: 26px; }
   `;
 }
@@ -75,6 +77,9 @@ function main() {
   if (fs.existsSync(path.join(qui, 'assets', 'copertina.jpg'))) fs.copyFileSync(path.join(qui, 'assets', 'copertina.jpg'), path.join(assets, 'copertina.jpg'));
   for (const f of fs.readdirSync(font).filter(f => f.endsWith('.otf'))) fs.copyFileSync(path.join(font, f), path.join(assets, f));
   fs.copyFileSync(process.env.GSAP || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
+  // foto di Pixabay (23/12 sera, come lungo/montaggio.js): tutorial/media/<n>.jpg, n = scena da 1, sfondo tenue della scena
+  const media = {};
+  cop.scene.forEach((s, i) => { const f = path.join(qui, 'media', `${i + 1}.jpg`); if (fs.existsSync(f)) { fs.copyFileSync(f, path.join(assets, `m${i + 1}.jpg`)); media[i] = `assets/m${i + 1}.jpg`; } });
 
   const el = [], tl = [];
   const add = s => tl.push(s);
@@ -100,6 +105,10 @@ function main() {
     const fine = sc.start + sc.dur, sovra = s.tipo === 'capitolo' ? 0.3 : 0.5;
     let h = '';
     const E = (k, q) => fr(k, q);
+    if (media[i] && s.tipo !== 'capitolo' && s.tipo !== 'finale') {
+      h += `<img class="foto" id="${id}-fo" src="${media[i]}"><div class="velo"></div>`;
+      tw(`#${id}-fo`, { scale: 1.08 }, { scale: 1, duration: sc.dur + 0.5, ease: 'none' }, sc.start);
+    }
     if (s.tipo === 'capitolo') {
       capitolo = s; capitoli.push({ t: sc.start, titolo: s.titolo });
       h += `<div class="ab tit" id="${id}-n" style="left:160px;top:330px;font-size:190px;color:${C.oro};">${String(s.numero).padStart(2, '0')}</div>`;
