@@ -22,6 +22,9 @@ def main(cop_f, parte, parti, rif, uscita):
     for a, b in cop.get('diz', []):
         if a.lower() not in dict(V.DIZ): V.DIZ.append((a.lower(), b))
     V.DIZ.sort(key=lambda x: -len(x[0]))
+    # 23/12, audit: in 5 minuti la soglia dei reel (30) lascia passare per caso prese al bordo; nei video lunghi una presa con lo scatto
+    # oltre 25 si rifa (stessa misura V.scatto). Solo questo processo: i reel restano a 30.
+    V.SCATTO_MAX = float(os.environ.get('SCATTO_VOCE', '25'))
     tutte = frasi(cop)
     mie = [i for i in range(len(tutte)) if i % parti == parte]
     rifai = [int(x) - 1 for x in os.environ.get('RIFAI', '').split(',') if x.strip()]   # solo queste frasi (1 = la prima), le altre restano del run base
