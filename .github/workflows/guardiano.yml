@@ -1,6 +1,8 @@
-# Guardiano dei run (23/12): ogni 30 minuti annulla i run di questo repository in corso da piu del limite del loro workflow e quelli
-# in coda da piu di 60 minuti, cosi un run fermo non tiene occupati i circa 20 job gratuiti. Non tocca mai se stesso. Permessi:
-# solo actions: write (K-Hub non ha bisogno di un token che annulla). Nel riepilogo del run: cosa ha annullato e perche.
+# Guardiano dei run (23/12): ogni 30 minuti annulla i run di questo repository con un job in corso da piu del timeout-minutes piu
+# alto del suo file di workflow (letto alla versione del run, piu 15 minuti di margine; 90 se il file non ne ha) e quelli in coda da
+# piu di 60 minuti, cosi un run fermo non tiene occupati i circa 20 job gratuiti. Il limite vale per job, non per run: le matrici a
+# ondate (max-parallel) restano sane. Non tocca mai se stesso. Permessi: actions: write e contents: read (per leggere il file del
+# workflow). Nel riepilogo del run: cosa ha annullato e perche.
 name: Guardiano dei run
 
 on:
@@ -10,6 +12,7 @@ on:
 
 permissions:
   actions: write
+  contents: read
 
 concurrency:
   group: guardiano
@@ -27,27 +30,31 @@ jobs:
           IO: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          # limite in minuti per workflow (file), circa il doppio della durata solita; gli altri 90
-          limite() { case "$1" in
-            video.yml) echo 70 ;; taratura.yml) echo 130 ;; video-lungo.yml) echo 210 ;; cifra-musica.yml) echo 20 ;; dependabot-auto.yml) echo 10 ;;
-            prova-montaggio.yml) echo 120 ;; prova-tutorial.yml|prova-varianti.yml) echo 180 ;; *) echo 90 ;;
-          esac; }
-          CODA=60
+          CODA=60; MARGINE=15
           ora=$(date -u +%s)
           echo "### Guardiano dei run" >> "$GITHUB_STEP_SUMMARY"
+          limite() {   # timeout-minutes piu alto del file del workflow alla versione del run, 90 se non ce n e
+            local m
+            m=$(gh api "repos/$R/contents/$1?ref=$2" -q .content 2>/dev/null | base64 -d 2>/dev/null | grep -oE 'timeout-minutes: *[0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1 || true)
+            echo "${m:-90}"
+          }
           for st in in_progress queued waiting pending requested; do
-            gh api "repos/$R/actions/runs?status=$st&per_page=100" -q '.workflow_runs[] | [.id, .path, .name, .head_branch, .status, .created_at, (.run_started_at // .created_at)] | @tsv'
-          done | sort -u | while IFS=$'\t' read -r id path nome ramo stato creato avvio; do
+            gh api "repos/$R/actions/runs?status=$st&per_page=100" -q '.workflow_runs[] | [.id, .path, .name, .head_branch, .head_sha, .status, .created_at] | @tsv'
+          done | sort -u | while IFS=$'\t' read -r id path nome ramo sha stato creato; do
             [ "$id" = "$IO" ] && continue
             file="${path##*/}"; [ "$file" = "guardiano.yml" ] && continue
-            lim=$(limite "$file")
+            perche=""
             if [ "$stato" = in_progress ]; then
-              min=$(( (ora - $(date -u -d "$avvio" +%s)) / 60 )); [ "$min" -le "$lim" ] && continue
-              perche="in corso da $min minuti, limite $lim"
+              lim=$(( $(limite "$path" "$sha") + MARGINE ))
+              lungo=$(gh api "repos/$R/actions/runs/$id/jobs?filter=latest&per_page=100" -q '.jobs[] | select(.status == "in_progress") | [.started_at, .name] | @tsv' 2>/dev/null |
+                while IFS=$'\t' read -r avvio job; do
+                  min=$(( (ora - $(date -u -d "$avvio" +%s)) / 60 )); if [ "$min" -gt "$lim" ]; then echo "job $job in corso da $min minuti, limite $lim"; fi
+                done | head -1 || true)
+              perche="$lungo"
             else
-              min=$(( (ora - $(date -u -d "$creato" +%s)) / 60 )); [ "$min" -le "$CODA" ] && continue
-              perche="in coda da $min minuti, limite $CODA"
+              min=$(( (ora - $(date -u -d "$creato" +%s)) / 60 )); if [ "$min" -gt "$CODA" ]; then perche="in coda da $min minuti, limite $CODA"; fi
             fi
+            [ -z "$perche" ] && continue
             if gh api -X POST "repos/$R/actions/runs/$id/cancel" >/dev/null 2>&1; then esito=annullato; else esito="annullo non riuscito"; fi
             echo "- $nome ($file, ramo $ramo, run $id): $perche, $esito" | tee -a "$GITHUB_STEP_SUMMARY"
           done
