@@ -34,7 +34,9 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
 # musica sotto la voce: 3 dB meno abbassata di prima (soglia da 0.015 a 0.022, stesso andamento; richiesta di Dino del 23/12
 # sulla prova v5, misurata: abbassamento mediano da 22,6 a 19,6 dB)
 DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
-SCATTO_MAX = 40.0   # dB sopra il fondo locale oltre 6 kHz: oltre, la presa si rifa (v5 del 23/12: 44,2 sentito da Dino, prese buone fino a 37)
+# scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
+# (mediana 15,4), 10 prese sintetiche pulite max 26,4; click di 2 ms a +-0,5 colti tutti, in pausa da 43,8 e a meta vocale da 34,8
+SCATTO_MAX = 30.0
 
 
 def isole(x, sr):
@@ -47,27 +49,30 @@ def pulisci_bordi(x, sr, fine):
     """Toglie i suoni brevi che Chatterbox lascia attorno al parlato. Diagnosi del 23/12 (8 prese della stessa frase): dopo l ultima
     parola isole di 10-190 ms, fino a 1,6 s dopo; il taglio del silenzio le teneva perche stanno sopra -45 dBFS, ed era lo scatto
     sentito da Dino dopo la frase. Dopo: via le isole che cominciano oltre la fine dell ultima parola di Whisper + 0,1 s. Prima: via
-    le isole sotto i 50 ms seguite da almeno 150 ms di silenzio (una parola vera non comincia cosi). Margini di 20 ms prima e 60 dopo."""
+    le isole sotto gli 80 ms misurati (suoni sotto i 50 ms circa: la finestra di 32 ms le allarga) seguite da almeno 150 ms di
+    silenzio (una parola vera, anche e, dura di piu). Margini di 20 ms prima e 60 dopo."""
     iv = isole(x, sr)
     if not iv or fine is None: return x
     tieni = [p for p in iv if p[0] / sr <= fine + 0.1] or iv[:1]
-    while len(tieni) > 1 and (tieni[0][1] - tieni[0][0]) / sr < 0.05 and (tieni[1][0] - tieni[0][1]) / sr >= 0.15: tieni.pop(0)
+    while len(tieni) > 1 and (tieni[0][1] - tieni[0][0]) / sr < 0.08 and (tieni[1][0] - tieni[0][1]) / sr >= 0.15: tieni.pop(0)
     return x[max(0, tieni[0][0] - int(0.02 * sr)):min(len(x), tieni[-1][1] + int(0.06 * sr))]
 
 
 def scatto(f):
-    """Scatto piu forte di una frase rifinita (stessa misura della prova del 23/12): picco oltre 6 kHz rispetto al fondo locale, a
-    blocchi di 2 ms, esclusi i primi e gli ultimi 60 ms (attacco e dissolvenza). Valore in dB e secondo."""
+    """Scatto piu forte di una frase rifinita (23/12, seconda definizione). Uno scatto e un impulso acuto che sale e scende in pochi
+    ms: a blocchi di 2 ms, picco oltre 6 kHz di un blocco contro il piu forte dei blocchi da 4 a 8 ms prima e dopo. Una fricativa
+    (s, z, f) o l attacco di una consonante restano alti dopo e non contano; la prima definizione (contro il fondo di 50 ms) dava
+    valori alti anche alle frasi vere. Esclusi i primi e gli ultimi 60 ms (attacco e dissolvenza). Valore in dB e secondo."""
     import numpy as np, soundfile as sf
     from scipy.signal import butter, sosfilt
-    from scipy.ndimage import median_filter
     x, sr = sf.read(f, dtype='float32')
     if x.ndim > 1: x = x.mean(axis=1)
     w = sr // 500; h = np.abs(sosfilt(butter(4, 6000, 'hp', fs=sr, output='sos'), x)); n = len(h) // w
-    if n < 61: return 0.0, 0.0
-    P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1))
-    loc = median_filter(Q, size=25, mode='nearest'); att = Q > 1e-4; att[:30] = False; att[-30:] = False
-    r = np.where(att, 20 * np.log10((P + 1e-9) / (loc + 1e-9)), -99.0); j = int(np.argmax(r))
+    if n < 70: return 0.0, 0.0
+    P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1)) + 1e-6
+    lato = np.full(n, np.inf)
+    for j in range(30, n - 30): lato[j] = max(Q[j - 4:j - 1].max(), Q[j + 2:j + 5].max())
+    r = 20 * np.log10(P / lato); j = int(np.argmax(r))
     return float(r[j]), j * w / sr
 
 
@@ -426,12 +431,16 @@ def prova_scatti():
     assert len(pulisci_bordi(x, sr, None)) == len(x)   # senza tempi di Whisper non si taglia nulla
     voce_tronca = np.concatenate([parlato[:sr], z(0.2), parlato[:int(0.4 * sr)]])   # ultima parola staccata: resta
     assert len(pulisci_bordi(voce_tronca, sr, 1.0 + 0.2 + 0.35)) >= len(voce_tronca) - int(0.01 * sr)
-    pulita = np.concatenate([z(0.2), parlato, z(0.2)]); sf.write('/tmp/sc0.wav', pulita, sr)
-    rotta = pulita.copy(); c = len(rotta) // 2; rotta[c:c + int(0.002 * sr)] += np.random.default_rng(7).uniform(-0.5, 0.5, int(0.002 * sr)).astype(np.float32)
-    sf.write('/tmp/sc1.wav', rotta, sr)
-    a, b = scatto('/tmp/sc0.wav')[0], scatto('/tmp/sc1.wav')[0]
-    assert a <= SCATTO_MAX < b, (a, b)   # il click di 2 ms a meta frase fa rifare la presa, la frase pulita no
-    print(f'prova degli scatti: ok (pulita {a:.1f} dB, con il click {b:.1f} dB)', flush=True)
+    # negativi (revisione del 23/12): click di 2 ms in una pausa tra due parole e a meta di un tratto stabile, lontani dai picchi
+    pulita = np.concatenate([z(0.2), parlato, z(0.15), parlato[:int(0.8 * sr)], z(0.2)])
+    pulita += (0.0005 * np.random.default_rng(5).standard_normal(len(pulita))).astype(np.float32)
+    sf.write('/tmp/sc0.wav', pulita, sr)
+    click = (np.random.default_rng(7).uniform(-0.5, 0.5, int(0.002 * sr))).astype(np.float32)
+    def con(t):
+        y = pulita.copy(); c = int(t * sr); y[c:c + len(click)] += click; sf.write('/tmp/sc1.wav', y, sr); return scatto('/tmp/sc1.wav')
+    a = scatto('/tmp/sc0.wav')[0]; (b, tb), (c, tc) = con(0.2 + 1.5 + 0.075), con(0.2 + 0.75)
+    assert a <= SCATTO_MAX < min(b, c) and abs(tb - 1.775) < 0.01 and abs(tc - 0.95) < 0.01, (a, b, tb, c, tc)
+    print(f'prova degli scatti: ok (pulita {a:.1f} dB, click in pausa {b:.1f} dB, a meta parola {c:.1f} dB)', flush=True)
 
 
 def prova():
