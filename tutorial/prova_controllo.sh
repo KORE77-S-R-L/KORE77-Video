@@ -1,0 +1,61 @@
+#!/bin/bash
+# Collaudo del controllo del mix (23/12), senza voce vera e senza musica vera: frasi sintetiche (toni), brano sintetico in loop.
+# Il mix pulito deve passare; tre negativi devono fermarsi: rumore dopo una frase, scatto, salto nella musica.
+#   bash tutorial/prova_controllo.sh [copione]   (su main: lungo/esempio.json, 24/12)
+set -uo pipefail
+C=${1:-tutorial/copione.json}
+W=/tmp/pc; rm -rf $W; mkdir -p $W/frasi $W/musica
+M=$(python3 -c "import json; print(json.load(open('$C', encoding='utf-8'))['musica'][0])")   # il brano del copione, qualunque sia
+N=$(python3 -c "import json; c=json.load(open('$C', encoding='utf-8')); print(sum(len(s.get('frasi', [])) for s in c['scene']))")
+frase() { ffmpeg -v error -y -f lavfi -i "sine=f=$((180 + $2 % 7 * 15)):d=3,volume='0.4*(0.6+0.4*sin(2*PI*4*t))':eval=frame,afade=t=in:d=0.05,afade=t=out:st=2.9:d=0.1" -ar 24000 -ac 1 "$1"; }
+for i in $(seq 0 $((N - 1))); do frase $W/frasi/f-$i.wav $i; done
+# brano sintetico con un ritmo acuto (colpi di rumore filtrato sopra 4 kHz a ogni battuta, come i piatti di minimal-ambient-tech):
+# senza, il brano non ha nulla sopra 4 kHz e la misura delle cuciture si confronterebbe con il silenzio (23/12 sera)
+brano() { ffmpeg -v error -y -f lavfi -i "sine=f=110:d=70" -f lavfi -i "sine=f=165:d=70" -f lavfi -i "sine=f=220:d=70" \
+    -f lavfi -i "anoisesrc=c=white:d=70:a=0.5,highpass=f=5000,volume='0.6*lt(mod(t,0.5556),0.04)':eval=frame" \
+    -filter_complex "amix=inputs=4:normalize=0,volume='$2*0.5':eval=frame" -ac 2 -ar 48000 -b:a 192k "$1"; }
+brano $W/musica/$M.mp3 0.5
+echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
+esito=0
+prova() {   # nome, atteso (0 passa, 1 si ferma)
+  rm -rf $W/mix; python3 tutorial/audio.py "$C" $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
+  grep "^audio: frase" $W/a.log | sed "s/^/  $1: /"
+  [ -n "${GUASTA:-}" ] && guasta
+  python3 tutorial/controllo_mix.py $W/mix > $W/c.log 2>&1; r=$?
+  grep -E "^(voce|mix|musica|DIFETTO|controllo)" $W/c.log | head -8 | sed "s/^/  $1: /"
+  # un negativo vale solo se il controllo arriva al suo verdetto: un errore di Python esce anche lui con 1 (23/12 sera, scarti_blocchi)
+  grep -q "^controllo del mix: " $W/c.log || { tail -3 $W/c.log; echo "PROVA $1: SBAGLIATA (il controllo non e arrivato al verdetto)"; esito=1; return; }
+  [ "$r" = "$2" ] && echo "PROVA $1: OK (uscita $r)" || { echo "PROVA $1: SBAGLIATA (uscita $r, attesa $2)"; esito=1; }
+}
+guasta() {   # cucitura sbagliata, scritta nei campioni del letto (Python di sistema, modulo wave): 300 ms di silenzio da 0,5 s dopo la
+  # prima cucitura e un click di 1 ms a 0,9 a 1,2 s dopo (la prima versione generava il click in un segnale di 1 s e non arrivava mai)
+  python3 - "$W/mix" "$GUASTA" <<'PY'
+import json, sys, wave, array
+d, tipo = sys.argv[1], sys.argv[2]; c = json.load(open(d + '/tempi.json'))['cuciture'][0]
+w = wave.open(d + '/letto.wav', 'rb'); p = w.getparams(); a = array.array('h', w.readframes(p.nframes)); w.close()
+sr, ch = p.framerate, p.nchannels
+if tipo == 'buco':
+    for i in range(int((c + 0.5) * sr) * ch, int((c + 0.8) * sr) * ch): a[i] = 0
+if tipo == 'click':
+    for i in range(int((c + 1.2) * sr) * ch, int((c + 1.201) * sr) * ch): a[i] = 29490
+w = wave.open(d + '/letto.wav', 'wb'); w.setparams(p); w.writeframes(a.tobytes()); w.close()
+print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'click a {c + 1.2:.2f} s'))
+PY
+}
+prova pulito 0
+python3 -c "import json; t=json.load(open('$W/mix/tempi.json')); print('  collaudo: cuciture del loop', t['cuciture'])"
+GUASTA=buco prova buco 1
+GUASTA=click prova cucitura 1
+cp $W/frasi/f-10.wav $W/f10.wav
+ffmpeg -v error -y -i $W/f10.wav -f lavfi -i "anoisesrc=c=white:d=1:a=0.25" -filter_complex "[1]aresample=24000[n];[0][n]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-10.wav
+prova rumore 1
+cp $W/f10.wav $W/frasi/f-10.wav; cp $W/frasi/f-20.wav $W/f20.wav
+ffmpeg -v error -y -f lavfi -i "aevalsrc='if(between(t,0.300,0.3004),0.95,0)':d=0.6:s=24000" -i $W/f20.wav -filter_complex "[0][1]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-20.wav
+prova scatto 1
+# click messo apposta 20 ms dopo l inizio della frase 20, dentro la finestra dell attacco: il controllo leggero lo deve fermare
+ffmpeg -v error -y -i $W/f20.wav -f lavfi -i "aevalsrc='if(between(t,0.020,0.0204),0.95,0)':d=3:s=24000" -filter_complex "[0][1]amix=inputs=2:normalize=0:duration=first" -ac 1 $W/frasi/f-20.wav
+prova attacco 1
+cp $W/f20.wav $W/frasi/f-20.wav
+brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"
+prova salto 1
+exit $esito

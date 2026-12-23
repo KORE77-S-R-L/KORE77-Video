@@ -16,7 +16,7 @@ on:
         description: "JSON con id, prova, tono, copione e media (lo manda K-Hub)"
         required: true
   push:   # un workflow nuovo non si lancia a mano finche non e sul ramo principale: al push di questi file solo il controllo dell esempio
-    paths: ['.github/workflows/video-lungo.yml', 'lungo/**']
+    paths: ['.github/workflows/video-lungo.yml', 'lungo/**', 'tutorial/**']   # tutorial: controllo del mix e il suo collaudo (24/12)
 
 permissions:
   contents: read
@@ -31,9 +31,20 @@ jobs:
   esempio:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # collaudo del controllo del mix con toni sintetici (24/12, audit: il controllo su main con il suo test, a PC spento si vede qui)
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - name: Collaudo del controllo del mix (pulito passa, buco, cucitura, rumore, scatto, attacco e salto si fermano)
+        timeout-minutes: 10
+        run: bash tutorial/prova_controllo.sh lungo/esempio.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22

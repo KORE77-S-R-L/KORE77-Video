@@ -30,6 +30,8 @@ RUMORE_S, RUMORE_PIATTO = 0.30, 0.30
 PICCO_DB = 12.0             # solo per lo scarto stampato del mix e per le cuciture (sotto)
 SCATTO_MAX, PAVIMENTO_DB = 30.0, -66.0   # stessa soglia dei reel (voce.py SCATTO_MAX); un click in pausa sopra -36 dBFS si coglie
 SALTO_DB = 6.0
+# attacco delle frasi (23/12 sera, audit): escluso dallo scatto pieno solo dopo un silenzio vero, con un controllo piu leggero al suo posto
+ATTACCO_SILENZIO_DB, ATTACCO_SCATTO, ATTACCO_SALTO, ATTACCO_SALTO_ONDA = -45.0, 40.0, 0.25, 0.30
 CUCITURA_DB, BUCO_DB, BUCO_S = 3.0, 10.0, 0.15
 
 
@@ -137,7 +139,39 @@ def main(d):
     def picchi(f):
         sc = scarti(f); ok = [e for e in sc if e is not None]
         return [(i * FIN, e) for i, e in enumerate(sc) if e is not None and e > PICCO_DB], (max(ok) if ok else 0)
+    # 23/12 sera: i primi 60 ms di ogni frase non contano, l attacco dopo il silenzio non e uno scatto (frasi 1, 9 e 22 del tutorial:
+    # tutti a 40 ms dall inizio). La fine invece conta: lo scatto vero del primo prototipo a 2:06.35 e a 30 ms dalla fine della frase 20
+    # Solo se nei 100 ms prima c e silenzio vero (sotto ATTACCO_SILENZIO_DB): una frase attaccata alla precedente e una cucitura e conta.
+    import array, math
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(d, 'voce-sola.wav'), '-af', 'aformat=sample_rates=48000:channel_layouts=mono', '-f', 's16le', '-'],
+                         capture_output=True, check=True).stdout
+    A = array.array('h'); A.frombytes(raw[:len(raw) // 2 * 2])
+    def rms_db(t0, t1):
+        b = A[max(0, int(t0 * 48000)):max(0, int(t1 * 48000))]
+        return 20 * math.log10(max(math.sqrt(sum(x * x for x in b) / len(b)) / 32768, 1e-6)) if len(b) else -120.0
+    def salto_campione(t0, t1):   # (salto piu forte, True se viene da un onda continua e non da un campione solo)
+        i0, i1 = max(3, int(t0 * 48000)), min(len(A) - 3, int(t1 * 48000))
+        if i1 <= i0: return 0.0, True
+        k = max(range(i0, i1), key=lambda i: abs(A[i] - A[i - 1])); dk = A[k] - A[k - 1]
+        # onda continua: i due campioni prima e i due dopo salgono (o scendono) nello stesso verso almeno a meta del salto piu forte
+        onda = all((A[i] - A[i - 1]) * dk > 0 and abs(A[i] - A[i - 1]) >= abs(dk) / 2 for i in (k - 2, k - 1, k + 1, k + 2))
+        return abs(dk) / 32768, onda
+    frasi_t = T.get('frasi', [])
+    bordi = [(f['start'] - 0.01, f['start'] + 0.06) for f in frasi_t if rms_db(f['start'] - 0.11, f['start'] - 0.01) < ATTACCO_SILENZIO_DB]
+    fuori = lambda t: any(a <= t <= b for a, b in bordi)
+    # al posto dello scatto pieno, nella finestra esclusa: niente click forte (oltre ATTACCO_SCATTO) e niente salto di campione
+    r0 = scatti_blocchi(os.path.join(d, 'voce-sola.wav')); att_sc = att_sl = 0.0
+    for a, b in bordi:
+        sc = max([x for j, x in enumerate(r0[int(a / BLOCCO):int(b / BLOCCO) + 1]) if x is not None] or [0.0]); sl, onda = salto_campione(a, b)
+        att_sc, att_sl = max(att_sc, sc), max(att_sl, sl)
+        if sc >= ATTACCO_SCATTO: difetti.append(f'click all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: {sc:.1f} dB (soglia {ATTACCO_SCATTO:.0f})')
+        # soglia alzata a ATTACCO_SALTO_ONDA (mai oltre) solo se lo scatto resta almeno 6 dB sotto ATTACCO_SCATTO e il salto e la voce che parte forte
+        if ATTACCO_SALTO <= sl < ATTACCO_SALTO_ONDA and sc <= ATTACCO_SCATTO - 6 and onda:
+            print(f'voce: soglia del salto alzata a {ATTACCO_SALTO_ONDA} sulla frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: salto {sl:.2f} da onda continua, scatto {sc:.1f} dB', flush=True)
+        elif sl >= ATTACCO_SALTO: difetti.append(f'salto di campione all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: {sl:.2f} del fondo scala (soglia {ATTACCO_SALTO})')
+    print(f'voce: attacchi dopo un silenzio {len(bordi)} su {len(frasi_t)}, controllo leggero: scatto piu forte {att_sc:.1f} dB (soglia {ATTACCO_SCATTO:.0f}), salto di campione {att_sl:.2f} (soglia {ATTACCO_SALTO})', flush=True)
     pv, mxv = scatti_voce(os.path.join(d, 'voce-sola.wav'))
+    pv = [(t, e) for t, e in pv if not fuori(t)]
     ultimo = -1
     for t, e in pv:
         if t - ultimo > 0.05: difetti.append(f'scatto nella voce a {mmss(t)}: {e:.1f} dB sui blocchi vicini (soglia {SCATTO_MAX:.0f})')
@@ -148,9 +182,10 @@ def main(d):
     if pieno: difetti.append(f'{pieno} finestre a fondo scala nel mix')
     r = scatti_blocchi(os.path.join(d, 'voce-sola.wav')); ultimo = -1
     for j, x in enumerate(r):
-        if x is not None and x >= VICINO_SCATTO:
+        if x is not None and x >= VICINO_SCATTO and not fuori(j * BLOCCO):
             if j * BLOCCO - ultimo > 0.05: vicini.append(f'scatto {x:.1f} dB a {mmss(j * BLOCCO)} (frase {frase(T, j * BLOCCO)})')
             ultimo = j * BLOCCO
+    mxv = max([x for j, x in enumerate(r) if x is not None and not fuori(j * BLOCCO)] or [0.0])   # il piu forte fuori dai bordi delle frasi
     print(f'voce: scatto piu forte {mxv:.1f} dB (soglia {SCATTO_MAX:.0f}, misura dei reel)', flush=True)
     print(f'voce: vicino alla soglia (scatto da {VICINO_SCATTO:.0f} dB, piatto da {VICINO_PIATTO} s): {"; ".join(vicini[:20]) or "niente"}', flush=True)
     print(f'mix: finestre a fondo scala {pieno}, alte frequenze scarto massimo {mxm:.1f} dB (solo informativo: la musica ha i suoi colpi)', flush=True)
