@@ -92,6 +92,11 @@ def controlla(x16, testo, wm, diz, voce_re):
         b = max(par, key=lambda w: difflib.SequenceMatcher(None, norm(w.word), norm(p)).ratio())
         ph = fonemi(x16[int(max(0, b.start - 0.03) * 16000):int((b.end + 0.03) * 16000)]); sk = sch_ipa(ph)
         ok = regola(sk, att, ph, p)
+        if not ok:   # parola prima di un silenzio (audit 24/12, frase 1 senza la s): coda fino a 90 ms dopo il tempo di Whisper, non oltre la parola dopo
+            k = par.index(b); fine = par[k + 1].start if k + 1 < len(par) else len(x16) / 16000
+            if fine - b.end >= 0.06:
+                ph2 = fonemi(x16[int(max(0, b.start - 0.03) * 16000):int(min(fine, b.end + 0.09) * 16000)]); sk2 = sch_ipa(ph2)
+                if regola(sk2, att, ph2, p): ph, sk, ok = ph2, sk2, True
         if ok and not regola(sk, att, ph, p, True):   # manca la prima consonante (audit, brand letto rend): taglio con 90 ms prima, deve esserci
             ph = fonemi(x16[int(max(0, b.start - 0.09) * 16000):int((b.end + 0.03) * 16000)]); sk = sch_ipa(ph)
             ok = regola(sk, att, ph, p, True) or regola(sk[1:], att, ph, p, True)   # una consonante della parola prima al bordo
@@ -110,6 +115,22 @@ def prova():
     ph = 'ɪ ŋ s aɪ t s ð'.split(); assert regola(sch_ipa(ph), sch_grafia('insàits'), ph, 'insights')   # d della parola dopo, al bordo
     ph = 'ɹ ɛ n d'.split(); assert not regola(sch_ipa(ph), sch_grafia('brènd'), ph, 'brand', True)   # rend senza b: DIVERSA col margine
     ph = 'b ɹ ɛ n d'.split(); assert regola(sch_ipa(ph), sch_grafia('brènd'), ph, 'brand', True)
+    # margine alla fine: la s cade dopo il tempo di Whisper (frase 1 di B, 24/12); a meta frase, senza silenzio dopo, resta DIVERSA
+    global fonemi
+    vero, P = fonemi, type('P', (), {})
+    def parola(w, a, z): q = P(); q.word, q.start, q.end = w, a, z; return q
+    class WM:
+        def __init__(s_, ws): s_.ws = ws
+        def transcribe(s_, *a, **k): g = P(); g.words = s_.ws; return [g], None
+    fonemi = lambda x: ('m a r k i p l eː s' if len(x) > int(1.56 * 16000) - int(0.97 * 16000) + 160 else 'm a r k i p l eː').split()
+    try:
+        diz, vr = {'marketplace': 'màrchiplèis'}, lambda q: (re.escape(q), re.I)
+        r = controlla([0.0] * 32000, 'sul marketplace', WM([parola(' sul', 0.6, 0.95), parola(' marketplace.', 1.0, 1.5)]), diz, vr)
+        assert r[0][4] and r[0][1][-1] == 's', r
+        r = controlla([0.0] * 32000, 'il marketplace oggi', WM([parola(' marketplace', 1.0, 1.5), parola(' oggi', 1.52, 1.8)]), diz, vr)
+        assert not r[0][4], r
+    finally:
+        fonemi = vero
     print('prova della pronuncia: ok', flush=True)
 
 
