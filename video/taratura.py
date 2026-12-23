@@ -110,6 +110,13 @@ def voto_puro(testo, sentito):
     return difflib.SequenceMatcher(None, puro(testo), puro(sentito), autojunk=False).ratio()
 
 
+def parola_pura(parola, sentito):
+    """Vero se Whisper ha scritto proprio la parola, con le sole normalizzazioni di puro(), parole contigue (revisione del 23/12):
+    il voto puro sulla frase intera puo superare la soglia anche con la sola parola in taratura sbagliata."""
+    p, s = puro(parola), puro(sentito)
+    return bool(p) and any(s[i:i + len(p)] == p for i in range(len(s) - len(p) + 1))
+
+
 def valuta(parola, frasi, sentiti):
     """sentiti[f][k]: trascrizione della presa k nella frase f. Varianti proposte, voti contandole ed esito."""
     in_frasi, volte, sentite = {}, {}, {}
@@ -130,9 +137,10 @@ def valuta(parola, frasi, sentiti):
         if prima: V.VARIANTI[k] = prima
         else: V.VARIANTI.pop(k, None)
     puri = [[round(voto_puro(frasi[f].replace('{}', parola), s), 2) for s in prese] for f, prese in enumerate(sentiti)]
+    giuste = [[parola_pura(parola, s) for s in prese] for prese in sentiti]
     passa = all(sum(1 for x in vv if x >= V.SOGLIA) >= 2 for vv in voti)
     tutti = [x for vv in voti for x in vv]
-    return {'voti': voti, 'voti_puri': puri, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti, 'sentite': sentite}
+    return {'voti': voti, 'voti_puri': puri, 'parola_pura': giuste, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti, 'sentite': sentite}
 
 
 def tara(m, wm, ta, parola, frasi, grafie, nome):
@@ -271,6 +279,13 @@ def prova():
     assert voto_puro('Sono trenta giorni.', 'Sono 30 giorni.') < 1.0             # niente numeri
     r = valuta('know-how', ['Il {} resta.', 'Del {} si parla.'], [['Il nuau resta.'] * 3, ['Del nuau si parla.'] * 3])
     assert r['voti'] == [[1.0] * 3] * 2 and all(x < V.SOGLIA for vv in r['voti_puri'] for x in vv), r
+    assert r['parola_pura'] == [[False] * 3] * 2
+    # parola pura: frase lunga con la sola parola sbagliata supera il voto puro ma non la parola pura
+    f = 'Il negozio e-commerce cresce con il {} del team giusto e del metodo nuovo.'
+    assert voto_puro(f.replace('{}', 'know-how'), f.replace('{}', 'nuau')) >= V.SOGLIA and not parola_pura('know-how', f.replace('{}', 'nuau'))
+    assert parola_pura('know-how', f.replace('{}', 'Know-How')) and parola_pura('e-commerce', 'Il negozio ecommerce cresce.')
+    assert not parola_pura('KORE77', 'Il metodo di core 77 cresce.') and parola_pura('KORE77', 'Il metodo di Kore77, cresce.')
+    assert not parola_pura('UI', 'La guida conta.') and parola_pura('UI', 'La U.I. conta.')   # parole intere, non pezzi
     print('prova della taratura: ok')
 
 
