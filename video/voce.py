@@ -13,7 +13,7 @@ Uso nel workflow (passo "Voce", solo se K-Hub manda "voce" nei dati e l interrut
   lora.pt (facoltativo, cifrato in video/voce/lora.pt.enc): adattamento LoRA del modello alla voce di Dino, addestrato su Kaggle
   dalle sue interviste e dai suoi vocali (pochi MB, il modello intero da 2 GB non serve); senza, la voce clonata dal solo riferimento.
 
-Impostazioni scelte da Dino sui video di prova del 22/12: espressivita 0.45, cfg 0.4, temperatura 0.6, riferimento del telefono
+Impostazioni scelte da Dino: espressivita 0.55 (tono B, 23/12: la 0.45 del 22/12 era piu piatta della sua voce vera, 7,7 contro 8,9 semitoni), cfg 0.4, temperatura 0.6, riferimento del telefono
 con pulizia leggera (il podcast suonava metallico), musica abbassata sotto la voce, -14 LUFS. Ogni frase: migliore di 3 tentativi
 riletti da Whisper; sotto SOGLIA il paracadute, cosi non esce mai una frase sbagliata. Nel log solo i voti, mai i testi
 (repository pubblico: i testi non sono ancora pubblicati).
@@ -365,7 +365,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
         if solo is not None and i != solo: clip.append(out); continue
         migliore, sbagli, scatti, sporche = None, None, 0, 0
         for k in range(tentativi):
-            w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
+            w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
             ta.save('/tmp/f.wav', w, m.sr)
             seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5, word_timestamps=True)[0])
             parole_t = [p for s in seg for p in (s.words or [])]

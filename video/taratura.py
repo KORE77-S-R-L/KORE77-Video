@@ -161,7 +161,7 @@ def tara(m, wm, ta, parola, frasi, grafie, nome, scadenza=None, dopo=None):
             prese, best = [], None
             for k in range(PRESE):
                 w = m.generate(V.pron(frase).replace('{}', grafia), language_id='it', audio_prompt_path='/tmp/rif.wav',
-                               exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
+                               exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
                 tmp = f'/tmp/t-{g}-{f}-{k}.wav'
                 ta.save(tmp, w, m.sr)
                 s = ' '.join(x.text for x in wm.transcribe(tmp, language='it', beam_size=5)[0]).strip()
