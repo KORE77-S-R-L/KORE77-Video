@@ -35,7 +35,7 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
 # sulla prova v5, misurata: abbassamento mediano da 22,6 a 19,6 dB)
 DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
 DUCK_FORTE = 'threshold=0.015:ratio=10:attack=15:release=450:makeup=1'   # abbassata della v5 (23/12): se una frase non si capisce con la musica
-MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
+MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None, 'volume': None}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
 # scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
 # (mediana 15,4), 10 prese sintetiche pulite max 26,4; click di 2 ms a +-0,5 colti tutti, in pausa da 43,8 e a meta vocale da 34,8
 # Margini: 11 dB sopra il vero, 3,6 dB sopra le sintetiche pulite. Limite noto: uno scatto debole (click a +-0,1, circa -34 dBFS)
@@ -348,6 +348,35 @@ def mixa(video, tempi, clip, uscita):
     return ini, tempo
 
 
+def volume(f):
+    """LUFS integrati e true peak (dBTP) di un file, con ebur128 di ffmpeg (23/12)."""
+    import re
+    r = subprocess.run(['ffmpeg', '-nostats', '-i', f, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    r = r[r.rfind('Summary:'):]
+    return {'lufs': float(re.search(r'I:\s+(-?[\d.]+) LUFS', r).group(1)), 'picco': float(re.search(r'Peak:\s+(-?[\d.]+) dBFS', r).group(1))}
+
+
+def sopra_musica(video, ini, clip, tempo):
+    """dB di voce sopra la musica abbassata, frase per frase (23/12, stessa misura del montaggio di prova): i due rami del mix prima
+    del volume finale (che li alza insieme), blocchi da 100 ms dove la voce e sopra -40 dBFS. Soglia d attenzione 10 dB (audit)."""
+    import numpy as np, soundfile as sf
+    n = len(clip); dur = str(durata(video))
+    fc = (''.join(f'[{j + 1}]' + (f'atempo={tempo},' if tempo != 1.0 else '') + f'adelay={round(ini[j] * 1000)}:all=1[s{j}];' for j in range(n))
+          + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
+          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];[mu][v1]sidechaincompress=' + MIX['duck'] + '[md]')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video] + sum([['-i', f] for f in clip], []) + ['-filter_complex', fc, '-map', '[md]', '-t', dur,
+                    '-ac', '1', '-ar', '48000', '/tmp/sm-mu.wav', '-map', '[v2]', '-t', dur, '-ac', '1', '-ar', '48000', '/tmp/sm-vo.wav'], check=True)
+    mu, vo = sf.read('/tmp/sm-mu.wav', dtype='float32')[0], sf.read('/tmp/sm-vo.wav', dtype='float32')[0]; out = []
+    for j, f in enumerate(clip):
+        a, b = int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000); vb, mb = [], []
+        for k in range(a, min(b, len(vo), len(mu)) - 4799, 4800):
+            pv = float(np.mean(vo[k:k + 4800] ** 2))
+            if 10 * np.log10(pv + 1e-12) > -40: vb.append(pv); mb.append(float(np.mean(mu[k:k + 4800] ** 2)))
+        out.append(round(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12)), 1) if vb else None)
+    for x in ('/tmp/sm-mu.wav', '/tmp/sm-vo.wav'): os.remove(x)
+    return out
+
+
 def capisce(uscita, ini, clip, tempo):
     """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa."""
     out = []
@@ -412,7 +441,7 @@ def main(voce_f, rif, lora=None):
     fatti, parole = [], []
     # prima reel e 4:5 (voce generata una volta sola, stessi tempi): se non riesce, paracadute per tutti
     clip = genera(m, wm, v['testi'], 'reel')
-    MIX['duck'] = DUCK; MIX['abbassata'] = None
+    MIX['duck'] = DUCK; MIX['abbassata'] = None; MIX['volume'] = None
     for video, tempi, chiave in lavori:
         if chiave == 'testi':
             FASE[0] = 'montaggio della voce non riuscito'
@@ -423,6 +452,13 @@ def main(voce_f, rif, lora=None):
                 for j, x in enumerate(voti):
                     if j < len(FRASI): FRASI[j]['con_musica'] = round(x, 2)
                 FASE[0] = 'montaggio della voce non riuscito'
+            if video == 'reel.mp4':   # voce sopra la musica per frase, LUFS e picco del 9:16: solo informazione, mai un blocco
+                try:
+                    for j, x in enumerate(sopra_musica(video, r[0], clip, r[1])):
+                        if j < len(FRASI) and x is not None: FRASI[j]['sopra'] = x
+                except Exception as e: print('voce sopra la musica: non misurata,', type(e).__name__, flush=True)
+                try: MIX['volume'] = volume(uscita)
+                except Exception as e: print('volume: non misurato,', type(e).__name__, flush=True)
             fatti.append(uscita)
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
@@ -433,7 +469,7 @@ def main(voce_f, rif, lora=None):
                 if os.path.exists(uscita): os.remove(uscita)
                 print('TikTok senza voce:', e, flush=True)
                 parole = e.parole
-    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {}), **({'abbassata': MIX['abbassata']} if MIX['abbassata'] else {})))
+    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {}), **({'abbassata': MIX['abbassata']} if MIX['abbassata'] else {}), **({'volume': MIX['volume']} if MIX['volume'] else {})))
 
 
 def _bordi(f):
