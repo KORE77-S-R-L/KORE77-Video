@@ -363,7 +363,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
     for i, testo in enumerate(testi):
         out = f'/tmp/voce-{nome}-{i}.wav'
         if solo is not None and i != solo: clip.append(out); continue
-        migliore, sbagli, scatti = None, None, 0
+        migliore, sbagli, scatti, sporche = None, None, 0, 0
         for k in range(tentativi):
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
             ta.save('/tmp/f.wav', w, m.sr)
@@ -382,7 +382,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             try: cd = coda(f'/tmp/r{k}.wav', wm)   # coda rumorosa: la presa si rifa, ma da sola non toglie mai la voce (prima fase)
             except Exception as e: cd = None; print('coda non misurata,', type(e).__name__, flush=True)
             ec = eccesso_coda(cd)
-            if ec: CODA['cattive'] += 1
+            if ec: CODA['cattive'] += 1; sporche += 1
             sim = SIM['f'](f'/tmp/r{k}.wav') if SIM['f'] else None
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
@@ -392,7 +392,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
         esito_f = dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {}),
-                       **({'coda': migliore[4]} if migliore[4] else {}))
+                       **({'coda': migliore[4]} if migliore[4] else {}), **({'coda_rifatte': sporche - (1 if migliore[4] else 0)} if sporche - (1 if migliore[4] else 0) else {}))
         avviso_coda(migliore, i, nome)
         if nome == 'reel' and solo is None: FRASI.append(esito_f)
         if migliore[0] < SOGLIA and scatti == k + 1:
