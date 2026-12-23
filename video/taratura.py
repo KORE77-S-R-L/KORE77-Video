@@ -99,6 +99,17 @@ def voto(testo, sentito):
     return difflib.SequenceMatcher(None, V.norm(testo), V.ammesse(testo, sentito)).ratio()
 
 
+def puro(t):
+    """Parole per il voto puro (conferma automatica in K-Hub, 23/12): solo maiuscole, punteggiatura, punti e trattini tra lettere
+    (U.I. = UI, e-commerce = ecommerce) e spazi multipli. Niente dizionario, numeri, varianti o ammesse."""
+    t = re.sub(r'(?<=\w)[.-](?=\w)', '', str(t).lower())
+    return re.sub(r'[^\w\s]', ' ', t).split()
+
+
+def voto_puro(testo, sentito):
+    return difflib.SequenceMatcher(None, puro(testo), puro(sentito), autojunk=False).ratio()
+
+
 def valuta(parola, frasi, sentiti):
     """sentiti[f][k]: trascrizione della presa k nella frase f. Varianti proposte, voti contandole ed esito."""
     in_frasi, volte, sentite = {}, {}, {}
@@ -118,9 +129,10 @@ def valuta(parola, frasi, sentiti):
     finally:
         if prima: V.VARIANTI[k] = prima
         else: V.VARIANTI.pop(k, None)
+    puri = [[round(voto_puro(frasi[f].replace('{}', parola), s), 2) for s in prese] for f, prese in enumerate(sentiti)]
     passa = all(sum(1 for x in vv if x >= V.SOGLIA) >= 2 for vv in voti)
     tutti = [x for vv in voti for x in vv]
-    return {'voti': voti, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti, 'sentite': sentite}
+    return {'voti': voti, 'voti_puri': puri, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti, 'sentite': sentite}
 
 
 def tara(m, wm, ta, parola, frasi, grafie, nome):
@@ -247,6 +259,18 @@ def prova():
     try: leggi(tante); assert False
     except Errore: pass
     assert len(leggi(tante, tetto=False)[1]) == 2
+    # voto puro: ogni normalizzazione ammessa ha il suo caso, e una parola diversa resta diversa
+    assert voto_puro('Il CRM resta.', 'il crm resta') == 1.0                      # maiuscole
+    assert voto_puro('Il CRM, oggi, resta!', 'Il CRM oggi resta.') == 1.0         # punteggiatura
+    assert voto_puro('La UI conta.', 'La U.I. conta.') == 1.0                     # punti tra le lettere
+    assert voto_puro('Il negozio e-commerce cresce.', 'Il negozio ecommerce cresce.') == 1.0   # trattini tra le lettere
+    assert voto_puro('Il  CRM   resta.', 'Il CRM resta') == 1.0                   # spazi multipli
+    assert voto_puro('Il CRM resta.', 'Il CMS resta.') < 1.0                     # parola diversa
+    assert voto_puro('Il know-how resta.', 'Il nuau resta.') < V.SOGLIA          # niente varianti
+    assert voto_puro('Il KORE77 cresce.', 'Il core 77 cresce.') < V.SOGLIA      # niente dizionario
+    assert voto_puro('Sono trenta giorni.', 'Sono 30 giorni.') < 1.0             # niente numeri
+    r = valuta('know-how', ['Il {} resta.', 'Del {} si parla.'], [['Il nuau resta.'] * 3, ['Del nuau si parla.'] * 3])
+    assert r['voti'] == [[1.0] * 3] * 2 and all(x < V.SOGLIA for vv in r['voti_puri'] for x in vv), r
     print('prova della taratura: ok')
 
 
