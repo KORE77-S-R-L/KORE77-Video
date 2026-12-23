@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
-      fail-fast: true   # una parte senza voce ferma il video: niente montaggio a meta
+      fail-fast: false   # 23/12 sera: le altre parti finiscono, cosi l esito elenca tutte le frasi non capite in una volta (audio aspetta comunque tutte)
       max-parallel: 6   # 23/12: posti per gli altri workflow (circa 20 job gratuiti in tutto)
       matrix:
         parte: [0, 1, 2, 3, 4, 5, 6, 7]
@@ -171,6 +171,16 @@ jobs:
           path: voce-${{ matrix.parte }}.enc
           retention-days: 1
           if-no-files-found: error
+      - name: Frasi non capite (solo numeri di frase e parole del copione, niente voce)
+        if: failure()
+        run: mkdir -p nc && cp /tmp/frasi/non-capite-*.json nc/ 2>/dev/null; ls nc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: non-capite-${{ matrix.parte }}
+          path: nc
+          retention-days: 1
+          if-no-files-found: ignore
 
   audio:
     needs: voce
@@ -426,12 +436,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
+        with:
+          pattern: non-capite-*
+          path: nc
+          merge-multiple: true
       - name: Esito NON PASSA
         env:
           R: "prepara=${{ needs.prepara.result }} voce=${{ needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
         run: |
           mkdir -p esito
-          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); json.dump({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}']}, open('esito/misura.json', 'w'), indent=1)"
+          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
           cat esito/misura.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

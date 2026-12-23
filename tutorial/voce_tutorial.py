@@ -48,13 +48,16 @@ def main(cop_f, parte, parti, rif, uscita):
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
     voti = {}
     som = {}
+    non_capite = []   # 23/12 sera (yt-lunghi): frasi che Whisper non capisce in nessuna presa, con le parole sbagliate, per K-Hub
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
         migliore, cadute = None, 0
         for giro in range(6 if scegli else 2):
             try: clip = V.genera(m, wm, [tutte[i]], 'reel')
-            except V.Paracadute:
+            except V.Paracadute as e:
                 cadute += 1; print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
-                if cadute >= 2 and not migliore: raise
+                if cadute >= 2 and not migliore:   # la frase non si capisce: si annota e si va avanti con le altre, la parte poi si ferma
+                    non_capite.append({'frase': i + 1, 'motivo': str(e.args[0]) if e.args else '', 'parole': list(e.args[1]) if len(e.args) > 1 and e.args[1] else []})
+                    print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
             pt = CM.piatto_frase(clip[0]); ok = pt < CM.VICINO_PIATTO   # 23/12, audit: una presa con un tratto piatto da 0,22 s si rifa, come lo scatto
@@ -62,9 +65,13 @@ def main(cop_f, parte, parti, rif, uscita):
             if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
                 migliore = (sm, V.FRASI[-1]['voto'], ok, pt); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
             if ok and (not scegli or sm >= 0.56): break
+        if not migliore: continue   # frase non capita, gia annotata
         if not migliore[2]: print(f'AVVISO: frase {i + 1} con un tratto piatto di {migliore[3]:.2f} s in tutte le prese, tenuta la migliore', flush=True)
         voti[i] = migliore[1]
         if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)
+    if non_capite:   # niente voti: la parte non passa e il file va all esito (solo numeri di frase e parole del copione, pubblico)
+        json.dump(non_capite, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False)
+        print('parte', parte, 'frasi non capite:', [x['frase'] for x in non_capite], flush=True); sys.exit(4)
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 
