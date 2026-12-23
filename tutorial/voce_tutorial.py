@@ -1,0 +1,57 @@
+"""
+Prototipo dei video lunghi (mini-tutorial da un articolo di Insights, 23/12): voce di Dino frase per frase, con gli stessi
+modello, impostazioni, pulizia, rifinitura, dizionario e voto di Whisper dei reel (video/voce.py). Una parte delle frasi per job,
+cosi le parti girano in parallelo.
+
+  python tutorial/voce_tutorial.py tutorial/copione.json PARTE PARTI /tmp/rif.flac uscita/
+Scrive uscita/f-<n>.wav (48 kHz, rifinita) e uscita/voti-<parte>.json { n: voto }. Nel log solo i voti, mai i testi.
+"""
+import sys, os, json
+sys.path.insert(0, 'video')
+import voce as V
+
+TENTATIVI = 4   # uno in piu dei reel: una frase lunga sbaglia piu spesso
+
+
+def frasi(cop):
+    out = []
+    for s in cop['scene']:
+        out += s.get('frasi', [])
+    return out
+
+
+def main(cop_f, parte, parti, rif, uscita):
+    cop = json.load(open(cop_f, encoding='utf-8'))
+    for a, b in cop.get('diz', []):
+        if a.lower() not in dict(V.DIZ): V.DIZ.append((a.lower(), b))
+    V.DIZ.sort(key=lambda x: -len(x[0]))
+    tutte = frasi(cop)
+    mie = [i for i in range(len(tutte)) if i % parti == parte]
+    os.makedirs(uscita, exist_ok=True)
+    import torchaudio as ta
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+    from faster_whisper import WhisperModel
+    import subprocess
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
+    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+    wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    voti = {}
+    for i in mie:
+        testo = tutte[i]; migliore = None
+        for k in range(TENTATIVI):
+            w = m.generate(V.pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
+            ta.save('/tmp/f.wav', w, m.sr)
+            seg, _ = wm.transcribe('/tmp/f.wav', language='it', beam_size=5)
+            v = V.voto(testo, ' '.join(s.text for s in seg))
+            print(f'frase {i + 1} tentativo {k + 1}: {v:.2f}', flush=True)
+            if not migliore or v > migliore[0]: migliore = (v, w)
+            if v >= 0.97: break
+        ta.save('/tmp/g.wav', migliore[1], m.sr)
+        V.rifinisci('/tmp/g.wav', os.path.join(uscita, f'f-{i}.wav'))
+        voti[i] = round(migliore[0], 3)
+    json.dump(voti, open(os.path.join(uscita, f'voti-{parte}.json'), 'w'))
+    print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5])
