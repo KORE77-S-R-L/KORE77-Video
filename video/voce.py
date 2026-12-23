@@ -206,9 +206,21 @@ def dati_voce(v):
     if scarti: print('dizionario dai dati: voci scartate', scarti, file=sys.stderr, flush=True)
 
 
+# sigle che in italiano sono anche parole (23/12 sera, ascolto di Dino del tutorial): "ai rivenditori" diventava "intelligenza artificiale
+# rivenditori". Queste si leggono come sigla solo scritte in maiuscolo; le altre voci restano senza distinzione di maiuscole.
+SOLO_MAIUSCOLE = {'ai', 'api'}
+
+
+def voce_re(a):
+    """Espressione e flag per trovare la voce a del dizionario in un testo (stessa regola di pron)."""
+    if a.lower() in SOLO_MAIUSCOLE: return r'(?<![\w-])' + re.escape(a.upper()) + r'(?![\w-])', 0
+    return r'(?<![\w-])' + re.escape(a) + r'(?![\w-])', re.I
+
+
 def pron(t):
     for a, b in DIZ:
-        t = re.sub(r'(?<![\w-])' + re.escape(a) + r'(?![\w-])', b, t, flags=re.I)
+        p, fl = voce_re(a)
+        t = re.sub(p, b, t, flags=fl)
     return t
 
 
@@ -739,6 +751,7 @@ def prova():
     assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòresettantasette su kòresettantasette puntocòm'   # attaccato, scelta di Dino del 2026-12-22
     assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bitubì'
     assert pron('Said, aida, brandy') == 'Said, aida, brandy'   # solo parole intere
+    assert pron('Arriva ai rivenditori, Ai clienti e alle api: AI') == 'Arriva ai rivenditori, Ai clienti e alle api: intelligenza artificiale'   # preposizione italiana (23/12)
     assert pron('K-Hub e K-Orchestrator') == 'chèi-hab e chèi-orchestrèitor'
     # cifre di Whisper uguali ai numeri in lettere dei testi (TikTok senza voce per 2500 contro duemilacinquecento, 2026-12-22)
     assert norm('2.500 ordini in un giorno, il 30% su kore77.com') == norm('Duemilacinquecento ordini in un giorno, il trenta per cento su kore77.com')
