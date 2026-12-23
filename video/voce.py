@@ -20,10 +20,19 @@ riletti da Whisper; sotto SOGLIA il paracadute, cosi non esce mai una frase sbag
 Parole imparate (2026-12-22): quando una frase e bocciata, voce.json porta anche parole: [...] con le parole straniere sbagliate
 in tutti i tentativi (confronto fra testo e trascrizione); K-Hub le aggiunge da solo alle parole da evitare nel parlato.
 """
-import sys, os, re, json, difflib, unicodedata, subprocess
+import sys, os, re, json, difflib, unicodedata, subprocess, shutil, wave, math, struct
 
 SOGLIA = 0.9
 PULIZIA = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
+# silenzi tolti in testa e in coda tenendone 40 ms, poi volume e dissolvenze di 10 ms: senza, una frase poteva cominciare o finire
+# di colpo su un suono (bordi fino a -10 dBFS contro -23 al massimo nelle registrazioni vere di Dino, misura del 23/12)
+TAGLIO = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04'
+RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudnorm=I=-16:TP=-1.5'
+              + ',afade=t=in:d=0.01,areverse,afade=t=in:d=0.01,areverse')
+
+
+def rifinisci(src, out):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', RIFINITURA, '-ar', '48000', '-c:a', 'pcm_s16le', out], check=True)
 # pronunce scelte da Dino a orecchio (prove del 21-22/12); le parole si cercano intere, senza distinguere maiuscole;
 # prodotti K-: la K si legge chèi (Dino, 22/12)
 DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
@@ -224,7 +233,7 @@ def genera(m, wm, testi, nome):
             raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
         ta.save('/tmp/g.wav', migliore[1], m.sr)
         out = f'/tmp/voce-{nome}-{i}.wav'
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/g.wav', '-af', PULIZIA + ',silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-16:TP=-1.5', '-ar', '48000', out], check=True)
+        rifinisci('/tmp/g.wav', out)
         clip.append(out)
     return clip
 
@@ -329,6 +338,29 @@ def main(voce_f, rif, lora=None):
     esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {})))
 
 
+def _bordi(f):
+    with wave.open(f) as w:
+        n, sr = w.getnframes(), w.getframerate(); x = struct.unpack('<%dh' % (n * w.getnchannels()), w.readframes(n))[::w.getnchannels()]
+    k = sr // 1000
+    return [20 * math.log10(max(abs(v) for v in p) / 32768 + 1e-9) for p in (x[:k], x[-k:])], n / sr
+
+
+def prova_bordi():
+    """Una clip che comincia e finisce di colpo su un suono: dopo la rifinitura i bordi stanno a -23 dBFS o sotto (23/12)."""
+    if not shutil.which('ffmpeg'):
+        print('prova dei bordi: saltata, manca ffmpeg', flush=True); return
+    sr = 24000
+    with wave.open('/tmp/bordo.wav', 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes(b''.join(struct.pack('<h', int(16000 * math.cos(2 * math.pi * 220 * i / sr))) for i in range(sr)))
+    prima, _ = _bordi('/tmp/bordo.wav')
+    assert max(prima) > -23, prima   # la prova ha senso solo se il bordo di partenza e forte
+    rifinisci('/tmp/bordo.wav', '/tmp/bordo-r.wav')
+    dopo, sec = _bordi('/tmp/bordo-r.wav')
+    assert max(dopo) <= -23 and sec > 0.9, (dopo, sec)
+    print(f'prova dei bordi: ok (da {max(prima):.0f} a {max(dopo):.0f} dBFS)', flush=True)
+
+
 def prova():
     assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòresettantasette su kòresettantasette puntocòm'   # attaccato, scelta di Dino del 2026-12-22
     assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bitubì'
@@ -412,7 +444,7 @@ def prova():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova(); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova(); prova_bordi(); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):
