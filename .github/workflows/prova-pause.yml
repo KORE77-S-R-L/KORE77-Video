@@ -1,0 +1,58 @@
+name: Prova misura delle pause (temporanea)
+
+# Misura di pause, respiri e code (23/12, prova-pause/pause.py) sul parlato vero di Dino e sulle 47 prese del prototipo del video
+# lungo (artefatti cifrati del run 51321944034). Chiavi solo in passi senza librerie di pip. Nel log solo numeri, nessun artefatto.
+on:
+  push:
+    branches: [prova-pause]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: prova-pause
+  cancel-in-progress: true
+
+jobs:
+  pause:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: '*'
+          merge-multiple: true
+          run-id: 51321944034
+          github-token: ${{ github.token }}
+      - name: Audio (chiavi senza librerie di pip)
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+          TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/k && printf '%s' "$TK" > /tmp/kt && chmod 600 /tmp/k /tmp/kt; unset CV TK
+          mkdir -p frasi mix
+          for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf -
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in video/voce/rif.flac.enc -out /tmp/rif.flac
+          /usr/bin/python3 -I -S -c "import sys; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(open('/tmp/kt').read().strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))"
+          rm -f /tmp/k /tmp/kt ./*.enc mix/audio.wav mix/musica.wav
+          ls frasi/f-*.wav | wc -l
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Misura
+        run: |
+          pip install -q --no-cache-dir numpy==2.1.3 scipy==1.14.1 soundfile==0.12.1 librosa==0.10.2.post1
+          python prova-pause/pause.py /tmp/rif.flac /tmp/tenuto.flac frasi mix
+      - name: Pulizia
+        if: always()
+        run: rm -rf /tmp/rif.flac /tmp/tenuto.flac frasi mix
