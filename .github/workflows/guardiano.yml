@@ -1,0 +1,54 @@
+# Guardiano dei run (23/12): ogni 30 minuti annulla i run di questo repository in corso da piu del limite del loro workflow e quelli
+# in coda da piu di 60 minuti, cosi un run fermo non tiene occupati i circa 20 job gratuiti. Non tocca mai se stesso. Permessi:
+# solo actions: write (K-Hub non ha bisogno di un token che annulla). Nel riepilogo del run: cosa ha annullato e perche.
+name: Guardiano dei run
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: guardiano
+  cancel-in-progress: false
+
+jobs:
+  guardiano:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Run troppo lunghi o fermi in coda
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          IO: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # limite in minuti per workflow (file), circa il doppio della durata solita; gli altri 90
+          limite() { case "$1" in
+            video.yml) echo 70 ;; taratura.yml) echo 130 ;; video-lungo.yml) echo 210 ;; cifra-musica.yml) echo 20 ;; dependabot-auto.yml) echo 10 ;;
+            prova-montaggio.yml) echo 120 ;; prova-tutorial.yml|prova-varianti.yml) echo 180 ;; *) echo 90 ;;
+          esac; }
+          CODA=60
+          ora=$(date -u +%s)
+          echo "### Guardiano dei run" >> "$GITHUB_STEP_SUMMARY"
+          for st in in_progress queued waiting pending requested; do
+            gh api "repos/$R/actions/runs?status=$st&per_page=100" -q '.workflow_runs[] | [.id, .path, .name, .head_branch, .status, .created_at, (.run_started_at // .created_at)] | @tsv'
+          done | sort -u | while IFS=$'\t' read -r id path nome ramo stato creato avvio; do
+            [ "$id" = "$IO" ] && continue
+            file="${path##*/}"; [ "$file" = "guardiano.yml" ] && continue
+            lim=$(limite "$file")
+            if [ "$stato" = in_progress ]; then
+              min=$(( (ora - $(date -u -d "$avvio" +%s)) / 60 )); [ "$min" -le "$lim" ] && continue
+              perche="in corso da $min minuti, limite $lim"
+            else
+              min=$(( (ora - $(date -u -d "$creato" +%s)) / 60 )); [ "$min" -le "$CODA" ] && continue
+              perche="in coda da $min minuti, limite $CODA"
+            fi
+            if gh api -X POST "repos/$R/actions/runs/$id/cancel" >/dev/null 2>&1; then esito=annullato; else esito="annullo non riuscito"; fi
+            echo "- $nome ($file, ramo $ramo, run $id): $perche, $esito" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          grep -q "^- " "$GITHUB_STEP_SUMMARY" || echo "Nessun run da annullare." | tee -a "$GITHUB_STEP_SUMMARY"

@@ -102,6 +102,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: true   # una parte senza voce ferma il video: niente montaggio a meta
+      max-parallel: 6   # 23/12: posti per gli altri workflow (circa 20 job gratuiti in tutto)
       matrix:
         parte: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
