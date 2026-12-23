@@ -27,7 +27,7 @@ permissions:
 
 concurrency:
   group: prova-tutorial
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   voce:
