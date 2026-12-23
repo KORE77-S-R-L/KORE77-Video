@@ -1,74 +1,179 @@
-# Prima misura del criterio 5 (23/12): naturalezza (UTMOS, DNSMOS), somiglianza (ECAPA), giunture. Nel log solo numeri riassuntivi.
-import sys, os, glob, json, hashlib, subprocess, itertools
+# Misura del criterio 5 (23/12, seconda versione): naturalezza, somiglianza (campione tenuto da parte), negativi, giunture sul mix.
+# Nel log solo numeri riassuntivi: niente testi, embedding, spettri o F0 frame per frame.
+import sys, os, io, json, hashlib, subprocess, itertools
 import numpy as np, soundfile as sf, librosa, torch
-sys.path.insert(0, 'video'); import voce as V
+sys.path.insert(0, 'video'); import voce as V, cifra as C
 SR = 16000
+def L(*a): print(*a, flush=True)
+def sez(nome, f):
+    try: return f()
+    except Exception as e: L(f'{nome}: errore {type(e).__name__}'); return None
 def wav16(p): y, _ = librosa.load(p, sr=SR, mono=True); return y
-def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest()
-# riferimento vero
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', sys.argv[1], '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
-vero = wav16('/tmp/rif.wav')
-pezzi, cur = [], []
-for a, b in librosa.effects.split(vero, top_db=35):
-    cur.append(vero[a:b])
-    if sum(len(x) for x in cur) >= 4 * SR: pezzi.append(np.concatenate(cur)); cur = []
-if cur and sum(len(x) for x in cur) >= 2 * SR: pezzi.append(np.concatenate(cur))
-print(f'campione {len(vero) / SR:.1f}s, pezzi {len(pezzi)} da {[round(len(p) / SR, 1) for p in pezzi]}', flush=True)
-# frasi sintetiche come in produzione (genera: 3 tentativi, pulizia, taglio dei silenzi, loudnorm -16)
+def pulisci(src, dst, norm=True):
+    af = V.PULIZIA + ',silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse' + (',loudnorm=I=-16:TP=-1.5' if norm else '')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', af, '-ar', '48000', dst], check=True)
+def riass(nome, xs):
+    xs = np.array([x for x in xs if x is not None and not np.isnan(x)])
+    if not len(xs): L(f'{nome}: nessun valore'); return
+    L(f'{nome}: media {xs.mean():.3f} dev {xs.std():.3f} min {xs.min():.3f} p5 {np.percentile(xs, 5):.3f} max {xs.max():.3f} n {len(xs)}')
+def clip_da_silenzi(y, gap=0.6, minimo=0.8):
+    iv = librosa.effects.split(y, top_db=35); out = []
+    for a, b in iv:
+        if out and (a - out[-1][1]) / SR < gap: out[-1][1] = b
+        else: out.append([a, b])
+    return [y[a:b] for a, b in out if (b - a) / SR >= minimo]
+def a_coppie(cl):
+    return [np.concatenate([cl[i], np.zeros(int(0.15 * SR), np.float32), cl[i + 1]]) for i in range(0, len(cl) - 1, 2)]
+def pezzi(y, lung=3.0):
+    cl = clip_da_silenzi(y, gap=0.25, minimo=0.3); out, cur = [], []
+    for c in cl:
+        cur.append(c)
+        if sum(len(x) for x in cur) >= lung * SR: out.append(np.concatenate(cur)); cur = []
+    if cur and sum(len(x) for x in cur) >= 2 * SR: out.append(np.concatenate(cur))
+    return out
+
+# --- materiale vero
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/rif.flac', '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
+rif_grezzo = wav16('/tmp/rif.flac'); rif = wav16('/tmp/rif.wav')
+open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(os.environ['VOCE_TENUTO_CHIAVE'].strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))
+ten_grezzo = clip_da_silenzi(wav16('/tmp/tenuto.flac'))
+ten = []
+for i, c in enumerate(ten_grezzo):   # stesso trattamento delle frasi sintetiche: pulizia, taglio dei silenzi, loudnorm -16
+    sf.write('/tmp/t.wav', c, SR); pulisci('/tmp/t.wav', f'/tmp/t{i}.wav'); ten.append(wav16(f'/tmp/t{i}.wav'))
+ten_p = a_coppie(ten)
+L(f'rif {len(rif) / SR:.1f}s; tenuto {len(ten)} registrazioni da {np.mean([len(c) for c in ten]) / SR:.1f}s, {len(ten_p)} pezzi da {np.mean([len(p) for p in ten_p]) / SR:.1f}s')
+# sovrapposizione tenuto / rif: correlazione normalizzata massima sulla forma d onda grezza
+from scipy.signal import fftconvolve
+def ncc(a, b):
+    a = (a - a.mean()) / (np.linalg.norm(a - a.mean()) + 1e-9)
+    num = fftconvolve(b, a[::-1], mode='valid'); en = np.sqrt(np.maximum(fftconvolve(b ** 2, np.ones(len(a)), mode='valid'), 1e-12))
+    return float(np.max(np.abs(num / en)))
+riass('sovrapposizione tenuto-rif (ncc)', [ncc(c, rif_grezzo) for c in ten_grezzo if len(c) < len(rif_grezzo)])
+L(f'controllo ncc: rif con un suo pezzo {ncc(rif_grezzo[SR * 3:SR * 5], rif_grezzo):.3f}')
+
+# --- frasi sintetiche come in produzione
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 from faster_whisper import WhisperModel
 m = ChatterboxMultilingualTTS.from_pretrained(device='cpu'); wm = WhisperModel('medium', device='cpu', compute_type='int8')
 frasi = json.load(open('prova-voce/frasi.json'))
 clip = []
-for n, gruppo in enumerate((frasi[:5], frasi[5:10])):
-    clip.append(V.genera(m, wm, gruppo, f'p{n + 1}'))
-del m, wm
+for n, g in enumerate((frasi[:5], frasi[5:10])):
+    r = sez(f'sintesi reel {n + 1}', lambda: V.genera(m, wm, g, f'p{n + 1}'))
+    if r: clip.append(r)
+del wm
 sint = [wav16(f) for g in clip for f in g]
-# 1. naturalezza: UTMOS (SpeechMOS v1.2.0) e DNSMOS P.835 (DNS-Challenge 82f1b17)
-utm = torch.hub.load('tarepan/SpeechMOS:v1.2.0', 'utmos22_strong', trust_repo=True)
+L(f'frasi sintetiche {len(sint)}')
+
+# --- negativi: parlanti maschili italiani di MLS (CC BY 4.0), veri e clonati con le stesse impostazioni
+import pyarrow.parquet as pq
+from speechbrain.inference.speaker import EncoderClassifier
+ec = EncoderClassifier.from_hparams(source='speechbrain/spkrec-ecapa-voxceleb', savedir='/tmp/ecapa', run_opts={'device': 'cpu'}, huggingface_cache_dir='/tmp/hf')
+def emb(y): v = ec.encode_batch(torch.tensor(y).unsqueeze(0)).squeeze().detach().numpy(); return v / np.linalg.norm(v)
+def media(es): v = np.mean(es, axis=0); return v / np.linalg.norm(v)
+E_ten = [emb(p) for p in ten_p]; M_ten = media(E_ten)
+def f0med(y):
+    f, _, _ = librosa.pyin(y[:SR * 8], fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]; return float(np.median(f)) if len(f) else 999
+t = pq.read_table('/tmp/mls.parquet').to_pandas()
+parl = {}
+for _, r in t.iterrows():
+    try: y, sr = sf.read(io.BytesIO(r['audio']['bytes']), dtype='float32')
+    except Exception: continue
+    if y.ndim > 1: y = y.mean(axis=1)
+    parl.setdefault(r['speaker_id'], []).append(librosa.resample(y, orig_sr=sr, target_sr=SR) if sr != SR else y)
+cand = []
+for s, ys in parl.items():
+    y = np.concatenate(ys)
+    if len(y) < 25 * SR: continue
+    f0 = f0med(y)
+    if f0 < 150: cand.append((float(np.dot(emb(y[:SR * 6]), M_ten)), s, y, f0))
+cand.sort(key=lambda x: -x[0]); scelti = cand[:4]
+L(f'MLS: parlanti {len(parl)}, maschili con 25s {len(cand)}, scelti i 4 piu vicini a Dino: cos {[round(c[0], 3) for c in scelti]} f0 {[round(c[3]) for c in scelti]}')
+L(f'f0 mediana Dino tenuto {f0med(np.concatenate(ten)):.0f} Hz')
+neg_veri, neg_clonati = [], []
+for k, (_, s, y, _) in enumerate(scelti):
+    pz = pezzi(y[SR * 15:SR * 45], 3.0)
+    neg_veri += [float(np.dot(emb(p), M_ten)) for p in pz]
+    sf.write('/tmp/nref.wav', y[:SR * 15], SR)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/nref.wav', '-af', V.PULIZIA, '/tmp/nrif.wav'], check=True)
+    for j, testo in enumerate(frasi[:3]):
+        def g():
+            import torchaudio as ta
+            w = m.generate(V.pron(testo), language_id='it', audio_prompt_path='/tmp/nrif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
+            ta.save('/tmp/ng.wav', w, m.sr); pulisci('/tmp/ng.wav', '/tmp/ngp.wav'); return float(np.dot(emb(wav16('/tmp/ngp.wav')), M_ten))
+        v = sez(f'clone MLS {k + 1}.{j + 1}', g)
+        if v is not None: neg_clonati.append(v)
+del m
+
+# --- 1 e 2: naturalezza e somiglianza
+utm = torch.hub.load('tarepan/SpeechMOS:v1.2.0', 'utmos22_strong', trust_repo=True, skip_validation=True)
 def u(y): return float(utm(torch.tensor(y).unsqueeze(0), SR).item())
-for p in glob.glob(os.path.expanduser('~/.cache/torch/hub/checkpoints/*')): print('utmos pesi', os.path.basename(p), sha(p), flush=True)
 sys.path.insert(0, '/tmp/dnsmos'); import dnsmos_local as D
 cs = D.ComputeScore('/tmp/dnsmos/sig_bak_ovr.onnx', '/tmp/dnsmos/model_v8.onnx')
 def d(y): sf.write('/tmp/d.wav', y, SR); r = cs('/tmp/d.wav', SR, False); return float(r['OVRL']), float(r['SIG']), float(r['BAK'])
-# 2. somiglianza: ECAPA-TDNN di SpeechBrain
-from speechbrain.inference.speaker import EncoderClassifier
-ec = EncoderClassifier.from_hparams(source='speechbrain/spkrec-ecapa-voxceleb', savedir='/tmp/ecapa', run_opts={'device': 'cpu'})
-for p in sorted(glob.glob('/tmp/ecapa/*')): print('ecapa', os.path.basename(p), sha(os.path.realpath(p)) if os.path.isfile(p) else '', flush=True)
-def e(y): v = ec.encode_batch(torch.tensor(y).unsqueeze(0)).squeeze().detach().numpy(); return v / np.linalg.norm(v)
-ev = [e(p) for p in pezzi]; etutto = e(vero)
-def riass(nome, xs): xs = np.array(xs); print(f'{nome}: media {xs.mean():.3f} dev {xs.std():.3f} min {xs.min():.3f} max {xs.max():.3f} n {len(xs)}', flush=True)
-riass('UTMOS vero (pezzi)', [u(p) for p in pezzi]); print(f'UTMOS vero (intero) {u(vero):.3f}')
-riass('UTMOS sintetico (frasi)', [u(y) for y in sint])
-dv = [d(p) for p in pezzi]; ds = [d(y) for y in sint]
-riass('DNSMOS OVRL vero', [x[0] for x in dv]); riass('DNSMOS OVRL sintetico', [x[0] for x in ds])
-riass('DNSMOS SIG vero', [x[1] for x in dv]); riass('DNSMOS SIG sintetico', [x[1] for x in ds])
-riass('DNSMOS BAK vero', [x[2] for x in dv]); riass('DNSMOS BAK sintetico', [x[2] for x in ds])
-vv = [float(np.dot(ev[i], np.mean([ev[j] for j in range(len(ev)) if j != i], axis=0) / np.linalg.norm(np.mean([ev[j] for j in range(len(ev)) if j != i], axis=0)))) for i in range(len(ev))]
-riass('somiglianza vero contro resto del vero', vv)
-riass('somiglianza vero coppie', [float(np.dot(ev[i], ev[j])) for i, j in itertools.combinations(range(len(ev)), 2)])
-riass('somiglianza sintetico contro campione intero', [float(np.dot(e(y), etutto)) for y in sint])
-# 3. giunture: traccia della sola voce come mixa (posa con le scene ogni 3 s circa), misure ai bordi
-def db(x): return 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)
-def f0(x):
-    f, v, _ = librosa.pyin(x, fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]; return float(np.median(f)) if len(f) else None
-for n, g in enumerate(clip):
-    dur = [V.durata(f) for f in g]
-    ini, extra, tempo = V.posa([0.4, 3, 6, 9, 12], dur, 15.8, 0.0) or ([0.4, 3, 6, 9, 12], 0, 1)
+gruppi = {'tenuto (pezzi 3-4s)': ten_p, 'tenuto (registrazioni 2s)': ten, 'rif (pezzi 3s)': pezzi(rif), 'sintetico': sint}
+rob = []
+for g in clip:
+    for f in g:
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', "atempo=1.3,afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,loudnorm=I=-16:TP=-1.5", '/tmp/rob.wav'], check=True)
+        rob.append(wav16('/tmp/rob.wav'))
+gruppi['robotico (negativo)'] = rob
+for nome, ys in gruppi.items():
+    if not ys: L(f'{nome}: vuoto'); continue
+    sez(nome, lambda: (riass(f'UTMOS {nome}', [u(y) for y in ys]),))
+    ds = [d(y) for y in ys]
+    riass(f'DNSMOS OVRL {nome}', [x[0] for x in ds]); riass(f'DNSMOS SIG {nome}', [x[1] for x in ds]); riass(f'DNSMOS BAK {nome}', [x[2] for x in ds])
+    if nome != 'tenuto (pezzi 3-4s)': riass(f'somiglianza a tenuto {nome}', [float(np.dot(emb(y), M_ten)) for y in ys])
+riass('somiglianza tenuto: ogni pezzo contro la media degli altri', [float(np.dot(E_ten[i], media([E_ten[j] for j in range(len(E_ten)) if j != i]))) for i in range(len(E_ten))])
+riass('somiglianza negativo MLS veri', neg_veri); riass('somiglianza negativo MLS clonati', neg_clonati)
+riass('somiglianza sintetico contro rif (solo informativa, gonfiata)', [float(np.dot(emb(y), media([emb(p) for p in pezzi(rif)]))) for y in sint])
+
+# --- 3: giunture sul mix finale (voce + musica), con i tempi della regia
+def db(x): return 20 * np.log10(np.sqrt(np.mean(np.square(x))) + 1e-9)
+def rumore(y):   # livello delle pause dentro la frase: 10 percentile dei blocchi da 20 ms rispetto al parlato
+    b = [db(y[i:i + 320]) for i in range(0, len(y) - 320, 320)]; return float(np.percentile(b, 10) - np.percentile(b, 90))
+def f0bordo(y, fine):
+    s = y[-int(1.2 * SR):] if fine else y[:int(1.2 * SR)]
+    f, _, _ = librosa.pyin(s, fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]
+    if not len(f): return None
+    f = f[-10:] if fine else f[:10]; return float(np.median(f))
+tempi = {'tagli': [3.0, 6.0, 9.0, 11.0, 12.5, 15.8], 'dur': 15.8}
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=270x480:d=15.8:r=30', '-i', '/tmp/musica.mp3', '-t', '15.8', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', '/tmp/reel.mp4'], check=True)
+def giunture(nome, g):
+    start = V.inizi(tempi); durs = [V.durata(f) for f in g]
+    p = V.posa(start, durs, 15.8, 0.0)
+    if not p: L(f'{nome}: voce oltre il reel'); return
+    ini, extra, tempo = p
+    V.mixa('/tmp/reel.mp4', tempi, g, '/tmp/rv.mp4')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/rv.mp4', '-vn', '-ac', '1', '-ar', '48000', '/tmp/rv.wav'], check=True)
+    x, sr = sf.read('/tmp/rv.wav', dtype='float32')
     ys = [wav16(f) for f in g]
-    for i in range(len(g) - 1):
-        a, b = ys[i], ys[i + 1]
-        pausa = ini[i + 1] - ini[i] - dur[i]
-        dl = db(b[:SR]) - db(a[-SR:])
-        fa, fb = f0(a[-int(1.5 * SR):]), f0(b[:int(1.5 * SR)])
-        st = 12 * np.log2(fb / fa) if fa and fb else float('nan')
-        bordo = max(db(a[-160:]), db(b[:160]))
-        print(f'reel {n + 1} giuntura {i + 1}: pausa {pausa:.2f}s volume {dl:+.1f}dB intonazione {st:+.1f}st bordo {bordo:.0f}dB', flush=True)
-# giunture vere: frasi consecutive nel campione
-seg = librosa.effects.split(vero, top_db=35)
+    for i in range(len(g)):
+        y48, _ = sf.read(g[i], dtype='float32')
+        if y48.ndim > 1: y48 = y48.mean(axis=1)
+        bordo = max(db(y48[:480]), db(y48[-480:])) - db(y48)
+        clickmax = 0.0
+        for t0 in (ini[i], ini[i] + durs[i] / tempo):
+            a = max(0, int((t0 - 0.02) * sr)); b = min(len(x) - 1, int((t0 + 0.02) * sr))
+            ctx = np.abs(np.diff(x[max(0, a - int(0.2 * sr)):a])); loc = np.abs(np.diff(x[a:b]))
+            if len(ctx) and len(loc): clickmax = max(clickmax, 20 * np.log10((loc.max() + 1e-9) / (np.percentile(ctx, 99) + 1e-9)))
+        L(f'{nome} frase {i + 1}: bordo {bordo:+.0f}dB click {clickmax:+.1f}dB rumore pause {rumore(ys[i]):+.0f}dB')
+        if i < len(g) - 1:
+            pausa = ini[i + 1] - ini[i] - durs[i] / tempo
+            vol = db(x[int(ini[i + 1] * sr):int((ini[i + 1] + 1) * sr)]) - db(x[int((ini[i] + durs[i] / tempo - 1) * sr):int((ini[i] + durs[i] / tempo) * sr)])
+            fa, fb = f0bordo(ys[i], True), f0bordo(ys[i + 1], False)
+            st = 12 * np.log2(fb / fa) if fa and fb else float('nan')
+            L(f'{nome} giuntura {i + 1}: pausa {pausa:.2f}s volume {vol:+.1f}dB intonazione {st:+.1f}st')
+for n, g in enumerate(clip): sez(f'giunture reel {n + 1}', lambda: giunture(f'reel {n + 1}', g))
+# negativi delle giunture: click inserito, taglio secco, +8 dB
+if clip:
+    g = list(clip[0]); y, sr = sf.read(g[1], dtype='float32'); y = y.copy(); y[int(0.3 * sr)] = 0.95; sf.write('/tmp/n1.wav', y, sr)
+    y, sr = sf.read(g[2], dtype='float32'); sf.write('/tmp/n2.wav', y[:int(len(y) - 0.15 * sr)] * 1.0, sr)
+    y, sr = sf.read(g[3], dtype='float32'); sf.write('/tmp/n3.wav', np.clip(y * 2.5, -1, 1), sr)
+    sez('giunture negativo', lambda: giunture('negativo', [g[0], '/tmp/n1.wav', '/tmp/n2.wav', '/tmp/n3.wav', g[4]]))
+# giunture vere nel rif (frasi consecutive della lettura)
+seg = clip_da_silenzi(rif, gap=0.35, minimo=0.8); iv = []
 for i in range(len(seg) - 1):
-    a, b = vero[seg[i][0]:seg[i][1]], vero[seg[i + 1][0]:seg[i + 1][1]]
-    if len(a) < SR or len(b) < SR: continue
-    fa, fb = f0(a[-int(1.5 * SR):]), f0(b[:int(1.5 * SR)])
-    st = 12 * np.log2(fb / fa) if fa and fb else float('nan')
-    print(f'vero giuntura {i + 1}: pausa {(seg[i + 1][0] - seg[i][1]) / SR:.2f}s volume {db(b[:SR]) - db(a[-SR:]):+.1f}dB intonazione {st:+.1f}st', flush=True)
+    fa, fb = f0bordo(seg[i], True), f0bordo(seg[i + 1], False)
+    if fa and fb: iv.append(12 * np.log2(fb / fa))
+riass('intonazione giunture vere rif (st)', iv)
+L(f'rumore pause: rif {rumore(rif):+.0f}dB, tenuto media {np.mean([rumore(c) for c in ten]):+.0f}dB, sintetico media {np.mean([rumore(y) for y in sint]):+.0f}dB')

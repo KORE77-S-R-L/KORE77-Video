@@ -3,7 +3,7 @@ on: push
 jobs:
   p:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
@@ -11,17 +11,23 @@ jobs:
         with: { python-version: '3.11' }
       - run: |
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile
-          pip list 2>/dev/null | grep -iE "^(librosa|speechbrain|onnxruntime|numpy|huggingface)" 
+          pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile pyarrow==18.1.0 pandas
           mkdir -p /tmp/dnsmos && cd /tmp/dnsmos && B=https://raw.githubusercontent.com/microsoft/DNS-Challenge/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS
           curl -fsSL -O $B/dnsmos_local.py && curl -fsSL -o sig_bak_ovr.onnx $B/DNSMOS/sig_bak_ovr.onnx && curl -fsSL -o model_v8.onnx $B/DNSMOS/model_v8.onnx
-          sha256sum dnsmos_local.py sig_bak_ovr.onnx model_v8.onnx
-          curl -fsSL https://huggingface.co/api/models/speechbrain/spkrec-ecapa-voxceleb | python3 -c "import json,sys; print('ecapa revisione', json.load(sys.stdin).get('sha'))"
+          echo "1ab566afe006daab32ac7073296a5d0ef99f8b82f91c7266f3ccf26113d7a28b  dnsmos_local.py
+          269fbebdb513aa23cddfbb593542ecc540284a91849ac50516870e1ac78f6edd  sig_bak_ovr.onnx
+          9246480c58567bc6affd4200938e77eef49468c8bc7ed3776d109c07456f6e91  model_v8.onnx" | sed 's/^ *//' | sha256sum -c
+          curl -fsSL -o /tmp/mls.parquet https://huggingface.co/datasets/facebook/multilingual_librispeech/resolve/2e83e61823b4c47dcbcb1980bb88601274127609/italian/1_hours-00000-of-00001.parquet
+          echo "49e2bce988e66d1a736a8881645a49182ad53392a81f853aa56dd54be2c88479  /tmp/mls.parquet" | sha256sum -c
       - env:
           CV: ${{ secrets.VOCE_CHIAVE }}
+          CM: ${{ secrets.MUSICA_CHIAVE }}
+          VOCE_TENUTO_CHIAVE: ${{ secrets.VOCE_TENUTO_CHIAVE }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          printf '%s' "$CV" > /tmp/cv; unset CV
+          printf '%s' "$CV" > /tmp/cv; printf '%s' "$CM" > /tmp/cm; unset CV CM
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/cv -in video/voce/rif.flac.enc -out /tmp/rif.flac
-          rm -f /tmp/cv
-          python prova-voce/qualita.py /tmp/rif.flac 2>&1 | grep -vE "Warning|warn|frase [0-9]+ tentativo|^\s" || true
-          rm -f /tmp/rif.flac /tmp/rif.wav /tmp/d.wav /tmp/voce-*.wav /tmp/g.wav /tmp/f.wav
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/cm -in video/musica/ambient-house.mp3.enc -out /tmp/musica.mp3
+          rm -f /tmp/cv /tmp/cm
+          python prova-voce/qualita.py 2>&1 | grep -vE "Warning|warn|tentativo [0-9]|^\s|it/s\]|s/it\]" || true
+          rm -rf /tmp/*.wav /tmp/*.flac /tmp/*.mp3 /tmp/*.mp4 /tmp/mls.parquet
