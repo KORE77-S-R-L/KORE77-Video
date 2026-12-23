@@ -8,6 +8,7 @@ on:
   push:   # un workflow nuovo non si lancia a mano finche non e sul ramo principale: parte al push di questo file
     branches: [prova-tutorial]
     paths: ['.github/workflows/prova-varianti.yml']
+# giro del 23/12 sera: b e c con marketplace detto "màrchepleis" (scelta di Dino) e le prese scelte con scatto e piatto
 # giro del 23/12 alle 15:50 (il primo delle 15:45 aveva il nome sbagliato nelle cuciture): controllo del mix con lo scatto dei reel (2 ms) e misura senza l errore del JSON
 
 permissions:
@@ -25,7 +26,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { v: a, tono: "0.45,0.4" }
           - { v: b, tono: "0.55,0.4" }
           - { v: c, tono: "0.65,0.3" }
     steps:
