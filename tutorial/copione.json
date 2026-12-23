@@ -4,7 +4,7 @@
   "titolo": "Quattro canali, quattro prezzi",
   "sottotitolo": "Chi ha l'ultima parola sui dati?",
   "musica": ["minimal-ambient-tech"],
-  "diz": [["marketplace", "màrketpleis"], ["insights", "insàits"]],
+  "diz": [["insights", "insàits"]],
   "scene": [
     { "tipo": "canali", "frasi": [
       "Lo stesso articolo ha un prezzo sul sito e un altro sul marketplace.",
