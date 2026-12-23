@@ -46,4 +46,4 @@ jobs:
           [ "$r" = 1 ] && echo "PROVA primo prototipo: fermato, come doveva" || { echo "PROVA primo prototipo: NON fermato"; exit 1; }
       - name: Esito delle prove sintetiche
         if: steps.sintetici.outcome == 'failure'
-        run: { echo "almeno una prova sintetica sbagliata: vedi il passo Toni sintetici"; exit 1; }
+        run: echo "almeno una prova sintetica sbagliata, vedi il passo Toni sintetici" && exit 1
