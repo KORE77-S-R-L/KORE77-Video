@@ -12,6 +12,7 @@ import sys, os, re, json, subprocess
 LEAD, PAUSA, PAUSA_PUNTO, RESPIRO, CAPITOLO, CODA = 0.8, 0.35, 0.5, 0.6, 2.8, 4.5
 PAUSA_DOMANDA = 0.9   # dopo una domanda una pausa piu lunga: attesa prima della risposta (Dino, 23/12: ritmo piu vario)
 LETTO = -27.0      # LUFS della musica da sola: letto sotto la voce (le frasi escono da voce.py a -16)
+GIU_DB, GIU_RAMPA = 4.0, 0.5   # 23/12 sera, audit: musica piu bassa sotto le frasi del copione in musica_giu (rilette male con la musica)
 BATTUTE = 2       # dissolvenza incrociata del loop: 2 battute, giunture sul tempo del brano
 
 
@@ -84,7 +85,12 @@ def main(cop_f, voce, musica, out):
         cat = f'[{n}]aformat=sample_rates=48000:channel_layouts=stereo[c0];'
         for k in range(1, giri):
             cat += f'[{n + k}]aformat=sample_rates=48000:channel_layouts=stereo[i{k}];[c{k - 1}][i{k}]acrossfade=d={X:.3f}:c1=qsin:c2=qsin[c{k}];'
-        fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB,afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
+        giu = [T['frasi'][k - 1] for k in cop.get('musica_giu', []) if 1 <= k <= len(T['frasi'])]
+        g = 1 - 10 ** (-GIU_DB / 20); R_ = GIU_RAMPA
+        S = '+'.join(f"clip((t-{f['start'] - R_:.3f})/{R_},0,1)*clip(({f['start'] + f['dur'] + R_:.3f}-t)/{R_},0,1)" for f in giu)
+        giu_f = f",volume='1-{g:.4f}*min(1,{S})':eval=frame" if giu else ''   # rampe di mezzo secondo, niente salti nella musica
+        if giu: print(f'audio: musica {GIU_DB:.0f} dB piu bassa sotto le frasi {cop["musica_giu"]}', flush=True)
+        fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB{giu_f},afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
         fc += '[v]asplit=3[v1][v2][v3];[mu][v1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
         fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},loudnorm=I=-14:TP=-1.5[out]'
     else:
