@@ -77,13 +77,16 @@ def prepara_somiglianza(tenuto='/tmp/tenuto.flac', ecapa='/tmp/ecapa-src'):
 
 
 def meglio(a, b):
-    """La presa a e migliore di b? Prima la lettura (voto pieno da 0,97, poi sopra SOGLIA, poi il resto), poi la somiglianza, poi
-    il voto. La somiglianza non fa mai preferire una lettura meno pulita (23/12)."""
+    """La presa a e migliore di b? Prima la lettura (voto pieno da 0,97, poi sopra SOGLIA, poi il resto), poi la somiglianza come
+    soglia (sopra SOMIGLIANZA_MIN o no), poi il voto piu alto, solo a parita la piu somigliante: una presa somigliante ma impastata
+    non vince su una chiara e abbastanza somigliante (audit del 23/12)."""
     if b is None: return True
     livello = lambda p: 2 if p[0] >= 0.97 else 1 if p[0] >= SOGLIA else 0
     if livello(a) != livello(b): return livello(a) > livello(b)
-    if a[3] is not None and b[3] is not None and a[3] != b[3]: return a[3] > b[3]
-    return a[0] > b[0]
+    soglia = lambda p: p[3] is None or p[3] >= SOMIGLIANZA_MIN
+    if soglia(a) != soglia(b): return soglia(a)
+    if a[0] != b[0]: return a[0] > b[0]
+    return a[3] is not None and b[3] is not None and a[3] > b[3]
 
 
 def isole(x, sr):
@@ -757,6 +760,7 @@ def prova():
     MIX['duck'] = DUCK
     # scelta della presa (23/12): la lettura viene prima della somiglianza
     assert meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55)) and not meglio((0.92, 1, 10, 0.70), (1.0, 0, 10, 0.55))
+    assert not meglio((0.98, 1, 10, 0.65), (1.0, 0, 10, 0.56)) and meglio((0.97, 1, 10, 0.56), (1.0, 0, 10, 0.50)) and not meglio((1.0, 1, 10, 0.55), (1.0, 0, 10, 0.60))   # somiglianza come soglia (audit del 23/12)
     assert meglio((0.95, 1, 10, None), (0.92, 0, 10, None)) and meglio((0.89, 0, 10, 0.9), None) and not meglio((0.5, 1, 10, 0.9), (0.91, 0, 10, 0.4))
     # 4:5 a parte (23/12): se il suo montaggio non riesce il 9:16 tiene la voce; se non riesce il 9:16, paracadute per tutti
     import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
