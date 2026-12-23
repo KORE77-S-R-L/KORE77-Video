@@ -53,9 +53,51 @@ def tempi(cop, voce):
     return {'dur': round(t, 3), 'scene': scene, 'frasi': frasi}
 
 
+# click dentro le frasi (23/12 sera, dopo l ascolto di Dino): picco sopra 6 kHz in blocchi di 0,5 ms contro la mediana dei 41 blocchi
+# vicini, fuori dai primi 60 ms dall attacco e dagli ultimi 30 ms. Le registrazioni vere di Dino (campione tenuto, 17 tratti)
+# arrivano a 39,2 dB: oltre CLICK_MAX la frase passa da adeclick di ffmpeg, che toglie solo gli impulsi brevi.
+CLICK_MAX = 45.2
+
+
+def click_interno(f):
+    import array, math
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'aformat=sample_rates=48000:channel_layouts=mono,highpass=f=6000:poles=2,highpass=f=6000:poles=2',
+                          '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    h = array.array('h'); h.frombytes(raw[:len(raw) // 2 * 2])
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'aformat=sample_rates=48000:channel_layouts=mono', '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    x = array.array('h'); x.frombytes(raw[:len(raw) // 2 * 2])
+    w = 24; n = len(h) // w
+    if n < 200: return 0.0, 0.0
+    P = [max(abs(v) for v in h[j * w:(j + 1) * w]) / 32768 for j in range(n)]
+    Q = [math.sqrt(sum(v * v for v in h[j * w:(j + 1) * w]) / w) / 32768 for j in range(n)]
+    soglia = 32768 * 10 ** (-50 / 20); k0 = next((i for i, v in enumerate(x) if abs(v) > soglia), 0) // w
+    da, a = k0 + int(0.06 * 48000 / w), n - int(0.03 * 48000 / w)
+    best, tb = -99.0, 0.0
+    for j in range(max(da, 20), min(a, n - 20)):
+        if Q[j] <= 1e-4: continue
+        loc = sorted(Q[j - 20:j + 21])[20]
+        v = 20 * math.log10((P[j] + 1e-9) / (loc + 1e-9))
+        if v > best: best, tb = v, j * w / 48000
+    return best, tb
+
+
+def togli_click(voce, n):
+    """Le frasi con un click oltre CLICK_MAX passano da adeclick (in place) e si rimisurano; ritorna le righe per il log."""
+    righe = []
+    for i in range(n):
+        f = os.path.join(voce, f'f-{i}.wav'); v, t = click_interno(f)
+        if v <= CLICK_MAX: continue
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', 'adeclick', '-c:a', 'pcm_s16le', f + '.d.wav'], check=True)
+        os.replace(f + '.d.wav', f); v2, _ = click_interno(f)
+        righe.append(f'frase {i + 1}: click {v:.1f} dB a {t:.2f} s, dopo adeclick {v2:.1f}')
+    return righe
+
+
 def main(cop_f, voce, musica, out):
     cop = json.load(open(cop_f, encoding='utf-8'))
     os.makedirs(out, exist_ok=True)
+    nf = sum(len(s.get('frasi', [])) for s in cop['scene'])
+    for r in togli_click(voce, nf): print('audio: ' + r, flush=True)
     T = tempi(cop, voce)
     brani = []
     for nome in cop['musica'][:1]:   # un brano solo, in loop

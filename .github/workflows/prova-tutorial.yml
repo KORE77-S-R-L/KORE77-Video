@@ -267,7 +267,9 @@ jobs:
         timeout-minutes: 20
         run: |
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q --no-cache-dir faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile librosa scipy pandas==2.2.3
+          pip install -q --no-cache-dir faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile librosa scipy pandas==2.2.3 transformers==4.46.3
+          # fonemi per la pronuncia delle parole del dizionario (23/12 sera): wav2vec2 espeak, revisione e pesi fissati
+          mkdir -p /tmp/fonemi && (cd /tmp/fonemi && H=https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft/resolve/ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4 && for f in config.json preprocessor_config.json vocab.json pytorch_model.bin; do curl -fsSL --retry 2 -o $f $H/$f; done && echo "3173bde9e9ce490fa0f989e413c42f25bc1820c020adc1e6b9b87025b3cfcc5e  pytorch_model.bin" | sha256sum -c)
           mkdir -p /tmp/dnsmos && cd /tmp/dnsmos && B=https://raw.githubusercontent.com/microsoft/DNS-Challenge/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS
           curl -fsSL -O $B/dnsmos_local.py && curl -fsSL -o sig_bak_ovr.onnx $B/DNSMOS/sig_bak_ovr.onnx && curl -fsSL -o model_v8.onnx $B/DNSMOS/model_v8.onnx
           echo "1ab566afe006daab32ac7073296a5d0ef99f8b82f91c7266f3ccf26113d7a28b  dnsmos_local.py
