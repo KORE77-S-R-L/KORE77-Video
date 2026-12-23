@@ -36,6 +36,8 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
 DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
 # scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
 # (mediana 15,4), 10 prese sintetiche pulite max 26,4; click di 2 ms a +-0,5 colti tutti, in pausa da 43,8 e a meta vocale da 34,8
+# Margini: 11 dB sopra il vero, 3,6 dB sopra le sintetiche pulite. Limite noto: uno scatto debole (click a +-0,1, circa -34 dBFS)
+# a meta di una vocale puo passare (colti 6 su 16); quelli in pausa si colgono quasi tutti (5 su 6).
 SCATTO_MAX = 30.0
 
 
