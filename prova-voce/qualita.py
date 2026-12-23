@@ -136,11 +136,11 @@ def f0bordo(y, fine):
     f, _, _ = librosa.pyin(s, fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]
     if not len(f): return None
     f = f[-10:] if fine else f[:10]; return float(np.median(f))
-tempi = {'tagli': [3.0, 6.0, 9.0, 11.0, 12.5, 15.8], 'dur': 15.8}
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=270x480:d=15.8:r=30', '-i', '/tmp/musica.mp3', '-t', '15.8', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', '/tmp/reel.mp4'], check=True)
+tempi = {'tagli': [5.0, 10.0, 15.0, 17.0, 20.0, 26.0], 'dur': 26.0}   # come i reel veri da 26 s
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=270x480:d=26:r=30', '-i', '/tmp/musica.mp3', '-t', '26', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', '/tmp/reel.mp4'], check=True)
 def giunture(nome, g):
     start = V.inizi(tempi); durs = [V.durata(f) for f in g]
-    p = V.posa(start, durs, 15.8, 0.0)
+    p = V.posa(start, durs, 26.0, 0.0)
     if not p: L(f'{nome}: voce oltre il reel'); return
     ini, extra, tempo = p
     V.mixa('/tmp/reel.mp4', tempi, g, '/tmp/rv.mp4')
@@ -176,4 +176,9 @@ for i in range(len(seg) - 1):
     fa, fb = f0bordo(seg[i], True), f0bordo(seg[i + 1], False)
     if fa and fb: iv.append(12 * np.log2(fb / fa))
 riass('intonazione giunture vere rif (st)', iv)
+iv2 = []
+for i in range(len(ten) - 1):
+    fa, fb = f0bordo(ten[i], True), f0bordo(ten[i + 1], False)
+    if fa and fb: iv2.append(abs(12 * np.log2(fb / fa)))
+riass('intonazione |salto| fra registrazioni tenuto consecutive (st)', iv2)
 L(f'rumore pause: rif {rumore(rif):+.0f}dB, tenuto media {np.mean([rumore(c) for c in ten]):+.0f}dB, sintetico media {np.mean([rumore(y) for y in sint]):+.0f}dB')
