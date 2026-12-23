@@ -12,7 +12,7 @@ import sys, os, re, json, subprocess
 LEAD, PAUSA, PAUSA_PUNTO, RESPIRO, CAPITOLO, CODA = 0.8, 0.35, 0.5, 0.6, 2.8, 4.5
 PAUSA_DOMANDA = 0.9   # dopo una domanda una pausa piu lunga: attesa prima della risposta (Dino, 23/12: ritmo piu vario)
 LETTO = -27.0      # LUFS della musica da sola: letto sotto la voce (le frasi escono da voce.py a -16)
-GIU_DB, GIU_RAMPA = 4.0, 0.5   # 23/12 sera, audit: musica piu bassa sotto le frasi del copione in musica_giu (rilette male con la musica)
+GIU_DB, GIU_RAMPA = 4.0, 1.5   # 23/12 sera, audit: musica piu bassa sotto le frasi del copione in musica_giu (rilette male con la musica)
 BATTUTE = 2       # dissolvenza incrociata del loop: 2 battute, giunture sul tempo del brano
 
 
