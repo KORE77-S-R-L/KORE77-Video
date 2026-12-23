@@ -44,6 +44,48 @@ CON_MUSICA_MIN = 0.85   # con la musica piu bassa: sotto, la frase non si capisc
 SCATTO_MAX = 30.0
 
 
+SOMIGLIANZA_MIN = 0.547   # p5 delle registrazioni vere alla pari (criterio 5 del 23/12): sotto, la frase si rifa finche restano tentativi
+SIM = {'f': None}   # somiglianza alla voce vera (ECAPA): None se non disponibile, e la scelta della presa resta quella di prima
+
+
+def prepara_somiglianza(tenuto='/tmp/tenuto.flac', ecapa='/tmp/ecapa-src'):
+    """Somiglianza di una frase alla voce vera di Dino (23/12): ECAPA (speechbrain, revisione fissata nel workflow) contro il centro
+    delle sue registrazioni tenute da parte (mai usate come riferimento della voce), a coppie di frasi rifinite come in produzione:
+    stessa misura del criterio 5. Se manca qualcosa la voce va avanti senza (scelta della presa come prima)."""
+    try:
+        if not (os.path.exists(tenuto) and os.path.isdir(ecapa)): print('somiglianza: non disponibile', flush=True); return None
+        import numpy as np, librosa, soundfile as sf, torch
+        from speechbrain.inference.speaker import EncoderClassifier
+        ec = EncoderClassifier.from_hparams(source=ecapa, savedir='/tmp/ecapa', run_opts={'device': 'cpu'})
+        def emb(x): e = ec.encode_batch(torch.tensor(x).unsqueeze(0)).squeeze().detach().numpy(); return e / np.linalg.norm(e)
+        def w16(p): return librosa.load(p, sr=16000, mono=True)[0]
+        y = w16(tenuto); seg = []
+        for a, b in librosa.effects.split(y, top_db=35):
+            if seg and (a - seg[-1][1]) / 16000 < 0.6: seg[-1][1] = b
+            else: seg.append([a, b])
+        ten = []
+        for a, b in [p for p in seg if (p[1] - p[0]) / 16000 >= 0.8]:
+            sf.write('/tmp/ten.wav', y[a:b], 16000); rifinisci('/tmp/ten.wav', '/tmp/ten-r.wav'); ten.append(w16('/tmp/ten-r.wav'))
+        for f in ('/tmp/ten.wav', '/tmp/ten-r.wav'): os.remove(f)
+        coppie = [np.concatenate([ten[i], np.zeros(2400, np.float32), ten[i + 1]]) for i in range(0, len(ten) - 1, 2)]
+        if len(coppie) < 5: print('somiglianza: registrazioni vere insufficienti', flush=True); return None
+        M = np.mean([emb(c) for c in coppie], axis=0); M /= np.linalg.norm(M)
+        print(f'somiglianza: pronta ({len(coppie)} coppie vere)', flush=True)
+        return lambda f: float(np.dot(emb(w16(f)), M))
+    except Exception as e:
+        print('somiglianza: non disponibile,', type(e).__name__, flush=True); return None
+
+
+def meglio(a, b):
+    """La presa a e migliore di b? Prima la lettura (voto pieno da 0,97, poi sopra SOGLIA, poi il resto), poi la somiglianza, poi
+    il voto. La somiglianza non fa mai preferire una lettura meno pulita (23/12)."""
+    if b is None: return True
+    livello = lambda p: 2 if p[0] >= 0.97 else 1 if p[0] >= SOGLIA else 0
+    if livello(a) != livello(b): return livello(a) > livello(b)
+    if a[3] is not None and b[3] is not None and a[3] != b[3]: return a[3] > b[3]
+    return a[0] > b[0]
+
+
 def isole(x, sr):
     """Tratti di suono (inizio, fine in campioni) sopra -40 dB dal massimo della presa, a blocchi di 10 ms."""
     import librosa
@@ -294,13 +336,14 @@ def genera(m, wm, testi, nome):
             rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
             if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
+            sim = SIM['f'](f'/tmp/r{k}.wav') if SIM['f'] else None
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
-            print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB', flush=True)
-            if not migliore or v > migliore[0]: migliore = (v, k, sc)
-            if v >= 0.97: break
-        if nome == 'reel': FRASI.append({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)})
+            print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else ''), flush=True)
+            if meglio((v, k, sc, sim), migliore): migliore = (v, k, sc, sim)
+            if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN): break   # meno somigliante: si rifa finche restano tentativi
+        if nome == 'reel': FRASI.append(dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {})))
         if migliore[0] < SOGLIA and scatti == k + 1:
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
         if migliore[0] < SOGLIA:
@@ -462,6 +505,39 @@ def con_musica(misura, rimixa):
     return v, 'forte'
 
 
+def controlla_principale(video, tempi, clip, uscita, r):
+    """Dopo il montaggio del formato principale: rilettura con la musica sotto (decide l abbassata anche per gli altri formati), poi
+    voce sopra la musica e volume del 9:16, solo informazione (23/12)."""
+    FASE[0] = 'controllo della voce con la musica non riuscito'
+    voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, r[0], clip, r[1]), lambda: mixa(video, tempi, clip, uscita))
+    FASE[0] = 'montaggio della voce non riuscito'
+    if video == 'reel.mp4':
+        try:
+            for j, x in enumerate(sopra_musica(video, r[0], clip, r[1])):
+                if j < len(FRASI) and x is not None: FRASI[j]['sopra'] = x
+        except Exception as e: print('voce sopra la musica: non misurata,', type(e).__name__, flush=True)
+        try: MIX['volume'] = volume(uscita)
+        except Exception as e: print('volume: non misurato,', type(e).__name__, flush=True)
+
+
+def monta(lavori, clip, mixa_f=None, dopo=None):
+    """Stessa voce su piu formati (23/12): il primo (reel.mp4 se c e) e il principale, se non riesce paracadute per tutti; gli altri
+    (4:5 di LinkedIn) a parte: se uno non riesce resta solo musica, il motivo va in voce.json (senza_voce) e il 9:16 tiene la voce."""
+    mixa_f = mixa_f or mixa; fatti, senza = [], {}
+    for n, (video, tempi, _) in enumerate(sorted(lavori, key=lambda l: l[0] != 'reel.mp4')):
+        uscita = video[:-4] + '-voce.mp4'
+        if n == 0:
+            r = mixa_f(video, tempi, clip, uscita)
+            if dopo: dopo(video, tempi, clip, uscita, r)
+            fatti.append(uscita); continue
+        try: mixa_f(video, tempi, clip, uscita); fatti.append(uscita)
+        except Exception as e:
+            if os.path.exists(uscita): os.remove(uscita)
+            senza[video] = str(e) if isinstance(e, Paracadute) else 'montaggio della voce non riuscito'
+            print(f'{video}: senza voce ({senza[video]})', flush=True)
+    return fatti, senza
+
+
 def adatta(m, lora):
     """Applica al modello l adattamento LoRA addestrato su Kaggle (stessa configurazione di prova-kaggle/addestra.py) e lo fonde."""
     import torch
@@ -500,27 +576,15 @@ def main(voce_f, rif, lora=None):
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if lora: adatta(m, lora)
     wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm
+    SIM['f'] = prepara_somiglianza()
+    if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
     # prima reel e 4:5 (voce generata una volta sola, stessi tempi): se non riesce, paracadute per tutti
     clip = genera(m, wm, v['testi'], 'reel')
     MIX['duck'] = DUCK; MIX['abbassata'] = None; MIX['volume'] = None
-    for video, tempi, chiave in lavori:
-        if chiave == 'testi':
-            FASE[0] = 'montaggio della voce non riuscito'
-            uscita = video[:-4] + '-voce.mp4'; r = mixa(video, tempi, clip, uscita)
-            if MIX['abbassata'] is None:   # il primo reel montato decide l abbassata, gli altri formati la riusano (stesso audio)
-                FASE[0] = 'controllo della voce con la musica non riuscito'
-                voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, r[0], clip, r[1]), lambda: mixa(video, tempi, clip, uscita))
-                FASE[0] = 'montaggio della voce non riuscito'
-            if video == 'reel.mp4':   # voce sopra la musica per frase, LUFS e picco del 9:16: solo informazione, mai un blocco
-                try:
-                    for j, x in enumerate(sopra_musica(video, r[0], clip, r[1])):
-                        if j < len(FRASI) and x is not None: FRASI[j]['sopra'] = x
-                except Exception as e: print('voce sopra la musica: non misurata,', type(e).__name__, flush=True)
-                try: MIX['volume'] = volume(uscita)
-                except Exception as e: print('volume: non misurato,', type(e).__name__, flush=True)
-            fatti.append(uscita)
+    FASE[0] = 'montaggio della voce non riuscito'
+    f2, senza = monta([l for l in lavori if l[2] == 'testi'], clip, dopo=controlla_principale); fatti += f2
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
         if chiave == 'testiTt':   # TikTok (spento) usa le sue frasi: non riletto con la musica sotto, prende l abbassata del reel (piano del 28)
@@ -530,7 +594,7 @@ def main(voce_f, rif, lora=None):
                 if os.path.exists(uscita): os.remove(uscita)
                 print('TikTok senza voce:', e, flush=True)
                 parole = e.parole
-    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {}), **({'abbassata': MIX['abbassata']} if MIX['abbassata'] else {}), **({'volume': MIX['volume']} if MIX['volume'] else {})))
+    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {}), **({'abbassata': MIX['abbassata']} if MIX['abbassata'] else {}), **({'volume': MIX['volume']} if MIX['volume'] else {}), **({'senza_voce': senza} if senza else {})))
 
 
 def _bordi(f):
@@ -691,6 +755,24 @@ def prova():
     assert not importante('giacenze e listini sotto controllo', 'giacenza e listini sotto controllo')
     MIX['conta'] = []
     MIX['duck'] = DUCK
+    # scelta della presa (23/12): la lettura viene prima della somiglianza
+    assert meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55)) and not meglio((0.92, 1, 10, 0.70), (1.0, 0, 10, 0.55))
+    assert meglio((0.95, 1, 10, None), (0.92, 0, 10, None)) and meglio((0.89, 0, 10, 0.9), None) and not meglio((0.5, 1, 10, 0.9), (0.91, 0, 10, 0.4))
+    # 4:5 a parte (23/12): se il suo montaggio non riesce il 9:16 tiene la voce; se non riesce il 9:16, paracadute per tutti
+    import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
+    def finto(rotto):
+        def f(video, tempi, clip, uscita):
+            open(uscita, 'w').close()
+            if video == rotto: raise Paracadute('voce di ' + video + ' oltre il reel')
+        return f
+    lav = [('reel-45.mp4', {}, 'testi'), ('reel.mp4', {}, 'testi')]
+    fatti, senza = monta(lav, [], finto('reel-45.mp4'))
+    assert fatti == ['reel-voce.mp4'] and list(senza) == ['reel-45.mp4'] and not os.path.exists('reel-45-voce.mp4'), (fatti, senza)
+    assert monta(lav, [], finto('nessuno')) == (['reel-voce.mp4', 'reel-45-voce.mp4'], {})
+    try: monta(lav, [], finto('reel.mp4')); assert False
+    except Paracadute: pass
+    for x in os.listdir('.'): os.remove(x)
+    os.chdir(qui)
     print('prova della voce: ok')
 
 

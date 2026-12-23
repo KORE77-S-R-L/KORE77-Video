@@ -162,6 +162,24 @@ jobs:
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 peft==0.13.2
           python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto (23/12)
 
+      # somiglianza alla voce vera (23/12, voce.py prepara_somiglianza): ECAPA a revisione e sha256 fissati, speechbrain senza
+      # dipendenze nuove (non cambia le librerie della voce); se non riesce la voce va avanti senza, con la scelta delle prese di prima
+      - name: Voce, somiglianza
+        if: steps.librerie.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pip install -q --no-cache-dir --no-deps speechbrain==1.0.3 hyperpyyaml==1.2.2 ruamel.yaml==0.18.6 ruamel.yaml.clib==0.2.12 sentencepiece==0.2.0
+          mkdir -p /tmp/ecapa-src && cd /tmp/ecapa-src && H=https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
+          for f in hyperparams.yaml embedding_model.ckpt mean_var_norm_emb.ckpt classifier.ckpt label_encoder.txt; do curl -fsSL --retry 2 -o $f $H/$f; done
+          echo "6f78854fa04ba59e761437b76a2575d3aba5e5016de3e9b69f0c9a5077fb1a41  hyperparams.yaml
+          0575cb64845e6b9a10db9bcb74d5ac32b326b8dc90352671d345e2ee3d0126a2  embedding_model.ckpt
+          cd70225b05b37be64fc5a95e24395d804231d43f74b2e1e5a513db7b69b34c33  mean_var_norm_emb.ckpt
+          fd9e3634fe68bd0a427c95e354c0c677374f62b3f434e45b78599950d860d535  classifier.ckpt
+          e13c3a167bb4112685670ee896d20e2b565af16b3a4ceeaa8689fa4d22adb8b9  label_encoder.txt" | sed 's/^ *//' | sha256sum -c --quiet || { rm -rf /tmp/ecapa-src; exit 1; }
+          sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
+          python -c "import speechbrain.inference.speaker" || { rm -rf /tmp/ecapa-src; exit 1; }
+
       # la chiave apre riferimento e voce addestrata e viene tolta subito, prima di caricare le librerie
       - name: Voce
         if: steps.librerie.outcome == 'success'
@@ -169,6 +187,7 @@ jobs:
         timeout-minutes: 25
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
+          TENUTO: ${{ secrets.VOCE_TENUTO_CHIAVE }}   # registrazioni vere cifrate (KV1), solo per il centro della somiglianza
           GUASTO: ${{ steps.dati.outputs.guasto }}   # solo nei collaudi (id collaudo-...): chiave o modello che mancano per finta
         run: |
           echo '{"esito": "paracadute", "motivo": "voce non finita (tempo scaduto o errore)"}' > voce.json
@@ -179,6 +198,8 @@ jobs:
           # voce addestrata su Kaggle (adattamento LoRA cifrato, pochi MB): se manca, voce clonata dal solo riferimento
           if [ -f video/voce/lora.pt.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/lora.pt.enc -out /tmp/lora.pt; fi
           rm -f /tmp/chiave-voce; unset CHIAVE
+          if [ -n "$TENUTO" ] && [ -d /tmp/ecapa-src ]; then python3 -I -S -c "import sys, os; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(os.environ['TENUTO'].strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))" || rm -f /tmp/tenuto.flac; fi
+          unset TENUTO
           if [ "$GUASTO" = modello ]; then rm -f /tmp/rif.flac /tmp/lora.pt; fi   # collaudo: riferimento assente, voce.py va nel paracadute
           python video/voce.py lavoro/voce.json /tmp/rif.flac /tmp/lora.pt
           rm -f /tmp/rif.flac /tmp/lora.pt
@@ -187,7 +208,7 @@ jobs:
       - name: Esito della voce
         if: always() && steps.dati.outputs.voce == 'true'
         run: |
-          rm -f /tmp/rif.flac /tmp/lora.pt /tmp/chiave-voce
+          rm -f /tmp/rif.flac /tmp/lora.pt /tmp/chiave-voce /tmp/tenuto.flac
           grep -q '"esito": "ok"' voce.json 2>/dev/null || rm -f ./*-voce.mp4
           [ -f voce.json ] || echo '{"esito": "paracadute", "motivo": "voce non partita"}' > voce.json
           # nel log solo esito e motivo: le parole sbagliate restano nell artefatto (repo pubblico)
