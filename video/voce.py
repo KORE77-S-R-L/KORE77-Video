@@ -336,7 +336,7 @@ def mixa(video, tempi, clip, uscita):
     fc = (d + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
           '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo' + (f',apad=pad_dur={extra}' if extra else '') + '[mu];'
           '[mu][v1]sidechaincompress=' + DUCK + '[md];'
-          '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5[out]')
+          '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]')   # picco -2 (23/12): con -1,5 l AAC arrivava a -0,9
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita], check=True)
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
 
