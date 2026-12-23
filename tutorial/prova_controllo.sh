@@ -7,7 +7,11 @@ W=/tmp/pc; rm -rf $W; mkdir -p $W/frasi $W/musica
 N=$(python3 -c "import json; c=json.load(open('tutorial/copione.json', encoding='utf-8')); print(sum(len(s.get('frasi', [])) for s in c['scene']))")
 frase() { ffmpeg -v error -y -f lavfi -i "sine=f=$((180 + $2 % 7 * 15)):d=3,volume='0.4*(0.6+0.4*sin(2*PI*4*t))':eval=frame,afade=t=in:d=0.05,afade=t=out:st=2.9:d=0.1" -ar 24000 -ac 1 "$1"; }
 for i in $(seq 0 $((N - 1))); do frase $W/frasi/f-$i.wav $i; done
-brano() { ffmpeg -v error -y -f lavfi -i "sine=f=110:d=70" -f lavfi -i "sine=f=165:d=70" -f lavfi -i "sine=f=220:d=70" -filter_complex "amix=inputs=3,volume='$2':eval=frame" -ac 2 -ar 48000 -b:a 192k "$1"; }
+# brano sintetico con un ritmo acuto (colpi di rumore filtrato sopra 4 kHz a ogni battuta, come i piatti di minimal-ambient-tech):
+# senza, il brano non ha nulla sopra 4 kHz e la misura delle cuciture si confronterebbe con il silenzio (23/12 sera)
+brano() { ffmpeg -v error -y -f lavfi -i "sine=f=110:d=70" -f lavfi -i "sine=f=165:d=70" -f lavfi -i "sine=f=220:d=70" \
+    -f lavfi -i "anoisesrc=c=white:d=70:a=0.5,highpass=f=5000,volume='0.6*lt(mod(t,0.5556),0.04)':eval=frame" \
+    -filter_complex "amix=inputs=4:normalize=0,volume='$2*0.5':eval=frame" -ac 2 -ar 48000 -b:a 192k "$1"; }
 brano $W/musica/minimal-ambient-tech.mp3 0.5
 echo '{"da": 2, "bpm": 108}' > $W/musica/minimal-ambient-tech.json
 esito=0
@@ -15,17 +19,28 @@ prova() {   # nome, atteso (0 passa, 1 si ferma)
   rm -rf $W/mix; python3 tutorial/audio.py tutorial/copione.json $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
   [ -n "${GUASTA:-}" ] && guasta
   python3 tutorial/controllo_mix.py $W/mix > $W/c.log 2>&1; r=$?
-  grep -E "^(voce|mix|musica|DIFETTO|controllo)" $W/c.log | head -6 | sed "s/^/  $1: /"
+  grep -E "^(voce|mix|musica|DIFETTO|controllo)" $W/c.log | head -8 | sed "s/^/  $1: /"
   [ "$r" = "$2" ] && echo "PROVA $1: OK (uscita $r)" || { echo "PROVA $1: SBAGLIATA (uscita $r, attesa $2)"; esito=1; }
 }
-guasta() {   # cucitura sbagliata: alla prima cucitura del loop un click e 300 ms di silenzio nel letto
-  C=$(python3 -c "import json; print(json.load(open('$W/mix/tempi.json'))['cuciture'][0] + 0.5)")
-  ffmpeg -v error -y -i $W/mix/letto.wav -f lavfi -i "aevalsrc='if(between(t,$C,$C+0.0005),0.9,0)|if(between(t,$C,$C+0.0005),0.9,0)':s=48000:d=1" \
-    -filter_complex "[0]volume=enable='between(t,$C,$C+0.3)':volume=0[a];[a][1]amix=inputs=2:normalize=0:duration=first" -c:a pcm_s16le $W/l2.wav && mv $W/l2.wav $W/mix/letto.wav
+guasta() {   # cucitura sbagliata, scritta nei campioni del letto (Python di sistema, modulo wave): 300 ms di silenzio da 0,5 s dopo la
+  # prima cucitura e un click di 1 ms a 0,9 a 1,2 s dopo (la prima versione generava il click in un segnale di 1 s e non arrivava mai)
+  python3 - "$W/mix" "$GUASTA" <<'PY'
+import json, sys, wave, array
+d, tipo = sys.argv[1], sys.argv[2]; c = json.load(open(d + '/tempi.json'))['cuciture'][0]
+w = wave.open(d + '/letto.wav', 'rb'); p = w.getparams(); a = array.array('h', w.readframes(p.nframes)); w.close()
+sr, ch = p.framerate, p.nchannels
+if tipo == 'buco':
+    for i in range(int((c + 0.5) * sr) * ch, int((c + 0.8) * sr) * ch): a[i] = 0
+if tipo == 'click':
+    for i in range(int((c + 1.2) * sr) * ch, int((c + 1.201) * sr) * ch): a[i] = 29490
+w = wave.open(d + '/letto.wav', 'wb'); w.setparams(p); w.writeframes(a.tobytes()); w.close()
+print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'click a {c + 1.2:.2f} s'))
+PY
 }
 prova pulito 0
 python3 -c "import json; t=json.load(open('$W/mix/tempi.json')); print('  collaudo: cuciture del loop', t['cuciture'])"
-GUASTA=1 prova cucitura 1
+GUASTA=buco prova buco 1
+GUASTA=click prova cucitura 1
 cp $W/frasi/f-10.wav $W/f10.wav
 ffmpeg -v error -y -i $W/f10.wav -f lavfi -i "anoisesrc=c=white:d=1:a=0.25" -filter_complex "[1]aresample=24000[n];[0][n]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-10.wav
 prova rumore 1
