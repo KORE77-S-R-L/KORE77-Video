@@ -3,8 +3,7 @@ name: Prova video lungo, solo la misura (temporanea)
 # Rifà solo la misura del prototipo (23/12: nel primo run DNSMOS chiedeva pandas) sugli artefatti cifrati del run 51321944034.
 # Nel log solo numeri. Nessun artefatto.
 on:
-  push:
-    branches: [prova-tutorial]
+  workflow_dispatch:
 
 permissions:
   contents: read

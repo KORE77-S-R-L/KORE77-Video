@@ -10,9 +10,6 @@ import sys, os, json
 sys.path.insert(0, 'video')
 import voce as V
 
-TENTATIVI = 4   # uno in piu dei reel: una frase lunga sbaglia piu spesso
-
-
 def frasi(cop):
     out = []
     for s in cop['scene']:
@@ -28,7 +25,6 @@ def main(cop_f, parte, parti, rif, uscita):
     tutte = frasi(cop)
     mie = [i for i in range(len(tutte)) if i % parti == parte]
     os.makedirs(uscita, exist_ok=True)
-    import torchaudio as ta
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
     import subprocess
@@ -36,19 +32,14 @@ def main(cop_f, parte, parti, rif, uscita):
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
     voti = {}
-    for i in mie:
-        testo = tutte[i]; migliore = None
-        for k in range(TENTATIVI):
-            w = m.generate(V.pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
-            ta.save('/tmp/f.wav', w, m.sr)
-            seg, _ = wm.transcribe('/tmp/f.wav', language='it', beam_size=5)
-            v = V.voto(testo, ' '.join(s.text for s in seg))
-            print(f'frase {i + 1} tentativo {k + 1}: {v:.2f}', flush=True)
-            if not migliore or v > migliore[0]: migliore = (v, w)
-            if v >= 0.97: break
-        ta.save('/tmp/g.wav', migliore[1], m.sr)
-        V.rifinisci('/tmp/g.wav', os.path.join(uscita, f'f-{i}.wav'))
-        voti[i] = round(migliore[0], 3)
+    for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
+        for giro in range(2):   # fino a 6 prese: una frase lunga sbaglia piu spesso
+            try: clip = V.genera(m, wm, [tutte[i]], 'reel'); break
+            except V.Paracadute as e:
+                print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
+                if giro: raise
+        V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
+        voti[i] = V.FRASI[-1]['voto']
     json.dump(voti, open(os.path.join(uscita, f'voti-{parte}.json'), 'w'))
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 

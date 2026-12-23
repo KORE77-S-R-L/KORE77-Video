@@ -209,7 +209,7 @@ jobs:
         timeout-minutes: 20
         run: |
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q --no-cache-dir faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile librosa scipy
+          pip install -q --no-cache-dir faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile librosa scipy pandas==2.2.3
           mkdir -p /tmp/dnsmos && cd /tmp/dnsmos && B=https://raw.githubusercontent.com/microsoft/DNS-Challenge/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS
           curl -fsSL -O $B/dnsmos_local.py && curl -fsSL -o sig_bak_ovr.onnx $B/DNSMOS/sig_bak_ovr.onnx && curl -fsSL -o model_v8.onnx $B/DNSMOS/model_v8.onnx
           echo "1ab566afe006daab32ac7073296a5d0ef99f8b82f91c7266f3ccf26113d7a28b  dnsmos_local.py
