@@ -347,9 +347,12 @@ jobs:
       - name: Consegna (solo con esito PASSA)
         run: |
           cp misura.json lavoro/registro.json uscita/
-          rm -rf frasi mix /tmp/tenuto.flac
-          d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 uscita/video.mp4)   # 3 fotogrammi (10%, 50%, 90%) per il controllo in K-Hub
-          for i in 1 2 3; do ffmpeg -v error -y -ss $(awk -v d=$d -v i=$i 'BEGIN { printf "%.2f", d * (i * 0.4 - 0.3) }') -i uscita/video.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 uscita/verifica-$i.jpg; done
+          cp mix/tempi.json /tmp/tempi.json; rm -rf frasi mix /tmp/tenuto.flac
+          # fotogrammi di controllo per K-Hub (Claude li guarda prima del caricamento): titolo, primo capitolo, prima scena di contenuto,
+          # una scena a meta e finale, al 70% della scena (animazioni ferme), 960 px, sotto i 300 KB
+          python3 -c "import json; c = json.load(open('lavoro/copione.json', encoding='utf-8'))['scene']; t = json.load(open('/tmp/tempi.json'))['scene']; k = [j for j, x in enumerate(c) if x['tipo'] not in ('titolo', 'capitolo', 'finale')]; cap = [j for j, x in enumerate(c) if x['tipo'] == 'capitolo']; sc = [0] + cap[:1] + k[:1] + k[len(k) // 2:len(k) // 2 + 1] + [len(c) - 1]; sc = sorted(set(sc)); print(' '.join('%.2f' % (t[j]['start'] + 0.7 * t[j]['dur']) for j in sc))" > /tmp/punti
+          n=0; for p in $(cat /tmp/punti); do n=$((n + 1)); ffmpeg -v error -y -ss $p -i uscita/video.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 uscita/verifica-$n.jpg; done
+          ls -la uscita/verifica-*.jpg
           mkdir -p parti && split -b 41943040 -d -a 1 --numeric-suffixes=1 uscita/video.mp4 parti/p
           n=$(ls parti | wc -l); [ "$n" -le 6 ] || { echo "video di $n parti, oltre 6 (240 MB)"; exit 1; }
           for i in $(seq 1 $n); do mkdir -p parti/$i && mv parti/p$i parti/$i/parte; done
