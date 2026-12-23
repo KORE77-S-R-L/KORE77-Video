@@ -80,7 +80,7 @@ jobs:
           rm -f /tmp/chiave-voce
           SCEGLI=1 RIFAI="${{ inputs.rifai }}" python tutorial/voce_tutorial.py tutorial/copione.json ${{ matrix.parte }} 8 /tmp/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/f.wav /tmp/g.wav /tmp/tenuto.flac
-          ls /tmp/frasi/voti-${{ matrix.parte }}.json
+          ls /tmp/frasi/voti-*${{ matrix.parte }}.json
       # la chiave torna solo dopo, in un passo senza le librerie di pip
       - name: Cifra le frasi
         env:
