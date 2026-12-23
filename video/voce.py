@@ -34,6 +34,9 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
 # musica sotto la voce: 3 dB meno abbassata di prima (soglia da 0.015 a 0.022, stesso andamento; richiesta di Dino del 23/12
 # sulla prova v5, misurata: abbassamento mediano da 22,6 a 19,6 dB)
 DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
+DUCK_FORTE = 'threshold=0.015:ratio=10:attack=15:release=450:makeup=1'   # abbassata della v5 (23/12): se una frase non si capisce con la musica
+MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None, 'volume': None, 'conta': []}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
+CON_MUSICA_MIN = 0.85   # con la musica piu bassa: sotto, la frase non si capisce davvero e scatta il paracadute (regola A, 23/12)
 # scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
 # (mediana 15,4), 10 prese sintetiche pulite max 26,4; click di 2 ms a +-0,5 colti tutti, in pausa da 43,8 e a meta vocale da 34,8
 # Margini: 11 dB sopra il vero, 3,6 dB sopra le sintetiche pulite. Limite noto: uno scatto debole (click a +-0,1, circa -34 dBFS)
@@ -85,7 +88,7 @@ def rifinisci(src, out):
 DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
        ('fashion', 'fescion'), ('luxury', 'luxury'), ('digital core', 'digital còr'), ('kpi', 'kèipiài'), ('api', 'èi pi ài'),
        ('b2b', 'bitubì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nóuhau'), ('tech', 'tèk'),
-       ('e-commerce', 'i-còmmers'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
+       ('e-commerce', 'i-còmmers'), ('marketplace', 'marchetpleis'), ('pricing', 'praising'), ('retail', 'reteil'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
        ('k-hub', 'chèi-hab'), ('k-orchestrator', 'chèi-orchestrèitor'), ('k-platform', 'chèi-plàtform')]
 VIDEO = [('reel.mp4', 'testi'), ('reel-45.mp4', 'testi'), ('reel-tt.mp4', 'testiTt')]
 
@@ -96,7 +99,7 @@ GRAFIA_OK = re.compile(r"[a-zA-Z\u00c0-\u00ff' -]{1,40}")
 
 # grafie scelte da Dino all ascolto delle prove 20 e 21 (22/12): fisse, i dati di K-Hub non le cambiano mai
 SCELTE = {'kore77.com': 'kòresettantasette puntocòm', 'kore77': 'kòresettantasette', 'know-how': 'nóuhau', 'lock-in': 'lòk-in', 'tech': 'tèk', 'fashion': 'fescion', 'b2b': 'bitubì',
-          'luxury': 'luxury'}
+          'luxury': 'luxury', 'marketplace': 'marchetpleis', 'pricing': 'praising', 'retail': 'reteil'}   # Dino, 23/12
 
 
 def dati_voce(v):
@@ -268,7 +271,7 @@ def durata(f):
 def genera(m, wm, testi, nome):
     import torch, torchaudio as ta
     clip = []
-    if nome == 'reel': FRASI.clear()   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
+    if nome == 'reel': FRASI.clear(); MIX['testi'] = list(testi)   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
     for i, testo in enumerate(testi):
         migliore, sbagli = None, None
         out, scatti = f'/tmp/voce-{nome}-{i}.wav', 0
@@ -339,10 +342,100 @@ def mixa(video, tempi, clip, uscita):
         vid = ['-map', '[vv]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p']
     fc = (d + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
           '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo' + (f',apad=pad_dur={extra}' if extra else '') + '[mu];'
-          '[mu][v1]sidechaincompress=' + DUCK + '[md];'
+          '[mu][v1]sidechaincompress=' + MIX['duck'] + '[md];'
           '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]')   # picco -2 (23/12): con -1,5 l AAC arrivava a -0,9
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita], check=True)
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
+    return ini, tempo
+
+
+def volume(f):
+    """LUFS integrati e true peak (dBTP) di un file, con ebur128 di ffmpeg (23/12)."""
+    import re
+    r = subprocess.run(['ffmpeg', '-nostats', '-i', f, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    r = r[r.rfind('Summary:'):]
+    return {'lufs': float(re.search(r'I:\s+(-?[\d.]+) LUFS', r).group(1)), 'picco': float(re.search(r'Peak:\s+(-?[\d.]+) dBFS', r).group(1))}
+
+
+def sopra_musica(video, ini, clip, tempo):
+    """dB di voce sopra la musica abbassata, frase per frase (23/12, stessa misura del montaggio di prova): i due rami del mix prima
+    del volume finale (che li alza insieme), blocchi da 100 ms dove la voce e sopra -40 dBFS. Soglia d attenzione 10 dB (audit)."""
+    import numpy as np, soundfile as sf
+    n = len(clip); dur = str(durata(video))
+    fc = (''.join(f'[{j + 1}]' + (f'atempo={tempo},' if tempo != 1.0 else '') + f'adelay={round(ini[j] * 1000)}:all=1[s{j}];' for j in range(n))
+          + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
+          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];[mu][v1]sidechaincompress=' + MIX['duck'] + '[md]')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video] + sum([['-i', f] for f in clip], []) + ['-filter_complex', fc, '-map', '[md]', '-t', dur,
+                    '-ac', '1', '-ar', '48000', '/tmp/sm-mu.wav', '-map', '[v2]', '-t', dur, '-ac', '1', '-ar', '48000', '/tmp/sm-vo.wav'], check=True)
+    mu, vo = sf.read('/tmp/sm-mu.wav', dtype='float32')[0], sf.read('/tmp/sm-vo.wav', dtype='float32')[0]; out = []
+    for j, f in enumerate(clip):
+        a, b = int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000); vb, mb = [], []
+        for k in range(a, min(b, len(vo), len(mu)) - 4799, 4800):
+            pv = float(np.mean(vo[k:k + 4800] ** 2))
+            if 10 * np.log10(pv + 1e-12) > -40: vb.append(pv); mb.append(float(np.mean(mu[k:k + 4800] ** 2)))
+        out.append(round(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12)), 1) if vb else None)
+    for x in ('/tmp/sm-mu.wav', '/tmp/sm-vo.wav'): os.remove(x)
+    return out
+
+
+def capisce(uscita, ini, clip, tempo):
+    """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa. Il ritaglio non
+    entra mai nelle frasi vicine (revisione dell audit: con pause brevi Whisper leggerebbe parole in piu). Nel log, per le frasi sotto
+    1,00, solo i numeri delle parole in piu, mancanti e diverse, mai il testo."""
+    out, fine = [], [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]; MIX['conta'] = []
+    for j, f in enumerate(clip):
+        a = max(0.0, ini[j] - 0.1, fine[j - 1] + 0.05 if j else 0.0)
+        b = min(fine[j] + 0.3, ini[j + 1] - 0.05 if j + 1 < len(clip) else fine[j] + 0.3)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', uscita,
+                        '-vn', '-ac', '1', '-ar', '16000', '/tmp/cm.wav'], check=True)
+        sentito = ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])
+        out.append(voto(MIX['testi'][j], sentito)); MIX['conta'].append(conta(MIX['testi'][j], sentito) + (importante(MIX['testi'][j], sentito),))
+        if out[-1] < 1.0: print(f'frase {j + 1} con la musica sotto: {out[-1]:.2f}, parole in piu %d, mancanti %d, diverse %d, importante %s' % MIX['conta'][-1], flush=True)
+    os.remove('/tmp/cm.wav')
+    return out
+
+
+def conta(testo, sentito):
+    """Parole in piu, mancanti e diverse del sentito rispetto al testo (solo numeri per il log)."""
+    op = difflib.SequenceMatcher(None, norm(testo), norm(sentito)).get_opcodes()
+    return (sum(x[4] - x[3] for x in op if x[0] == 'insert'), sum(x[2] - x[1] for x in op if x[0] == 'delete'),
+            sum(x[2] - x[1] for x in op if x[0] == 'replace'))
+
+
+def importante(testo, sentito):
+    """La parola letta diversa e un nome del dizionario o una cifra (KORE77, Shopify, numeri, percentuali)? Li una parola letta male dice
+    una cosa diversa (audit del 23/12)."""
+    imp = set()
+    for w in testo.split():
+        if re.search(r'\d|%', w): imp |= set(norm(w))
+    for a, _ in DIZ: imp |= set(norm(a))
+    T = norm(testo)
+    return any(w in imp for x in difflib.SequenceMatcher(None, T, norm(sentito)).get_opcodes() if x[0] == 'replace' for w in T[x[1]:x[2]])
+
+
+def scrivi_musica(v):
+    """Voti con la musica sotto e parola importante in voce.json (frasi[j]), anche quando poi scatta il paracadute."""
+    for j, x in enumerate(v):
+        if j < len(FRASI):
+            FRASI[j]['con_musica'] = round(x, 2)
+            if j < len(MIX['conta']): FRASI[j]['diversa_importante'] = bool(MIX['conta'][j][3])
+
+
+def con_musica(misura, rimixa):
+    """Ogni frase deve capirsi anche con la musica sotto (23/12, collaudo v7: una frase a 0,89 con la musica e 1,00 da sola). Se no il
+    mix si rifa con l abbassata della v5. Se anche cosi una frase resta sotto SOGLIA, paracadute (meglio il reel solo musica che una
+    parola non capita) se vale almeno una (regola A dell audit, 23/12): voto sotto CON_MUSICA_MIN, parole in piu o mancanti, parola
+    diversa del dizionario o cifra. Altrimenti e solo una parola letta un po diversa sul mix (quarto collaudo del 23/12: 0,88 con
+    tutte e due le abbassate) e la voce resta, con la musica piu bassa."""
+    v = misura()
+    if min(v) >= SOGLIA: scrivi_musica(v); return v, 'normale'
+    print(f'frase {v.index(min(v)) + 1} con la musica sotto: {min(v):.2f}, musica piu bassa', flush=True)
+    MIX['duck'] = DUCK_FORTE; rimixa(); v = misura(); scrivi_musica(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
+    for j, x in enumerate(v):
+        if x < SOGLIA and (x < CON_MUSICA_MIN or conti[j][0] or conti[j][1] or conti[j][3]):
+            raise Paracadute(f'frase {j + 1} non si capisce con la musica sotto')
+    if min(v) < SOGLIA: print(f'frase {v.index(min(v)) + 1}: uguale con la musica piu bassa, una parola letta diversa, voce tenuta', flush=True)
+    return v, 'forte'
 
 
 def adatta(m, lora):
@@ -382,25 +475,38 @@ def main(voce_f, rif, lora=None):
     FASE[0] = 'modello della voce non caricato'
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if lora: adatta(m, lora)
-    wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm
     FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
     # prima reel e 4:5 (voce generata una volta sola, stessi tempi): se non riesce, paracadute per tutti
     clip = genera(m, wm, v['testi'], 'reel')
+    MIX['duck'] = DUCK; MIX['abbassata'] = None; MIX['volume'] = None
     for video, tempi, chiave in lavori:
         if chiave == 'testi':
             FASE[0] = 'montaggio della voce non riuscito'
-            uscita = video[:-4] + '-voce.mp4'; mixa(video, tempi, clip, uscita); fatti.append(uscita)
+            uscita = video[:-4] + '-voce.mp4'; r = mixa(video, tempi, clip, uscita)
+            if MIX['abbassata'] is None:   # il primo reel montato decide l abbassata, gli altri formati la riusano (stesso audio)
+                FASE[0] = 'controllo della voce con la musica non riuscito'
+                voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, r[0], clip, r[1]), lambda: mixa(video, tempi, clip, uscita))
+                FASE[0] = 'montaggio della voce non riuscito'
+            if video == 'reel.mp4':   # voce sopra la musica per frase, LUFS e picco del 9:16: solo informazione, mai un blocco
+                try:
+                    for j, x in enumerate(sopra_musica(video, r[0], clip, r[1])):
+                        if j < len(FRASI) and x is not None: FRASI[j]['sopra'] = x
+                except Exception as e: print('voce sopra la musica: non misurata,', type(e).__name__, flush=True)
+                try: MIX['volume'] = volume(uscita)
+                except Exception as e: print('volume: non misurato,', type(e).__name__, flush=True)
+            fatti.append(uscita)
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
-        if chiave == 'testiTt':
+        if chiave == 'testiTt':   # TikTok (spento) usa le sue frasi: non riletto con la musica sotto, prende l abbassata del reel (piano del 28)
             try:
                 uscita = video[:-4] + '-voce.mp4'; mixa(video, tempi, genera(m, wm, v['testiTt'], 'tt'), uscita); fatti.append(uscita)
             except Paracadute as e:
                 if os.path.exists(uscita): os.remove(uscita)
                 print('TikTok senza voce:', e, flush=True)
                 parole = e.parole
-    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {})))
+    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {}), **({'abbassata': MIX['abbassata']} if MIX['abbassata'] else {}), **({'volume': MIX['volume']} if MIX['volume'] else {})))
 
 
 def _bordi(f):
@@ -539,6 +645,27 @@ def prova():
     SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'x'})
     assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
     SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
+    # con la musica sotto (23/12): passa, passa con la musica piu bassa, paracadute
+    assert conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci') == (2, 0, 1), conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci')
+    assert conta('buone feste a tutti', 'buone feste') == (0, 2, 0) and conta('a b', 'a b') == (0, 0, 0)
+    MIX['duck'] = DUCK; rif = []
+    assert con_musica(lambda: [1.0, 0.95], lambda: rif.append(1)) == ([1.0, 0.95], 'normale') and not rif and MIX['duck'] == DUCK
+    seq = iter([[1.0, 0.89], [1.0, 1.0]])
+    assert con_musica(lambda: next(seq), lambda: rif.append(1)) == ([1.0, 1.0], 'forte') and rif == [1] and MIX['duck'] == DUCK_FORTE
+    try: con_musica(lambda: [0.8, 1.0], lambda: None); assert False
+    except Paracadute as e: assert 'frase 1' in str(e)
+    # regola A (23/12): uguale con la musica piu bassa e una parola comune diversa: voce tenuta; paracadute sotto 0,85, con una parola
+    # in piu o mancante, o con la parola diversa del dizionario o cifra
+    MIX['conta'] = [(0, 0, 0, False), (0, 0, 1, False)]
+    assert con_musica(lambda: [1.0, 0.88], lambda: None) == ([1.0, 0.88], 'forte')
+    for c, v2 in (((0, 1, 0, False), 0.88), ((1, 0, 0, False), 0.88), ((0, 0, 1, True), 0.88), ((0, 0, 1, False), 0.84)):
+        MIX['conta'] = [(0, 0, 0, False), c]
+        try: con_musica(lambda: [1.0, v2], lambda: None); assert False, c
+        except Paracadute as e: assert 'frase 2' in str(e)
+    assert importante('il 30% degli ordini', 'il 13% degli ordini') and importante('prova con shopify oggi', 'prova con spotify oggi')
+    assert not importante('giacenze e listini sotto controllo', 'giacenza e listini sotto controllo')
+    MIX['conta'] = []
+    MIX['duck'] = DUCK
     print('prova della voce: ok')
 
 
