@@ -147,7 +147,7 @@ def _click_int(x):
     h = np.abs(sosfilt(butter(4, 6000, 'hp', fs=48000, output='sos'), x)); w = 24; n = len(h) // w
     if n < 200: return 0.0, 0.0
     P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1))
-    r = np.where(Q > 1e-4, 20 * np.log10((P + 1e-9) / np.maximum(_mf(Q, size=41, mode='nearest'), 10 ** (-70 / 20)))), -99.0)
+    r = np.where(Q > 1e-4, 20 * np.log10((P + 1e-9) / np.maximum(_mf(Q, size=41, mode='nearest'), 10 ** (-70 / 20))), -99.0)
     nz = np.nonzero(np.abs(x) > 10 ** (-50 / 20))[0]; k0 = int(nz[0] / w) if len(nz) else 0
     da, z = k0 + int(0.06 * 48000 / w), n - int(0.03 * 48000 / w)
     if z <= da: return 0.0, 0.0
