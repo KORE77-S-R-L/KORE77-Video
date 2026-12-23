@@ -86,6 +86,19 @@ def mmss(t): return f'{int(t // 60)}:{t % 60:05.2f}'
 VICINO_SCATTO, VICINO_PIATTO = 25.0, 0.22   # traguardo di audit (23/12): sopra questi valori la frase e da rifare, anche se passa
 
 
+def piatto_frase(f):
+    """Tratto piatto piu lungo (s) in una sola presa, con la stessa misura del controllo sulla voce intera: finestre con flatness
+    da RUMORE_PIATTO in su e livello sopra quello della presa meno 20 dB. Per la scelta delle prese dei video lunghi (23/12)."""
+    v = stats(f)
+    liv = sorted(r.get('RMS_level', -120) for r in v if r.get('RMS_level', -120) > -60)
+    voce = liv[int(len(liv) * 0.95)] if liv else -20
+    run, peggiore = 0, 0
+    for r in v + [{}]:
+        if r.get('flatness', 0) >= RUMORE_PIATTO and r.get('RMS_level', -120) > voce - 20: run += 1
+        else: peggiore = max(peggiore, run * FIN_V); run = 0
+    return peggiore
+
+
 def frase(T, t):
     """Numero (da 1) della frase che contiene il secondo t, 0 se cade fra due frasi."""
     for i, f in enumerate(T.get('frasi', [])):
