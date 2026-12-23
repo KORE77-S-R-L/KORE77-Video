@@ -378,12 +378,21 @@ def sopra_musica(video, ini, clip, tempo):
 
 
 def capisce(uscita, ini, clip, tempo):
-    """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa."""
-    out = []
+    """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa. Il ritaglio non
+    entra mai nelle frasi vicine (revisione dell audit: con pause brevi Whisper leggerebbe parole in piu). Nel log, per le frasi sotto
+    1,00, solo i numeri delle parole in piu, mancanti e diverse, mai il testo."""
+    out, fine = [], [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
     for j, f in enumerate(clip):
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0.0, ini[j] - 0.1):.2f}', '-t', f'{durata(f) / tempo + 0.3:.2f}', '-i', uscita,
+        a = max(0.0, ini[j] - 0.1, fine[j - 1] + 0.05 if j else 0.0)
+        b = min(fine[j] + 0.3, ini[j + 1] - 0.05 if j + 1 < len(clip) else fine[j] + 0.3)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', uscita,
                         '-vn', '-ac', '1', '-ar', '16000', '/tmp/cm.wav'], check=True)
-        out.append(voto(MIX['testi'][j], ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])))
+        sentito = ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])
+        out.append(voto(MIX['testi'][j], sentito))
+        if out[-1] < 1.0:
+            op = difflib.SequenceMatcher(None, norm(MIX['testi'][j]).split(), norm(sentito).split()).get_opcodes()
+            n = lambda t, k: sum((x[4] - x[3]) if k else (x[2] - x[1]) for x in op if x[0] == t)
+            print(f'frase {j + 1} con la musica sotto: {out[-1]:.2f}, parole in piu {n("insert", 1)}, mancanti {n("delete", 0)}, diverse {n("replace", 0)}', flush=True)
     os.remove('/tmp/cm.wav')
     return out
 
@@ -462,7 +471,7 @@ def main(voce_f, rif, lora=None):
             fatti.append(uscita)
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
-        if chiave == 'testiTt':
+        if chiave == 'testiTt':   # TikTok (spento) usa le sue frasi: non riletto con la musica sotto, prende l abbassata del reel (piano del 28)
             try:
                 uscita = video[:-4] + '-voce.mp4'; mixa(video, tempi, genera(m, wm, v['testiTt'], 'tt'), uscita); fatti.append(uscita)
             except Paracadute as e:
