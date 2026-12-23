@@ -1,0 +1,27 @@
+name: Prova qualita (temporanea)
+on: push
+jobs:
+  p:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: '3.11' }
+      - run: |
+          pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile
+          pip list 2>/dev/null | grep -iE "^(librosa|speechbrain|onnxruntime|numpy|huggingface)" 
+          mkdir -p /tmp/dnsmos && cd /tmp/dnsmos && B=https://raw.githubusercontent.com/microsoft/DNS-Challenge/82f1b17e7776a43eee395d0f45bae8abb700ad00/DNSMOS
+          curl -fsSL -O $B/dnsmos_local.py && curl -fsSL -o sig_bak_ovr.onnx $B/DNSMOS/sig_bak_ovr.onnx && curl -fsSL -o model_v8.onnx $B/DNSMOS/model_v8.onnx
+          sha256sum dnsmos_local.py sig_bak_ovr.onnx model_v8.onnx
+          curl -fsSL https://huggingface.co/api/models/speechbrain/spkrec-ecapa-voxceleb | python3 -c "import json,sys; print('ecapa revisione', json.load(sys.stdin).get('sha'))"
+      - env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/cv; unset CV
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/cv -in video/voce/rif.flac.enc -out /tmp/rif.flac
+          rm -f /tmp/cv
+          python prova-voce/qualita.py /tmp/rif.flac 2>&1 | grep -vE "Warning|warn|frase [0-9]+ tentativo|^\s" || true
+          rm -f /tmp/rif.flac /tmp/rif.wav /tmp/d.wav /tmp/voce-*.wav /tmp/g.wav /tmp/f.wav
