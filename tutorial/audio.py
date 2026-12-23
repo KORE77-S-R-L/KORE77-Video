@@ -1,0 +1,105 @@
+"""
+Prototipo dei video lunghi (23/12): tempi del montaggio dalla durata vera delle frasi e colonna sonora (voce di Dino sopra un
+letto musicale di UN brano in loop (Dino, 23/12: la musica non deve cambiare di continuo), abbassato sotto la voce, -14 LUFS come i reel).
+
+  python tutorial/audio.py tutorial/copione.json voce/ video/musica/ uscita/
+Scrive uscita/tempi.json, uscita/audio.wav (mix finale), uscita/voce-sola.wav e uscita/musica.wav (la musica gia abbassata sotto
+la voce, prima del volume finale: per misurare di quanto la voce sta sopra la musica) e uscita/letto.wav (il brano in loop prima di
+abbassarlo, per il controllo dei salti).
+"""
+import sys, os, re, json, subprocess
+
+LEAD, PAUSA, PAUSA_PUNTO, RESPIRO, CAPITOLO, CODA = 0.8, 0.35, 0.5, 0.6, 2.8, 4.5
+PAUSA_DOMANDA = 0.9   # dopo una domanda una pausa piu lunga: attesa prima della risposta (Dino, 23/12: ritmo piu vario)
+LETTO = -27.0      # LUFS della musica da sola: letto sotto la voce (le frasi escono da voce.py a -16)
+BATTUTE = 2       # dissolvenza incrociata del loop: 2 battute, giunture sul tempo del brano
+
+
+def durata(f):
+    return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True, check=True).stdout)
+
+
+def lufs(f, da=0, t=60):
+    e = subprocess.run(['ffmpeg', '-nostats', '-ss', str(da), '-t', str(t), '-i', f, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', e)[-1])
+
+
+def normalizza(f):
+    # seconda passata lineare a -14 LUFS (23/12): la sola loudnorm dinamica resta sotto di 0,5-0,7 LU sulle clip brevi (varianti da
+    # 30 s: -14,6 e -14,7); con le misure della prima passata il guadagno e uno solo, senza pompare. Se il picco non lo consente,
+    # loudnorm torna da sola dinamica, e la misura finale lo vede.
+    e = subprocess.run(['ffmpeg', '-nostats', '-i', f, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    j = json.loads(e[e.rindex('{'):e.rindex('}') + 1])
+    filtro = (f'loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:measured_I={j["input_i"]}:measured_TP={j["input_tp"]}:measured_LRA={j["input_lra"]}:'
+              f'measured_thresh={j["input_thresh"]}:offset={j["target_offset"]}')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', filtro, '-ar', '48000', '-c:a', 'pcm_s16le', f + '.n.wav'], check=True)
+    os.replace(f + '.n.wav', f)
+
+
+def tempi(cop, voce):
+    t, scene, frasi, n = LEAD, [], [], 0
+    for s in cop['scene']:
+        if s['tipo'] == 'capitolo':
+            scene.append({'start': round(t, 3), 'dur': CAPITOLO}); t += CAPITOLO; continue
+        st = t
+        for f in s.get('frasi', []):
+            d = durata(os.path.join(voce, f'f-{n}.wav'))
+            frasi.append({'start': round(t, 3), 'dur': round(d, 3)})
+            t += d + (PAUSA_DOMANDA if f.rstrip().endswith('?') else PAUSA_PUNTO if f.rstrip().endswith(('.', '!')) else PAUSA); n += 1
+        t += RESPIRO
+        if s['tipo'] == 'finale': t += CODA
+        scene.append({'start': round(st, 3), 'dur': round(t - st, 3)})
+    return {'dur': round(t, 3), 'scene': scene, 'frasi': frasi}
+
+
+def main(cop_f, voce, musica, out):
+    cop = json.load(open(cop_f, encoding='utf-8'))
+    os.makedirs(out, exist_ok=True)
+    T = tempi(cop, voce)
+    brani = []
+    for nome in cop['musica'][:1]:   # un brano solo, in loop
+        f = os.path.join(musica, nome + '.mp3'); j = json.load(open(os.path.join(musica, nome + '.json')))
+        if not os.path.exists(f): continue
+        da = float(j.get('da', 0)); brani.append({'nome': nome, 'f': f, 'da': da, 'len': durata(f) - da - 1, 'gain': LETTO - lufs(f, da + 10, 60), 'bpm': float(j.get('bpm', 120))})
+    seg = []
+    if brani:   # copie dello stesso brano, lunghe un numero intero di battute, unite con acrossfade di BATTUTE battute
+        b = brani[0]; bat = 4 * 60 / b['bpm']; L = int(b['len'] / bat) * bat; X = BATTUTE * bat
+        giri = 1
+        while giri * (L - X) + X < T['dur'] + 1: giri += 1
+        seg = [(b, L, X, giri)]
+    T['musica'] = [{'brano': b['nome'], 'giri': g, 'loop': round(L, 2), 'incrocio': round(X, 2)} for b, L, X, g in seg]
+    T['brani_voluti'] = 1
+    # cuciture del loop (23/12, audit): inizio di ogni incrocio fra un giro e il successivo, per il controllo del mix
+    T['cuciture'] = [round(k * (L - X), 3) for b, L, X, g in seg for k in range(1, g)]
+    json.dump(T, open(os.path.join(out, 'tempi.json'), 'w'), indent=1)
+    clip = [os.path.join(voce, f'f-{n}.wav') for n in range(len(T['frasi']))]
+    ing, fc = [], ''
+    for j, f in enumerate(clip):
+        ing += ['-i', f]; fc += f'[{j}]adelay={round(T["frasi"][j]["start"] * 1000)}:all=1[s{j}];'
+    n = len(clip)
+    fc += ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,apad=whole_dur={T["dur"]}[v];'
+    if seg:
+        b, L, X, giri = seg[0]
+        for k in range(giri): ing += ['-ss', str(b['da']), '-t', f'{L:.3f}', '-i', b['f']]
+        cat = f'[{n}]aformat=sample_rates=48000:channel_layouts=stereo[c0];'
+        for k in range(1, giri):
+            cat += f'[{n + k}]aformat=sample_rates=48000:channel_layouts=stereo[i{k}];[c{k - 1}][i{k}]acrossfade=d={X:.3f}:c1=qsin:c2=qsin[c{k}];'
+        fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB,afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
+        fc += '[v]asplit=3[v1][v2][v3];[mu][v1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
+        fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},loudnorm=I=-14:TP=-1.5[out]'
+    else:
+        fc += f'[v]asplit=2[v2][v3];[v2]atrim=0:{T["dur"]},loudnorm=I=-14:TP=-1.5[out]'
+    subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc, '-map', '[out]', '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'audio.wav'),
+                    '-map', '[v3]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'voce-sola.wav')]
+                   + (['-map', '[mm]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'musica.wav'),
+                      '-map', '[letto]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'letto.wav')] if seg else []), check=True)
+    normalizza(os.path.join(out, 'audio.wav'))
+    if seg:   # il brano originale, un giro solo e senza loop, con lo stesso guadagno: il controllo confronta le cuciture con questo
+        b, L, X, giri = seg[0]
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(b['da']), '-t', f'{L:.3f}', '-i', b['f'], '-af', f'volume={b["gain"]:.2f}dB,aformat=sample_rates=48000:channel_layouts=stereo',
+                        '-c:a', 'pcm_s16le', os.path.join(out, 'brano.wav')], check=True)
+    print(f'audio: {T["dur"]:.1f} s, {n} frasi, musica ' + ', '.join(f'{m["brano"]} in loop ({m["giri"]} giri da {m["loop"]} s, incrocio {m["incrocio"]} s)' for m in T['musica']), flush=True)
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:5])

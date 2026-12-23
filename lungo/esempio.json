@@ -1,0 +1,300 @@
+{
+ "articolo": "quattro-canali-quattro-prezzi-fonte-verita",
+ "url": "kore77.com/insights",
+ "titolo": "Quattro canali, quattro prezzi",
+ "sottotitolo": "Chi ha l'ultima parola sui dati?",
+ "musica": [
+  "minimal-ambient-tech"
+ ],
+ "diz": [
+  [
+   "insights",
+   "insàits"
+  ]
+ ],
+ "scene": [
+  {
+   "tipo": "valori",
+   "frasi": [
+    "Un cliente vi scrive: sul sito questo articolo costa quarantanove euro, sul marketplace cinquantadue.",
+    "E vi chiede quale prezzo è quello giusto, quello del sito o quello del marketplace.",
+    "Aprite il listino dei rivenditori: c'è un terzo prezzo. Nel gestionale, poi, ce n'è un quarto.",
+    "Nessuno l'ha deciso: ogni canale è stato aggiornato in un momento diverso, da persone diverse."
+   ],
+   "voci": [
+    [
+     "Sito",
+     "49,00 €"
+    ],
+    [
+     "Marketplace",
+     "52,00 €"
+    ],
+    [
+     "Rivenditori",
+     "45,00 €"
+    ],
+    [
+     "Gestionale",
+     "50,00 €"
+    ]
+   ]
+  },
+  {
+   "tipo": "titolo",
+   "frasi": [
+    "Oggi guardiamo da dove nascono queste differenze, e un esercizio da fare sul vostro catalogo per cominciare a sistemarle."
+   ]
+  },
+  {
+   "tipo": "capitolo",
+   "numero": 1,
+   "titolo": "Come si arriva a quattro verità"
+  },
+  {
+   "tipo": "colonne",
+   "titolo": "Ogni canale, il suo strumento",
+   "frasi": [
+    "Ogni canale è nato in un momento diverso, per un'esigenza precisa.",
+    "E ognuno si è portato dietro il suo strumento e la persona che lo segue.",
+    "Il sito vive su una piattaforma, il marketplace su un'altra, i rivenditori su un foglio di calcolo, l'amministrazione sul gestionale.",
+    "Ogni scelta, presa da sola, aveva senso.",
+    "Il risultato, però, è che lo stesso dato esiste in quattro versioni."
+   ],
+   "colonne": [
+    [
+     "Sito",
+     "Piattaforma",
+     "E-commerce"
+    ],
+    [
+     "Marketplace",
+     "Pannello",
+     "Canali digitali"
+    ],
+    [
+     "Rivenditori",
+     "Foglio di calcolo",
+     "Commerciale"
+    ],
+    [
+     "Gestionale",
+     "ERP",
+     "Amministrazione"
+    ]
+   ]
+  },
+  {
+   "tipo": "sequenza",
+   "titolo": "Il lavoro che non si vede",
+   "frasi": [
+    "E in azienda c'è qualcuno che passa ore a confrontarle e a correggerle a mano.",
+    "Quel tempo non compare in nessun budget, ma si paga lo stesso, ogni settimana."
+   ],
+   "passi": [
+    "Esporta",
+    "Confronta",
+    "Correggi",
+    "Ricomincia"
+   ]
+  },
+  {
+   "tipo": "capitolo",
+   "numero": 2,
+   "titolo": "Il problema non sono i canali"
+  },
+  {
+   "tipo": "schema",
+   "titolo": "Una sola fonte, da cui tutti prendono il dato",
+   "frasi": [
+    "Avere tanti canali è una buona notizia: vuol dire raggiungere clienti diversi, nei modi che preferiscono.",
+    "Quello che manca è un punto unico da cui tutti prendono il dato.",
+    "Se il prezzo nasce in un posto preciso e da lì viene distribuito, il lavoro cambia parecchio.",
+    "Lo cambiate nel gestionale, e arriva al sito, al marketplace e ai rivenditori senza passaggi a mano.",
+    "Se invece ogni sistema tiene la sua copia, ogni modifica va riportata ovunque, e basta un passaggio saltato per avere di nuovo prezzi diversi."
+   ],
+   "centro": "Gestionale",
+   "attorno": [
+    "Sito",
+    "Marketplace",
+    "Rivenditori"
+   ]
+  },
+  {
+   "tipo": "capitolo",
+   "numero": 3,
+   "titolo": "Cosa vede il cliente"
+  },
+  {
+   "tipo": "elenco",
+   "titolo": "Cosa vede il cliente",
+   "frasi": [
+    "Per chi lavora in azienda, quattro prezzi sono un problema di allineamento.",
+    "Il cliente, invece, li vede come un'indicazione: chi trova lo stesso capo a meno sul marketplace impara presto dove conviene comprare.",
+    "E le vendite si spostano proprio sul canale che vi lascia meno margine.",
+    "Con le giacenze l'effetto è ancora più diretto.",
+    "Se il marketplace legge una disponibilità che il magazzino ha già assegnato a un ordine del sito, lo stesso capo viene venduto due volte.",
+    "A uno dei due clienti arriverà una mail di scuse al posto del pacco.",
+    "C'è poi un effetto più lento: quando i numeri non tornano, le persone smettono di fidarsi dei sistemi, e ogni cambio di prezzo richiede più controlli."
+   ],
+   "voci": [
+    [
+     "Prezzo",
+     "Compra dove costa meno, e il margine si sposta."
+    ],
+    [
+     "Giacenze",
+     "Lo stesso capo venduto due volte."
+    ],
+    [
+     "Fiducia",
+     "Ogni cambio di prezzo richiede più controlli."
+    ]
+   ]
+  },
+  {
+   "tipo": "capitolo",
+   "numero": 4,
+   "titolo": "Un esempio: la promozione che non finisce"
+  },
+  {
+   "tipo": "sequenza",
+   "titolo": "Esempio ipotetico: la promozione che non finisce",
+   "frasi": [
+    "Facciamo un esempio, ipotetico ma molto comune.",
+    "Un brand lancia una promozione di fine stagione.",
+    "Chi cura il sito la imposta sulla piattaforma, chi gestisce il marketplace la replica sul suo pannello.",
+    "La promozione finisce un lunedì.",
+    "Il sito torna ai prezzi pieni in automatico. Sul marketplace va fatto a mano, e quel lunedì la persona che se ne occupa è in ferie.",
+    "Per qualche giorno i capi restano scontati su un solo canale, e gli ordini arrivano proprio da lì.",
+    "Nessuno ha sbagliato in modo grave: mancava un punto unico in cui la promozione fosse decisa una volta sola, con le sue date."
+   ],
+   "passi": [
+    "Promozione su sito e marketplace",
+    "Fine il lunedì",
+    "Sito: prezzo pieno in automatico",
+    "Marketplace: a mano, persona in ferie",
+    "Ordini scontati per giorni"
+   ]
+  },
+  {
+   "tipo": "capitolo",
+   "numero": 5,
+   "titolo": "Le due domande da cui partire"
+  },
+  {
+   "tipo": "elenco",
+   "titolo": "Due domande per ogni dato",
+   "frasi": [
+    "Per questo, quando analizziamo un'azienda, partiamo sempre dalle stesse due domande.",
+    "Le facciamo per ogni dato che conta: prezzo, giacenza, cliente e ordine.",
+    "La prima: dove nasce.",
+    "La seconda: chi ha l'ultima parola, quando due sistemi non sono d'accordo.",
+    "Di solito la prima risposta arriva in fretta, la seconda richiede una riunione."
+   ],
+   "voci": [
+    [
+     "Dove nasce?",
+     ""
+    ],
+    [
+     "Chi ha l'ultima parola?",
+     "Quando due sistemi non sono d'accordo."
+    ]
+   ]
+  },
+  {
+   "tipo": "capitolo",
+   "numero": 6,
+   "titolo": "L'esercizio: una tabella"
+  },
+  {
+   "tipo": "tabella",
+   "frasi": [
+    "In pratica, conviene costruire una tabella semplice.",
+    "Una riga per ogni dato che conta.",
+    "E per ciascuno cinque colonne: dove nasce, chi lo riceve, ogni quanto si aggiorna, chi ne risponde, e la regola in caso di conflitto.",
+    "Le prime righe si compilano in pochi minuti.",
+    "Poi arrivano le celle che nessuno sa riempire, e sono quelle su cui conviene fermarsi.",
+    "Una cella vuota nella colonna della regola vuol dire che oggi, in caso di conflitto, decide chi se ne accorge per primo."
+   ],
+   "colonne": [
+    "Dove nasce",
+    "Chi lo riceve",
+    "Ogni quanto",
+    "Chi risponde",
+    "Regola nei conflitti"
+   ],
+   "righe": [
+    [
+     "Prezzo",
+     "Gestionale",
+     "Sito, marketplace, rivenditori",
+     "Ogni ora",
+     "Commerciale",
+     "Vince il gestionale"
+    ],
+    [
+     "Giacenza",
+     "Magazzino",
+     "Sito, marketplace",
+     "Ogni 5 minuti",
+     "Logistica",
+     ""
+    ],
+    [
+     "Cliente",
+     "",
+     "Sito, gestionale",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Ordine",
+     "Sito, marketplace",
+     "Gestionale",
+     "Subito",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "tipo": "capitolo",
+   "numero": 7,
+   "titolo": "Tre errori comuni"
+  },
+  {
+   "tipo": "elenco",
+   "titolo": "Tre errori comuni",
+   "frasi": [
+    "Infine, tre errori che vediamo spesso.",
+    "Il primo: scegliere come fonte il sistema più comodo da leggere, invece di quello in cui il dato viene davvero deciso.",
+    "Il secondo: confondere una sola fonte con un solo prezzo. Prezzi diversi per canale vanno benissimo, se sono una regola scritta in un posto preciso.",
+    "Il terzo: pensare che basti un'integrazione. Se prima non si decide chi ha l'ultima parola, l'integrazione sposta solo più in fretta dati in conflitto."
+   ],
+   "voci": [
+    [
+     "La fonte più comoda",
+     "La fonte è dove il dato viene deciso, non dove è più facile leggerlo."
+    ],
+    [
+     "Una fonte, un prezzo",
+     "Prezzi diversi per canale vanno bene, se la regola è scritta in un posto solo."
+    ],
+    [
+     "Basta un'integrazione",
+     "Collegare i sistemi senza decidere chi ha l'ultima parola sposta solo i conflitti."
+    ]
+   ]
+  },
+  {
+   "tipo": "finale",
+   "frasi": [
+    "Se volete fare questo esercizio sulla vostra azienda, scriveteci: lo ripercorriamo insieme sui vostri dati.",
+    "L'articolo completo è nella sezione Insights del nostro sito. Alla prossima."
+   ]
+  }
+ ]
+}

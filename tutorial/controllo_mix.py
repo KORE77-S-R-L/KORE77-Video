@@ -1,0 +1,179 @@
+"""
+Controllo automatico di tutto il mix del video lungo (23/12, dopo l ascolto di Dino: rumore a 3:42 e musica che cambiava). Ferma il
+job (exit 1) prima del montaggio se trova:
+  - un rumore nella traccia della voce: almeno RUMORE_S secondi di suono piatto (flatness alta, come un fruscio) sopra il livello
+    della voce meno 20 dB (a 3:42 era la coda di una frase con un secondo di rumore dopo l ultima parola);
+  - uno scatto nella traccia della voce montata, con la STESSA misura dei reel (video/voce.py, scatto(), tarata il 23/12 sulla voce
+    vera di Dino: massimo 19,0 dB, click in pausa 43,8): a blocchi di 2 ms, picco sopra 6 kHz contro il piu forte dei blocchi da 4 a
+    8 ms prima e dopo, oltre SCATTO_MAX. Una sibilante resta alta anche nei blocchi vicini e non conta; la prima misura di stasera
+    (finestre di 21 ms contro il mezzo secondo attorno, 12 dB) fermava il tutorial su 8 sibilanti vere (12,0-23,1 dB) negli stessi
+    punti delle frasi del prototipo che Dino ha ascoltato senza sentire scatti. Qui si guarda anche fra una frase e l altra, dove
+    nascono i click del montaggio; nel silenzio il confronto ha un pavimento a PAVIMENTO_DB (se no un soffio a -80 dBFS
+    sembrerebbe uno scatto); sul mix restano il fondo scala e lo scarto sopra 4 kHz, solo stampato (la musica ha i suoi colpi);
+  - un salto nel letto musicale (prima che si abbassi sotto la voce): due secondi vicini con piu di SALTO_DB di differenza, fuori
+    da dissolvenza iniziale e finale (finestre di 1 s: con 200 ms i colpi di una musica ritmata davano 6-9 dB a ogni battuta; un
+    cambio di brano o un giro del loop mal cucito restano sopra la soglia per piu di un secondo);
+  - una cucitura del loop difettosa: dall incrocio fra due giri (150 ms prima) alla sua fine (150 ms dopo), uno scatto (stessa
+    misura a 2 ms della voce) piu alto di 3 dB del massimo che il brano originale (brano.wav, un giro senza loop) ha da solo, cosi i
+    colpi del brano non fanno scattare nulla (la prima versione, sopra 4 kHz a 21 ms, si perdeva nei colpi del ritmo: collaudo 23/12);
+  - un buco nel letto: piu di 150 ms sotto il livello medio del brano originale di oltre BUCO_DB, piu lungo del buco piu lungo che
+    il brano ha da solo (le finestre da 1 s del salto non lo vedrebbero);
+  - piu brani della musica di quanti ne chiede il copione, o campioni a fondo scala.
+Usa solo ffmpeg e il Python di sistema. Nel log solo tempi e numeri.
+  python3 tutorial/controllo_mix.py mix/
+"""
+import sys, os, json, subprocess
+
+FIN = 1024 / 48000          # una finestra di analisi del mix (21 ms)
+FIN_V = 512 / 16000         # una finestra della voce (32 ms)
+RUMORE_S, RUMORE_PIATTO = 0.30, 0.30
+PICCO_DB = 12.0             # solo per lo scarto stampato del mix e per le cuciture (sotto)
+SCATTO_MAX, PAVIMENTO_DB = 30.0, -66.0   # stessa soglia dei reel (voce.py SCATTO_MAX); un click in pausa sopra -36 dBFS si coglie
+SALTO_DB = 6.0
+CUCITURA_DB, BUCO_DB, BUCO_S = 3.0, 10.0, 0.15
+
+
+def stats(f, spettro=True, prima=''):
+    # la voce si guarda a 16 kHz (finestre di 512 = 32 ms): le frasi nascono a 24 kHz e sopra 12 kHz non c e niente, che a 48 kHz
+    # schiaccerebbe la flatness anche di un fruscio vero
+    sr, n = (16000, 512) if spettro else (48000, 1024)
+    filtro = prima + f'aformat=sample_rates={sr}:channel_layouts=mono,asetnsamples=n={n}:p=0,' + (f'aspectralstats=win_size={n}:overlap=0:measure=flatness,' if spettro else '') + \
+        'astats=metadata=1:reset=1:measure_overall=RMS_level+Peak_level+Number_of_samples:measure_perchannel=none,ametadata=print:file=/tmp/st.txt'
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', filtro, '-f', 'null', '-'], check=True)
+    righe, cur = [], {}
+    for l in open('/tmp/st.txt'):
+        if l.startswith('frame:'):
+            if cur: righe.append(cur)
+            cur = {}
+        elif '=' in l:
+            k, v = l.strip().split('=', 1)
+            try: cur[k.rsplit('.', 1)[-1]] = float(v)
+            except ValueError: cur[k.rsplit('.', 1)[-1]] = -120.0
+    if cur: righe.append(cur)
+    os.remove('/tmp/st.txt')
+    return righe
+
+
+def scatti_blocchi(f):
+    """Scatto come voce.py scatto(), senza numpy: filtro passa alto a 6 kHz di ffmpeg (due biquad, circa il quarto ordine di voce.py),
+    campioni letti da Python. Per ogni blocco di 2 ms il valore in dB (None nel silenzio sotto PAVIMENTO_DB e ai bordi)."""
+    import array, math
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'aformat=sample_rates=48000:channel_layouts=mono,highpass=f=6000:poles=2,highpass=f=6000:poles=2',
+                          '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    a = array.array('h'); a.frombytes(raw[:len(raw) // 2 * 2])
+    w = 96; n = len(a) // w; P, Q = [], []
+    for j in range(n):
+        b = a[j * w:(j + 1) * w]
+        P.append(max(max(b), -min(b)) / 32768); Q.append(math.sqrt(sum(x * x for x in b) / w) / 32768)
+    pav = 10 ** (PAVIMENTO_DB / 20); r = [None] * n
+    for j in range(30, n - 30):
+        if P[j] > pav: r[j] = 20 * math.log10(P[j] / max(max(Q[j - 4:j - 1]), max(Q[j + 2:j + 5]), pav))
+    return r
+
+
+BLOCCO = 96 / 48000   # 2 ms
+
+
+def scatti_voce(f):
+    """[(secondo, dB)] oltre SCATTO_MAX e il massimo."""
+    r = scatti_blocchi(f); ok = [x for x in r if x is not None]
+    return [(j * BLOCCO, x) for j, x in enumerate(r) if x is not None and x > SCATTO_MAX], (max(ok) if ok else 0.0)
+
+
+def mmss(t): return f'{int(t // 60)}:{t % 60:05.2f}'
+
+
+def main(d):
+    T = json.load(open(os.path.join(d, 'tempi.json')))
+    difetti = []
+    # 1. rumore nella voce
+    v = stats(os.path.join(d, 'voce-sola.wav'))
+    liv = sorted(r.get('RMS_level', -120) for r in v if r.get('RMS_level', -120) > -60)
+    voce = liv[int(len(liv) * 0.95)] if liv else -20
+    run, da, peggiore = 0, 0, 0
+    for i, r in enumerate(v + [{}]):
+        if r.get('flatness', 0) >= RUMORE_PIATTO and r.get('RMS_level', -120) > voce - 20:
+            if not run: da = i
+            run += 1
+        else:
+            if run * FIN_V >= RUMORE_S: difetti.append(f'rumore nella voce a {mmss(da * FIN_V)} per {run * FIN_V:.2f} s')
+            peggiore = max(peggiore, run * FIN_V); run = 0
+    if os.environ.get('PROFILO'):   # solo per tarare: flatness e livello della voce in un intervallo, es. PROFILO=216:223
+        a, b = (float(x) for x in os.environ['PROFILO'].split(':'))
+        print('profilo:', ' '.join(f'{i * FIN_V:.2f}:{r.get("flatness", 0):.2f}/{r.get("RMS_level", -120):.0f}' for i, r in enumerate(v) if a <= i * FIN_V <= b), flush=True)
+    print(f'voce: livello {voce:.1f} dBFS, tratto piatto piu lungo {peggiore:.2f} s (soglia {RUMORE_S})', flush=True)
+    # 2. picchi improvvisi nella voce (alte frequenze); nel mix solo fondo scala, lo scarto si stampa per confronto
+    def scarti(f):   # per ogni finestra: quanto supera, sopra 4 kHz, il massimo del mezzo secondo prima e dopo (None nel silenzio)
+        h = stats(f, spettro=False, prima='highpass=f=4000:poles=2,highpass=f=4000:poles=2,')
+        pk = [r.get('Peak_level', -120) for r in h]; w = int(0.5 / FIN); sc = []
+        for i in range(len(pk)):
+            intorno = pk[max(0, i - w):max(0, i - 1)] + pk[i + 2:i + w]
+            sc.append(pk[i] - max(intorno) if intorno and pk[i] >= -70 else None)
+        return sc
+    def picchi(f):
+        sc = scarti(f); ok = [e for e in sc if e is not None]
+        return [(i * FIN, e) for i, e in enumerate(sc) if e is not None and e > PICCO_DB], (max(ok) if ok else 0)
+    pv, mxv = scatti_voce(os.path.join(d, 'voce-sola.wav'))
+    ultimo = -1
+    for t, e in pv:
+        if t - ultimo > 0.05: difetti.append(f'scatto nella voce a {mmss(t)}: {e:.1f} dB sui blocchi vicini (soglia {SCATTO_MAX:.0f})')
+        ultimo = t
+    m = stats(os.path.join(d, 'audio.wav'), spettro=False)
+    pieno = sum(1 for r in m if r.get('Peak_level', -120) > -0.1)
+    _, mxm = picchi(os.path.join(d, 'audio.wav'))
+    if pieno: difetti.append(f'{pieno} finestre a fondo scala nel mix')
+    print(f'voce: scatto piu forte {mxv:.1f} dB (soglia {SCATTO_MAX:.0f}, misura dei reel)', flush=True)
+    print(f'mix: finestre a fondo scala {pieno}, alte frequenze scarto massimo {mxm:.1f} dB (solo informativo: la musica ha i suoi colpi)', flush=True)
+    # 3. letto musicale
+    lf = os.path.join(d, 'letto.wav')
+    if os.path.exists(lf):
+        l = stats(lf, spettro=False); g = int(1.0 / FIN)
+        rms = [sum(10 ** (r.get('RMS_level', -120) / 10) for r in l[i:i + g]) / g for i in range(0, len(l) - g, g)]
+        import math
+        db = [10 * math.log10(x + 1e-12) for x in rms]; sm = 0
+        for i in range(1, len(db)):
+            t = i * g * FIN
+            if t < 2 or t > T['dur'] - 6 or max(db[i], db[i - 1]) < -60: continue
+            s = abs(db[i] - db[i - 1]); sm = max(sm, s)
+            if s > SALTO_DB: difetti.append(f'salto nella musica a {mmss(t)}: {s:.1f} dB fra due secondi vicini')
+        print(f'musica: salto massimo {sm:.1f} dB fra due secondi vicini (soglia {SALTO_DB}), brani {len(T.get("musica", []))}', flush=True)
+        bf = os.path.join(d, 'brano.wav')
+        if T.get('cuciture') and not os.path.exists(bf): difetti.append('manca brano.wav: le cuciture del loop non si possono controllare')
+        elif os.path.exists(bf):
+            X = T['musica'][0]['incrocio'] if T.get('musica') else 0
+            sb = [e for e in scatti_blocchi(bf) if e is not None]; mb = max(sb) if sb else 0
+            sl = scatti_blocchi(lf); peggio = None; per = []
+            for c in T.get('cuciture', []):
+                zona = [e for e in sl[max(0, int((c - 0.15) / BLOCCO)):int((c + X + 0.15) / BLOCCO) + 1] if e is not None]
+                e = max(zona) if zona else 0.0
+                per.append(f'{mmss(c)} {e:.1f}')
+                if peggio is None or e > peggio: peggio = e
+                if e > mb + CUCITURA_DB: difetti.append(f'cucitura del loop a {mmss(c)}: scatto {e:.1f} dB, il brano da solo arriva a {mb:.1f}')
+            def buchi(righe, da, a):   # tratti piu lunghi di BUCO_S sotto la media del brano di BUCO_DB: [(inizio, durata)]
+                out, run = [], 0
+                for i, r in enumerate(righe + [{}]):
+                    t = i * FIN
+                    if r and da <= t <= a and r.get('RMS_level', -120) < media - BUCO_DB: run += 1; continue
+                    if run * FIN > BUCO_S: out.append(((i - run) * FIN, run * FIN))
+                    run = 0
+                return out
+            b = stats(bf, spettro=False)
+            import math
+            media = 10 * math.log10(sum(10 ** (r.get('RMS_level', -120) / 10) for r in b) / max(1, len(b)) + 1e-12)
+            propri = max([x for _, x in buchi(b, 0.5, len(b) * FIN - 0.5)] or [0])
+            for t, x in buchi(l, 2, T['dur'] - 6):
+                if x > propri + 0.1: difetti.append(f'buco nella musica a {mmss(t)}: {x:.2f} s sotto la media del brano di oltre {BUCO_DB:.0f} dB')
+            print(f'musica: cuciture (scatto piu forte di ciascuna) {", ".join(per) or "nessuna"}; brano da solo {mb:.1f} dB, margine {CUCITURA_DB}; '
+                  f'buco piu lungo del brano da solo {propri:.2f} s', flush=True)
+    elif T.get('musica') and not os.environ.get('SENZA_LETTO'):   # solo il collaudo sul primo prototipo (senza letto.wav) lo salta
+        difetti.append('manca letto.wav: il salto della musica non si puo controllare')
+    if len(T.get('musica', [])) > T.get('brani_voluti', 1):
+        difetti.append(f'{len(T["musica"])} brani nella musica, il copione ne vuole {T.get("brani_voluti", 1)}')
+    for x in difetti[:20]: print('DIFETTO:', x, flush=True)
+    if difetti:
+        print(f'controllo del mix: {len(difetti)} difetti, il video si ferma qui (tratto piatto piu lungo nella voce {peggiore:.2f} s su {RUMORE_S})', flush=True); sys.exit(1)
+    print(f'controllo del mix: nessun difetto (tratto piatto piu lungo nella voce {peggiore:.2f} s su {RUMORE_S})', flush=True)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1])
