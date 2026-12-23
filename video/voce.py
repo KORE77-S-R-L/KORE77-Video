@@ -35,7 +35,8 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
 # sulla prova v5, misurata: abbassamento mediano da 22,6 a 19,6 dB)
 DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
 DUCK_FORTE = 'threshold=0.015:ratio=10:attack=15:release=450:makeup=1'   # abbassata della v5 (23/12): se una frase non si capisce con la musica
-MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None, 'volume': None}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
+MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None, 'volume': None, 'conta': []}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
+CON_MUSICA_MIN = 0.85   # con la musica piu bassa: sotto, la frase non si capisce davvero e scatta il paracadute (regola A, 23/12)
 # scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
 # (mediana 15,4), 10 prese sintetiche pulite max 26,4; click di 2 ms a +-0,5 colti tutti, in pausa da 43,8 e a meta vocale da 34,8
 # Margini: 11 dB sopra il vero, 3,6 dB sopra le sintetiche pulite. Limite noto: uno scatto debole (click a +-0,1, circa -34 dBFS)
@@ -381,15 +382,15 @@ def capisce(uscita, ini, clip, tempo):
     """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa. Il ritaglio non
     entra mai nelle frasi vicine (revisione dell audit: con pause brevi Whisper leggerebbe parole in piu). Nel log, per le frasi sotto
     1,00, solo i numeri delle parole in piu, mancanti e diverse, mai il testo."""
-    out, fine = [], [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
+    out, fine = [], [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]; MIX['conta'] = []
     for j, f in enumerate(clip):
         a = max(0.0, ini[j] - 0.1, fine[j - 1] + 0.05 if j else 0.0)
         b = min(fine[j] + 0.3, ini[j + 1] - 0.05 if j + 1 < len(clip) else fine[j] + 0.3)
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', uscita,
                         '-vn', '-ac', '1', '-ar', '16000', '/tmp/cm.wav'], check=True)
         sentito = ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])
-        out.append(voto(MIX['testi'][j], sentito))
-        if out[-1] < 1.0: print(f'frase {j + 1} con la musica sotto: {out[-1]:.2f}, parole in piu %d, mancanti %d, diverse %d' % conta(MIX['testi'][j], sentito), flush=True)
+        out.append(voto(MIX['testi'][j], sentito)); MIX['conta'].append(conta(MIX['testi'][j], sentito) + (importante(MIX['testi'][j], sentito),))
+        if out[-1] < 1.0: print(f'frase {j + 1} con la musica sotto: {out[-1]:.2f}, parole in piu %d, mancanti %d, diverse %d, importante %s' % MIX['conta'][-1], flush=True)
     os.remove('/tmp/cm.wav')
     return out
 
@@ -401,15 +402,40 @@ def conta(testo, sentito):
             sum(x[2] - x[1] for x in op if x[0] == 'replace'))
 
 
+def importante(testo, sentito):
+    """La parola letta diversa e un nome del dizionario o una cifra (KORE77, Shopify, numeri, percentuali)? Li una parola letta male dice
+    una cosa diversa (audit del 23/12)."""
+    imp = set()
+    for w in testo.split():
+        if re.search(r'\d|%', w): imp |= set(norm(w))
+    for a, _ in DIZ: imp |= set(norm(a))
+    T = norm(testo)
+    return any(w in imp for x in difflib.SequenceMatcher(None, T, norm(sentito)).get_opcodes() if x[0] == 'replace' for w in T[x[1]:x[2]])
+
+
+def scrivi_musica(v):
+    """Voti con la musica sotto e parola importante in voce.json (frasi[j]), anche quando poi scatta il paracadute."""
+    for j, x in enumerate(v):
+        if j < len(FRASI):
+            FRASI[j]['con_musica'] = round(x, 2)
+            if j < len(MIX['conta']): FRASI[j]['diversa_importante'] = bool(MIX['conta'][j][3])
+
+
 def con_musica(misura, rimixa):
     """Ogni frase deve capirsi anche con la musica sotto (23/12, collaudo v7: una frase a 0,89 con la musica e 1,00 da sola). Se no il
-    mix si rifa con l abbassata della v5; se ancora no, paracadute: meglio il reel solo musica che una parola non capita."""
+    mix si rifa con l abbassata della v5. Se anche cosi una frase resta sotto SOGLIA, paracadute (meglio il reel solo musica che una
+    parola non capita) se vale almeno una (regola A dell audit, 23/12): voto sotto CON_MUSICA_MIN, parole in piu o mancanti, parola
+    diversa del dizionario o cifra. Altrimenti e solo una parola letta un po diversa sul mix (quarto collaudo del 23/12: 0,88 con
+    tutte e due le abbassate) e la voce resta, con la musica piu bassa."""
     v = misura()
-    if min(v) >= SOGLIA: return v, 'normale'
+    if min(v) >= SOGLIA: scrivi_musica(v); return v, 'normale'
     print(f'frase {v.index(min(v)) + 1} con la musica sotto: {min(v):.2f}, musica piu bassa', flush=True)
-    MIX['duck'] = DUCK_FORTE; rimixa(); v = misura()
-    if min(v) >= SOGLIA: return v, 'forte'
-    raise Paracadute(f'frase {v.index(min(v)) + 1} non si capisce con la musica sotto')
+    MIX['duck'] = DUCK_FORTE; rimixa(); v = misura(); scrivi_musica(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
+    for j, x in enumerate(v):
+        if x < SOGLIA and (x < CON_MUSICA_MIN or conti[j][0] or conti[j][1] or conti[j][3]):
+            raise Paracadute(f'frase {j + 1} non si capisce con la musica sotto')
+    if min(v) < SOGLIA: print(f'frase {v.index(min(v)) + 1}: uguale con la musica piu bassa, una parola letta diversa, voce tenuta', flush=True)
+    return v, 'forte'
 
 
 def adatta(m, lora):
@@ -462,8 +488,6 @@ def main(voce_f, rif, lora=None):
             if MIX['abbassata'] is None:   # il primo reel montato decide l abbassata, gli altri formati la riusano (stesso audio)
                 FASE[0] = 'controllo della voce con la musica non riuscito'
                 voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, r[0], clip, r[1]), lambda: mixa(video, tempi, clip, uscita))
-                for j, x in enumerate(voti):
-                    if j < len(FRASI): FRASI[j]['con_musica'] = round(x, 2)
                 FASE[0] = 'montaggio della voce non riuscito'
             if video == 'reel.mp4':   # voce sopra la musica per frase, LUFS e picco del 9:16: solo informazione, mai un blocco
                 try:
@@ -630,6 +654,17 @@ def prova():
     assert con_musica(lambda: next(seq), lambda: rif.append(1)) == ([1.0, 1.0], 'forte') and rif == [1] and MIX['duck'] == DUCK_FORTE
     try: con_musica(lambda: [0.8, 1.0], lambda: None); assert False
     except Paracadute as e: assert 'frase 1' in str(e)
+    # regola A (23/12): uguale con la musica piu bassa e una parola comune diversa: voce tenuta; paracadute sotto 0,85, con una parola
+    # in piu o mancante, o con la parola diversa del dizionario o cifra
+    MIX['conta'] = [(0, 0, 0, False), (0, 0, 1, False)]
+    assert con_musica(lambda: [1.0, 0.88], lambda: None) == ([1.0, 0.88], 'forte')
+    for c, v2 in (((0, 1, 0, False), 0.88), ((1, 0, 0, False), 0.88), ((0, 0, 1, True), 0.88), ((0, 0, 1, False), 0.84)):
+        MIX['conta'] = [(0, 0, 0, False), c]
+        try: con_musica(lambda: [1.0, v2], lambda: None); assert False, c
+        except Paracadute as e: assert 'frase 2' in str(e)
+    assert importante('il 30% degli ordini', 'il 13% degli ordini') and importante('prova con shopify oggi', 'prova con spotify oggi')
+    assert not importante('giacenze e listini sotto controllo', 'giacenza e listini sotto controllo')
+    MIX['conta'] = []
     MIX['duck'] = DUCK
     print('prova della voce: ok')
 
