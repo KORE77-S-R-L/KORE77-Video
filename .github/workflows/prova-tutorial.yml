@@ -243,7 +243,7 @@ jobs:
           mkdir -p mix frasi uscita
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf -
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
-          for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          for f in $(ls voce-*.enc 2>/dev/null); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
           rm -f /tmp/k *.enc
           cp mix/frasi/f-*.wav frasi/ && rm -rf mix/frasi
           ffmpeg -v error -y -i uscita/muto.mp4 -i mix/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -movflags +faststart uscita/video.mp4
