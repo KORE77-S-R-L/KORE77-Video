@@ -123,6 +123,10 @@ for nome, ys in gruppi.items():
     ds = [d(y) for y in ys]
     riass(f'DNSMOS OVRL {nome}', [x[0] for x in ds]); riass(f'DNSMOS SIG {nome}', [x[1] for x in ds]); riass(f'DNSMOS BAK {nome}', [x[2] for x in ds])
     if nome != 'tenuto (pezzi 3-4s)': riass(f'somiglianza a tenuto {nome}', [float(np.dot(emb(y), M_ten)) for y in ys])
+# confronto alla pari (revisione 23/12): registrazione vera da 2 s contro la media dei pezzi che NON la contengono, sintetico contro la media di tutti
+E_reg = [emb(c) for c in ten]
+riass('somiglianza vero 2s contro media senza il suo pezzo (alla pari)', [float(np.dot(E_reg[i], media([E_ten[j] for j in range(len(E_ten)) if j != i // 2]))) for i in range(len(ten))])
+for i, y in enumerate(sint): L(f'somiglianza frase sintetica {i + 1} ({len(y) / SR:.1f}s): {float(np.dot(emb(y), M_ten)):.3f}')
 riass('somiglianza tenuto: ogni pezzo contro la media degli altri', [float(np.dot(E_ten[i], media([E_ten[j] for j in range(len(E_ten)) if j != i]))) for i in range(len(E_ten))])
 riass('somiglianza negativo MLS veri', neg_veri); riass('somiglianza negativo MLS clonati', neg_clonati)
 riass('somiglianza sintetico contro rif (solo informativa, gonfiata)', [float(np.dot(emb(y), media([emb(p) for p in pezzi(rif)]))) for y in sint])
