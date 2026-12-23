@@ -57,6 +57,7 @@ def tempi(cop, voce):
 # vicini, fuori dai primi 60 ms dall attacco e dagli ultimi 30 ms. Le registrazioni vere di Dino (campione tenuto, 17 tratti)
 # arrivano a 39,2 dB: oltre CLICK_MAX la frase passa da adeclick di ffmpeg, che toglie solo gli impulsi brevi.
 CLICK_MAX = 45.2
+PAV_HF = 10 ** (-70 / 20)
 
 
 def click_interno(f):
@@ -75,7 +76,7 @@ def click_interno(f):
     best, tb = -99.0, 0.0
     for j in range(max(da, 20), min(a, n - 20)):
         if Q[j] <= 1e-4: continue
-        loc = sorted(Q[j - 20:j + 21])[20]
+        loc = max(sorted(Q[j - 20:j + 21])[20], PAV_HF)   # pavimento: senza alte frequenze attorno (toni del collaudo) il rapporto non vale
         v = 20 * math.log10((P[j] + 1e-9) / (loc + 1e-9))
         if v > best: best, tb = v, j * w / 48000
     return best, tb
