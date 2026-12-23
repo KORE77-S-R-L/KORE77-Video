@@ -50,6 +50,9 @@ prova rumore 1
 cp $W/f10.wav $W/frasi/f-10.wav; cp $W/frasi/f-20.wav $W/f20.wav
 ffmpeg -v error -y -f lavfi -i "aevalsrc='if(between(t,0.300,0.3004),0.95,0)':d=0.6:s=24000" -i $W/f20.wav -filter_complex "[0][1]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-20.wav
 prova scatto 1
+# click messo apposta 20 ms dopo l inizio della frase 20, dentro la finestra dell attacco: il controllo leggero lo deve fermare
+ffmpeg -v error -y -i $W/f20.wav -f lavfi -i "aevalsrc='if(between(t,0.020,0.0204),0.95,0)':d=3:s=24000" -filter_complex "[0][1]amix=inputs=2:normalize=0:duration=first" -ac 1 $W/frasi/f-20.wav
+prova attacco 1
 cp $W/f20.wav $W/frasi/f-20.wav
 brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"
 prova salto 1
