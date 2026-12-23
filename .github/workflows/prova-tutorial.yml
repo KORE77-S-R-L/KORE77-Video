@@ -17,6 +17,9 @@ on:
       base:
         description: "run base da cui prendere le altre frasi"
         default: ""
+      tono:
+        description: "vuoto = 0,45,0,4 di voce.py del ramo; b = 0,55,0,4 (scelta di Dino del 23/12)"
+        default: ""
 
 permissions:
   contents: read
@@ -33,6 +36,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
+      max-parallel: 6   # 23/12 sera: con l avatar a 8 restano posti agli altri
       matrix:
         parte: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
@@ -82,6 +86,7 @@ jobs:
           printf '%s' "$CHIAVE" > /tmp/chiave-voce && chmod 600 /tmp/chiave-voce; unset CHIAVE
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           rm -f /tmp/chiave-voce
+          case "${{ inputs.tono }}" in "") ;; b) export ESPRESSIVITA=0.55,0.4 ;; *) echo "tono non valido"; exit 1 ;; esac
           SCEGLI=1 RIFAI="${{ inputs.rifai }}" python tutorial/voce_tutorial.py tutorial/copione.json ${{ matrix.parte }} 8 /tmp/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/f.wav /tmp/g.wav /tmp/tenuto.flac
           test -f /tmp/frasi/voti-${{ matrix.parte }}.json || test -f /tmp/frasi/voti-r${{ matrix.parte }}.json
