@@ -9,17 +9,26 @@
 set -u
 FF_URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-22-12-44/ffmpeg-n8.1.4-43-gfc652537fd-linux64-gpl-8.1.tar.xz
 FF_SHA=60021d65d7633b1912f05c88b17705116999c89999aa33d8ca7198b043548741
+# sha256 dei binari estratti: controllati sempre, anche quando arrivano dalla cache (revisione del 23/12); si aggiornano solo insieme a FF_URL e FF_SHA
+FF_BIN_SHA="23c46c29f56463a1178fa63d808bd9bece34f53e7f2822bbe0cc333d796e9de9  bin/ffmpeg
+b9036f2c5cd174e49d7d01d922b79fb9f0355b40eb3ed43470cec6c819675b33  bin/ffprobe"
 FF_DIR="$HOME/ffmpeg-statico"
 QUI="$(cd "$(dirname "$0")" && pwd)"
 
+binari_ok() {
+  [ -x "$FF_DIR/bin/ffmpeg" ] && [ -x "$FF_DIR/bin/ffprobe" ] && (cd "$FF_DIR" && echo "$FF_BIN_SHA" | sha256sum -c --quiet > /dev/null 2>&1)
+}
+
 statico() {
-  if [ ! -x "$FF_DIR/bin/ffmpeg" ]; then
+  if ! binari_ok; then
+    [ -e "$FF_DIR" ] && echo "riserva: binari in cache diversi o incompleti, li riscarico"
     rm -rf "$FF_DIR" /tmp/ff.tar.xz
     curl -fsSL --retry 3 --max-time 180 -o /tmp/ff.tar.xz "$FF_URL" || { echo "riserva: download non riuscito"; return 1; }
     echo "$FF_SHA  /tmp/ff.tar.xz" | sha256sum -c --quiet || { echo "riserva: sha256 diverso"; rm -f /tmp/ff.tar.xz; return 1; }
     mkdir -p "$FF_DIR" && tar -xf /tmp/ff.tar.xz -C "$FF_DIR" --strip-components=1; rm -f /tmp/ff.tar.xz
   fi
-  [ -x "$FF_DIR/bin/ffmpeg" ] && "$FF_DIR/bin/ffmpeg" -version > /dev/null
+  binari_ok || { echo "riserva: sha256 dei binari diverso"; rm -rf "$FF_DIR"; return 1; }
+  "$FF_DIR/bin/ffmpeg" -version > /dev/null
 }
 
 riserva() {

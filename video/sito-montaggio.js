@@ -222,7 +222,11 @@ function verticale(sc, uscita, musica) {
 
 /** Font, logo e cuore nella cartella di lavoro: font dati (locale) o trovati con fc-match (GitHub). */
 async function prepara(lavoro, opz) {
-  const font = nome => execFileSync('fc-match', ['-f', '%{file}', nome], { encoding: 'utf8' }).trim();
+  const font = nome => {   // come prepara.js: se fc-match ripiega su un altra famiglia (DejaVu) si ferma, mai un font sbagliato in silenzio
+    const f = execFileSync('fc-match', ['-f', '%{file}', nome], { encoding: 'utf8' }).trim();
+    if (!f || path.basename(f).toLowerCase().indexOf(nome.split(':')[0].toLowerCase()) < 0) throw new Error('font ' + nome + ' non installato (trovato ' + f + ')');
+    return f;
+  };
   fs.copyFileSync(opz.fontTitolo || font('Montserrat:bold'), path.join(lavoro, 'f-titolo.ttf'));
   fs.copyFileSync(opz.fontTesto || font('Inter:regular'), path.join(lavoro, 'f-testo.ttf'));
   for (const [u, n] of [['https://www.kore77.com/images/KORE77_footer.png', 'logo.png'], ['https://www.kore77.com/images/KORE77_logo.png', 'cuore.png']]) {
