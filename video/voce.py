@@ -76,6 +76,11 @@ def prepara_somiglianza(tenuto='/tmp/tenuto.flac', ecapa='/tmp/ecapa-src'):
         print('somiglianza: non disponibile,', type(e).__name__, flush=True); return None
 
 
+def avviso_coda(migliore, i, nome):
+    """Tutte le prese con la coda rumorosa: si tiene la meno sporca e si scrive fra gli avvisi, senza paracadute (prima fase, 23/12)."""
+    if migliore[4]: AVVISI.append(f'coda della frase {i + 1} di {nome}')
+
+
 def meglio(a, b):
     """La presa a e migliore di b? Prima la lettura (voto pieno da 0,97, poi sopra SOGLIA, poi il resto), poi la somiglianza come
     soglia (sopra SOMIGLIANZA_MIN o no), poi il voto piu alto, solo a parita la piu somigliante: una presa somigliante ma impastata
@@ -83,6 +88,9 @@ def meglio(a, b):
     if b is None: return True
     livello = lambda p: 2 if p[0] >= 0.97 else 1 if p[0] >= SOGLIA else 0
     if livello(a) != livello(b): return livello(a) > livello(b)
+    ca, cb = (a[4] if len(a) > 4 else 0.0), (b[4] if len(b) > 4 else 0.0)   # coda pulita prima, fra le sporche la meno sporca
+    if (ca > 0) != (cb > 0): return ca == 0
+    if ca != cb: return ca < cb
     soglia = lambda p: p[3] is None or p[3] >= SOMIGLIANZA_MIN
     if soglia(a) != soglia(b): return soglia(a)
     if a[0] != b[0]: return a[0] > b[0]
@@ -106,6 +114,33 @@ def pulisci_bordi(x, sr, fine):
     tieni = [p for p in iv if p[0] / sr <= fine + 0.1] or iv[:1]
     while len(tieni) > 1 and (tieni[0][1] - tieni[0][0]) / sr < 0.08 and (tieni[1][0] - tieni[0][1]) / sr >= 0.15: tieni.pop(0)
     return x[max(0, tieni[0][0] - int(0.02 * sr)):min(len(x), tieni[-1][1] + int(0.06 * sr))]
+
+
+def coda(f, wm):
+    """Suono attaccato dopo l ultima parola (23/12, taratura sulle registrazioni vere di Dino). A blocchi di 20 ms, voce = 95esimo
+    percentile dei blocchi sopra -60 dB. m1: secondi sopra voce -35 dopo la fine dell ultima parola di Whisper (+40 ms); m6: secondi
+    sopra voce -35 dopo la fine dell energia della voce (ultimo blocco sopra voce -25, senza Whisper); dopo: secondi dalla fine
+    dell ultima parola alla fine della presa. None se Whisper non sente parole."""
+    import numpy as np, soundfile as sf
+    p = [w for s in wm.transcribe(f, language='it', beam_size=5, word_timestamps=True)[0] for w in (s.words or [])]
+    if not p: return None
+    e = p[-1].end
+    x, sr = sf.read(f, dtype='float32')
+    if x.ndim > 1: x = x.mean(axis=1)
+    n = int(sr * 0.02); k = len(x) // n
+    if k < 5: return None
+    db = 10 * np.log10((x[:k * n].reshape(k, n) ** 2).mean(axis=1) + 1e-12); t = np.arange(k) * 0.02
+    voce = float(np.percentile(db[db > -60], 95)) if (db > -60).any() else -20.0
+    sopra = np.where(db > voce - 25)[0]; ev = (sopra[-1] + 1) * 0.02 if len(sopra) else 0.0
+    return {'m1': round(float((db[t >= e + 0.04] > voce - 35).sum() * 0.02), 2), 'm6': round(float((db[t >= ev] > voce - 35).sum() * 0.02), 2),
+            'dopo': round(float(len(x) / sr - e), 2)}
+
+
+def eccesso_coda(c):
+    """0 se la coda e pulita, altrimenti quanto supera la soglia peggiore (1,2 = 20% oltre): fra prese tutte cattive vince la meno sporca."""
+    if not c: return 0.0
+    x = max(c['m1'] / CODA_M1, c['m6'] / CODA_M6, c['dopo'] / CODA_DOPO)
+    return round(x, 3) if x >= 1.0 else 0.0
 
 
 def scatto(f):
@@ -263,6 +298,8 @@ def inizi(tempi):
 
 
 FRASI = []   # esito frase per frase del reel (23/12, prova generale in K-Hub): voto e scatto della presa usata, tentativi
+CODA = {'cattive': 0}   # prese con la coda rumorosa (23/12, prima fase: si rifanno, mai paracadute), nel riepilogo settimanale
+CODA_M1, CODA_M6, CODA_DOPO = 0.30, 0.15, 0.45   # taratura del 23/12 (24 frasi vere, 12 prese, 14 negativi): massimi buoni 0,20 / 0,08 / 0,39
 SCATTI = {'max': None, 'rifatte': 0}   # per lo stato della voce in K-Hub (riepilogo settimanale dal 28/12): scatto piu alto fra le prese misurate, prese rifatte per scatto
 
 
@@ -272,6 +309,7 @@ AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
 def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
     if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
+    if SCATTI['max'] is not None: dati = dict(dati, coda=dict(CODA))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
     print('voce:', dati.get('esito'), dati.get('motivo', ''), ' '.join(dati.get('file', [])), flush=True)
@@ -341,14 +379,21 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
             if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
+            try: cd = coda(f'/tmp/r{k}.wav', wm)   # coda rumorosa: la presa si rifa, ma da sola non toglie mai la voce (prima fase)
+            except Exception as e: cd = None; print('coda non misurata,', type(e).__name__, flush=True)
+            ec = eccesso_coda(cd)
+            if ec: CODA['cattive'] += 1
             sim = SIM['f'](f'/tmp/r{k}.wav') if SIM['f'] else None
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
-            print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else ''), flush=True)
-            if meglio((v, k, sc, sim), migliore): migliore = (v, k, sc, sim)
-            if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN): break   # meno somigliante: si rifa finche restano tentativi
-        esito_f = dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {}))
+            print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else '')
+                  + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else ''), flush=True)
+            if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
+            if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
+        esito_f = dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {}),
+                       **({'coda': migliore[4]} if migliore[4] else {}))
+        avviso_coda(migliore, i, nome)
         if nome == 'reel' and solo is None: FRASI.append(esito_f)
         if migliore[0] < SOGLIA and scatti == k + 1:
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
@@ -801,6 +846,11 @@ def prova():
     MIX['duck'] = DUCK
     # scelta della presa (23/12): la lettura viene prima della somiglianza
     assert meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55)) and not meglio((0.92, 1, 10, 0.70), (1.0, 0, 10, 0.55))
+    # coda (23/12): soglie della taratura, la presa vera al limite (dopo 0,39) passa; coda pulita prima; 3 cattive: avviso, niente paracadute
+    assert eccesso_coda({'m1': 0.20, 'm6': 0.08, 'dopo': 0.39}) == 0.0 and eccesso_coda(None) == 0.0
+    assert eccesso_coda({'m1': 0.30, 'm6': 0, 'dopo': 0.1}) == 1.0 and eccesso_coda({'m1': 0, 'm6': 0.15, 'dopo': 0.1}) == 1.0 and eccesso_coda({'m1': 0, 'm6': 0, 'dopo': 0.54}) == 1.2
+    assert meglio((1.0, 1, 10, 0.55, 0.0), (1.0, 0, 10, 0.65, 1.3)) and meglio((1.0, 1, 10, 0.6, 1.1), (1.0, 0, 10, 0.6, 1.5)) and not meglio((0.92, 1, 10, 0.6, 0.0), (1.0, 0, 10, 0.6, 1.3))
+    avviso_coda((1.0, 2, 10, 0.6, 1.1), 2, 'reel'); avviso_coda((1.0, 0, 10, 0.6, 0.0), 0, 'reel'); assert AVVISI == ['coda della frase 3 di reel']; AVVISI.clear()
     assert not meglio((0.98, 1, 10, 0.65), (1.0, 0, 10, 0.56)) and meglio((0.97, 1, 10, 0.56), (1.0, 0, 10, 0.50)) and not meglio((1.0, 1, 10, 0.55), (1.0, 0, 10, 0.60))   # somiglianza come soglia (audit del 23/12)
     assert meglio((0.95, 1, 10, None), (0.92, 0, 10, None)) and meglio((0.89, 0, 10, 0.9), None) and not meglio((0.5, 1, 10, 0.9), (0.91, 0, 10, 0.4))
     # 4:5 a parte (23/12): se il suo montaggio non riesce il 9:16 tiene la voce; se non riesce il 9:16, paracadute per tutti
