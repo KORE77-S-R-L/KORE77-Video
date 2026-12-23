@@ -20,6 +20,8 @@ prova() {   # nome, atteso (0 passa, 1 si ferma)
   [ -n "${GUASTA:-}" ] && guasta
   python3 tutorial/controllo_mix.py $W/mix > $W/c.log 2>&1; r=$?
   grep -E "^(voce|mix|musica|DIFETTO|controllo)" $W/c.log | head -8 | sed "s/^/  $1: /"
+  # un negativo vale solo se il controllo arriva al suo verdetto: un errore di Python esce anche lui con 1 (23/12 sera, scarti_blocchi)
+  grep -q "^controllo del mix: " $W/c.log || { tail -3 $W/c.log; echo "PROVA $1: SBAGLIATA (il controllo non e arrivato al verdetto)"; esito=1; return; }
   [ "$r" = "$2" ] && echo "PROVA $1: OK (uscita $r)" || { echo "PROVA $1: SBAGLIATA (uscita $r, attesa $2)"; esito=1; }
 }
 guasta() {   # cucitura sbagliata, scritta nei campioni del letto (Python di sistema, modulo wave): 300 ms di silenzio da 0,5 s dopo la

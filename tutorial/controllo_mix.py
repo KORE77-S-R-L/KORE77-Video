@@ -141,8 +141,8 @@ def main(d):
         if T.get('cuciture') and not os.path.exists(bf): difetti.append('manca brano.wav: le cuciture del loop non si possono controllare')
         elif os.path.exists(bf):
             X = T['musica'][0]['incrocio'] if T.get('musica') else 0
-            sb = [e for e in scarti_blocchi(bf) if e is not None]; mb = max(sb) if sb else 0
-            sl = scarti_blocchi(lf); peggio = None; per = []
+            sb = [e for e in scatti_blocchi(bf) if e is not None]; mb = max(sb) if sb else 0
+            sl = scatti_blocchi(lf); peggio = None; per = []
             for c in T.get('cuciture', []):
                 zona = [e for e in sl[max(0, int((c - 0.15) / BLOCCO)):int((c + X + 0.15) / BLOCCO) + 1] if e is not None]
                 e = max(zona) if zona else 0.0
