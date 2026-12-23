@@ -289,6 +289,7 @@ def genera(m, wm, testi, nome):
         out, scatti = f'/tmp/voce-{nome}-{i}.wav', 0
         for k in range(3):
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
+            if int(w.numel()) < int(0.3 * m.sr): print(f'{nome} frase {i + 1} tentativo {k + 1}: presa vuota, scartata', flush=True); continue   # 23/12 notte, come main 11430c6
             ta.save('/tmp/f.wav', w, m.sr)
             seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5, word_timestamps=True)[0])
             parole_t = [p for s in seg for p in (s.words or [])]
@@ -308,6 +309,7 @@ def genera(m, wm, testi, nome):
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB', flush=True)
             if not migliore or v > migliore[0]: migliore = (v, k, sc)
             if v >= 0.97: break
+        if migliore is None: raise Paracadute(f'frase {i + 1} di {nome} non capita (prese vuote)', [])
         if nome == 'reel': FRASI.append({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)})
         if migliore[0] < SOGLIA and scatti == k + 1:
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
