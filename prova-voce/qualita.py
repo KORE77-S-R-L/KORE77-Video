@@ -67,7 +67,7 @@ L(f'frasi sintetiche {len(sint)}')
 # --- negativi: parlanti maschili italiani di MLS (CC BY 4.0), veri e clonati con le stesse impostazioni
 import pyarrow.parquet as pq
 from speechbrain.inference.speaker import EncoderClassifier
-ec = EncoderClassifier.from_hparams(source='speechbrain/spkrec-ecapa-voxceleb', savedir='/tmp/ecapa', run_opts={'device': 'cpu'}, huggingface_cache_dir='/tmp/hf')
+ec = EncoderClassifier.from_hparams(source='/tmp/ecapa-src', savedir='/tmp/ecapa', run_opts={'device': 'cpu'})
 def emb(y): v = ec.encode_batch(torch.tensor(y).unsqueeze(0)).squeeze().detach().numpy(); return v / np.linalg.norm(v)
 def media(es): v = np.mean(es, axis=0); return v / np.linalg.norm(v)
 E_ten = [emb(p) for p in ten_p]; M_ten = media(E_ten)

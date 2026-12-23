@@ -18,6 +18,8 @@ jobs:
           269fbebdb513aa23cddfbb593542ecc540284a91849ac50516870e1ac78f6edd  sig_bak_ovr.onnx
           9246480c58567bc6affd4200938e77eef49468c8bc7ed3776d109c07456f6e91  model_v8.onnx" | sed 's/^ *//' | sha256sum -c
           curl -fsSL -o /tmp/mls.parquet https://huggingface.co/datasets/facebook/multilingual_librispeech/resolve/2e83e61823b4c47dcbcb1980bb88601274127609/italian/1_hours-00000-of-00001.parquet
+          mkdir -p /tmp/ecapa-src && cd /tmp/ecapa-src && H=https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
+          for f in hyperparams.yaml embedding_model.ckpt mean_var_norm_emb.ckpt classifier.ckpt label_encoder.txt; do curl -fsSL -o $f $H/$f; done; sha256sum *
           echo "49e2bce988e66d1a736a8881645a49182ad53392a81f853aa56dd54be2c88479  /tmp/mls.parquet" | sha256sum -c
       - env:
           CV: ${{ secrets.VOCE_CHIAVE }}
