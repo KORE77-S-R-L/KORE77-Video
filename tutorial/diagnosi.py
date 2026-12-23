@@ -70,6 +70,12 @@ if RIF:
         nz = np.nonzero(np.abs(x) > 10 ** (-50 / 20))[0]; k0 = int(nz[0] / 24) if len(nz) else 0
         va, vi = float(r[k0:k0 + int(0.06 / b)].max()), float(r[k0 + int(0.06 / b):-int(0.03 / b)].max())
         ja = k0 + int(np.argmax(r[k0:k0 + int(0.06 / b)])); ji = k0 + int(0.06 / b) + int(np.argmax(r[k0 + int(0.06 / b):-int(0.03 / b)]))
+        # stessa frase dopo adeclick di ffmpeg (rimuove gli impulsi brevi): se basta, il click si toglie senza rifare la frase
+        import subprocess
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.join(mix, 'frasi', f'f-{i}.wav'), '-af', 'adeclick', '/tmp/dc.wav'], check=True)
+        r2, _ = click(leggi('/tmp/dc.wav'), 24, 41); vi2 = float(r2[k0 + int(0.06 / b):-int(0.03 / b)].max())
+        D_ = float(np.max(np.abs(leggi('/tmp/dc.wav')[:len(x)] - x[:len(leggi('/tmp/dc.wav'))])))
+        print(f'  adeclick frase {i + 1}: interno {vi:.1f} -> {vi2:.1f} dB, scarto massimo {D_:.3f}')
         if va > RIF[0] + 6 or vi > RIF[1] + 6:
             print(f'  CLICK frase {i + 1}: ' + (f'attacco {va:.1f} dB a {mmss(f["start"] + ja * b)} ' if va > RIF[0] + 6 else '') + (f'interno {vi:.1f} dB a {mmss(f["start"] + ji * b)}' if vi > RIF[1] + 6 else ''))
 
