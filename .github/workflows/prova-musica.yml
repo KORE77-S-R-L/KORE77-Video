@@ -1,0 +1,66 @@
+name: Prova musica dei video lunghi (temporanea)
+
+# 23/12, richiesta di yt-lunghi per audit: in Impostazioni la musica dei video lunghi si sceglie solo fra brani collaudati sul video
+# lungo (loop senza cucitura udibile, controllo del mix "nessun difetto" su 5 minuti). Stessa voce del tutorial (frasi del run base
+# e delle rifatte, gia scelte), stesso audio.py e controllo_mix.py del workflow di produzione, un job per brano. Nessun artefatto:
+# nel log solo i numeri del controllo. Ramo prova-tutorial, da cancellare con lui.
+on:
+  push:
+    branches: [prova-tutorial]
+    paths: ['.github/workflows/prova-musica.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: prova-musica
+  cancel-in-progress: true
+
+jobs:
+  brano:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        brano: [minimal-ambient-tech, ambient-electronic, ambient-piano-technology, inspiring-minimal-piano]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: voce-*
+          path: base
+          merge-multiple: true
+          run-id: 51332315987
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: voce-*
+          path: rifatte
+          merge-multiple: true
+          run-id: 51352167766
+          github-token: ${{ github.token }}
+      - name: Mix e controllo con ${{ matrix.brano }}
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+          CM: ${{ secrets.MUSICA_CHIAVE }}
+          M: ${{ matrix.brano }}
+        run: |
+          printf '%s' "$CV" > /tmp/k && printf '%s' "$CM" > /tmp/km && chmod 600 /tmp/k /tmp/km; unset CV CM
+          mkdir -p frasi && for f in $(ls base/voce-*.enc rifatte/voce-*.enc); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          rm -f /tmp/k
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$M.mp3.enc -out video/musica/$M.mp3; rm -f /tmp/km
+          python3 -c "import json, os; c = json.load(open('tutorial/copione.json', encoding='utf-8')); c['musica'] = [os.environ['M']]; json.dump(c, open('/tmp/copione.json', 'w', encoding='utf-8'), ensure_ascii=False)"
+          python3 tutorial/audio.py /tmp/copione.json frasi video/musica mix
+          r=0; python3 tutorial/controllo_mix.py mix || r=$?
+          rm -rf frasi mix base rifatte video/musica/*.mp3 /tmp/copione.json
+          echo "BRANO $M: $([ $r = 0 ] && echo PASSA || echo NON PASSA)"
+          exit $r
