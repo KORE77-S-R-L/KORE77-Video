@@ -24,6 +24,18 @@ def lufs(f, da=0, t=60):
     return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', e)[-1])
 
 
+def normalizza(f):
+    # seconda passata lineare a -14 LUFS (23/12): la sola loudnorm dinamica resta sotto di 0,5-0,7 LU sulle clip brevi (varianti da
+    # 30 s: -14,6 e -14,7); con le misure della prima passata il guadagno e uno solo, senza pompare. Se il picco non lo consente,
+    # loudnorm torna da sola dinamica, e la misura finale lo vede.
+    e = subprocess.run(['ffmpeg', '-nostats', '-i', f, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    j = json.loads(e[e.rindex('{'):e.rindex('}') + 1])
+    filtro = (f'loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:measured_I={j["input_i"]}:measured_TP={j["input_tp"]}:measured_LRA={j["input_lra"]}:'
+              f'measured_thresh={j["input_thresh"]}:offset={j["target_offset"]}')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', filtro, '-ar', '48000', '-c:a', 'pcm_s16le', f + '.n.wav'], check=True)
+    os.replace(f + '.n.wav', f)
+
+
 def tempi(cop, voce):
     t, scene, frasi, n = LEAD, [], [], 0
     for s in cop['scene']:
@@ -79,6 +91,7 @@ def main(cop_f, voce, musica, out):
                     '-map', '[v3]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'voce-sola.wav')]
                    + (['-map', '[mm]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'musica.wav'),
                       '-map', '[letto]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'letto.wav')] if seg else []), check=True)
+    normalizza(os.path.join(out, 'audio.wav'))
     print(f'audio: {T["dur"]:.1f} s, {n} frasi, musica ' + ', '.join(f'{m["brano"]} in loop ({m["giri"]} giri da {m["loop"]} s, incrocio {m["incrocio"]} s)' for m in T['musica']), flush=True)
 
 

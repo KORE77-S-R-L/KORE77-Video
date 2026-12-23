@@ -9,7 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       rifai:
-        description: "solo queste frasi (es. 14,36,37), le altre dal run base"
+        description: "solo queste frasi (es. 14,36,37), le altre dal run base; nessuna = solo mix e montaggio"
+        default: ""
+      rifatte:
+        description: "run con frasi gia rifatte da sovrapporre al run base"
         default: ""
       base:
         description: "run base da cui prendere le altre frasi"
@@ -25,6 +28,7 @@ concurrency:
 
 jobs:
   voce:
+    if: inputs.rifai != 'nessuna'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -80,7 +84,7 @@ jobs:
           rm -f /tmp/chiave-voce
           SCEGLI=1 RIFAI="${{ inputs.rifai }}" python tutorial/voce_tutorial.py tutorial/copione.json ${{ matrix.parte }} 8 /tmp/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/f.wav /tmp/g.wav /tmp/tenuto.flac
-          ls /tmp/frasi/voti-*${{ matrix.parte }}.json
+          test -f /tmp/frasi/voti-${{ matrix.parte }}.json || test -f /tmp/frasi/voti-r${{ matrix.parte }}.json
       # la chiave torna solo dopo, in un passo senza le librerie di pip
       - name: Cifra le frasi
         env:
@@ -98,6 +102,7 @@ jobs:
 
   audio:
     needs: voce
+    if: ${{ !cancelled() && needs.voce.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -118,6 +123,15 @@ jobs:
           run-id: ${{ inputs.base }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: inputs.rifatte != ''
+        with:
+          pattern: voce-*
+          path: rifatte
+          merge-multiple: true
+          run-id: ${{ inputs.rifatte }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.voce.result == 'success'
         with:
           pattern: voce-*
           merge-multiple: true
@@ -127,7 +141,7 @@ jobs:
           CM: ${{ secrets.MUSICA_CHIAVE }}
         run: |
           printf '%s' "$CV" > /tmp/k && printf '%s' "$CM" > /tmp/km && chmod 600 /tmp/k /tmp/km; unset CV CM
-          mkdir -p frasi && for f in $(ls base/voce-*.enc 2>/dev/null) voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          mkdir -p frasi && for f in $(ls base/voce-*.enc rifatte/voce-*.enc voce-*.enc 2>/dev/null); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
           ls frasi/f-*.wav | wc -l
           for m in $(python3 -c "import json; print(' '.join(json.load(open('tutorial/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
@@ -140,7 +154,7 @@ jobs:
           mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/   # le frasi usate davvero (base + rifatte) vanno alla misura con il mix
           tar -C mix -cf /tmp/mix.tar . && openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json
-          rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix base
+          rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix base rifatte
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mix

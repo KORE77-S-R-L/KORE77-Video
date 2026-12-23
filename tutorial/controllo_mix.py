@@ -3,10 +3,13 @@ Controllo automatico di tutto il mix del video lungo (23/12, dopo l ascolto di D
 job (exit 1) prima del montaggio se trova:
   - un rumore nella traccia della voce: almeno RUMORE_S secondi di suono piatto (flatness alta, come un fruscio) sopra il livello
     della voce meno 20 dB (a 3:42 era la coda di una frase con un secondo di rumore dopo l ultima parola);
-  - un picco improvviso nel mix, sulle sole alte frequenze (sopra 4 kHz, dove stanno scatti e click): una finestra che supera di
-    PICCO_DB tutto quello che sta nel mezzo secondo prima e dopo (scatti alle giunture, clipping, un pezzo corrotto);
-  - un salto nel letto musicale (prima che si abbassi sotto la voce): due finestre di 200 ms vicine con piu di SALTO_DB di
-    differenza, fuori da dissolvenza iniziale e finale;
+  - un picco improvviso nella traccia della voce, sulle sole alte frequenze (sopra 4 kHz, dove stanno scatti e click): una finestra
+    che supera di PICCO_DB tutto quello che sta nel mezzo secondo prima e dopo (scatti alle giunture, un pezzo corrotto). Si guarda la
+    voce e non il mix (23/12 sera): nel mix i colpi di piatto della musica (minimal-ambient-tech) superano i 12 dB da soli, e gli
+    scatti nascono nelle frasi; sul mix resta il fondo scala e lo scarto massimo, solo stampato;
+  - un salto nel letto musicale (prima che si abbassi sotto la voce): due secondi vicini con piu di SALTO_DB di differenza, fuori
+    da dissolvenza iniziale e finale (finestre di 1 s: con 200 ms i colpi di una musica ritmata davano 6-9 dB a ogni battuta; un
+    cambio di brano o un giro del loop mal cucito restano sopra la soglia per piu di un secondo);
   - piu brani della musica di quanti ne chiede il copione, o campioni a fondo scala.
 Usa solo ffmpeg e il Python di sistema. Nel log solo tempi e numeri.
   python3 tutorial/controllo_mix.py mix/
@@ -63,31 +66,37 @@ def main(d):
         a, b = (float(x) for x in os.environ['PROFILO'].split(':'))
         print('profilo:', ' '.join(f'{i * FIN_V:.2f}:{r.get("flatness", 0):.2f}/{r.get("RMS_level", -120):.0f}' for i, r in enumerate(v) if a <= i * FIN_V <= b), flush=True)
     print(f'voce: livello {voce:.1f} dBFS, tratto piatto piu lungo {peggiore:.2f} s (soglia {RUMORE_S})', flush=True)
-    # 2. picchi improvvisi nel mix
+    # 2. picchi improvvisi nella voce (alte frequenze); nel mix solo fondo scala, lo scarto si stampa per confronto
+    def picchi(f):
+        h = stats(f, spettro=False, prima='highpass=f=4000:poles=2,highpass=f=4000:poles=2,')
+        pk = [r.get('Peak_level', -120) for r in h]; w = int(0.5 / FIN); out, mx = [], 0
+        for i in range(len(pk)):
+            intorno = pk[max(0, i - w):max(0, i - 1)] + pk[i + 2:i + w]
+            if not intorno or pk[i] < -70: continue
+            ecc = pk[i] - max(intorno); mx = max(mx, ecc)
+            if ecc > PICCO_DB: out.append((i * FIN, ecc))
+        return out, mx
+    pv, mxv = picchi(os.path.join(d, 'voce-sola.wav'))
+    for t, e in pv: difetti.append(f'picco improvviso nella voce a {mmss(t)}: +{e:.1f} dB sul mezzo secondo attorno')
     m = stats(os.path.join(d, 'audio.wav'), spettro=False)
     pieno = sum(1 for r in m if r.get('Peak_level', -120) > -0.1)
-    h = stats(os.path.join(d, 'audio.wav'), spettro=False, prima='highpass=f=4000:poles=2,highpass=f=4000:poles=2,')
-    pk = [r.get('Peak_level', -120) for r in h]; w = int(0.5 / FIN); mx = 0
-    for i in range(len(pk)):
-        intorno = pk[max(0, i - w):max(0, i - 1)] + pk[i + 2:i + w]
-        if not intorno: continue
-        ecc = pk[i] - max(intorno); mx = max(mx, ecc)
-        if ecc > PICCO_DB: difetti.append(f'picco improvviso a {mmss(i * FIN)}: +{ecc:.1f} dB sul mezzo secondo attorno')
+    _, mxm = picchi(os.path.join(d, 'audio.wav'))
     if pieno: difetti.append(f'{pieno} finestre a fondo scala nel mix')
-    print(f'mix: finestre a fondo scala {pieno}, alte frequenze: scarto massimo sul mezzo secondo attorno {mx:.1f} dB (soglia {PICCO_DB})', flush=True)
+    print(f'voce: alte frequenze, scarto massimo sul mezzo secondo attorno {mxv:.1f} dB (soglia {PICCO_DB})', flush=True)
+    print(f'mix: finestre a fondo scala {pieno}, alte frequenze scarto massimo {mxm:.1f} dB (solo informativo: la musica ha i suoi colpi)', flush=True)
     # 3. letto musicale
     lf = os.path.join(d, 'letto.wav')
     if os.path.exists(lf):
-        l = stats(lf, spettro=False); g = int(0.2 / FIN)
+        l = stats(lf, spettro=False); g = int(1.0 / FIN)
         rms = [sum(10 ** (r.get('RMS_level', -120) / 10) for r in l[i:i + g]) / g for i in range(0, len(l) - g, g)]
         import math
         db = [10 * math.log10(x + 1e-12) for x in rms]; sm = 0
         for i in range(1, len(db)):
-            t = i * 0.2
+            t = i * g * FIN
             if t < 2 or t > T['dur'] - 6 or max(db[i], db[i - 1]) < -60: continue
             s = abs(db[i] - db[i - 1]); sm = max(sm, s)
-            if s > SALTO_DB: difetti.append(f'salto nella musica a {mmss(t)}: {s:.1f} dB in 200 ms')
-        print(f'musica: salto massimo {sm:.1f} dB in 200 ms (soglia {SALTO_DB}), brani {len(T.get("musica", []))}', flush=True)
+            if s > SALTO_DB: difetti.append(f'salto nella musica a {mmss(t)}: {s:.1f} dB fra due secondi vicini')
+        print(f'musica: salto massimo {sm:.1f} dB fra due secondi vicini (soglia {SALTO_DB}), brani {len(T.get("musica", []))}', flush=True)
     elif T.get('musica') and not os.environ.get('SENZA_LETTO'):   # solo il collaudo sul primo prototipo (senza letto.wav) lo salta
         difetti.append('manca letto.wav: il salto della musica non si puo controllare')
     if len(T.get('musica', [])) > T.get('brani_voluti', 1):
