@@ -4,6 +4,7 @@
 #   bash tutorial/prova_controllo.sh
 set -uo pipefail
 W=/tmp/pc; rm -rf $W; mkdir -p $W/frasi $W/musica
+M=$(python3 -c "import json; print(json.load(open('tutorial/copione.json', encoding='utf-8'))['musica'][0])")   # il brano del copione, qualunque sia
 N=$(python3 -c "import json; c=json.load(open('tutorial/copione.json', encoding='utf-8')); print(sum(len(s.get('frasi', [])) for s in c['scene']))")
 frase() { ffmpeg -v error -y -f lavfi -i "sine=f=$((180 + $2 % 7 * 15)):d=3,volume='0.4*(0.6+0.4*sin(2*PI*4*t))':eval=frame,afade=t=in:d=0.05,afade=t=out:st=2.9:d=0.1" -ar 24000 -ac 1 "$1"; }
 for i in $(seq 0 $((N - 1))); do frase $W/frasi/f-$i.wav $i; done
@@ -12,8 +13,8 @@ for i in $(seq 0 $((N - 1))); do frase $W/frasi/f-$i.wav $i; done
 brano() { ffmpeg -v error -y -f lavfi -i "sine=f=110:d=70" -f lavfi -i "sine=f=165:d=70" -f lavfi -i "sine=f=220:d=70" \
     -f lavfi -i "anoisesrc=c=white:d=70:a=0.5,highpass=f=5000,volume='0.6*lt(mod(t,0.5556),0.04)':eval=frame" \
     -filter_complex "amix=inputs=4:normalize=0,volume='$2*0.5':eval=frame" -ac 2 -ar 48000 -b:a 192k "$1"; }
-brano $W/musica/minimal-ambient-tech.mp3 0.5
-echo '{"da": 2, "bpm": 108}' > $W/musica/minimal-ambient-tech.json
+brano $W/musica/$M.mp3 0.5
+echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
 prova() {   # nome, atteso (0 passa, 1 si ferma)
   rm -rf $W/mix; python3 tutorial/audio.py tutorial/copione.json $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
@@ -50,6 +51,6 @@ cp $W/f10.wav $W/frasi/f-10.wav; cp $W/frasi/f-20.wav $W/f20.wav
 ffmpeg -v error -y -f lavfi -i "aevalsrc='if(between(t,0.300,0.3004),0.95,0)':d=0.6:s=24000" -i $W/f20.wav -filter_complex "[0][1]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-20.wav
 prova scatto 1
 cp $W/f20.wav $W/frasi/f-20.wav
-brano $W/musica/minimal-ambient-tech.mp3 "if(gt(t,30),1.6,0.5)"
+brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"
 prova salto 1
 exit $esito
