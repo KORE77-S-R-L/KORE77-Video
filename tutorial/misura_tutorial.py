@@ -83,7 +83,7 @@ for i in range(N):
     soglia(ut[i] >= max(rob) + 0.5, f'frase {i + 1} UTMOS {ut[i]:.2f} < robotico max + 0,5 ({max(rob) + 0.5:.2f})')
     soglia(np.isnan(fo) or fo <= -42, f'frase {i + 1} fondo {fo:.1f} > -42 dBFS')
     soglia(m['bordo'] <= -23, f'frase {i + 1} bordo {m["bordo"]:.1f} > -23 dBFS')
-    soglia(np.isnan(m['coda']) or m['coda'] <= -42, f'frase {i + 1} coda {m["coda"]:.1f} > -42 dBFS')
+    # coda: solo informativa (23/12, audit e contenuti-qualita): coda() non e validata, anche le registrazioni vere di Dino stanno a -31
     sc, _ = V.scatto(clip[i])   # scatto di produzione (voce.py), bloccante come nei reel (audit, 23/12: mai un video con scatti a Dino)
     soglia(sc <= V.SCATTO_MAX, f'frase {i + 1} scatto {sc:.1f} dB > {V.SCATTO_MAX:.0f}')
     if m['click'] > CLICK_VERO: att.append(f'frase {i + 1} possibile scatto ({m["click"]:.1f} dB a {m["t"]:.2f}s)')

@@ -24,6 +24,10 @@ def main(cop_f, parte, parti, rif, uscita):
     V.DIZ.sort(key=lambda x: -len(x[0]))
     tutte = frasi(cop)
     mie = [i for i in range(len(tutte)) if i % parti == parte]
+    rifai = [int(x) - 1 for x in os.environ.get('RIFAI', '').split(',') if x.strip()]   # solo queste frasi (1 = la prima), le altre restano del run base
+    if rifai: mie = [i for i in mie if i in rifai]
+    scegli = os.environ.get('SCEGLI') == '1'   # 23/12, audit: fino a 6 prese per frase, tenuta quella che somiglia di piu (>= 0,48)
+    if scegli: import somiglianza as S
     os.makedirs(uscita, exist_ok=True)
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
@@ -39,15 +43,23 @@ def main(cop_f, parte, parti, rif, uscita):
         m = Tono(); print(f'tono: exaggeration {e}, cfg {c}', flush=True)
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
     voti = {}
+    som = {}
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
-        for giro in range(2):   # fino a 6 prese: una frase lunga sbaglia piu spesso
-            try: clip = V.genera(m, wm, [tutte[i]], 'reel'); break
-            except V.Paracadute as e:
-                print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
-                if giro: raise
-        V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
-        voti[i] = V.FRASI[-1]['voto']
-    json.dump(voti, open(os.path.join(uscita, f'voti-{parte}.json'), 'w'))
+        migliore, cadute = None, 0
+        for giro in range(6 if scegli else 2):
+            try: clip = V.genera(m, wm, [tutte[i]], 'reel')
+            except V.Paracadute:
+                cadute += 1; print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
+                if cadute >= 2 and not migliore: raise
+                continue
+            sm = S.somiglianza(clip[0]) if scegli else 1.0
+            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f}', flush=True) if scegli else None
+            if not migliore or sm > migliore[0]:
+                migliore = (sm, V.FRASI[-1]['voto']); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
+            if not scegli or sm >= 0.56: break
+        voti[i] = migliore[1]
+        if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)
+    json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 
 
