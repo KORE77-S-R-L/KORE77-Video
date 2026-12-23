@@ -59,7 +59,7 @@ def main(cop_f, parte, parti, rif, uscita):
             sm = S.somiglianza(clip[0]) if scegli else 1.0
             pt = CM.piatto_frase(clip[0])   # 23/12, audit: una presa con un tratto piatto da 0,22 s si rifa, come lo scatto
             sb = max([x for x in CM.scatti_blocchi(clip[0]) if x is not None] or [0.0])   # stessa misura del controllo del mix (V.scatto la legge diversa)
-            ok = pt < CM.VICINO_PIATTO and sb < CM.VICINO_SCATTO - 1
+            ok = pt < CM.VICINO_PIATTO and sb < CM.VICINO_SCATTO - 3   # 3 dB di margine: nella voce intera, dopo il volume, la stessa presa misura fino a 2 dB in piu
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s scatto {sb:.1f} dB', flush=True)
             if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
                 migliore = (sm, V.FRASI[-1]['voto'], ok, pt); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))

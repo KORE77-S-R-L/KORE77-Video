@@ -12,13 +12,7 @@ on:
         description: "solo queste frasi (es. 14,36,37), le altre dal run base; nessuna = solo mix e montaggio"
         default: ""
       rifatte:
-        description: "run con frasi gia rifatte da sovrapporre al run base"
-        default: ""
-      rifatte2:
-        description: "secondo run di frasi rifatte, sopra il primo"
-        default: ""
-      rifatte3:
-        description: "terzo run di frasi rifatte, sopra il secondo"
+        description: "run con frasi gia rifatte, separati da virgole, ognuno sopra il precedente"
         default: ""
       base:
         description: "run base da cui prendere le altre frasi"
@@ -120,38 +114,17 @@ jobs:
       - name: ffmpeg
         timeout-minutes: 13
         run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      # 23/12 sera: tutte le frasi gia scelte, a strati (base, poi ogni run di rifatte nell ordine dato), scaricate con gh
+      - name: Frasi dei run precedenti
         if: inputs.base != ''
-        with:
-          pattern: voce-*
-          path: base
-          merge-multiple: true
-          run-id: ${{ inputs.base }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        if: inputs.rifatte != ''
-        with:
-          pattern: voce-*
-          path: rifatte
-          merge-multiple: true
-          run-id: ${{ inputs.rifatte }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        if: inputs.rifatte2 != ''
-        with:
-          pattern: voce-*
-          path: rifatte2
-          merge-multiple: true
-          run-id: ${{ inputs.rifatte2 }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        if: inputs.rifatte3 != ''
-        with:
-          pattern: voce-*
-          path: rifatte3
-          merge-multiple: true
-          run-id: ${{ inputs.rifatte3 }}
-          github-token: ${{ github.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.base }}
+          RIF: ${{ inputs.rifatte }}
+        run: |
+          n=0; for id in $BASE $(echo "$RIF" | tr ',' ' '); do echo "$id" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'voce-*' -D strati/$(printf %02d $n); n=$((n + 1)); done
+          echo "strati: $n"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: needs.voce.result == 'success'
         with:
@@ -163,8 +136,8 @@ jobs:
           CM: ${{ secrets.MUSICA_CHIAVE }}
         run: |
           printf '%s' "$CV" > /tmp/k && printf '%s' "$CM" > /tmp/km && chmod 600 /tmp/k /tmp/km; unset CV CM
-          # in ordine: base, rifatte, rifatte2, questo run; ogni gruppo sopra il precedente, i voti con un prefisso che li tiene in ordine
-          mkdir -p frasi && n=0; for d in base rifatte rifatte2 rifatte3 .; do mkdir -p /tmp/g && for f in $(ls $d/voce-*.enc 2>/dev/null); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C /tmp/g -xf -; done
+          # in ordine: base, ogni run di rifatte, questo run; ogni gruppo sopra il precedente, i voti con un prefisso che li tiene in ordine
+          mkdir -p frasi && n=0; for d in $(ls -d strati/* 2>/dev/null) .; do mkdir -p /tmp/g && for f in $(ls $d/voce-*.enc $d/*/voce-*.enc 2>/dev/null | grep -v '^\./strati'); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C /tmp/g -xf -; done
             for v in $(ls /tmp/g/voti-*.json 2>/dev/null); do mv $v /tmp/g/voti-$n-$(basename $v | cut -c6-); done; cp -r /tmp/g/. frasi/ 2>/dev/null; rm -rf /tmp/g; n=$((n + 1)); done
           ls frasi/f-*.wav | wc -l
           for m in $(python3 -c "import json; print(' '.join(json.load(open('tutorial/copione.json', encoding='utf-8'))['musica']))"); do
@@ -178,7 +151,7 @@ jobs:
           mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/   # le frasi usate davvero (base + rifatte) vanno alla misura con il mix
           tar -C mix -cf /tmp/mix.tar . && openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json
-          rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix base rifatte rifatte2 rifatte3
+          rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix strati
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mix

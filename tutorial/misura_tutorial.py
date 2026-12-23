@@ -127,7 +127,10 @@ for a, b in cop.get('diz', []):
 vm = []
 for j, f in enumerate(T['frasi']):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - 0.05):.3f}', '-t', f'{f["dur"] + 0.2:.3f}', '-i', video, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
-    s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); vm.append(V.voto(testi[j], ' '.join(s.text for s in s_)))
+    s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); sentito = ' '.join(s.text for s in s_); vm.append(V.voto(testi[j], sentito))
+    if vm[-1] < 0.9:   # solo le parole del copione (pubblico) non capite, mai il resto del testo
+        try: L(f'frase {j + 1} con la musica: parole non capite {V.sbagliate(testi[j], sentito)}')
+        except Exception: pass
     righe[j]['mix'] = round(vm[-1], 3)
     soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta a {vm[-1]:.2f} < 0,90')
 L('Whisper sul video con la musica: min ' + f'{min(vm):.2f}, media {np.mean(vm):.2f}, sotto 0,90: {sum(1 for x in vm if x < 0.9)}')

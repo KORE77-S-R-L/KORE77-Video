@@ -137,7 +137,12 @@ def main(d):
     def picchi(f):
         sc = scarti(f); ok = [e for e in sc if e is not None]
         return [(i * FIN, e) for i, e in enumerate(sc) if e is not None and e > PICCO_DB], (max(ok) if ok else 0)
+    # come V.scatto dei reel (23/12 sera): i primi e gli ultimi 60 ms di ogni frase non contano, l attacco dopo il silenzio non e uno
+    # scatto (frasi 1, 9 e 22 del tutorial: tutti a 40 ms dall inizio)
+    bordi = [(f['start'] - 0.06, f['start'] + 0.06) for f in T.get('frasi', [])] + [(f['start'] + f['dur'] - 0.06, f['start'] + f['dur'] + 0.06) for f in T.get('frasi', [])]
+    fuori = lambda t: any(a <= t <= b for a, b in bordi)
     pv, mxv = scatti_voce(os.path.join(d, 'voce-sola.wav'))
+    pv = [(t, e) for t, e in pv if not fuori(t)]
     ultimo = -1
     for t, e in pv:
         if t - ultimo > 0.05: difetti.append(f'scatto nella voce a {mmss(t)}: {e:.1f} dB sui blocchi vicini (soglia {SCATTO_MAX:.0f})')
@@ -148,9 +153,10 @@ def main(d):
     if pieno: difetti.append(f'{pieno} finestre a fondo scala nel mix')
     r = scatti_blocchi(os.path.join(d, 'voce-sola.wav')); ultimo = -1
     for j, x in enumerate(r):
-        if x is not None and x >= VICINO_SCATTO:
+        if x is not None and x >= VICINO_SCATTO and not fuori(j * BLOCCO):
             if j * BLOCCO - ultimo > 0.05: vicini.append(f'scatto {x:.1f} dB a {mmss(j * BLOCCO)} (frase {frase(T, j * BLOCCO)})')
             ultimo = j * BLOCCO
+    mxv = max([x for j, x in enumerate(r) if x is not None and not fuori(j * BLOCCO)] or [0.0])   # il piu forte fuori dai bordi delle frasi
     print(f'voce: scatto piu forte {mxv:.1f} dB (soglia {SCATTO_MAX:.0f}, misura dei reel)', flush=True)
     print(f'voce: vicino alla soglia (scatto da {VICINO_SCATTO:.0f} dB, piatto da {VICINO_PIATTO} s): {"; ".join(vicini[:20]) or "niente"}', flush=True)
     print(f'mix: finestre a fondo scala {pieno}, alte frequenze scarto massimo {mxm:.1f} dB (solo informativo: la musica ha i suoi colpi)', flush=True)
