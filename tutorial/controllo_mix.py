@@ -137,9 +137,9 @@ def main(d):
     def picchi(f):
         sc = scarti(f); ok = [e for e in sc if e is not None]
         return [(i * FIN, e) for i, e in enumerate(sc) if e is not None and e > PICCO_DB], (max(ok) if ok else 0)
-    # come V.scatto dei reel (23/12 sera): i primi e gli ultimi 60 ms di ogni frase non contano, l attacco dopo il silenzio non e uno
-    # scatto (frasi 1, 9 e 22 del tutorial: tutti a 40 ms dall inizio)
-    bordi = [(f['start'] - 0.06, f['start'] + 0.06) for f in T.get('frasi', [])] + [(f['start'] + f['dur'] - 0.06, f['start'] + f['dur'] + 0.06) for f in T.get('frasi', [])]
+    # 23/12 sera: i primi 60 ms di ogni frase non contano, l attacco dopo il silenzio non e uno scatto (frasi 1, 9 e 22 del tutorial:
+    # tutti a 40 ms dall inizio). La fine invece conta: lo scatto vero del primo prototipo a 2:06.35 e a 30 ms dalla fine della frase 20
+    bordi = [(f['start'] - 0.01, f['start'] + 0.06) for f in T.get('frasi', [])]
     fuori = lambda t: any(a <= t <= b for a, b in bordi)
     pv, mxv = scatti_voce(os.path.join(d, 'voce-sola.wav'))
     pv = [(t, e) for t, e in pv if not fuori(t)]
