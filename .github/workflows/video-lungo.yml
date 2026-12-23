@@ -76,6 +76,7 @@ jobs:
       - name: Dati di K-Hub
         id: dati
         run: node lungo/prepara.js "$GITHUB_EVENT_PATH" lavoro "$GITHUB_OUTPUT"
+      # -nostdin (23/12 notte): dentro il while read ffmpeg leggeva le righe dopo e meta dei media sparivano (5 su 9 nel tutorial)
       # foto e clip di Pixabay: solo https, solo (sottodomini di) pixabay.com anche dopo i rinvii, al massimo 40 MB; di una clip si tiene
       # un fotogramma (lo sfondo delle scene e una foto tenue). Un media che non si scarica si salta: la scena resta senza sfondo.
       - name: Media di Pixabay
@@ -85,8 +86,8 @@ jobs:
             [ -n "$n" ] || continue
             f=/tmp/m-$n; u=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
             echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; continue; }
-            if [ "$tipo" = video ]; then ffmpeg -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
-            else ffmpeg -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
+            if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
+            else ffmpeg -nostdin -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
             rm -f "$f"
           done < lavoro/media.tsv
           echo "media pronti: $(ls lavoro/media | wc -l)"
