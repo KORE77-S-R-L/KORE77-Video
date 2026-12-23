@@ -10,6 +10,10 @@ job (exit 1) prima del montaggio se trova:
   - un salto nel letto musicale (prima che si abbassi sotto la voce): due secondi vicini con piu di SALTO_DB di differenza, fuori
     da dissolvenza iniziale e finale (finestre di 1 s: con 200 ms i colpi di una musica ritmata davano 6-9 dB a ogni battuta; un
     cambio di brano o un giro del loop mal cucito restano sopra la soglia per piu di un secondo);
+  - una cucitura del loop difettosa: nei 150 ms attorno a ogni incrocio fra due giri, uno scarto sopra 4 kHz piu alto di 3 dB del
+    massimo che il brano originale (brano.wav, un giro senza loop) ha da solo, cosi il ritmo del brano non fa scattare nulla;
+  - un buco nel letto: piu di 150 ms sotto il livello medio del brano originale di oltre BUCO_DB, piu lungo del buco piu lungo che
+    il brano ha da solo (le finestre da 1 s del salto non lo vedrebbero);
   - piu brani della musica di quanti ne chiede il copione, o campioni a fondo scala.
 Usa solo ffmpeg e il Python di sistema. Nel log solo tempi e numeri.
   python3 tutorial/controllo_mix.py mix/
@@ -21,6 +25,7 @@ FIN_V = 512 / 16000         # una finestra della voce (32 ms)
 RUMORE_S, RUMORE_PIATTO = 0.30, 0.30
 PICCO_DB = 12.0
 SALTO_DB = 6.0
+CUCITURA_DB, BUCO_DB, BUCO_S = 3.0, 10.0, 0.15
 
 
 def stats(f, spettro=True, prima=''):
@@ -67,15 +72,16 @@ def main(d):
         print('profilo:', ' '.join(f'{i * FIN_V:.2f}:{r.get("flatness", 0):.2f}/{r.get("RMS_level", -120):.0f}' for i, r in enumerate(v) if a <= i * FIN_V <= b), flush=True)
     print(f'voce: livello {voce:.1f} dBFS, tratto piatto piu lungo {peggiore:.2f} s (soglia {RUMORE_S})', flush=True)
     # 2. picchi improvvisi nella voce (alte frequenze); nel mix solo fondo scala, lo scarto si stampa per confronto
-    def picchi(f):
+    def scarti(f):   # per ogni finestra: quanto supera, sopra 4 kHz, il massimo del mezzo secondo prima e dopo (None nel silenzio)
         h = stats(f, spettro=False, prima='highpass=f=4000:poles=2,highpass=f=4000:poles=2,')
-        pk = [r.get('Peak_level', -120) for r in h]; w = int(0.5 / FIN); out, mx = [], 0
+        pk = [r.get('Peak_level', -120) for r in h]; w = int(0.5 / FIN); sc = []
         for i in range(len(pk)):
             intorno = pk[max(0, i - w):max(0, i - 1)] + pk[i + 2:i + w]
-            if not intorno or pk[i] < -70: continue
-            ecc = pk[i] - max(intorno); mx = max(mx, ecc)
-            if ecc > PICCO_DB: out.append((i * FIN, ecc))
-        return out, mx
+            sc.append(pk[i] - max(intorno) if intorno and pk[i] >= -70 else None)
+        return sc
+    def picchi(f):
+        sc = scarti(f); ok = [e for e in sc if e is not None]
+        return [(i * FIN, e) for i, e in enumerate(sc) if e is not None and e > PICCO_DB], (max(ok) if ok else 0)
     pv, mxv = picchi(os.path.join(d, 'voce-sola.wav'))
     for t, e in pv: difetti.append(f'picco improvviso nella voce a {mmss(t)}: +{e:.1f} dB sul mezzo secondo attorno')
     m = stats(os.path.join(d, 'audio.wav'), spettro=False)
@@ -97,14 +103,41 @@ def main(d):
             s = abs(db[i] - db[i - 1]); sm = max(sm, s)
             if s > SALTO_DB: difetti.append(f'salto nella musica a {mmss(t)}: {s:.1f} dB fra due secondi vicini')
         print(f'musica: salto massimo {sm:.1f} dB fra due secondi vicini (soglia {SALTO_DB}), brani {len(T.get("musica", []))}', flush=True)
+        bf = os.path.join(d, 'brano.wav')
+        if T.get('cuciture') and not os.path.exists(bf): difetti.append('manca brano.wav: le cuciture del loop non si possono controllare')
+        elif os.path.exists(bf):
+            X = T['musica'][0]['incrocio'] if T.get('musica') else 0
+            sb = [e for e in scarti(bf)[int(0.5 / FIN):-int(0.5 / FIN)] if e is not None]; mb = max(sb) if sb else 0
+            sl = scarti(lf); peggio = None
+            for c in T.get('cuciture', []):
+                zona = [e for e in sl[max(0, int((c - 0.15) / FIN)):int((c + X + 0.15) / FIN) + 1] if e is not None]
+                e = max(zona) if zona else -99
+                if peggio is None or e > peggio: peggio = e
+                if e > mb + CUCITURA_DB: difetti.append(f'cucitura del loop a {mmss(c)}: scarto sopra 4 kHz {e:.1f} dB, il brano da solo arriva a {mb:.1f}')
+            def buchi(righe, da, a):   # tratti piu lunghi di BUCO_S sotto la media del brano di BUCO_DB: [(inizio, durata)]
+                out, run = [], 0
+                for i, r in enumerate(righe + [{}]):
+                    t = i * FIN
+                    if r and da <= t <= a and r.get('RMS_level', -120) < media - BUCO_DB: run += 1; continue
+                    if run * FIN > BUCO_S: out.append(((i - run) * FIN, run * FIN))
+                    run = 0
+                return out
+            b = stats(bf, spettro=False)
+            import math
+            media = 10 * math.log10(sum(10 ** (r.get('RMS_level', -120) / 10) for r in b) / max(1, len(b)) + 1e-12)
+            propri = max([x for _, x in buchi(b, 0.5, len(b) * FIN - 0.5)] or [0])
+            for t, x in buchi(l, 2, T['dur'] - 6):
+                if x > propri + 0.1: difetti.append(f'buco nella musica a {mmss(t)}: {x:.2f} s sotto la media del brano di oltre {BUCO_DB:.0f} dB')
+            print(f'musica: {len(T.get("cuciture", []))} cuciture, scarto peggiore {peggio if peggio is not None else 0:.1f} dB (brano da solo {mb:.1f}, margine {CUCITURA_DB}), '
+                  f'buco piu lungo del brano da solo {propri:.2f} s', flush=True)
     elif T.get('musica') and not os.environ.get('SENZA_LETTO'):   # solo il collaudo sul primo prototipo (senza letto.wav) lo salta
         difetti.append('manca letto.wav: il salto della musica non si puo controllare')
     if len(T.get('musica', [])) > T.get('brani_voluti', 1):
         difetti.append(f'{len(T["musica"])} brani nella musica, il copione ne vuole {T.get("brani_voluti", 1)}')
     for x in difetti[:20]: print('DIFETTO:', x, flush=True)
     if difetti:
-        print(f'controllo del mix: {len(difetti)} difetti, il video si ferma qui', flush=True); sys.exit(1)
-    print('controllo del mix: nessun difetto', flush=True)
+        print(f'controllo del mix: {len(difetti)} difetti, il video si ferma qui (tratto piatto piu lungo nella voce {peggiore:.2f} s su {RUMORE_S})', flush=True); sys.exit(1)
+    print(f'controllo del mix: nessun difetto (tratto piatto piu lungo nella voce {peggiore:.2f} s su {RUMORE_S})', flush=True)
 
 
 if __name__ == '__main__':

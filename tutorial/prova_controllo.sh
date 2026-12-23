@@ -13,11 +13,19 @@ echo '{"da": 2, "bpm": 108}' > $W/musica/minimal-ambient-tech.json
 esito=0
 prova() {   # nome, atteso (0 passa, 1 si ferma)
   rm -rf $W/mix; python3 tutorial/audio.py tutorial/copione.json $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
+  [ -n "${GUASTA:-}" ] && guasta
   python3 tutorial/controllo_mix.py $W/mix > $W/c.log 2>&1; r=$?
   grep -E "^(voce|mix|musica|DIFETTO|controllo)" $W/c.log | head -6 | sed "s/^/  $1: /"
   [ "$r" = "$2" ] && echo "PROVA $1: OK (uscita $r)" || { echo "PROVA $1: SBAGLIATA (uscita $r, attesa $2)"; esito=1; }
 }
+guasta() {   # cucitura sbagliata: alla prima cucitura del loop un click e 300 ms di silenzio nel letto
+  C=$(python3 -c "import json; print(json.load(open('$W/mix/tempi.json'))['cuciture'][0] + 0.5)")
+  ffmpeg -v error -y -i $W/mix/letto.wav -f lavfi -i "aevalsrc='if(between(t,$C,$C+0.0005),0.9,0)|if(between(t,$C,$C+0.0005),0.9,0)':s=48000:d=1" \
+    -filter_complex "[0]volume=enable='between(t,$C,$C+0.3)':volume=0[a];[a][1]amix=inputs=2:normalize=0:duration=first" -c:a pcm_s16le $W/l2.wav && mv $W/l2.wav $W/mix/letto.wav
+}
 prova pulito 0
+python3 -c "import json; t=json.load(open('$W/mix/tempi.json')); print('  collaudo: cuciture del loop', t['cuciture'])"
+GUASTA=1 prova cucitura 1
 cp $W/frasi/f-10.wav $W/f10.wav
 ffmpeg -v error -y -i $W/f10.wav -f lavfi -i "anoisesrc=c=white:d=1:a=0.25" -filter_complex "[1]aresample=24000[n];[0][n]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-10.wav
 prova rumore 1

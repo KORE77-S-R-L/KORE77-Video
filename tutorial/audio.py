@@ -69,6 +69,8 @@ def main(cop_f, voce, musica, out):
         seg = [(b, L, X, giri)]
     T['musica'] = [{'brano': b['nome'], 'giri': g, 'loop': round(L, 2), 'incrocio': round(X, 2)} for b, L, X, g in seg]
     T['brani_voluti'] = 1
+    # cuciture del loop (23/12, audit): inizio di ogni incrocio fra un giro e il successivo, per il controllo del mix
+    T['cuciture'] = [round(k * (L - X), 3) for b, L, X, g in seg for k in range(1, g)]
     json.dump(T, open(os.path.join(out, 'tempi.json'), 'w'), indent=1)
     clip = [os.path.join(voce, f'f-{n}.wav') for n in range(len(T['frasi']))]
     ing, fc = [], ''
@@ -92,6 +94,10 @@ def main(cop_f, voce, musica, out):
                    + (['-map', '[mm]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'musica.wav'),
                       '-map', '[letto]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'letto.wav')] if seg else []), check=True)
     normalizza(os.path.join(out, 'audio.wav'))
+    if seg:   # il brano originale, un giro solo e senza loop, con lo stesso guadagno: il controllo confronta le cuciture con questo
+        b, L, X, giri = seg[0]
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(b['da']), '-t', f'{L:.3f}', '-i', b['f'], '-af', f'volume={b["gain"]:.2f}dB,aformat=sample_rates=48000:channel_layouts=stereo',
+                        '-c:a', 'pcm_s16le', os.path.join(out, 'brano.wav')], check=True)
     print(f'audio: {T["dur"]:.1f} s, {n} frasi, musica ' + ', '.join(f'{m["brano"]} in loop ({m["giri"]} giri da {m["loop"]} s, incrocio {m["incrocio"]} s)' for m in T['musica']), flush=True)
 
 

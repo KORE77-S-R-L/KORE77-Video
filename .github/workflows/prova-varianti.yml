@@ -124,7 +124,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; rm -f /tmp/km
           python3 tutorial/audio.py tutorial/copione-varianti.json frasi video/musica mix
           python3 tutorial/controllo_mix.py mix || echo "CONTROLLO DEL MIX: DIFETTI (variante ${{ matrix.v }})"
-          rm -f video/musica/*.mp3 mix/letto.wav
+          rm -f video/musica/*.mp3 mix/letto.wav mix/brano.wav
           mkdir -p uscita && ffmpeg -v error -y -i mix/audio.wav -c:a aac -b:a 192k uscita/variante-${{ matrix.v }}.m4a
       # revisione del 23/12: il campione tenuto si apre qui, col Python di sistema e la sola cifratura del repo, prima di installare
       # le librerie di pip; la misura legge solo /tmp/tenuto.flac e non vede mai la chiave
