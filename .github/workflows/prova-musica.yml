@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        brano: [minimal-ambient-tech, ambient-electronic, ambient-piano-technology, inspiring-minimal-piano]
+        brano: [ambient-piano-technology]   # 23/12 sera: punti vicini alla soglia per le frasi da rifare (i 4 brani: run 51371153413)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
