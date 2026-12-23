@@ -140,6 +140,32 @@ def f0bordo(y, fine):
     f, _, _ = librosa.pyin(s, fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]
     if not len(f): return None
     f = f[-10:] if fine else f[:10]; return float(np.median(f))
+def fondo(y):   # livello assoluto (dBFS) dei tratti senza parlato da almeno 60 ms, 20 ms lontano dalle parole, zeri digitali esclusi
+    iv = librosa.effects.split(y, top_db=30, frame_length=512, hop_length=160); m = np.zeros(len(y), bool)
+    for a, b in iv: m[max(0, a - 320):b + 320] = True
+    x = y[~m]; x = x[np.abs(x) > 1e-7]
+    return db(x) if len(x) >= int(0.06 * SR) else float('nan')
+from scipy.signal import butter, sosfilt
+def leggi48(p):
+    y, sr = sf.read(p, dtype='float32')
+    if y.ndim > 1: y = y.mean(axis=1)
+    return y if sr == 48000 else librosa.resample(y, orig_sr=sr, target_sr=48000)
+def misure(p):
+    """click: picco in 2 ms dell alta frequenza (>6 kHz) rispetto alla mediana dei 50 ms intorno; bordo: picco del primo e dell ultimo
+    millisecondo (dBFS, entrata e uscita della voce dal silenzio); volume: 90 percentile dei blocchi da 400 ms; f0: mediana."""
+    y = leggi48(p); h = np.abs(sosfilt(butter(4, 6000, 'hp', fs=48000, output='sos'), y)); w = 96
+    n = len(h) // w; P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1))
+    from scipy.ndimage import median_filter
+    loc = median_filter(Q, size=25, mode='nearest'); att = Q > 1e-4
+    click = float(np.max(20 * np.log10((P[att] + 1e-9) / (loc[att] + 1e-9)))) if att.any() else 0.0
+    bordo = 20 * np.log10(max(np.abs(y[:48]).max(), np.abs(y[-48:]).max()) + 1e-9)
+    bl = [db(y[i:i + 19200]) for i in range(0, max(1, len(y) - 19200), 4800)]; vol = float(np.percentile(bl, 90))
+    f, _, _ = librosa.pyin(librosa.resample(y, orig_sr=48000, target_sr=SR), fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]
+    return click, float(bordo), vol, (float(np.median(f)) if len(f) else None)
+MT = [misure(f'/tmp/t{i}.wav') for i in range(len(ten))]
+riass('vero tenuto: click (dB)', [m[0] for m in MT]); riass('vero tenuto: bordo (dBFS)', [m[1] for m in MT])
+riass('vero tenuto: |salto volume| fra registrazioni (dB)', [abs(MT[i + 1][2] - MT[i][2]) for i in range(len(MT) - 1)])
+riass('vero tenuto: |salto f0| fra registrazioni (st)', [abs(12 * np.log2(MT[i + 1][3] / MT[i][3])) for i in range(len(MT) - 1) if MT[i][3] and MT[i + 1][3]])
 tempi = {'tagli': [5.0, 10.0, 15.0, 17.0, 20.0, 26.0], 'dur': 26.0}   # come i reel veri da 26 s
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=270x480:d=26:r=30', '-i', '/tmp/musica.mp3', '-t', '26', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', '/tmp/reel.mp4'], check=True)
 def giunture(nome, g):
@@ -150,27 +176,21 @@ def giunture(nome, g):
     V.mixa('/tmp/reel.mp4', tempi, g, '/tmp/rv.mp4')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/rv.mp4', '-vn', '-ac', '1', '-ar', '48000', '/tmp/rv.wav'], check=True)
     x, sr = sf.read('/tmp/rv.wav', dtype='float32')
-    ys = [wav16(f) for f in g]
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/reel.mp4', '-vn', '-ac', '1', '-ar', '48000', '/tmp/mu.wav'], check=True)
+    mu = sf.read('/tmp/mu.wav', dtype='float32')[0]
+    M = [misure(f) for f in g]
     for i in range(len(g)):
-        y48, _ = sf.read(g[i], dtype='float32')
-        if y48.ndim > 1: y48 = y48.mean(axis=1)
-        bordo = max(db(y48[:480]), db(y48[-480:])) - db(y48)
-        clickmax = 0.0
-        for t0 in (ini[i], ini[i] + durs[i] / tempo):
-            a = max(0, int((t0 - 0.02) * sr)); b = min(len(x) - 1, int((t0 + 0.02) * sr))
-            ctx = np.abs(np.diff(x[max(0, a - int(0.2 * sr)):a])); loc = np.abs(np.diff(x[a:b]))
-            if len(ctx) and len(loc): clickmax = max(clickmax, 20 * np.log10((loc.max() + 1e-9) / (np.percentile(ctx, 99) + 1e-9)))
-        L(f'{nome} frase {i + 1}: bordo {bordo:+.0f}dB click {clickmax:+.1f}dB rumore pause {rumore(ys[i]):+.0f}dB')
+        y48 = leggi48(g[i]); fine = ini[i] + durs[i] / tempo; a, b = int(fine * sr), int((fine + 0.3) * sr)
+        c, bo, vo, f0 = M[i]
+        L(f'{nome} frase {i + 1}: click {c:.1f}dB bordo {bo:.1f}dBFS fondo {fondo(wav16(g[i])):.1f}dBFS coda {db(y48[-int(0.3 * 48000):]):.1f}dBFS dopo la frase mix-musica {db(x[a:b]) - db(mu[a:b]):+.1f}dB')
         if i < len(g) - 1:
             pausa = ini[i + 1] - ini[i] - durs[i] / tempo
-            vol = db(x[int(ini[i + 1] * sr):int((ini[i + 1] + 1) * sr)]) - db(x[int((ini[i] + durs[i] / tempo - 1) * sr):int((ini[i] + durs[i] / tempo) * sr)])
-            fa, fb = f0bordo(ys[i], True), f0bordo(ys[i + 1], False)
-            st = 12 * np.log2(fb / fa) if fa and fb else float('nan')
-            L(f'{nome} giuntura {i + 1}: pausa {pausa:.2f}s volume {vol:+.1f}dB intonazione {st:+.1f}st')
+            st = 12 * np.log2(M[i + 1][3] / M[i][3]) if M[i][3] and M[i + 1][3] else float('nan')
+            L(f'{nome} giuntura {i + 1}: pausa {pausa:.2f}s volume {M[i + 1][2] - M[i][2]:+.1f}dB intonazione {st:+.1f}st')
 for n, g in enumerate(clip): sez(f'giunture reel {n + 1}', lambda: giunture(f'reel {n + 1}', g))
 # negativi delle giunture: click inserito, taglio secco, +8 dB
 if clip:
-    g = list(clip[0]); y, sr = sf.read(g[1], dtype='float32'); y = y.copy(); y[int(0.3 * sr)] = 0.95; sf.write('/tmp/n1.wav', y, sr)
+    g = list(clip[0]); y, sr = sf.read(g[1], dtype='float32'); y = y.copy(); y[int(0.3 * sr)] = 0.95; y[int(len(y) / 2)] = -0.9; sf.write('/tmp/n1.wav', y, sr)
     y, sr = sf.read(g[2], dtype='float32'); sf.write('/tmp/n2.wav', y[:int(len(y) - 0.15 * sr)] * 1.0, sr)
     y, sr = sf.read(g[3], dtype='float32'); sf.write('/tmp/n3.wav', np.clip(y * 2.5, -1, 1), sr)
     sez('giunture negativo', lambda: giunture('negativo', [g[0], '/tmp/n1.wav', '/tmp/n2.wav', '/tmp/n3.wav', g[4]]))
@@ -185,4 +205,9 @@ for i in range(len(ten) - 1):
     fa, fb = f0bordo(ten[i], True), f0bordo(ten[i + 1], False)
     if fa and fb: iv2.append(abs(12 * np.log2(fb / fa)))
 riass('intonazione |salto| fra registrazioni tenuto consecutive (st)', iv2)
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/rif.flac', '-af', V.PULIZIA + ',loudnorm=I=-16:TP=-1.5', '-ar', '48000', '/tmp/rifn.wav'], check=True)
+L(f'fondo assoluto: rif {fondo(wav16("/tmp/rifn.wav")):.1f} dBFS')
+riass('fondo assoluto tenuto (dBFS)', [fondo(c) for c in ten]); riass('fondo assoluto sintetico (dBFS)', [fondo(y) for y in sint])
+for n, g in enumerate(clip):
+    tr = np.concatenate([wav16(f) for f in g]); L(f'fondo assoluto traccia voce reel {n + 1}: {fondo(tr):.1f} dBFS, BAK {d(tr)[2]:.2f}')
 L(f'rumore pause: rif {rumore(rif):+.0f}dB, tenuto media {np.mean([rumore(c) for c in ten]):+.0f}dB, sintetico media {np.mean([rumore(y) for y in sint]):+.0f}dB')
