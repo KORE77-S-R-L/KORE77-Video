@@ -84,6 +84,8 @@ for i in range(N):
     soglia(np.isnan(fo) or fo <= -42, f'frase {i + 1} fondo {fo:.1f} > -42 dBFS')
     soglia(m['bordo'] <= -23, f'frase {i + 1} bordo {m["bordo"]:.1f} > -23 dBFS')
     soglia(np.isnan(m['coda']) or m['coda'] <= -42, f'frase {i + 1} coda {m["coda"]:.1f} > -42 dBFS')
+    sc, _ = V.scatto(clip[i])   # scatto di produzione (voce.py), bloccante come nei reel (audit, 23/12: mai un video con scatti a Dino)
+    soglia(sc <= V.SCATTO_MAX, f'frase {i + 1} scatto {sc:.1f} dB > {V.SCATTO_MAX:.0f}')
     if m['click'] > CLICK_VERO: att.append(f'frase {i + 1} possibile scatto ({m["click"]:.1f} dB a {m["t"]:.2f}s)')
 # giunture: frasi consecutive della stessa scena (fra due scene c e il cambio di quadro e spesso la scheda del capitolo)
 scena_di, n = [], 0
@@ -136,6 +138,7 @@ soglia(abs(lu + 14) <= 0.5 and tp <= -1.0, f'volume {lu:.1f} LUFS o picco {tp:.1
 for a in att: L('da ascoltare: ' + a)
 for k in ko: L('NON PASSA: ' + k)
 L('ESITO: ' + ('PASSA' if not ko else f'NON PASSA ({len(ko)})'))
+for x in ko[:30]: L('KO: ' + x)
 json.dump(dict(esito='PASSA' if not ko else 'NON PASSA', non_passa=ko, da_ascoltare=att, click_vero=round(CLICK_VERO, 1),
                somiglianza_media=round(float(np.mean(som)), 3), utmos_medio=round(float(np.mean(ut)), 2), robotico_max=round(max(rob), 2),
                fondo_traccia=round(fondo_tr, 1), bak_medio=round(bak_tr, 2), voce_sopra_musica_min=round(float(np.nanmin(sopra)), 1) if sopra else None,

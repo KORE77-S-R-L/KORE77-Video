@@ -30,6 +30,12 @@ def main(cop_f, parte, parti, rif, uscita):
     import subprocess
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+    if os.environ.get('ESPRESSIVITA'):   # varianti di tono dei tutorial (23/12): exaggeration e cfg al posto di 0,45 e 0,4 dei reel, V.genera invariata
+        e, c = (float(x) for x in os.environ['ESPRESSIVITA'].split(','))
+        class Tono:
+            sr = m.sr
+            def generate(self, *a, **k): k.update(exaggeration=e, cfg_weight=c); return m.generate(*a, **k)
+        m = Tono(); print(f'tono: exaggeration {e}, cfg {c}', flush=True)
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
     voti = {}
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia

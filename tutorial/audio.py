@@ -10,6 +10,7 @@ abbassarlo, per il controllo dei salti).
 import sys, os, re, json, subprocess
 
 LEAD, PAUSA, PAUSA_PUNTO, RESPIRO, CAPITOLO, CODA = 0.8, 0.35, 0.5, 0.6, 2.8, 4.5
+PAUSA_DOMANDA = 0.9   # dopo una domanda una pausa piu lunga: attesa prima della risposta (Dino, 23/12: ritmo piu vario)
 LETTO = -27.0      # LUFS della musica da sola: letto sotto la voce (le frasi escono da voce.py a -16)
 BATTUTE = 2       # dissolvenza incrociata del loop: 2 battute, giunture sul tempo del brano
 
@@ -32,7 +33,7 @@ def tempi(cop, voce):
         for f in s.get('frasi', []):
             d = durata(os.path.join(voce, f'f-{n}.wav'))
             frasi.append({'start': round(t, 3), 'dur': round(d, 3)})
-            t += d + (PAUSA_PUNTO if f.rstrip().endswith(('.', '?', '!')) else PAUSA); n += 1
+            t += d + (PAUSA_DOMANDA if f.rstrip().endswith('?') else PAUSA_PUNTO if f.rstrip().endswith(('.', '!')) else PAUSA); n += 1
         t += RESPIRO
         if s['tipo'] == 'finale': t += CODA
         scene.append({'start': round(st, 3), 'dur': round(t - st, 3)})
