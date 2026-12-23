@@ -88,6 +88,8 @@ def main(d):
             s = abs(db[i] - db[i - 1]); sm = max(sm, s)
             if s > SALTO_DB: difetti.append(f'salto nella musica a {mmss(t)}: {s:.1f} dB in 200 ms')
         print(f'musica: salto massimo {sm:.1f} dB in 200 ms (soglia {SALTO_DB}), brani {len(T.get("musica", []))}', flush=True)
+    elif T.get('musica') and not os.environ.get('SENZA_LETTO'):   # solo il collaudo sul primo prototipo (senza letto.wav) lo salta
+        difetti.append('manca letto.wav: il salto della musica non si puo controllare')
     if len(T.get('musica', [])) > T.get('brani_voluti', 1):
         difetti.append(f'{len(T["musica"])} brani nella musica, il copione ne vuole {T.get("brani_voluti", 1)}')
     for x in difetti[:20]: print('DIFETTO:', x, flush=True)

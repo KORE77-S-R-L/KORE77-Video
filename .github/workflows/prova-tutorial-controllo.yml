@@ -40,6 +40,6 @@ jobs:
           printf '%s' "$CV" > /tmp/k && chmod 600 /tmp/k; unset CV
           mkdir -p /tmp/m1 && openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C /tmp/m1 -xf -
           rm -f /tmp/k mix.enc
-          r=0; PROFILO=214:224 python3 tutorial/controllo_mix.py /tmp/m1 || r=$?
+          r=0; SENZA_LETTO=1 PROFILO=214:224 python3 tutorial/controllo_mix.py /tmp/m1 || r=$?
           rm -rf /tmp/m1
           [ "$r" = 1 ] && echo "PROVA primo prototipo: fermato, come doveva" || { echo "PROVA primo prototipo: NON fermato"; exit 1; }
