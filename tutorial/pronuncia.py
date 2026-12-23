@@ -56,13 +56,13 @@ def sch_grafia(g):
     return out
 
 
-def regola(sk, att, ph, parola):
-    """Vero se le consonanti sentite sono quelle attese (vedi sopra)."""
+def regola(sk, att, ph, parola, intera=False):
+    """Vero se le consonanti sentite sono quelle attese (vedi sopra). intera: la prima consonante deve esserci (taglio con margine)."""
     def dentro(a):
         for da in range(0, len(sk) - len(a) + 1):
             if sk[da:da + len(a)] == a and da <= 1 and len(sk) - da - len(a) <= 1 and len(sk) - len(a) <= 1: return True
         return False
-    ok = bool(att) and (dentro(att) or dentro(att[1:]))
+    ok = bool(att) and (dentro(att) or (not intera and dentro(att[1:])))
     if parola in VOCALE_DOPO:
         c, v = VOCALE_DOPO[parola]; j = max((k for k, q in enumerate(ph) if q.rstrip('ːˑ') == c), default=None)
         ok = ok and j is not None and j + 1 < len(ph) and ph[j + 1] in v
@@ -91,7 +91,11 @@ def controlla(x16, testo, wm, diz, voce_re):
         if not par: out.append((p, [], [], att, False)); continue
         b = max(par, key=lambda w: difflib.SequenceMatcher(None, norm(w.word), norm(p)).ratio())
         ph = fonemi(x16[int(max(0, b.start - 0.03) * 16000):int((b.end + 0.03) * 16000)]); sk = sch_ipa(ph)
-        out.append((p, ph, sk, att, regola(sk, att, ph, p)))
+        ok = regola(sk, att, ph, p)
+        if ok and not regola(sk, att, ph, p, True):   # manca la prima consonante (audit, brand letto rend): taglio con 90 ms prima, deve esserci
+            ph = fonemi(x16[int(max(0, b.start - 0.09) * 16000):int((b.end + 0.03) * 16000)]); sk = sch_ipa(ph)
+            ok = regola(sk, att, ph, p, True) or regola(sk[1:], att, ph, p, True)   # una consonante della parola prima al bordo
+        out.append((p, ph, sk, att, ok))
     return out
 
 
@@ -104,6 +108,8 @@ def prova():
     for f, atteso in casi:
         ph = f.split(); assert regola(sch_ipa(ph), att, ph, 'marketplace') == atteso, (f, sch_ipa(ph))
     ph = 'ɪ ŋ s aɪ t s ð'.split(); assert regola(sch_ipa(ph), sch_grafia('insàits'), ph, 'insights')   # d della parola dopo, al bordo
+    ph = 'ɹ ɛ n d'.split(); assert not regola(sch_ipa(ph), sch_grafia('brènd'), ph, 'brand', True)   # rend senza b: DIVERSA col margine
+    ph = 'b ɹ ɛ n d'.split(); assert regola(sch_ipa(ph), sch_grafia('brènd'), ph, 'brand', True)
     print('prova della pronuncia: ok', flush=True)
 
 
