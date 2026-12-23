@@ -389,12 +389,16 @@ def capisce(uscita, ini, clip, tempo):
                         '-vn', '-ac', '1', '-ar', '16000', '/tmp/cm.wav'], check=True)
         sentito = ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])
         out.append(voto(MIX['testi'][j], sentito))
-        if out[-1] < 1.0:
-            op = difflib.SequenceMatcher(None, norm(MIX['testi'][j]).split(), norm(sentito).split()).get_opcodes()
-            n = lambda t, k: sum((x[4] - x[3]) if k else (x[2] - x[1]) for x in op if x[0] == t)
-            print(f'frase {j + 1} con la musica sotto: {out[-1]:.2f}, parole in piu {n("insert", 1)}, mancanti {n("delete", 0)}, diverse {n("replace", 0)}', flush=True)
+        if out[-1] < 1.0: print(f'frase {j + 1} con la musica sotto: {out[-1]:.2f}, parole in piu %d, mancanti %d, diverse %d' % conta(MIX['testi'][j], sentito), flush=True)
     os.remove('/tmp/cm.wav')
     return out
+
+
+def conta(testo, sentito):
+    """Parole in piu, mancanti e diverse del sentito rispetto al testo (solo numeri per il log)."""
+    op = difflib.SequenceMatcher(None, norm(testo), norm(sentito)).get_opcodes()
+    return (sum(x[4] - x[3] for x in op if x[0] == 'insert'), sum(x[2] - x[1] for x in op if x[0] == 'delete'),
+            sum(x[2] - x[1] for x in op if x[0] == 'replace'))
 
 
 def con_musica(misura, rimixa):
@@ -618,6 +622,8 @@ def prova():
     assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
     SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
     # con la musica sotto (23/12): passa, passa con la musica piu bassa, paracadute
+    assert conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci') == (2, 0, 1), conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci')
+    assert conta('buone feste a tutti', 'buone feste') == (0, 2, 0) and conta('a b', 'a b') == (0, 0, 0)
     MIX['duck'] = DUCK; rif = []
     assert con_musica(lambda: [1.0, 0.95], lambda: rif.append(1)) == ([1.0, 0.95], 'normale') and not rif and MIX['duck'] == DUCK
     seq = iter([[1.0, 0.89], [1.0, 1.0]])
