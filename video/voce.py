@@ -214,7 +214,13 @@ def inizi(tempi):
     return [0.4] + [round(x + 0.2, 2) for x in (t[0], t[1], t[2], t[-2])]
 
 
+FRASI = []   # esito frase per frase del reel (23/12, prova generale in K-Hub): voto e scatto della presa usata, tentativi
+SCATTI = {'max': None, 'rifatte': 0}   # per lo stato della voce in K-Hub (riepilogo settimanale dal 28/12): scatto piu alto fra le prese misurate, prese rifatte per scatto
+
+
 def esito(dati):
+    if FRASI: dati = dict(dati, frasi=list(FRASI))
+    if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
     print('voce:', dati.get('esito'), dati.get('motivo', ''), ' '.join(dati.get('file', [])), flush=True)
 
@@ -262,6 +268,7 @@ def durata(f):
 def genera(m, wm, testi, nome):
     import torch, torchaudio as ta
     clip = []
+    if nome == 'reel': FRASI.clear()   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
     for i, testo in enumerate(testi):
         migliore, sbagli = None, None
         out, scatti = f'/tmp/voce-{nome}-{i}.wav', 0
@@ -278,13 +285,15 @@ def genera(m, wm, testi, nome):
             sentito = ' '.join(s.text for s in seg)
             v = voto(testo, sentito)
             rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
-            if sc > SCATTO_MAX: scatti += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
+            SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
+            if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB', flush=True)
-            if not migliore or v > migliore[0]: migliore = (v, k)
+            if not migliore or v > migliore[0]: migliore = (v, k, sc)
             if v >= 0.97: break
+        if nome == 'reel': FRASI.append({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)})
         if migliore[0] < SOGLIA and scatti == k + 1:
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
         if migliore[0] < SOGLIA:
@@ -331,7 +340,7 @@ def mixa(video, tempi, clip, uscita):
     fc = (d + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
           '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo' + (f',apad=pad_dur={extra}' if extra else '') + '[mu];'
           '[mu][v1]sidechaincompress=' + DUCK + '[md];'
-          '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5[out]')
+          '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]')   # picco -2 (23/12): con -1,5 l AAC arrivava a -0,9
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita], check=True)
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
 
@@ -524,6 +533,12 @@ def prova():
     dati_voce({'diz': [['know-how', 'nou-àu'], ['KORE77', 'kòre settantasette'], ['kore77.com', 'kòre settantasette punto com']]})
     assert dict(DIZ)['know-how'] == 'nóuhau' and dict(DIZ)['kore77'] == 'kòresettantasette' and dict(DIZ)['kore77.com'] == 'kòresettantasette puntocòm'   # i dati non toccano le scelte
     assert 'nóuhau' in pron('Il know-how resta.')
+    # scatti nello stato (23/12): in voce.json solo se misurati, con un decimale (in una cartella a parte: il voce.json del workflow resta)
+    import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
+    esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json'))
+    SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'x'})
+    assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
+    SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
     print('prova della voce: ok')
 
 
