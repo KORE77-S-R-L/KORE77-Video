@@ -160,6 +160,7 @@ jobs:
           L=$(df --output=avail -BG / | tail -1 | tr -dc 0-9); if [ "$L" -lt 15 ]; then sudo rm -rf /usr/share/dotnet /usr/local/lib/android; df -h / | tail -1; fi
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 peft==0.13.2
+          python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto (23/12)
 
       # la chiave apre riferimento e voce addestrata e viene tolta subito, prima di caricare le librerie
       - name: Voce

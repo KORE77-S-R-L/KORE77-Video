@@ -31,6 +31,46 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
               + ',afade=t=in:d=0.01,areverse,afade=t=in:d=0.01,areverse')
 
 
+# musica sotto la voce: 3 dB meno abbassata di prima (soglia da 0.015 a 0.022, stesso andamento; richiesta di Dino del 23/12
+# sulla prova v5, misurata: abbassamento mediano da 22,6 a 19,6 dB)
+DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
+SCATTO_MAX = 40.0   # dB sopra il fondo locale oltre 6 kHz: oltre, la presa si rifa (v5 del 23/12: 44,2 sentito da Dino, prese buone fino a 37)
+
+
+def isole(x, sr):
+    """Tratti di suono (inizio, fine in campioni) sopra -40 dB dal massimo della presa, a blocchi di 10 ms."""
+    import librosa
+    return [(int(a), int(b)) for a, b in librosa.effects.split(x, top_db=40, frame_length=int(sr * 0.032), hop_length=int(sr * 0.01))]
+
+
+def pulisci_bordi(x, sr, fine):
+    """Toglie i suoni brevi che Chatterbox lascia attorno al parlato. Diagnosi del 23/12 (8 prese della stessa frase): dopo l ultima
+    parola isole di 10-190 ms, fino a 1,6 s dopo; il taglio del silenzio le teneva perche stanno sopra -45 dBFS, ed era lo scatto
+    sentito da Dino dopo la frase. Dopo: via le isole che cominciano oltre la fine dell ultima parola di Whisper + 0,1 s. Prima: via
+    le isole sotto i 50 ms seguite da almeno 150 ms di silenzio (una parola vera non comincia cosi). Margini di 20 ms prima e 60 dopo."""
+    iv = isole(x, sr)
+    if not iv or fine is None: return x
+    tieni = [p for p in iv if p[0] / sr <= fine + 0.1] or iv[:1]
+    while len(tieni) > 1 and (tieni[0][1] - tieni[0][0]) / sr < 0.05 and (tieni[1][0] - tieni[0][1]) / sr >= 0.15: tieni.pop(0)
+    return x[max(0, tieni[0][0] - int(0.02 * sr)):min(len(x), tieni[-1][1] + int(0.06 * sr))]
+
+
+def scatto(f):
+    """Scatto piu forte di una frase rifinita (stessa misura della prova del 23/12): picco oltre 6 kHz rispetto al fondo locale, a
+    blocchi di 2 ms, esclusi i primi e gli ultimi 60 ms (attacco e dissolvenza). Valore in dB e secondo."""
+    import numpy as np, soundfile as sf
+    from scipy.signal import butter, sosfilt
+    from scipy.ndimage import median_filter
+    x, sr = sf.read(f, dtype='float32')
+    if x.ndim > 1: x = x.mean(axis=1)
+    w = sr // 500; h = np.abs(sosfilt(butter(4, 6000, 'hp', fs=sr, output='sos'), x)); n = len(h) // w
+    if n < 61: return 0.0, 0.0
+    P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1))
+    loc = median_filter(Q, size=25, mode='nearest'); att = Q > 1e-4; att[:30] = False; att[-30:] = False
+    r = np.where(att, 20 * np.log10((P + 1e-9) / (loc + 1e-9)), -99.0); j = int(np.argmax(r))
+    return float(r[j]), j * w / sr
+
+
 def rifinisci(src, out):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', RIFINITURA, '-ar', '48000', '-c:a', 'pcm_s16le', out], check=True)
 # pronunce scelte da Dino a orecchio (prove del 21-22/12); le parole si cercano intere, senza distinguere maiuscole;
@@ -213,27 +253,36 @@ def durata(f):
 
 
 def genera(m, wm, testi, nome):
-    import torchaudio as ta
+    import torch, torchaudio as ta
     clip = []
     for i, testo in enumerate(testi):
         migliore, sbagli = None, None
+        out, scatti = f'/tmp/voce-{nome}-{i}.wav', 0
         for k in range(3):
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.45, cfg_weight=0.4, temperature=0.6)
             ta.save('/tmp/f.wav', w, m.sr)
-            seg, _ = wm.transcribe('/tmp/f.wav', language='it', beam_size=5)
+            seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5, word_timestamps=True)[0])
+            parole_t = [p for s in seg for p in (s.words or [])]
+            x = w.squeeze(0).detach().cpu()
+            xp = pulisci_bordi(x.numpy(), m.sr, parole_t[-1].end if parole_t else None)
+            if len(xp) < len(x):   # tolti suoni attorno al parlato: si rilegge la presa che esce davvero
+                ta.save('/tmp/f.wav', torch.from_numpy(xp.copy()).unsqueeze(0), m.sr)
+                seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5)[0])
             sentito = ' '.join(s.text for s in seg)
             v = voto(testo, sentito)
+            rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
+            if sc > SCATTO_MAX: scatti += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
-            print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f}', flush=True)
-            if not migliore or v > migliore[0]: migliore = (v, w)
+            print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB', flush=True)
+            if not migliore or v > migliore[0]: migliore = (v, k)
             if v >= 0.97: break
+        if migliore[0] < SOGLIA and scatti == k + 1:
+            raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
         if migliore[0] < SOGLIA:
             raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
-        ta.save('/tmp/g.wav', migliore[1], m.sr)
-        out = f'/tmp/voce-{nome}-{i}.wav'
-        rifinisci('/tmp/g.wav', out)
+        shutil.copyfile(f'/tmp/r{migliore[1]}.wav', out)
         clip.append(out)
     return clip
 
@@ -274,7 +323,7 @@ def mixa(video, tempi, clip, uscita):
         vid = ['-map', '[vv]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p']
     fc = (d + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
           '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo' + (f',apad=pad_dur={extra}' if extra else '') + '[mu];'
-          '[mu][v1]sidechaincompress=threshold=0.015:ratio=10:attack=15:release=450:makeup=1[md];'
+          '[mu][v1]sidechaincompress=' + DUCK + '[md];'
           '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5[out]')
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita], check=True)
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
@@ -361,6 +410,30 @@ def prova_bordi():
     print(f'prova dei bordi: ok (da {max(prima):.0f} a {max(dopo):.0f} dBFS)', flush=True)
 
 
+def prova_scatti():
+    """Pulizia dei bordi e misura dello scatto (23/12): servono numpy, scipy e librosa, quindi girano dopo le librerie della voce."""
+    try:
+        import numpy as np, soundfile as sf
+    except ImportError:
+        print('prova degli scatti: saltata, mancano le librerie', flush=True); return
+    sr = 24000; t = np.arange(int(1.5 * sr)) / sr
+    inv = np.sin(np.pi * t / 1.5) ** 0.5   # 1,5 s di "parlato": voce a 150 Hz e un po di fruscio acuto, come le vocali vere
+    parlato = (inv * (0.3 * np.sin(2 * np.pi * 150 * t) + 0.004 * np.random.default_rng(3).standard_normal(len(t)))).astype(np.float32)
+    z = lambda s: np.zeros(int(s * sr), np.float32); blip = (0.2 * np.random.default_rng(1).uniform(-1, 1, int(0.03 * sr))).astype(np.float32)
+    x = np.concatenate([z(0.1), blip[:int(0.02 * sr)], z(0.3), parlato, z(0.4), blip, z(0.5), blip, z(0.2)])
+    y = pulisci_bordi(x, sr, 0.4 + 1.5 - 0.05)   # fine dell ultima parola come la darebbe Whisper
+    assert abs(len(y) / sr - (1.5 + 0.08)) < 0.06, len(y) / sr   # restano il parlato e i margini: via i suoni prima e dopo
+    assert len(pulisci_bordi(x, sr, None)) == len(x)   # senza tempi di Whisper non si taglia nulla
+    voce_tronca = np.concatenate([parlato[:sr], z(0.2), parlato[:int(0.4 * sr)]])   # ultima parola staccata: resta
+    assert len(pulisci_bordi(voce_tronca, sr, 1.0 + 0.2 + 0.35)) >= len(voce_tronca) - int(0.01 * sr)
+    pulita = np.concatenate([z(0.2), parlato, z(0.2)]); sf.write('/tmp/sc0.wav', pulita, sr)
+    rotta = pulita.copy(); c = len(rotta) // 2; rotta[c:c + int(0.002 * sr)] += np.random.default_rng(7).uniform(-0.5, 0.5, int(0.002 * sr)).astype(np.float32)
+    sf.write('/tmp/sc1.wav', rotta, sr)
+    a, b = scatto('/tmp/sc0.wav')[0], scatto('/tmp/sc1.wav')[0]
+    assert a <= SCATTO_MAX < b, (a, b)   # il click di 2 ms a meta frase fa rifare la presa, la frase pulita no
+    print(f'prova degli scatti: ok (pulita {a:.1f} dB, con il click {b:.1f} dB)', flush=True)
+
+
 def prova():
     assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòresettantasette su kòresettantasette puntocòm'   # attaccato, scelta di Dino del 2026-12-22
     assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bitubì'
@@ -444,7 +517,7 @@ def prova():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova(); prova_bordi(); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova(); prova_bordi(); prova_scatti(); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):
