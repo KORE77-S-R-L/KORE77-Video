@@ -221,8 +221,12 @@ FRASI = []   # esito frase per frase del reel (23/12, prova generale in K-Hub): 
 SCATTI = {'max': None, 'rifatte': 0}   # per lo stato della voce in K-Hub (riepilogo settimanale dal 28/12): scatto piu alto fra le prese misurate, prese rifatte per scatto
 
 
+AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
+
+
 def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
+    if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
     print('voce:', dati.get('esito'), dati.get('motivo', ''), ' '.join(dati.get('file', [])), flush=True)
@@ -347,13 +351,16 @@ def mixa(video, tempi, clip, uscita):
     cmd = lambda fc: ['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita]
     subprocess.run(cmd(fc), check=True)
     try: v1 = volume(uscita)
-    except (AttributeError, ValueError) as e: v1 = None; print(f'{video}: picco non misurato,', type(e).__name__, flush=True)
+    except (AttributeError, ValueError) as e:
+        v1 = None; print(f'{video}: picco non misurato,', type(e).__name__, flush=True); AVVISI.append(f'picco di {video} non misurato')
     tp = ritocco(v1['picco']) if v1 else None
     if tp is not None:   # picco vero oltre -1 dBTP dopo l AAC (collaudo del 23/12: -0,9 con TP -2): una sola seconda passata
+        if fc.count('loudnorm=I=-14:TP=-2[out]') != 1: raise Paracadute(f'seconda passata del picco di {video}: loudnorm del mix non trovato')
         subprocess.run(cmd(fc.replace('loudnorm=I=-14:TP=-2[out]', f'loudnorm=I=-14:TP={tp}[out]')), check=True)
         v2 = volume(uscita)
         print(f'{video}: picco {v1["picco"]:.1f} dBTP e {v1["lufs"]:.1f} LUFS, con TP {tp}: {v2["picco"]:.1f} dBTP e {v2["lufs"]:.1f} LUFS', flush=True)
         if v2['picco'] > -1.0: raise Paracadute(f'picco di {video} oltre -1 dBTP anche dopo la seconda passata')
+        if abs(v2['lufs'] + 14) > 0.5: raise Paracadute(f'volume di {video} a {v2["lufs"]:.1f} LUFS dopo la seconda passata del picco')
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
     return ini, tempo
 
