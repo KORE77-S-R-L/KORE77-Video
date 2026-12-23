@@ -1,11 +1,12 @@
 #!/bin/bash
 # Collaudo del controllo del mix (23/12), senza voce vera e senza musica vera: frasi sintetiche (toni), brano sintetico in loop.
 # Il mix pulito deve passare; tre negativi devono fermarsi: rumore dopo una frase, scatto, salto nella musica.
-#   bash tutorial/prova_controllo.sh
+#   bash tutorial/prova_controllo.sh [copione]   (su main: lungo/esempio.json, 24/12)
 set -uo pipefail
+C=${1:-tutorial/copione.json}
 W=/tmp/pc; rm -rf $W; mkdir -p $W/frasi $W/musica
-M=$(python3 -c "import json; print(json.load(open('tutorial/copione.json', encoding='utf-8'))['musica'][0])")   # il brano del copione, qualunque sia
-N=$(python3 -c "import json; c=json.load(open('tutorial/copione.json', encoding='utf-8')); print(sum(len(s.get('frasi', [])) for s in c['scene']))")
+M=$(python3 -c "import json; print(json.load(open('$C', encoding='utf-8'))['musica'][0])")   # il brano del copione, qualunque sia
+N=$(python3 -c "import json; c=json.load(open('$C', encoding='utf-8')); print(sum(len(s.get('frasi', [])) for s in c['scene']))")
 frase() { ffmpeg -v error -y -f lavfi -i "sine=f=$((180 + $2 % 7 * 15)):d=3,volume='0.4*(0.6+0.4*sin(2*PI*4*t))':eval=frame,afade=t=in:d=0.05,afade=t=out:st=2.9:d=0.1" -ar 24000 -ac 1 "$1"; }
 for i in $(seq 0 $((N - 1))); do frase $W/frasi/f-$i.wav $i; done
 # brano sintetico con un ritmo acuto (colpi di rumore filtrato sopra 4 kHz a ogni battuta, come i piatti di minimal-ambient-tech):
@@ -17,7 +18,7 @@ brano $W/musica/$M.mp3 0.5
 echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
 prova() {   # nome, atteso (0 passa, 1 si ferma)
-  rm -rf $W/mix; python3 tutorial/audio.py tutorial/copione.json $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
+  rm -rf $W/mix; python3 tutorial/audio.py "$C" $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
   grep "^audio: frase" $W/a.log | sed "s/^/  $1: /"
   [ -n "${GUASTA:-}" ] && guasta
   python3 tutorial/controllo_mix.py $W/mix > $W/c.log 2>&1; r=$?
