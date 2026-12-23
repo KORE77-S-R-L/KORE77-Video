@@ -34,6 +34,8 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
 # musica sotto la voce: 3 dB meno abbassata di prima (soglia da 0.015 a 0.022, stesso andamento; richiesta di Dino del 23/12
 # sulla prova v5, misurata: abbassamento mediano da 22,6 a 19,6 dB)
 DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
+DUCK_FORTE = 'threshold=0.015:ratio=10:attack=15:release=450:makeup=1'   # abbassata della v5 (23/12): se una frase non si capisce con la musica
+MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
 # scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
 # (mediana 15,4), 10 prese sintetiche pulite max 26,4; click di 2 ms a +-0,5 colti tutti, in pausa da 43,8 e a meta vocale da 34,8
 # Margini: 11 dB sopra il vero, 3,6 dB sopra le sintetiche pulite. Limite noto: uno scatto debole (click a +-0,1, circa -34 dBFS)
@@ -268,7 +270,7 @@ def durata(f):
 def genera(m, wm, testi, nome):
     import torch, torchaudio as ta
     clip = []
-    if nome == 'reel': FRASI.clear()   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
+    if nome == 'reel': FRASI.clear(); MIX['testi'] = list(testi)   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
     for i, testo in enumerate(testi):
         migliore, sbagli = None, None
         out, scatti = f'/tmp/voce-{nome}-{i}.wav', 0
@@ -339,10 +341,33 @@ def mixa(video, tempi, clip, uscita):
         vid = ['-map', '[vv]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p']
     fc = (d + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
           '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo' + (f',apad=pad_dur={extra}' if extra else '') + '[mu];'
-          '[mu][v1]sidechaincompress=' + DUCK + '[md];'
+          '[mu][v1]sidechaincompress=' + MIX['duck'] + '[md];'
           '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]')   # picco -2 (23/12): con -1,5 l AAC arrivava a -0,9
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita], check=True)
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
+    return ini, tempo
+
+
+def capisce(uscita, ini, clip, tempo):
+    """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa."""
+    out = []
+    for j, f in enumerate(clip):
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0.0, ini[j] - 0.1):.2f}', '-t', f'{durata(f) / tempo + 0.3:.2f}', '-i', uscita,
+                        '-vn', '-ac', '1', '-ar', '16000', '/tmp/cm.wav'], check=True)
+        out.append(voto(MIX['testi'][j], ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])))
+    os.remove('/tmp/cm.wav')
+    return out
+
+
+def con_musica(misura, rimixa):
+    """Ogni frase deve capirsi anche con la musica sotto (23/12, collaudo v7: una frase a 0,89 con la musica e 1,00 da sola). Se no il
+    mix si rifa con l abbassata della v5; se ancora no, paracadute: meglio il reel solo musica che una parola non capita."""
+    v = misura()
+    if min(v) >= SOGLIA: return v, 'normale'
+    print(f'frase {v.index(min(v)) + 1} con la musica sotto: {min(v):.2f}, musica piu bassa', flush=True)
+    MIX['duck'] = DUCK_FORTE; rimixa(); v = misura()
+    if min(v) >= SOGLIA: return v, 'forte'
+    raise Paracadute(f'frase {v.index(min(v)) + 1} non si capisce con la musica sotto')
 
 
 def adatta(m, lora):
@@ -382,15 +407,23 @@ def main(voce_f, rif, lora=None):
     FASE[0] = 'modello della voce non caricato'
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if lora: adatta(m, lora)
-    wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm
     FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
     # prima reel e 4:5 (voce generata una volta sola, stessi tempi): se non riesce, paracadute per tutti
     clip = genera(m, wm, v['testi'], 'reel')
+    MIX['duck'] = DUCK; MIX['abbassata'] = None
     for video, tempi, chiave in lavori:
         if chiave == 'testi':
             FASE[0] = 'montaggio della voce non riuscito'
-            uscita = video[:-4] + '-voce.mp4'; mixa(video, tempi, clip, uscita); fatti.append(uscita)
+            uscita = video[:-4] + '-voce.mp4'; r = mixa(video, tempi, clip, uscita)
+            if MIX['abbassata'] is None:   # il primo reel montato decide l abbassata, gli altri formati la riusano (stesso audio)
+                FASE[0] = 'controllo della voce con la musica non riuscito'
+                voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, r[0], clip, r[1]), lambda: mixa(video, tempi, clip, uscita))
+                for j, x in enumerate(voti):
+                    if j < len(FRASI): FRASI[j]['con_musica'] = round(x, 2)
+                FASE[0] = 'montaggio della voce non riuscito'
+            fatti.append(uscita)
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
         if chiave == 'testiTt':
@@ -400,7 +433,7 @@ def main(voce_f, rif, lora=None):
                 if os.path.exists(uscita): os.remove(uscita)
                 print('TikTok senza voce:', e, flush=True)
                 parole = e.parole
-    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {})))
+    esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {}), **({'abbassata': MIX['abbassata']} if MIX['abbassata'] else {})))
 
 
 def _bordi(f):
@@ -539,6 +572,14 @@ def prova():
     SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'x'})
     assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
     SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
+    # con la musica sotto (23/12): passa, passa con la musica piu bassa, paracadute
+    MIX['duck'] = DUCK; rif = []
+    assert con_musica(lambda: [1.0, 0.95], lambda: rif.append(1)) == ([1.0, 0.95], 'normale') and not rif and MIX['duck'] == DUCK
+    seq = iter([[1.0, 0.89], [1.0, 1.0]])
+    assert con_musica(lambda: next(seq), lambda: rif.append(1)) == ([1.0, 1.0], 'forte') and rif == [1] and MIX['duck'] == DUCK_FORTE
+    try: con_musica(lambda: [0.8, 1.0], lambda: None); assert False
+    except Paracadute as e: assert 'frase 1' in str(e)
+    MIX['duck'] = DUCK
     print('prova della voce: ok')
 
 
