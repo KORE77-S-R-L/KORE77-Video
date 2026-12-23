@@ -1,0 +1,85 @@
+name: Prova video lungo, solo la misura (temporanea)
+
+# Rifà solo la misura del prototipo (23/12: nel primo run DNSMOS chiedeva pandas) sugli artefatti cifrati del run 51321944034.
+# Nel log solo numeri. Nessun artefatto.
+on:
+  push:
+    branches: [prova-tutorial]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: prova-tutorial-misura
+  cancel-in-progress: true
+
+jobs:
+  finale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          merge-multiple: true
+          run-id: 51321944034
+          github-token: ${{ github.token }}
+      - name: Unione di video e audio
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/k && chmod 600 /tmp/k; unset CV
+          mkdir -p mix frasi uscita
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf -
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
+          for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          rm -f /tmp/k *.enc
+          ffmpeg -v error -y -i uscita/muto.mp4 -i mix/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -movflags +faststart uscita/video.mp4
+          rm -f uscita/muto.mp4
+          ffprobe -v error -show_entries format=duration,size -of compact uscita/video.mp4
+      # revisione del 23/12: il campione tenuto si apre qui, col Python di sistema e la sola cifratura del repo, prima di installare
+      # le librerie di pip; la misura legge solo /tmp/tenuto.flac e non vede mai la chiave
+      - name: Campione tenuto da parte
+        env:
+          TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
+        run: |
+          printf '%s' "$TK" > /tmp/kt && chmod 600 /tmp/kt; unset TK
+          /usr/bin/python3 -I -S -c "import sys; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(open('/tmp/kt').read().strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))"
+          rm -f /tmp/kt; ls -la /tmp/tenuto.flac | awk '{print "campione tenuto:", $5, "byte"}'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Librerie della misura
+        timeout-minutes: 20
+        run: |
+          pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --no-cache-dir faster-whisper==1.1.1 speechbrain==1.0.3 onnxruntime==1.20.1 soundfile librosa scipy pandas==2.2.3
+          mkdir -p /tmp/dnsmos && cd /tmp/dnsmos && B=https://raw.githubusercontent.com/microsoft/DNS-Challenge/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS
+          curl -fsSL -O $B/dnsmos_local.py && curl -fsSL -o sig_bak_ovr.onnx $B/DNSMOS/sig_bak_ovr.onnx && curl -fsSL -o model_v8.onnx $B/DNSMOS/model_v8.onnx
+          echo "1ab566afe006daab32ac7073296a5d0ef99f8b82f91c7266f3ccf26113d7a28b  dnsmos_local.py
+          269fbebdb513aa23cddfbb593542ecc540284a91849ac50516870e1ac78f6edd  sig_bak_ovr.onnx
+          9246480c58567bc6affd4200938e77eef49468c8bc7ed3776d109c07456f6e91  model_v8.onnx" | sed 's/^ *//' | sha256sum -c
+          mkdir -p /tmp/ecapa-src && cd /tmp/ecapa-src && H=https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
+          for f in hyperparams.yaml embedding_model.ckpt mean_var_norm_emb.ckpt classifier.ckpt label_encoder.txt; do curl -fsSL -o $f $H/$f; done
+          sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
+      - name: Misura (stesse soglie della voce dei reel)
+        timeout-minutes: 30
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cp mix/voti-*.json frasi/ 2>/dev/null || true
+          python tutorial/misura_tutorial.py tutorial/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
+          rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
+      - name: Pulizia
+        if: always()
+        run: |
+          [ -f misura.json ] && python3 -c "import json; d = json.load(open('misura.json')); [print('riga', json.dumps(r)) for r in d.pop('frasi')]; print(json.dumps(d))" || true
+          rm -rf /tmp/tenuto.flac uscita frasi mix *.enc

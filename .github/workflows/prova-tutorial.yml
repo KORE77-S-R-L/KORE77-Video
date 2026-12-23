@@ -6,8 +6,7 @@ name: Prova video lungo (temporanea)
 # passano fra i job cifrati con la chiave della voce, e il risultato esce solo cifrato con la chiave pubblica tutorial/consegna.pem
 # (la privata resta sul PC di chi ha avviato la prova). Nel log solo voti e misure, mai i testi.
 on:
-  push:
-    branches: [prova-tutorial]
+  workflow_dispatch:
 
 permissions:
   contents: read
