@@ -14,6 +14,9 @@ on:
       rifatte:
         description: "run con frasi gia rifatte da sovrapporre al run base"
         default: ""
+      rifatte2:
+        description: "secondo run di frasi rifatte, sopra il primo"
+        default: ""
       base:
         description: "run base da cui prendere le altre frasi"
         default: ""
@@ -131,6 +134,14 @@ jobs:
           run-id: ${{ inputs.rifatte }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: inputs.rifatte2 != ''
+        with:
+          pattern: voce-*
+          path: rifatte2
+          merge-multiple: true
+          run-id: ${{ inputs.rifatte2 }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: needs.voce.result == 'success'
         with:
           pattern: voce-*
@@ -141,7 +152,9 @@ jobs:
           CM: ${{ secrets.MUSICA_CHIAVE }}
         run: |
           printf '%s' "$CV" > /tmp/k && printf '%s' "$CM" > /tmp/km && chmod 600 /tmp/k /tmp/km; unset CV CM
-          mkdir -p frasi && for f in $(ls base/voce-*.enc rifatte/voce-*.enc voce-*.enc 2>/dev/null); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          # in ordine: base, rifatte, rifatte2, questo run; ogni gruppo sopra il precedente, i voti con un prefisso che li tiene in ordine
+          mkdir -p frasi && n=0; for d in base rifatte rifatte2 .; do mkdir -p /tmp/g && for f in $(ls $d/voce-*.enc 2>/dev/null); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C /tmp/g -xf -; done
+            for v in $(ls /tmp/g/voti-*.json 2>/dev/null); do mv $v /tmp/g/voti-$n-$(basename $v | cut -c6-); done; cp -r /tmp/g/. frasi/ 2>/dev/null; rm -rf /tmp/g; n=$((n + 1)); done
           ls frasi/f-*.wav | wc -l
           for m in $(python3 -c "import json; print(' '.join(json.load(open('tutorial/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
@@ -154,7 +167,7 @@ jobs:
           mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/   # le frasi usate davvero (base + rifatte) vanno alla misura con il mix
           tar -C mix -cf /tmp/mix.tar . && openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json
-          rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix base rifatte
+          rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix base rifatte rifatte2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mix

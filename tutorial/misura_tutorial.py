@@ -17,7 +17,7 @@ T = json.load(open(os.path.join(mix_d, 'tempi.json')))
 N = len(T['frasi']); clip = [os.path.join(frasi_d, f'f-{i}.wav') for i in range(N)]
 sint = [wav16(f) for f in clip]
 voti = {}
-for f in os.listdir(frasi_d):
+for f in sorted(os.listdir(frasi_d)):   # in ordine: i voti delle frasi rifatte dopo quelli del run base
     if f.startswith('voti-'): voti.update({int(k): v for k, v in json.load(open(os.path.join(frasi_d, f))).items()})
 # registrazioni vere tenute da parte (mai usate come riferimento della voce), trattate come le frasi sintetiche
 assert os.path.exists('/tmp/tenuto.flac'), 'campione tenuto non aperto'   # aperto nel passo prima, senza librerie pip

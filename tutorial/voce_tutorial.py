@@ -57,12 +57,14 @@ def main(cop_f, parte, parti, rif, uscita):
                 if cadute >= 2 and not migliore: raise
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
-            pt = CM.piatto_frase(clip[0]); ok = pt < CM.VICINO_PIATTO   # 23/12, audit: una presa con un tratto piatto da 0,22 s si rifa, come lo scatto
-            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s', flush=True)
+            pt = CM.piatto_frase(clip[0])   # 23/12, audit: una presa con un tratto piatto da 0,22 s si rifa, come lo scatto
+            sb = max([x for x in CM.scatti_blocchi(clip[0]) if x is not None] or [0.0])   # stessa misura del controllo del mix (V.scatto la legge diversa)
+            ok = pt < CM.VICINO_PIATTO and sb < CM.VICINO_SCATTO - 1
+            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s scatto {sb:.1f} dB', flush=True)
             if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
                 migliore = (sm, V.FRASI[-1]['voto'], ok, pt); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
             if ok and (not scegli or sm >= 0.56): break
-        if not migliore[2]: print(f'AVVISO: frase {i + 1} con un tratto piatto di {migliore[3]:.2f} s in tutte le prese, tenuta la migliore', flush=True)
+        if not migliore[2]: print(f'AVVISO: frase {i + 1} con tratto piatto o scatto al bordo in tutte le prese ({migliore[3]:.2f} s), tenuta la migliore', flush=True)
         voti[i] = migliore[1]
         if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
