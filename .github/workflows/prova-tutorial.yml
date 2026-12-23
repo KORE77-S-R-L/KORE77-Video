@@ -166,6 +166,7 @@ jobs:
 
   montaggio:
     needs: audio
+    if: ${{ !cancelled() && needs.audio.result == 'success' }}   # con la voce saltata (rifai=nessuna) GitHub salterebbe anche questo
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -219,6 +220,7 @@ jobs:
 
   finale:
     needs: montaggio
+    if: ${{ !cancelled() && needs.montaggio.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
