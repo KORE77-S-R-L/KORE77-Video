@@ -129,7 +129,7 @@ for j, f in enumerate(T['frasi']):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - 0.05):.3f}', '-t', f'{f["dur"] + 0.2:.3f}', '-i', video, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
     s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); sentito = ' '.join(s.text for s in s_); vm.append(V.voto(testi[j], sentito))
     if vm[-1] < 0.9:   # solo le parole del copione (pubblico) non capite, mai il resto del testo
-        try: L(f'frase {j + 1} con la musica: parole non capite {V.sbagliate(testi[j], sentito)}')
+        try: L(f'frase {j + 1} con la musica: parole non capite {V.sbagliate(testi[j], sentito)}'); L(f'frase {j + 1} con la musica, letto da Whisper: {sentito.strip()}')   # testo del copione (pubblico), mai la voce
         except Exception: pass
     righe[j]['mix'] = round(vm[-1], 3)
     soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta a {vm[-1]:.2f} < 0,90')
