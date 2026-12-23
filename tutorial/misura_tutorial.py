@@ -189,58 +189,11 @@ for i in range(len(T['frasi'])):
 # 2) pronuncia delle parole del dizionario: fonemi IPA (wav2vec2 espeak, pesi con sha256 in /tmp/fonemi) della parola tagliata con i
 # tempi di Whisper; lo scheletro delle consonanti deve essere quello della grafia scelta (es. marketplace -> màrchepleis: m r k p l s),
 # con la prima consonante facoltativa (il taglio la puo perdere). Due marketplace del tutorial A erano [a k i b l a: z] e [m ae sh i p l ei z].
-if os.path.exists('/tmp/fonemi/pytorch_model.bin'):
-    import difflib, unicodedata
-    from transformers import Wav2Vec2ForCTC, Wav2Vec2FeatureExtractor
-    PM = Wav2Vec2ForCTC.from_pretrained('/tmp/fonemi').eval(); FE = Wav2Vec2FeatureExtractor.from_pretrained('/tmp/fonemi')
-    VOC = {v_: k_ for k_, v_ in json.load(open('/tmp/fonemi/vocab.json', encoding='utf-8')).items()}
-    def fonemi(x):
-        with torch.no_grad(): lg = PM(FE(x, sampling_rate=16000, return_tensors='pt').input_values).logits[0]
-        out, prec = [], None
-        for k_ in lg.argmax(-1).tolist():
-            if k_ != prec and VOC.get(k_, '') not in ('<pad>', '<s>', '</s>', '<unk>', ''): out.append(VOC[k_])
-            prec = k_
-        return out
-    CL = {'p': 'p', 'b': 'b', 't': 't', 'd': 'd', 'k': 'k', 'g': 'g', 'm': 'm', 'n': 'n', 'l': 'l', 'r': 'r', 'ɹ': 'r', 'ɾ': 'r', 's': 's', 'z': 's',
-          'ʃ': 'sh', 'tʃ': 'c', 'dʒ': 'j', 'f': 'f', 'v': 'v', 'ts': 'ts', 'dz': 'ts', 'ɲ': 'n', 'ŋ': 'n', 'ʎ': 'l', 'θ': 't', 'ð': 'd'}
-    def sch_ipa(ph):
-        out = [CL[p_.rstrip('ːˑ')] for p_ in ph if p_.rstrip('ːˑ') in CL]
-        return [c_ for j_, c_ in enumerate(out) if j_ == 0 or c_ != out[j_ - 1]]   # doppie come nella grafia
-    def sch_grafia(g):
-        g = ''.join(c for c in unicodedata.normalize('NFD', g.lower()) if unicodedata.category(c) != 'Mn'); out, i = [], 0
-        while i < len(g):
-            c, d = g[i], g[i + 1:i + 2]; e = g[i + 2:i + 3]
-            if c in 'aeiouyhjw ' or not c.isalpha(): i += 1; continue
-            if c == 's' and d == 'c' and e in ('e', 'i'): out.append('sh'); i += 2; continue
-            if c in 'cg' and d == 'h': out.append('k' if c == 'c' else 'g'); i += 2; continue
-            if c == 'c': out.append('c' if d in ('e', 'i') else 'k')
-            elif c == 'g': out.append('j' if d in ('e', 'i') else 'g')
-            elif c in 'qx': out += ['k'] if c == 'q' else ['k', 's']
-            elif c == 'z': out.append('ts')
-            else: out.append(c)
-            i += 1
-            while i < len(g) and g[i] == c: i += 1   # doppie
-        return out
-    _norm = lambda q: re.sub(r'[^a-z0-9]', '', q.lower())
-    VOCALE_DOPO = {'marketplace': ('l', ('eɪ', 'e', 'eː'))}
+sys.path.insert(0, 'tutorial'); import pronuncia as PR   # regola unica con voce_tutorial (scelta della presa)
+if PR.disponibile():
     DIZ_T = dict(V.DIZ); DIZ_T.update({a_.lower(): b_ for a_, b_ in cop.get('diz', [])})
-    for p_, gr in DIZ_T.items():
-        if len(p_) < 3 or not re.search(r'[a-z]', p_): continue
-        _p, _fl = V.voce_re(p_)   # stessa regola di pron: ai e api solo in maiuscolo
-        occ = [i for i, t in enumerate(testi) if re.search(_p, t, flags=_fl)]
-        if not occ: continue
-        att_ = sch_grafia(gr)
-        for i in occ:
-            x16 = librosa.resample(leggi48(os.path.join(frasi_d, f'f-{i}.wav')), orig_sr=48000, target_sr=16000)
-            par = [w for s_ in wm.transcribe(x16, language='it', beam_size=5, word_timestamps=True)[0] for w in (s_.words or [])]
-            if not par: soglia(False, f'frase {i + 1}: {p_} non trovata nella trascrizione'); continue
-            b_ = max(par, key=lambda w: difflib.SequenceMatcher(None, _norm(w.word), _norm(p_)).ratio())
-            ph = fonemi(x16[int(max(0, b_.start - 0.05) * 16000):int((b_.end + 0.05) * 16000)]); sk = sch_ipa(ph)
-            ok_ = sk == att_ or sk == att_[1:]
-            # vocale della seconda sillaba (audit): marketplace -> pleis, eI dopo la l (plais delle frasi 21 e 26 di A non passa)
-            if p_ in VOCALE_DOPO:
-                c_, v_ = VOCALE_DOPO[p_]; j_ = max((k_ for k_, q_ in enumerate(ph) if q_.rstrip('ːˑ') == c_), default=None)
-                ok_ = ok_ and j_ is not None and j_ + 1 < len(ph) and ph[j_ + 1] in v_
+    for i, t in enumerate(testi):
+        for p_, ph, sk, att_, ok_ in PR.controlla(librosa.resample(leggi48(os.path.join(frasi_d, f'f-{i}.wav')), orig_sr=48000, target_sr=16000), t, wm, DIZ_T, V.voce_re):
             _min = T['frasi'][i]['start']; L(f'pronuncia: {int(_min // 60)}:{_min % 60:04.1f} frase {i + 1} {p_} [{" ".join(ph)}] consonanti {"-".join(sk)} attese {"-".join(att_)}' + ('' if ok_ else ' DIVERSA'))
             soglia(ok_, f'frase {i + 1}: {p_} pronunciata [{" ".join(ph)}], consonanti attese {"-".join(att_)}')
 else:

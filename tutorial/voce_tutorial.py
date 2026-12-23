@@ -10,6 +10,11 @@ import sys, os, json
 sys.path.insert(0, 'video')
 import voce as V
 
+def a16(p):
+    import librosa
+    return librosa.load(p, sr=16000, mono=True)[0]
+
+
 def frasi(cop):
     out = []
     for s in cop['scene']:
@@ -46,6 +51,9 @@ def main(cop_f, parte, parti, rif, uscita):
             def generate(self, *a, **k): k.update(exaggeration=e, cfg_weight=c); return orig.generate(*a, **k)
         m = Tono(); print(f'tono: exaggeration {e}, cfg {c}', flush=True)
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    import pronuncia as PR   # 23/12 notte: una presa con una parola del dizionario detta diversa vale meno (stessa regola della misura)
+    DIZ_T = dict(V.DIZ); DIZ_T.update({a.lower(): b for a, b in cop.get('diz', [])})
+    if not PR.disponibile(): print('pronuncia: modello dei fonemi assente, scelta senza', flush=True)
     voti = {}
     som = {}
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
@@ -59,11 +67,15 @@ def main(cop_f, parte, parti, rif, uscita):
             sm = S.somiglianza(clip[0]) if scegli else 1.0
             pt = CM.piatto_frase(clip[0])   # 23/12, audit: una presa con un tratto piatto da 0,22 s si rifa, come lo scatto
             sb = max([x for x in CM.scatti_blocchi(clip[0]) if x is not None] or [0.0])   # stessa misura del controllo del mix (V.scatto la legge diversa)
-            ok = pt < CM.VICINO_PIATTO and sb < CM.VICINO_SCATTO - 3   # 3 dB di margine: nella voce intera, dopo il volume, la stessa presa misura fino a 2 dB in piu
+            pr = PR.controlla(a16(clip[0]), tutte[i], wm, DIZ_T, V.voce_re) if PR.disponibile() else []
+            pok = all(x[4] for x in pr)
+            for x in pr: print(f'frase {i + 1} giro {giro + 1}: {x[0]} [{" ".join(x[1])}]' + ('' if x[4] else ' DIVERSA'), flush=True)
+            ok = pok and pt < CM.VICINO_PIATTO and sb < CM.VICINO_SCATTO - 3   # 3 dB di margine: nella voce intera, dopo il volume, la stessa presa misura fino a 2 dB in piu
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s scatto {sb:.1f} dB', flush=True)
-            if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
-                migliore = (sm, V.FRASI[-1]['voto'], ok, pt); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
+            if not migliore or (sm >= 0.48, pok, ok, sm) > (migliore[0] >= 0.48, migliore[4], migliore[2], migliore[0]):   # prima la somiglianza minima, poi la pronuncia, poi il piatto
+                migliore = (sm, V.FRASI[-1]['voto'], ok, pt, pok); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
             if ok and (not scegli or sm >= 0.56): break
+        if not migliore[4]: print(f'AVVISO: frase {i + 1} con una parola del dizionario detta diversa in tutte le prese: la misura la fermera', flush=True)
         if not migliore[2]: print(f'AVVISO: frase {i + 1} con tratto piatto o scatto al bordo in tutte le prese ({migliore[3]:.2f} s), tenuta la migliore', flush=True)
         voti[i] = migliore[1]
         if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)

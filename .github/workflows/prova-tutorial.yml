@@ -67,6 +67,9 @@ jobs:
           L=$(df --output=avail -BG / | tail -1 | tr -dc 0-9); if [ "$L" -lt 15 ]; then sudo rm -rf /usr/share/dotnet /usr/local/lib/android; fi
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1
+          # fonemi per la scelta della presa (23/12 notte, pronuncia delle parole del dizionario): stessa revisione e sha256 della misura
+          pip install -q --no-cache-dir transformers==4.46.3
+          mkdir -p /tmp/fonemi && (cd /tmp/fonemi && H=https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft/resolve/ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4 && for f in config.json preprocessor_config.json vocab.json pytorch_model.bin; do curl -fsSL --retry 2 -o $f $H/$f; done && echo "3173bde9e9ce490fa0f989e413c42f25bc1820c020adc1e6b9b87025b3cfcc5e  pytorch_model.bin" | sha256sum -c) || { rm -rf /tmp/fonemi /tmp/tenuto.flac; exit 1; }
           # somiglianza (23/12, schema di prova-montaggio): speechbrain senza dipendenze nuove, ECAPA a revisione e sha256 fissati
           pip install -q --no-cache-dir --no-deps speechbrain==1.0.3 hyperpyyaml==1.2.2 ruamel.yaml==0.18.6 ruamel.yaml.clib==0.2.12 sentencepiece==0.2.0
           mkdir -p /tmp/ecapa-src && cd /tmp/ecapa-src && H=https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
@@ -206,8 +209,8 @@ jobs:
             echo "$n" | grep -Eq '^[0-9]+$' && echo "$url" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: riga scartata"; continue; }
             f=/tmp/m-$n; u=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
             echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; continue; }
-            if [ "$tipo" = video ]; then ffmpeg -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
-            else ffmpeg -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
+            if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
+            else ffmpeg -nostdin -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 tutorial/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
             rm -f "$f"
           done < tutorial/media.tsv
           echo "media pronti: $(ls tutorial/media | wc -l), scene $(ls tutorial/media | sed 's/.jpg//' | sort -n | tr '\n' ' ')"
