@@ -202,7 +202,7 @@ jobs:
         run: |
           mkdir -p tutorial/media; touch tutorial/media.tsv
           while IFS=$'\t' read -r n tipo url; do
-            [ -n "$n" ] || continue
+            [ -n "$n" ] || continue; url=${url%$'\r'}; tipo=${tipo%$'\r'}
             echo "$n" | grep -Eq '^[0-9]+$' && echo "$url" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: riga scartata"; continue; }
             f=/tmp/m-$n; u=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
             echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; continue; }
