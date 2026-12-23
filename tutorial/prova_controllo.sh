@@ -18,6 +18,7 @@ echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
 prova() {   # nome, atteso (0 passa, 1 si ferma)
   rm -rf $W/mix; python3 tutorial/audio.py tutorial/copione.json $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
+  grep "^audio: frase" $W/a.log | sed "s/^/  $1: /"
   [ -n "${GUASTA:-}" ] && guasta
   python3 tutorial/controllo_mix.py $W/mix > $W/c.log 2>&1; r=$?
   grep -E "^(voce|mix|musica|DIFETTO|controllo)" $W/c.log | head -8 | sed "s/^/  $1: /"
