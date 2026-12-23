@@ -25,6 +25,16 @@ def click(x, w, med):
     r = np.where(a, 20 * np.log10((P + 1e-9) / (loc + 1e-9)), -99.0)
     return r, w / 48000
 
+# 0. riferimento: le registrazioni vere di Dino (campione tenuto), stessi numeri su attacco (primi 60 ms) e interno
+RIF = None
+if os.path.exists('/tmp/tenuto.flac'):
+    y = leggi('/tmp/tenuto.flac'); att, inn = [], []
+    for a_, b_ in librosa.effects.split(y, top_db=35):
+        if (b_ - a_) / 48000 < 0.8: continue
+        x = y[max(0, a_ - 960):b_ + 960]; r, b = click(x, 24, 41); k0 = int(0.02 / b)
+        att.append(float(r[k0:k0 + int(0.06 / b)].max())); inn.append(float(r[k0 + int(0.06 / b):-int(0.03 / b)].max()))
+    RIF = (max(att), max(inn))
+    print(f'== registrazioni vere: {len(att)} tratti, attacco max {RIF[0]:.1f} dB (mediana {np.median(att):.1f}), interno max {RIF[1]:.1f} dB (mediana {np.median(inn):.1f})')
 # 1. click
 SOGLIE = [27, 30, 33, 36]
 print('== click per frase (misura attuale: blocchi 2 ms, mediana di 25; corta: blocchi 0,5 ms, mediana di 41)')
@@ -53,6 +63,15 @@ for nome, p in (('voce-sola', 'voce-sola.wav'), ('mix', 'audio.wav')):
         if len(vis) >= 10: break
         if all(abs(k * b - t) > 0.2 for _, t in vis): vis.append((float(r[k]), k * b))
     print(f'click {nome} (blocchi 0,5 ms) piu forti: ' + ', '.join(f'{v:.1f} dB a {mmss(t)}' for v, t in vis))
+# attacco e interno di ogni frase, contro le registrazioni vere: oltre il massimo vero + 6 dB e un click da rifare
+if RIF:
+    for i, f in enumerate(T['frasi']):
+        x = leggi(os.path.join(mix, 'frasi', f'f-{i}.wav')); r, b = click(x, 24, 41)
+        nz = np.nonzero(np.abs(x) > 10 ** (-50 / 20))[0]; k0 = int(nz[0] / 24) if len(nz) else 0
+        va, vi = float(r[k0:k0 + int(0.06 / b)].max()), float(r[k0 + int(0.06 / b):-int(0.03 / b)].max())
+        ja = k0 + int(np.argmax(r[k0:k0 + int(0.06 / b)])); ji = k0 + int(0.06 / b) + int(np.argmax(r[k0 + int(0.06 / b):-int(0.03 / b)]))
+        if va > RIF[0] + 6 or vi > RIF[1] + 6:
+            print(f'  CLICK frase {i + 1}: ' + (f'attacco {va:.1f} dB a {mmss(f["start"] + ja * b)} ' if va > RIF[0] + 6 else '') + (f'interno {vi:.1f} dB a {mmss(f["start"] + ji * b)}' if vi > RIF[1] + 6 else ''))
 
 # 2. parole del dizionario: stessa pronuncia in ogni occorrenza
 from faster_whisper import WhisperModel
@@ -60,6 +79,18 @@ wm = WhisperModel('medium', device='cpu', compute_type='int8')
 voci = [a for a, _ in V.DIZ] + [a.lower() for a, _ in cop.get('diz', [])]
 norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
 print('== parole del dizionario, occorrenza per occorrenza')
+# fonemi (wav2vec2 espeak, pesi controllati con sha256 nel workflow in /tmp/fonemi): la pronuncia vera di ogni occorrenza
+import torch
+from transformers import Wav2Vec2ForCTC, Wav2Vec2FeatureExtractor
+PM = Wav2Vec2ForCTC.from_pretrained('/tmp/fonemi').eval(); FE = Wav2Vec2FeatureExtractor.from_pretrained('/tmp/fonemi')
+VOC = {v: k for k, v in json.load(open('/tmp/fonemi/vocab.json', encoding='utf-8')).items()}
+def fonemi(x):
+    with torch.no_grad(): lg = PM(FE(x, sampling_rate=16000, return_tensors='pt').input_values).logits[0]
+    ids = lg.argmax(-1).tolist(); out, prec = [], None
+    for k in ids:
+        if k != prec and VOC.get(k, '') not in ('<pad>', '<s>', '</s>', '<unk>', ''): out.append(VOC[k])
+        prec = k
+    return ' '.join(out)
 for p in sorted(set(voci)):
     occ = [(i, m.start()) for i, t in enumerate(testi) for m in re.finditer(r'(?<![\w-])' + re.escape(p) + r'(?![\w-])', t, flags=re.I)]
     if len(occ) < 2: continue
@@ -79,6 +110,10 @@ for p in sorted(set(voci)):
             if a != b and M[a] is not None and M[b] is not None:
                 c, wp = librosa.sequence.dtw(X=M[a], Y=M[b], metric='cosine'); D[a, b] = c[-1, -1] / len(wp)
     med = np.nanmedian(D, axis=1); tutti = float(np.nanmedian(med))
+    fo = [fonemi(x_) if x_ is not None and len(x_) > 800 else '' for _, x_, _, _ in seg]
+    tipo = max(set(fo), key=fo.count)
     for k, (i, _, sentito, sim) in enumerate(seg):
         t0 = T['frasi'][i]['start']
+        dd = 1 - difflib.SequenceMatcher(None, fo[k].split(), tipo.split()).ratio()
+        print(f'  {p}: frase {i + 1} fonemi [{fo[k]}] diversi dal piu frequente [{tipo}] per {dd:.2f}' + ('  DIVERSA' if dd > 0.25 else ''))
         print(f'  {p}: frase {i + 1} a {mmss(t0)}, distanza dalle altre {med[k]:.3f} (mediana {tutti:.3f}, rapporto {med[k] / tutti:.2f}), Whisper "{sentito}" {sim:.2f}')

@@ -20,7 +20,7 @@ jobs:
   diagnosi:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Run solo numerico
@@ -39,14 +39,26 @@ jobs:
           printf '%s' "$CV" > /tmp/k && chmod 600 /tmp/k; unset CV
           mkdir -p mix && openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf -
           rm -f /tmp/k mix.enc; ls mix/frasi | wc -l
+      - name: Campione tenuto da parte (riferimento dei click)
+        env:
+          TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
+        run: |
+          printf '%s' "$TK" > /tmp/kt && chmod 600 /tmp/kt; unset TK
+          /usr/bin/python3 -I -S -c "import sys; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(open('/tmp/kt').read().strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))"
+          rm -f /tmp/kt
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.11'
       - name: Librerie
         timeout-minutes: 10
-        run: pip install -q --no-cache-dir faster-whisper==1.1.1 soundfile librosa scipy
+        run: |
+          pip install -q --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --no-cache-dir faster-whisper==1.1.1 soundfile librosa scipy transformers==4.46.3
+          mkdir -p /tmp/fonemi && cd /tmp/fonemi && H=https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft/resolve/ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4
+          for f in config.json preprocessor_config.json vocab.json pytorch_model.bin; do curl -fsSL --retry 2 -o $f $H/$f; done
+          echo "3173bde9e9ce490fa0f989e413c42f25bc1820c020adc1e6b9b87025b3cfcc5e  pytorch_model.bin" | sha256sum -c
       - name: Diagnosi
         timeout-minutes: 25
         run: |
           python tutorial/diagnosi.py tutorial/copione.json mix 2>&1 | grep -vE "Warning|warn"
-          rm -rf mix
+          rm -rf mix /tmp/tenuto.flac
