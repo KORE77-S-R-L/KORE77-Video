@@ -268,6 +268,7 @@ def durata(f):
 def genera(m, wm, testi, nome):
     import torch, torchaudio as ta
     clip = []
+    if nome == 'reel': FRASI.clear()   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
     for i, testo in enumerate(testi):
         migliore, sbagli = None, None
         out, scatti = f'/tmp/voce-{nome}-{i}.wav', 0
