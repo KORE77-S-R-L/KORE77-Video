@@ -98,7 +98,7 @@ def pezzo(testo, parola, sentito):
 
 
 def voto(testo, sentito):
-    return difflib.SequenceMatcher(None, V.norm(testo), V.ammesse(testo, sentito)).ratio()
+    return V.voto(testo, sentito)   # lo stesso voto della produzione (23/12: con punti e trattini tra lettere tolti)
 
 
 def puro(t):

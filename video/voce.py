@@ -127,6 +127,29 @@ def ammesse(testo, sentito):
     return s
 
 
+def unisci(t):
+    """Punti e trattini tra lettere tolti (re-platforming = replatforming, U.I. = UI), come puro() della taratura (23/12)."""
+    return re.sub(r'(?<=\w)[.-](?=\w)', '', str(t))
+
+
+def _dentro(p, lista):
+    return bool(p) and any(lista[i:i + len(p)] == p for i in range(len(lista) - len(p) + 1))
+
+
+def voto(testo, sentito):
+    """Voto di produzione: quello di sempre, oppure quello con punti e trattini tra lettere tolti, cosi un trattino di Whisper non
+    boccia una parola detta giusta (controllo delle frasi del 23/12). Il secondo vale solo se ogni parola con un punto o un trattino
+    tra lettere, nel testo o nel sentito, si ritrova unita e uguale dall altra parte (re-platforming = replatforming, e-commerce =
+    ecommerce): togliere il trattino non deve avvicinare un errore vero (lock-in sentito login, K-Hub sentito Khab; revisione del
+    23/12). Le parole attaccate restano errori (seotecnica, nelluxury)."""
+    a = difflib.SequenceMatcher(None, norm(testo), ammesse(testo, sentito)).ratio()
+    T, S = norm(unisci(testo)), norm(unisci(sentito))
+    rx = re.compile(r'\w[.-]\w')
+    if not all(_dentro(norm(unisci(w)), altra) for frase, altra in ((testo, S), (sentito, T)) for w in frase.split() if rx.search(w)):
+        return a
+    return max(a, difflib.SequenceMatcher(None, T, ammesse(unisci(testo), unisci(sentito))).ratio())
+
+
 def inizi(tempi):
     """Secondo in cui parte ogni frase: copertina, 3 punti, chiusura (tagli di video/hf-reel.js: COP, +PUNTO, +2 PUNTI, [sequenza
     rapida], C0 = inizio della chiusura, FINE)."""
@@ -190,13 +213,13 @@ def genera(m, wm, testi, nome):
             ta.save('/tmp/f.wav', w, m.sr)
             seg, _ = wm.transcribe('/tmp/f.wav', language='it', beam_size=5)
             sentito = ' '.join(s.text for s in seg)
-            voto = difflib.SequenceMatcher(None, norm(testo), ammesse(testo, sentito)).ratio()
+            v = voto(testo, sentito)
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
-            print(f'{nome} frase {i + 1} tentativo {k + 1}: {voto:.2f}', flush=True)
-            if not migliore or voto > migliore[0]: migliore = (voto, w)
-            if voto >= 0.97: break
+            print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f}', flush=True)
+            if not migliore or v > migliore[0]: migliore = (v, w)
+            if v >= 0.97: break
         if migliore[0] < SOGLIA:
             raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
         ta.save('/tmp/g.wav', migliore[1], m.sr)
@@ -351,6 +374,30 @@ def prova():
     assert difflib.SequenceMatcher(None, norm('Il know-how tecnico resta vostro.'), ammesse('Il know-how tecnico resta vostro.', 'Il NUAU tecnico resta vostro.')).ratio() == 1.0
     assert difflib.SequenceMatcher(None, norm('Il know-how tecnico resta vostro.'), ammesse('Il know-how tecnico resta vostro.', 'Il NU AU Tecnico resta vostro.')).ratio() == 1.0
     vt = lambda t, s: difflib.SequenceMatcher(None, norm(t), ammesse(t, s)).ratio()
+    # voto con punti e trattini tra lettere tolti (23/12): il trattino di Whisper non boccia, le parole attaccate si
+    vg = globals()['voto']   # in prova() voto e anche una lambda locale
+    rp = 'Il replatforming si fa senza fermare le vendite.'
+    assert vt(rp, 'Il re-platforming si fa senza fermare le vendite.') < SOGLIA and vg(rp, 'Il re-platforming si fa senza fermare le vendite.') == 1.0
+    assert vg(rp, 'Il replapforming si fa senza fermare le vendite.') < SOGLIA   # lettera sbagliata: resta errore
+    assert vg('La SEO tecnica porta traffico che resta.', 'La seotecnica porta traffico che resta.') < SOGLIA   # attaccate: errore
+    assert vg('Nel luxury ogni dettaglio del brand pesa.', 'Nelluxury, ogni dettaglio del brand pesa.') < SOGLIA
+    assert vg('La UI resta chiara.', 'La U.I. resta chiara.') == 1.0 and vg('Il vostro e-commerce cresce.', 'Il vostro e commerce cresce.') == 1.0
+    assert vg('Niente lock-in: il codice resta vostro.', 'Niente lock in, il codice resta vostro.') == 1.0
+    assert vg('Abbiamo migrato 2.500 prodotti.', 'Abbiamo migrato duemilacinquecento prodotti.') == 1.0
+    assert vg('Leggi su kore77.com.', 'Leggi su Core 77.com.') == 1.0
+    for t, s in (('Ogni progetto tech con KORE77 parte in trenta giorni.', 'Ogni progetto TEC concorre 77 parte in 30 giorni.'), ('Il know-how resta vostro.', 'Il nuovo WAU resta vostro.')):
+        assert vg(t, s) < SOGLIA and vg(t, s) >= vt(t, s)
+    # errori veri del controllo delle frasi: il voto con i trattini tolti non li avvicina (revisione del 23/12)
+    for t, s in (('Niente lock-in: il codice resta vostro.', 'Niente login, il codice resta vostro.'),
+                 ('Niente lock-in: il codice del vostro negozio resta sempre vostro.', 'Niente login, il codice del vostro negozio resta sempre vostro.'),
+                 ('Con K-Hub il team vede tutto in un solo posto.', 'Con Khab, il team vede tutto in un solo posto.'),
+                 ('Il vostro team tech resta al centro del progetto.', 'Il vostro Steam tech resta al centro del progetto.'),
+                 ('Il know-how tecnico deve restare dentro la vostra azienda.', 'Il nuovo WAU tecnico deve restare dentro la vostra azienda.'),
+                 ('Il vostro e-commerce cresce ogni mese.', 'Il vostro commerce cresce ogni mese.')):
+        assert vg(t, s) == vt(t, s), (t, s)
+    assert vg('Niente lock-in: il codice del vostro negozio resta sempre vostro.', 'Niente login, il codice del vostro negozio resta sempre vostro.') < SOGLIA
+    assert vg('Con K-Hub il team vede tutto in un solo posto.', 'Con KHub, il team vede tutto in un solo posto.') == 1.0
+    assert vg('Il vostro e-commerce cresce ogni mese.', 'Il vostro ecommerce cresce ogni mese.') == 1.0
     assert vt('Ogni progetto tech con KORE77 parte in trenta giorni.', 'Ogni progetto TEC con CORE77 parte in 30 giorni.') == 1.0
     assert vt('Ogni progetto tech con KORE77 parte in trenta giorni.', 'Ogni progetto TEC concorre 77 parte in 30 giorni.') < SOGLIA
     assert vt('Misurate il ROI di ogni campagna, non solo i clic.', 'misurate i roi di ogni campagna, non solo i click.') == 1.0
