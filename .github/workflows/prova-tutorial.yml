@@ -153,7 +153,7 @@ jobs:
           python3 tutorial/controllo_mix.py mix || { rm -f /tmp/k video/musica/*.mp3; rm -rf frasi mix; exit 1; }
           rm -f mix/letto.wav mix/brano.wav
           cp frasi/voti-*.json mix/
-          mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/   # le frasi usate davvero (base + rifatte) vanno alla misura con il mix
+          mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/ && { cp frasi/orig-*.wav mix/frasi/ 2>/dev/null || true; }   # le frasi usate davvero (base + rifatte) vanno alla misura con il mix
           tar -C mix -cf /tmp/mix.tar . && openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix strati

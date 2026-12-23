@@ -6,7 +6,7 @@ name: Prova video lungo, collaudo del controllo del mix (temporanea)
 on:
   push:
     branches: [prova-tutorial]
-    paths: ['tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/prova_controllo.sh', '.github/workflows/prova-tutorial-controllo.yml', 'video/voce.py']
+    paths: ['tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/prova_controllo.sh', '.github/workflows/prova-tutorial-controllo.yml', 'video/voce.py', 'tutorial/misura_tutorial.py', 'tutorial/montaggio.js']
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
         run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
       - name: Prove della voce senza librerie (dizionario, pron)
         timeout-minutes: 3
-        run: python3 video/voce.py --prova
+        run: python3 video/voce.py --prova && python3 -m py_compile tutorial/misura_tutorial.py tutorial/audio.py tutorial/voce_tutorial.py && node --check tutorial/montaggio.js
       - name: Toni sintetici
         id: sintetici
         continue-on-error: true   # il mix vero si prova comunque; l ultimo passo ferma il job se qui una prova e sbagliata

@@ -7,7 +7,7 @@ Scrive uscita/tempi.json, uscita/audio.wav (mix finale), uscita/voce-sola.wav e 
 la voce, prima del volume finale: per misurare di quanto la voce sta sopra la musica) e uscita/letto.wav (il brano in loop prima di
 abbassarlo, per il controllo dei salti).
 """
-import sys, os, re, json, subprocess
+import sys, os, re, json, subprocess, shutil
 
 LEAD, PAUSA, PAUSA_PUNTO, RESPIRO, CAPITOLO, CODA = 0.8, 0.35, 0.5, 0.6, 2.8, 4.5
 PAUSA_DOMANDA = 0.9   # dopo una domanda una pausa piu lunga: attesa prima della risposta (Dino, 23/12: ritmo piu vario)
@@ -88,6 +88,7 @@ def togli_click(voce, n):
     for i in range(n):
         f = os.path.join(voce, f'f-{i}.wav'); v, t = click_interno(f)
         if v <= CLICK_MAX: continue
+        shutil.copyfile(f, os.path.join(voce, f'orig-{i}.wav'))   # la presa prima di adeclick: la misura confronta voce e spettro (audit)
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', 'adeclick', '-c:a', 'pcm_s16le', f + '.d.wav'], check=True)
         os.replace(f + '.d.wav', f); v2, _ = click_interno(f)
         righe.append(f'frase {i + 1}: click {v:.1f} dB a {t:.2f} s, dopo adeclick {v2:.1f}')

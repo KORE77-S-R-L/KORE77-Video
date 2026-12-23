@@ -157,6 +157,35 @@ for i in range(len(T['frasi'])):
     v, t = _click_int(leggi48(os.path.join(frasi_d, f'f-{i}.wav'))); righe[i]['click_interno'] = round(v, 1)
     soglia(v <= CLICK_INT, f'frase {i + 1} click dentro la frase {v:.1f} dB a {t:.2f} s > {CLICK_INT}')
 L('click dentro le frasi: massimo ' + f'{max(r_["click_interno"] for r_ in righe):.1f} dB (soglia {CLICK_INT}, registrazioni vere 39,2)')
+# stessa regola sulle registrazioni vere di Dino (audit): deve dare 0 tratti oltre la soglia
+_y48 = leggi48('/tmp/tenuto.flac'); _rv = [_click_int(_y48[a * 3:b * 3])[0] for a, b in seg if (b - a) / SR >= 0.8]
+L(f'click dentro le registrazioni vere: {sum(1 for v in _rv if v > CLICK_INT)} su {len(_rv)} oltre {CLICK_INT} (massimo {max(_rv):.1f} dB)')
+soglia(all(v <= CLICK_INT for v in _rv), 'la regola dei click ferma anche le registrazioni vere: soglia sbagliata')
+# confronto con la mediana di tutta la frase (Orchestratore, 23/12 notte), solo nel log accanto a quello con i blocchi vicini
+def _click_mediana(x):
+    h = np.abs(sosfilt(butter(4, 6000, 'hp', fs=48000, output='sos'), x)); w = 24; n = len(h) // w
+    if n < 200: return 0.0
+    P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1)); q = Q[Q > 1e-4]
+    return float(20 * np.log10((P[60:-60].max() + 1e-9) / (np.median(q) + 1e-9))) if len(q) and n > 120 else 0.0
+L('click contro la mediana della frase: ' + ', '.join(f'{i + 1} {_click_mediana(leggi48(os.path.join(frasi_d, f"f-{i}.wav"))):.1f}' for i in range(len(T['frasi']))))
+# adeclick (audit, tolleranza dichiarata prima del run del 23/12 notte): la frase ripulita resta solo se la voce non cambia.
+# Somiglianza con Dino: differenza al massimo 0,010. Spettro medio in 24 bande da 100 Hz a 12 kHz fuori da 10 ms attorno ai campioni
+# cambiati (piu di 0,005): differenza al massimo 0,5 dB in ogni banda. Click dopo adeclick al massimo 45,2 (la soglia sopra).
+TOL_SOM, TOL_SPETTRO = 0.010, 0.5
+def _bande(x, m):
+    import scipy.signal as ss
+    if m.sum() < 4800: return None
+    f_, P_ = ss.welch(x[m], fs=48000, nperseg=2048); e = np.geomspace(100, 12000, 25)
+    return np.array([10 * np.log10(P_[(f_ >= e[k]) & (f_ < e[k + 1])].mean() + 1e-20) for k in range(24)])
+for i in range(len(T['frasi'])):
+    po = os.path.join(frasi_d, f'orig-{i}.wav')
+    if not os.path.exists(po): continue
+    xo, xd = leggi48(po), leggi48(os.path.join(frasi_d, f'f-{i}.wav')); n_ = min(len(xo), len(xd)); xo, xd = xo[:n_], xd[:n_]
+    cam = np.abs(xo - xd) > 0.005; fuori = ~(np.convolve(cam.astype(float), np.ones(961), 'same') > 0)
+    bo, bd = _bande(xo, fuori), _bande(xd, fuori); ds = float(np.max(np.abs(bo - bd))) if bo is not None else float('nan')
+    so, sd = (float(np.dot(emb(librosa.resample(z_, orig_sr=48000, target_sr=SR)), M)) for z_ in (xo, xd)); dsom = abs(so - sd)
+    L(f'adeclick frase {i + 1}: somiglianza {so:.3f} -> {sd:.3f} (scarto {dsom:.3f}, tolleranza {TOL_SOM}), spettro fuori dai click {ds:.2f} dB (tolleranza {TOL_SPETTRO}), campioni cambiati {cam.mean() * 100:.2f}%')
+    soglia(dsom <= TOL_SOM and ds <= TOL_SPETTRO, f'frase {i + 1}: adeclick cambia la voce (somiglianza {dsom:.3f}, spettro {ds:.2f} dB): rifarla')
 # 2) pronuncia delle parole del dizionario: fonemi IPA (wav2vec2 espeak, pesi con sha256 in /tmp/fonemi) della parola tagliata con i
 # tempi di Whisper; lo scheletro delle consonanti deve essere quello della grafia scelta (es. marketplace -> màrchepleis: m r k p l s),
 # con la prima consonante facoltativa (il taglio la puo perdere). Due marketplace del tutorial A erano [a k i b l a: z] e [m ae sh i p l ei z].
@@ -193,6 +222,7 @@ if os.path.exists('/tmp/fonemi/pytorch_model.bin'):
             while i < len(g) and g[i] == c: i += 1   # doppie
         return out
     _norm = lambda q: re.sub(r'[^a-z0-9]', '', q.lower())
+    VOCALE_DOPO = {'marketplace': ('l', ('eɪ', 'e', 'eː'))}
     DIZ_T = dict(V.DIZ); DIZ_T.update({a_.lower(): b_ for a_, b_ in cop.get('diz', [])})
     for p_, gr in DIZ_T.items():
         if len(p_) < 3 or not re.search(r'[a-z]', p_): continue
@@ -207,7 +237,11 @@ if os.path.exists('/tmp/fonemi/pytorch_model.bin'):
             b_ = max(par, key=lambda w: difflib.SequenceMatcher(None, _norm(w.word), _norm(p_)).ratio())
             ph = fonemi(x16[int(max(0, b_.start - 0.05) * 16000):int((b_.end + 0.05) * 16000)]); sk = sch_ipa(ph)
             ok_ = sk == att_ or sk == att_[1:]
-            L(f'pronuncia: frase {i + 1} {p_} [{" ".join(ph)}] consonanti {"-".join(sk)} attese {"-".join(att_)}' + ('' if ok_ else ' DIVERSA'))
+            # vocale della seconda sillaba (audit): marketplace -> pleis, eI dopo la l (plais delle frasi 21 e 26 di A non passa)
+            if p_ in VOCALE_DOPO:
+                c_, v_ = VOCALE_DOPO[p_]; j_ = max((k_ for k_, q_ in enumerate(ph) if q_.rstrip('ːˑ') == c_), default=None)
+                ok_ = ok_ and j_ is not None and j_ + 1 < len(ph) and ph[j_ + 1] in v_
+            _min = T['frasi'][i]['start']; L(f'pronuncia: {int(_min // 60)}:{_min % 60:04.1f} frase {i + 1} {p_} [{" ".join(ph)}] consonanti {"-".join(sk)} attese {"-".join(att_)}' + ('' if ok_ else ' DIVERSA'))
             soglia(ok_, f'frase {i + 1}: {p_} pronunciata [{" ".join(ph)}], consonanti attese {"-".join(att_)}')
 else:
     L('pronuncia: modello dei fonemi assente, controllo saltato'); soglia(False, 'controllo della pronuncia non eseguito')
