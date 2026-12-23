@@ -13,8 +13,9 @@ job (exit 1) prima del montaggio se trova:
   - un salto nel letto musicale (prima che si abbassi sotto la voce): due secondi vicini con piu di SALTO_DB di differenza, fuori
     da dissolvenza iniziale e finale (finestre di 1 s: con 200 ms i colpi di una musica ritmata davano 6-9 dB a ogni battuta; un
     cambio di brano o un giro del loop mal cucito restano sopra la soglia per piu di un secondo);
-  - una cucitura del loop difettosa: nei 150 ms attorno a ogni incrocio fra due giri, uno scarto sopra 4 kHz piu alto di 3 dB del
-    massimo che il brano originale (brano.wav, un giro senza loop) ha da solo, cosi il ritmo del brano non fa scattare nulla;
+  - una cucitura del loop difettosa: dall incrocio fra due giri (150 ms prima) alla sua fine (150 ms dopo), uno scatto (stessa
+    misura a 2 ms della voce) piu alto di 3 dB del massimo che il brano originale (brano.wav, un giro senza loop) ha da solo, cosi i
+    colpi del brano non fanno scattare nulla (la prima versione, sopra 4 kHz a 21 ms, si perdeva nei colpi del ritmo: collaudo 23/12);
   - un buco nel letto: piu di 150 ms sotto il livello medio del brano originale di oltre BUCO_DB, piu lungo del buco piu lungo che
     il brano ha da solo (le finestre da 1 s del salto non lo vedrebbero);
   - piu brani della musica di quanti ne chiede il copione, o campioni a fondo scala.
@@ -53,9 +54,9 @@ def stats(f, spettro=True, prima=''):
     return righe
 
 
-def scatti_voce(f):
+def scatti_blocchi(f):
     """Scatto come voce.py scatto(), senza numpy: filtro passa alto a 6 kHz di ffmpeg (due biquad, circa il quarto ordine di voce.py),
-    campioni letti da Python. Restituisce [(secondo, dB)] oltre SCATTO_MAX e il massimo."""
+    campioni letti da Python. Per ogni blocco di 2 ms il valore in dB (None nel silenzio sotto PAVIMENTO_DB e ai bordi)."""
     import array, math
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'aformat=sample_rates=48000:channel_layouts=mono,highpass=f=6000:poles=2,highpass=f=6000:poles=2',
                           '-f', 's16le', '-'], capture_output=True, check=True).stdout
@@ -64,13 +65,19 @@ def scatti_voce(f):
     for j in range(n):
         b = a[j * w:(j + 1) * w]
         P.append(max(max(b), -min(b)) / 32768); Q.append(math.sqrt(sum(x * x for x in b) / w) / 32768)
-    pav = 10 ** (PAVIMENTO_DB / 20); out, mx = [], 0.0
+    pav = 10 ** (PAVIMENTO_DB / 20); r = [None] * n
     for j in range(30, n - 30):
-        if P[j] <= pav: continue
-        r = 20 * math.log10(P[j] / max(max(Q[j - 4:j - 1]), max(Q[j + 2:j + 5]), pav))
-        mx = max(mx, r)
-        if r > SCATTO_MAX: out.append((j * w / 48000, r))
-    return out, mx
+        if P[j] > pav: r[j] = 20 * math.log10(P[j] / max(max(Q[j - 4:j - 1]), max(Q[j + 2:j + 5]), pav))
+    return r
+
+
+BLOCCO = 96 / 48000   # 2 ms
+
+
+def scatti_voce(f):
+    """[(secondo, dB)] oltre SCATTO_MAX e il massimo."""
+    r = scatti_blocchi(f); ok = [x for x in r if x is not None]
+    return [(j * BLOCCO, x) for j, x in enumerate(r) if x is not None and x > SCATTO_MAX], (max(ok) if ok else 0.0)
 
 
 def mmss(t): return f'{int(t // 60)}:{t % 60:05.2f}'
@@ -134,13 +141,14 @@ def main(d):
         if T.get('cuciture') and not os.path.exists(bf): difetti.append('manca brano.wav: le cuciture del loop non si possono controllare')
         elif os.path.exists(bf):
             X = T['musica'][0]['incrocio'] if T.get('musica') else 0
-            sb = [e for e in scarti(bf)[int(0.5 / FIN):-int(0.5 / FIN)] if e is not None]; mb = max(sb) if sb else 0
-            sl = scarti(lf); peggio = None
+            sb = [e for e in scarti_blocchi(bf) if e is not None]; mb = max(sb) if sb else 0
+            sl = scarti_blocchi(lf); peggio = None; per = []
             for c in T.get('cuciture', []):
-                zona = [e for e in sl[max(0, int((c - 0.15) / FIN)):int((c + X + 0.15) / FIN) + 1] if e is not None]
-                e = max(zona) if zona else -99
+                zona = [e for e in sl[max(0, int((c - 0.15) / BLOCCO)):int((c + X + 0.15) / BLOCCO) + 1] if e is not None]
+                e = max(zona) if zona else 0.0
+                per.append(f'{mmss(c)} {e:.1f}')
                 if peggio is None or e > peggio: peggio = e
-                if e > mb + CUCITURA_DB: difetti.append(f'cucitura del loop a {mmss(c)}: scarto sopra 4 kHz {e:.1f} dB, il brano da solo arriva a {mb:.1f}')
+                if e > mb + CUCITURA_DB: difetti.append(f'cucitura del loop a {mmss(c)}: scatto {e:.1f} dB, il brano da solo arriva a {mb:.1f}')
             def buchi(righe, da, a):   # tratti piu lunghi di BUCO_S sotto la media del brano di BUCO_DB: [(inizio, durata)]
                 out, run = [], 0
                 for i, r in enumerate(righe + [{}]):
@@ -155,7 +163,7 @@ def main(d):
             propri = max([x for _, x in buchi(b, 0.5, len(b) * FIN - 0.5)] or [0])
             for t, x in buchi(l, 2, T['dur'] - 6):
                 if x > propri + 0.1: difetti.append(f'buco nella musica a {mmss(t)}: {x:.2f} s sotto la media del brano di oltre {BUCO_DB:.0f} dB')
-            print(f'musica: {len(T.get("cuciture", []))} cuciture, scarto peggiore {peggio if peggio is not None else 0:.1f} dB (brano da solo {mb:.1f}, margine {CUCITURA_DB}), '
+            print(f'musica: cuciture (scatto piu forte di ciascuna) {", ".join(per) or "nessuna"}; brano da solo {mb:.1f} dB, margine {CUCITURA_DB}; '
                   f'buco piu lungo del brano da solo {propri:.2f} s', flush=True)
     elif T.get('musica') and not os.environ.get('SENZA_LETTO'):   # solo il collaudo sul primo prototipo (senza letto.wav) lo salta
         difetti.append('manca letto.wav: il salto della musica non si puo controllare')
