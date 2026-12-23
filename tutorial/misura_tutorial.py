@@ -196,7 +196,8 @@ if os.path.exists('/tmp/fonemi/pytorch_model.bin'):
     DIZ_T = dict(V.DIZ); DIZ_T.update({a_.lower(): b_ for a_, b_ in cop.get('diz', [])})
     for p_, gr in DIZ_T.items():
         if len(p_) < 3 or not re.search(r'[a-z]', p_): continue
-        occ = [i for i, t in enumerate(testi) if re.search(r'(?<![\w-])' + re.escape(p_) + r'(?![\w-])', t, flags=re.I)]
+        _p, _fl = V.voce_re(p_)   # stessa regola di pron: ai e api solo in maiuscolo
+        occ = [i for i, t in enumerate(testi) if re.search(_p, t, flags=_fl)]
         if not occ: continue
         att_ = sch_grafia(gr)
         for i in occ:
