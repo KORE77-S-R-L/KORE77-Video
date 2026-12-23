@@ -114,8 +114,10 @@ function main() {
   for (const f of fs.readdirSync(font).filter(f => f.endsWith('.otf'))) fs.copyFileSync(path.join(font, f), path.join(assets, f));
   const media = {};
   cop.scene.forEach((s, i) => { const f = path.join(qui, 'media', `${i + 1}.jpg`); if (fs.existsSync(f)) { fs.copyFileSync(f, path.join(assets, `m${i + 1}.jpg`)); media[i] = `assets/m${i + 1}.jpg`; } });
-  if (modo === 'miniatura') { W = 1280; H = 720; return miniatura(cop, dir, media); }
+  // gsap prima della miniatura (23/12 notte, run 51437200311): anche la copertina usa la timeline, senza il render restava bloccato
   fs.copyFileSync(process.env.GSAP || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
+  if (!(fs.statSync(path.join(assets, 'gsap.min.js')).size > 10000)) throw new Error('gsap.min.js mancante o vuoto in assets');
+  if (modo === 'miniatura') { W = 1280; H = 720; return miniatura(cop, dir, media); }
   const T = JSON.parse(fs.readFileSync(tempiF, 'utf8'));
   const nFrasi = [].concat(...cop.scene.map(s => s.frasi || [])).length;
   if (T.frasi.length !== nFrasi || T.scene.length !== cop.scene.length) { console.error(`tempi.json non corrisponde al copione (${T.frasi.length}/${nFrasi} frasi, ${T.scene.length}/${cop.scene.length} scene)`); process.exit(3); }

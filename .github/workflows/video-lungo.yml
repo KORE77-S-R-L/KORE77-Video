@@ -53,7 +53,8 @@ jobs:
           mkdir -p /tmp/hf && (cd /tmp/hf && npm init -y > /dev/null && npm i --no-audit --no-fund gsap@3.15.0 > /dev/null)
           node -e "let t=0.8,s=[],f=[];for(const x of require('/tmp/lav/copione.json').scene){if(x.tipo==='capitolo'){s.push({start:t,dur:2.6});t+=2.6;continue}const a=t;for(const y of x.frasi){const d=y.split(' ').length*0.38;f.push({start:t,dur:d});t+=d+0.45}t+=0.6;if(x.tipo==='finale')t+=4.5;s.push({start:a,dur:t-a})}require('fs').writeFileSync('/tmp/tempi.json',JSON.stringify({dur:t,scene:s,frasi:f}))"
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/prog
-          node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
+          GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
+          test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
 
   prepara:
