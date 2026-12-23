@@ -367,6 +367,12 @@ def durata(f):
     return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True, check=True).stdout)
 
 
+def presa_vuota(w, sr, minimo=0.3):
+    """Presa senza voce (23/12 notte: \"forcing EOS token\" in tutti i giri dava un array vuoto e il job cadeva con ValueError)."""
+    try: return int(w.numel()) < int(minimo * sr)
+    except AttributeError: return len(w) < int(minimo * sr)
+
+
 def genera(m, wm, testi, nome, solo=None, tentativi=3):
     """Prese di ogni frase. Con solo=j rifa la sola frase j (ripresa per la musica, 23/12): stesso file, le altre restano."""
     import torch, torchaudio as ta
@@ -378,6 +384,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
         migliore, sbagli, scatti, sporche = None, None, 0, 0
         for k in range(tentativi):
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
+            if presa_vuota(w, m.sr): print(f'{nome} frase {i + 1} tentativo {k + 1}: presa vuota, scartata', flush=True); continue   # 23/12 notte: EOS forzato, prima crash
             ta.save('/tmp/f.wav', w, m.sr)
             seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5, word_timestamps=True)[0])
             parole_t = [p for s in seg for p in (s.words or [])]
@@ -403,6 +410,8 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
                   + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else ''), flush=True)
             if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
+        if migliore is None:   # tutte le prese vuote: frase non capita, come le altre (K-Hub la elenca)
+            raise Paracadute(f'frase {i + 1} di {nome} non capita (prese vuote)', [])
         esito_f = dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {}),
                        **({'coda': migliore[4]} if migliore[4] else {}), **({'coda_rifatte': sporche - (1 if migliore[4] else 0)} if sporche - (1 if migliore[4] else 0) else {}))
         avviso_coda(migliore, i, nome)
@@ -747,10 +756,28 @@ def prova_scatti():
     print(f'prova degli scatti: ok (pulita {a:.1f} dB, click in pausa {b:.1f} dB, a meta parola {c:.1f} dB)', flush=True)
 
 
+def prova_presa_vuota():
+    """genera() con un modello finto che da solo prese vuote: Paracadute (frase non capita), mai ValueError (23/12 notte)."""
+    import types
+    for mod in ('torch', 'torchaudio'):   # senza librerie (prima prova del workflow): genera esce prima di usarle
+        if mod not in sys.modules:
+            try: __import__(mod)
+            except ImportError: sys.modules[mod] = types.ModuleType(mod)
+    class Finto:
+        sr = 24000
+        def generate(self, *a, **k): return types.SimpleNamespace(numel=lambda: 0)
+    try: genera(Finto(), None, ['Una frase di prova.'], 'prova')
+    except Paracadute as err: return ('non capita', 'prese vuote') if 'prese vuote' in str(err.args[0]) else ('altro', str(err.args[0]))
+    return ('nessun errore', '')
+
+
 def prova():
     assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòresettantasette su kòresettantasette puntocòm'   # attaccato, scelta di Dino del 2026-12-22
     assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bitubì'
     assert pron('Said, aida, brandy') == 'Said, aida, brandy'   # solo parole intere
+    assert pron('Ai rivenditori arriva tutto') == 'Ai rivenditori arriva tutto'   # Ai a inizio frase resta la preposizione
+    assert presa_vuota([], 24000) and presa_vuota([0.0] * 100, 24000) and not presa_vuota([0.0] * 24000, 24000)   # presa vuota scartata, non crash
+    assert prova_presa_vuota() == ('non capita', 'prese vuote')
     assert pron('Arriva ai rivenditori, Ai clienti e alle api: AI') == 'Arriva ai rivenditori, Ai clienti e alle api: intelligenza artificiale'   # preposizione italiana (23/12)
     assert pron('K-Hub e K-Orchestrator') == 'chèi-hab e chèi-orchestrèitor'
     # cifre di Whisper uguali ai numeri in lettere dei testi (TikTok senza voce per 2500 contro duemilacinquecento, 2026-12-22)

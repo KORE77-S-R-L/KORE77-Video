@@ -39,12 +39,13 @@ def main(cop_f, parte, parti, rif, uscita):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if os.environ.get('ESPRESSIVITA'):   # varianti di tono dei tutorial (23/12): exaggeration e cfg al posto di 0,45 e 0,4 dei reel, V.genera invariata
-        e, c = (float(x) for x in os.environ['ESPRESSIVITA'].split(','))
+        # nomi propri (23/12 notte): con "e" l except ... as e della frase non capita cancellava il valore usato da generate (NameError)
+        esp_e, esp_c = (float(x) for x in os.environ['ESPRESSIVITA'].split(','))
         orig = m   # il modello vero: m diventa il Tono qui sotto, che deve chiamare questo e non se stesso
         class Tono:
             sr = orig.sr
-            def generate(self, *a, **k): k.update(exaggeration=e, cfg_weight=c); return orig.generate(*a, **k)
-        m = Tono(); print(f'tono: exaggeration {e}, cfg {c}', flush=True)
+            def generate(self, *a, **k): k.update(exaggeration=esp_e, cfg_weight=esp_c); return orig.generate(*a, **k)
+        m = Tono(); print(f'tono: exaggeration {esp_e}, cfg {esp_c}', flush=True)
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
     voti = {}
     som = {}
@@ -53,10 +54,10 @@ def main(cop_f, parte, parti, rif, uscita):
         migliore, cadute = None, 0
         for giro in range(6 if scegli else 2):
             try: clip = V.genera(m, wm, [tutte[i]], 'reel')
-            except V.Paracadute as e:
+            except V.Paracadute as err:
                 cadute += 1; print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
                 if cadute >= 2 and not migliore:   # la frase non si capisce: si annota e si va avanti con le altre, la parte poi si ferma
-                    non_capite.append({'frase': i + 1, 'motivo': str(e.args[0]) if e.args else '', 'parole': list(e.args[1]) if len(e.args) > 1 and e.args[1] else []})
+                    non_capite.append({'frase': i + 1, 'motivo': str(err.args[0]) if err.args else '', 'parole': list(err.args[1]) if len(err.args) > 1 and err.args[1] else []})
                     print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
@@ -76,5 +77,26 @@ def main(cop_f, parte, parti, rif, uscita):
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 
 
-if __name__ == '__main__':
+def prova():
+    """Senza librerie (23/12 notte, frase 34 di 51421121024): un nome legato da except ... as X in main non deve essere usato da una
+    funzione annidata (Python cancella X all uscita dall except: NameError alla presa dopo). Prova anche il caso vero del tono."""
+    import ast
+    albero = ast.parse(open(os.path.abspath(__file__), encoding='utf-8').read())
+    fm = next(n for n in albero.body if isinstance(n, ast.FunctionDef) and n.name == 'main')
+    presi = {h.name for h in ast.walk(fm) if isinstance(h, ast.ExceptHandler) and h.name}
+    annidate = [n for n in ast.walk(fm) if isinstance(n, (ast.FunctionDef, ast.Lambda)) and n is not fm]
+    usati = {x.id for f in annidate for x in ast.walk(f) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)}
+    assert not (presi & usati), ('nomi di except usati da funzioni annidate', sorted(presi & usati))
+    # vecchio codice ricostruito: il controllo lo deve fermare
+    vecchio = 'def main():\n    e = 1\n    def g(): return e\n    try: pass\n    except ValueError as e: pass\n'
+    fv = ast.parse(vecchio).body[0]
+    pv = {h.name for h in ast.walk(fv) if isinstance(h, ast.ExceptHandler) and h.name}
+    uv = {x.id for f in ast.walk(fv) if isinstance(f, ast.FunctionDef) and f is not fv for x in ast.walk(f) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)}
+    assert pv & uv == {'e'}
+    print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate)', flush=True)
+
+
+if __name__ == '__main__' and sys.argv[1:] == ['--prova']:
+    prova()
+elif __name__ == '__main__':
     main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5])

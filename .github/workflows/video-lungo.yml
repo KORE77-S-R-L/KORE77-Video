@@ -44,6 +44,7 @@ jobs:
           python3 -c "import sys; sys.path.insert(0, 'video'); import voce as V; assert V.SCATTO_MAX == 30.0, V.SCATTO_MAX"
           test "$(grep -rlE 'SCATTO_MAX *= ' video tutorial lungo | sort | tr '\n' ' ')" = 'tutorial/voce_tutorial.py video/voce.py '
           python3 -c "import ast; [ast.parse(open(f).read()) for f in ('tutorial/voce_tutorial.py', 'tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/misura_tutorial.py')]"
+          python3 video/voce.py --prova && python3 tutorial/voce_tutorial.py --prova   # 23/12 notte: presa vuota e nomi di except, senza librerie
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
           test "$(wc -c < /tmp/lav/media.tsv)" -le 1   # il dominio fuori da pixabay.com e scartato
@@ -133,6 +134,7 @@ jobs:
         run: |
           python -m py_compile tutorial/voce_tutorial.py tutorial/audio.py tutorial/misura_tutorial.py
           python video/voce.py --prova
+          python tutorial/voce_tutorial.py --prova
           L=$(df --output=avail -BG / | tail -1 | tr -dc 0-9); if [ "$L" -lt 15 ]; then sudo rm -rf /usr/share/dotnet /usr/local/lib/android; fi
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1
