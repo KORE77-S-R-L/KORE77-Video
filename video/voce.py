@@ -214,10 +214,12 @@ def inizi(tempi):
     return [0.4] + [round(x + 0.2, 2) for x in (t[0], t[1], t[2], t[-2])]
 
 
+FRASI = []   # esito frase per frase del reel (23/12, prova generale in K-Hub): voto e scatto della presa usata, tentativi
 SCATTI = {'max': None, 'rifatte': 0}   # per lo stato della voce in K-Hub (riepilogo settimanale dal 28/12): scatto piu alto fra le prese misurate, prese rifatte per scatto
 
 
 def esito(dati):
+    if FRASI: dati = dict(dati, frasi=list(FRASI))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
     print('voce:', dati.get('esito'), dati.get('motivo', ''), ' '.join(dati.get('file', [])), flush=True)
@@ -288,8 +290,9 @@ def genera(m, wm, testi, nome):
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB', flush=True)
-            if not migliore or v > migliore[0]: migliore = (v, k)
+            if not migliore or v > migliore[0]: migliore = (v, k, sc)
             if v >= 0.97: break
+        if nome == 'reel': FRASI.append({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)})
         if migliore[0] < SOGLIA and scatti == k + 1:
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
         if migliore[0] < SOGLIA:
@@ -532,9 +535,9 @@ def prova():
     # scatti nello stato (23/12): in voce.json solo se misurati, con un decimale (in una cartella a parte: il voce.json del workflow resta)
     import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
     esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json'))
-    SCATTI.update(max=31.27, rifatte=1); esito({'esito': 'paracadute', 'motivo': 'x'})
-    assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1}
-    SCATTI.update(max=None, rifatte=0); os.remove('voce.json'); os.chdir(qui)
+    SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'x'})
+    assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
+    SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
     print('prova della voce: ok')
 
 
