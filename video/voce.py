@@ -548,22 +548,23 @@ def male(j, v, conti):
 RIPRESE_MAX = 2   # nuove prese di una frase che non si capisce con la musica sotto, una sola frase per reel (audit del 23/12)
 
 
-def con_musica(misura, rimixa, riprendi=None):
+def con_musica(misura, rimixa, riprendi=None, scrivi=None):
     """Ogni frase deve capirsi anche con la musica sotto (23/12, collaudo v7: una frase a 0,89 con la musica e 1,00 da sola). Se no il
     mix si rifa con l abbassata della v5. Se anche cosi una frase resta sotto SOGLIA, paracadute (meglio il reel solo musica che una
     parola non capita) se vale almeno una (regola A dell audit, 23/12): voto sotto CON_MUSICA_MIN, parole in piu o mancanti, parola
     diversa del dizionario o cifra. Altrimenti e solo una parola letta un po diversa sul mix (quarto collaudo del 23/12: 0,88 con
     tutte e due le abbassate) e la voce resta, con la musica piu bassa."""
+    scrivi = scrivi or scrivi_musica
     v = misura()
-    if min(v) >= SOGLIA: scrivi_musica(v); return v, 'normale'
+    if min(v) >= SOGLIA: scrivi(v); return v, 'normale'
     print(f'frase {v.index(min(v)) + 1} con la musica sotto: {min(v):.2f}, musica piu bassa', flush=True)
-    MIX['duck'] = DUCK_FORTE; rimixa(); v = misura(); scrivi_musica(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
+    MIX['duck'] = DUCK_FORTE; rimixa(); v = misura(); scrivi(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
     cattive = [j for j in range(len(v)) if male(j, v, conti)]
     if riprendi and len(cattive) == 1:   # una presa sfortunata: prima del paracadute, nuove prese della sola frase (al massimo 2)
         j = cattive[0]
         for t in range(RIPRESE_MAX):
             if not riprendi(j): continue
-            rimixa(); v = misura(); scrivi_musica(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
+            rimixa(); v = misura(); scrivi(v); conti = list(MIX['conta']) or [(0, 0, 0, False)] * len(v)
             if not male(j, v, conti): break
         passata = not any(male(i, v, conti) for i in range(len(v)))
         print(f'frase {j + 1} ripresa per la musica: {"passata" if passata else "non passata"} ({t + 1} prese)', flush=True)
@@ -665,13 +666,21 @@ def main(voce_f, rif, lora=None):
     f2, senza = monta([l for l in lavori if l[2] == 'testi'], clip, dopo=controlla_principale); fatti += f2
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
-        if chiave == 'testiTt':   # TikTok (spento) usa le sue frasi: non riletto con la musica sotto, prende l abbassata del reel (piano del 28)
+        if chiave == 'testiTt':   # TikTok (spento) usa le sue frasi, rilette anche loro con la musica sotto (23/12, punto 9 del piano)
+            uscita = video[:-4] + '-voce.mp4'; testi_reel, duck_reel = MIX['testi'], MIX['duck']
             try:
-                uscita = video[:-4] + '-voce.mp4'; mixa(video, tempi, genera(m, wm, v['testiTt'], 'tt'), uscita); fatti.append(uscita)
+                clip_tt = genera(m, wm, v['testiTt'], 'tt'); r = mixa(video, tempi, clip_tt, uscita)
+                MIX['testi'] = list(v['testiTt']); print('TikTok: rilettura con la musica sotto', flush=True)
+                con_musica(lambda: capisce(uscita, r[0], clip_tt, r[1]), lambda: mixa(video, tempi, clip_tt, uscita), scrivi=lambda x: None)
+                fatti.append(uscita)
             except Paracadute as e:
                 if os.path.exists(uscita): os.remove(uscita)
                 print('TikTok senza voce:', e, flush=True)
                 parole = e.parole
+            except Exception as e:   # rilettura o montaggio non riusciti: TikTok solo musica, gli altri reel tengono la voce
+                if os.path.exists(uscita): os.remove(uscita)
+                print('TikTok senza voce: controllo non riuscito,', type(e).__name__, flush=True)
+            finally: MIX['testi'], MIX['duck'] = testi_reel, duck_reel   # voce.json e abbassata restano quelli del reel
     esito(dict({'esito': 'ok', 'file': fatti}, **({'parole': parole} if parole else {}), **({'abbassata': MIX['abbassata']} if MIX['abbassata'] else {}), **({'volume': MIX['volume']} if MIX['volume'] else {}), **({'senza_voce': senza} if senza else {})))
 
 
@@ -843,6 +852,10 @@ def prova():
     except Paracadute as e: assert 'frase 1' in str(e) and prese == []
     FRASI.clear(); MIX['duck'] = DUCK
     MIX['conta'] = []
+    # TikTok (23/12): stessa regola, ma voce.json resta quello del reel (scrivi a vuoto)
+    FRASI.append({'voto': 1.0}); MIX['conta'] = [(0, 0, 0, False), (0, 0, 0, False)]; seq = iter([[0.8, 1.0], [1.0, 1.0]])
+    assert con_musica(lambda: next(seq), lambda: None, scrivi=lambda x: None) == ([1.0, 1.0], 'forte') and FRASI == [{'voto': 1.0}]
+    FRASI.clear(); MIX['conta'] = []; MIX['duck'] = DUCK
     MIX['duck'] = DUCK
     # scelta della presa (23/12): la lettura viene prima della somiglianza
     assert meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55)) and not meglio((0.92, 1, 10, 0.70), (1.0, 0, 10, 0.55))
