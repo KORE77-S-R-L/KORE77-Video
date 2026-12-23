@@ -214,7 +214,11 @@ def inizi(tempi):
     return [0.4] + [round(x + 0.2, 2) for x in (t[0], t[1], t[2], t[-2])]
 
 
+SCATTI = {'max': None, 'rifatte': 0}   # per lo stato della voce in K-Hub (riepilogo settimanale dal 28/12): scatto piu alto fra le prese misurate, prese rifatte per scatto
+
+
 def esito(dati):
+    if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
     print('voce:', dati.get('esito'), dati.get('motivo', ''), ' '.join(dati.get('file', [])), flush=True)
 
@@ -278,7 +282,8 @@ def genera(m, wm, testi, nome):
             sentito = ' '.join(s.text for s in seg)
             v = voto(testo, sentito)
             rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
-            if sc > SCATTO_MAX: scatti += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
+            SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
+            if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
             try: sb = sbagliate(testo, sentito)   # solo diagnostica: non deve mai far cadere la voce
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
@@ -524,6 +529,12 @@ def prova():
     dati_voce({'diz': [['know-how', 'nou-àu'], ['KORE77', 'kòre settantasette'], ['kore77.com', 'kòre settantasette punto com']]})
     assert dict(DIZ)['know-how'] == 'nóuhau' and dict(DIZ)['kore77'] == 'kòresettantasette' and dict(DIZ)['kore77.com'] == 'kòresettantasette puntocòm'   # i dati non toccano le scelte
     assert 'nóuhau' in pron('Il know-how resta.')
+    # scatti nello stato (23/12): in voce.json solo se misurati, con un decimale (in una cartella a parte: il voce.json del workflow resta)
+    import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
+    esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json'))
+    SCATTI.update(max=31.27, rifatte=1); esito({'esito': 'paracadute', 'motivo': 'x'})
+    assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1}
+    SCATTI.update(max=None, rifatte=0); os.remove('voce.json'); os.chdir(qui)
     print('prova della voce: ok')
 
 
