@@ -1,0 +1,44 @@
+name: Prova video lungo, collaudo del controllo del mix (temporanea)
+
+# Senza librerie di pip. 1) Toni sintetici: il mix pulito passa, rumore, scatto e salto nella musica fermano il video.
+# 2) Il mix vero del primo prototipo (run 51321944034, quello ascoltato da Dino con il rumore a 3:42): il controllo lo deve
+# fermare. Nel log solo tempi e numeri; nessun artefatto.
+on:
+  push:
+    branches: [prova-tutorial]
+    paths: ['tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/prova_controllo.sh', '.github/workflows/prova-tutorial-controllo.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  collaudo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - name: Toni sintetici
+        run: bash tutorial/prova_controllo.sh
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mix
+          run-id: 51321944034
+          github-token: ${{ github.token }}
+      - name: Mix vero del primo prototipo
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/k && chmod 600 /tmp/k; unset CV
+          mkdir -p /tmp/m1 && openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C /tmp/m1 -xf -
+          rm -f /tmp/k mix.enc
+          r=0; python3 tutorial/controllo_mix.py /tmp/m1 || r=$?
+          rm -rf /tmp/m1
+          [ "$r" = 1 ] && echo "PROVA primo prototipo: fermato, come doveva" || { echo "PROVA primo prototipo: NON fermato"; exit 1; }

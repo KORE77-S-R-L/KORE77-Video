@@ -98,6 +98,9 @@ jobs:
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km
           python3 tutorial/audio.py tutorial/copione.json frasi video/musica mix
+          # controllo di tutto il mix (23/12): rumore nella voce, picchi improvvisi, salti o cambi della musica fermano il video qui
+          python3 tutorial/controllo_mix.py mix || { rm -f /tmp/k video/musica/*.mp3; rm -rf frasi mix; exit 1; }
+          rm -f mix/letto.wav
           cp frasi/voti-*.json mix/
           tar -C mix -cf /tmp/mix.tar . && openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json
