@@ -2,7 +2,7 @@ name: Prova video lungo, varianti di tono (temporanea)
 
 # 23/12, per Dino: lo stesso pezzo di circa 30 s (apertura riscritta piu parlata, tutorial/copione-varianti.json) con tre
 # espressivita della voce: a = come i reel (0,45 / cfg 0,4), b = 0,55 / 0,4, c = 0,65 / 0,3. Voce con V.genera di produzione,
-# un brano in loop, controllo del mix e misura con le soglie dei reel. Esce solo cifrato con tutorial/consegna.pem.
+# un brano in loop (23/12: rilanciata dopo la correzione del Tono), controllo del mix e misura con le soglie dei reel. Esce solo cifrato con tutorial/consegna.pem.
 on:
   workflow_dispatch:
   push:   # un workflow nuovo non si lancia a mano finche non e sul ramo principale: parte al push di questo file
