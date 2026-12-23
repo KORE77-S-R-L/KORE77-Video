@@ -10,7 +10,7 @@ def sez(nome, f):
     except Exception as e: L(f'{nome}: errore {type(e).__name__}'); return None
 def wav16(p): y, _ = librosa.load(p, sr=SR, mono=True); return y
 def pulisci(src, dst, norm=True):
-    af = V.PULIZIA + ',silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse' + (',loudnorm=I=-16:TP=-1.5' if norm else '')
+    af = V.RIFINITURA if norm else V.PULIZIA + ',' + V.TAGLIO + ',areverse,' + V.TAGLIO + ',areverse'   # come le frasi sintetiche (dissolvenze del 23/12)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', af, '-ar', '48000', dst], check=True)
 def riass(nome, xs):
     xs = np.array([x for x in xs if x is not None and not np.isnan(x)])
@@ -157,12 +157,22 @@ def misure(p):
     n = len(h) // w; P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1))
     from scipy.ndimage import median_filter
     loc = median_filter(Q, size=25, mode='nearest'); att = Q > 1e-4
-    click = float(np.max(20 * np.log10((P[att] + 1e-9) / (loc[att] + 1e-9)))) if att.any() else 0.0
+    r = np.where(att, 20 * np.log10((P + 1e-9) / (loc + 1e-9)), -99.0); j = int(np.argmax(r)); click = float(r[j]) if att.any() else 0.0
+    # dove e com e il picco: tempo, centroide spettrale in 5 ms e durata (blocchi da 2 ms sopra meta del picco): un click dura 2-4 ms,
+    # una sibilante decine di ms
+    c0 = j * w; seg = y[max(0, c0 - 120):c0 + 120]; S = np.abs(np.fft.rfft(seg * np.hanning(len(seg)))); fr = np.fft.rfftfreq(len(seg), 1 / 48000)
+    cen = float((S * fr).sum() / (S.sum() + 1e-9)); k = j
+    while k + 1 < n and Q[k + 1] > Q[j] / 2: k += 1
+    i0 = j
+    while i0 > 0 and Q[i0 - 1] > Q[j] / 2: i0 -= 1
+    PK.append((c0 / 48000, cen, (k - i0 + 1) * 2))
     bordo = 20 * np.log10(max(np.abs(y[:48]).max(), np.abs(y[-48:]).max()) + 1e-9)
     bl = [db(y[i:i + 19200]) for i in range(0, max(1, len(y) - 19200), 4800)]; vol = float(np.percentile(bl, 90))
     f, _, _ = librosa.pyin(librosa.resample(y, orig_sr=48000, target_sr=SR), fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]
     return click, float(bordo), vol, (float(np.median(f)) if len(f) else None)
+PK = []
 MT = [misure(f'/tmp/t{i}.wav') for i in range(len(ten))]
+riass('vero tenuto: durata del picco di click (ms)', [p[2] for p in PK]); riass('vero tenuto: centroide del picco (Hz)', [p[1] for p in PK])
 riass('vero tenuto: click (dB)', [m[0] for m in MT]); riass('vero tenuto: bordo (dBFS)', [m[1] for m in MT])
 riass('vero tenuto: |salto volume| fra registrazioni (dB)', [abs(MT[i + 1][2] - MT[i][2]) for i in range(len(MT) - 1)])
 riass('vero tenuto: |salto f0| fra registrazioni (st)', [abs(12 * np.log2(MT[i + 1][3] / MT[i][3])) for i in range(len(MT) - 1) if MT[i][3] and MT[i + 1][3]])
@@ -178,22 +188,23 @@ def giunture(nome, g):
     x, sr = sf.read('/tmp/rv.wav', dtype='float32')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/reel.mp4', '-vn', '-ac', '1', '-ar', '48000', '/tmp/mu.wav'], check=True)
     mu = sf.read('/tmp/mu.wav', dtype='float32')[0]
-    M = [misure(f) for f in g]
+    PK.clear(); M = [misure(f) for f in g]
     for i in range(len(g)):
         y48 = leggi48(g[i]); fine = ini[i] + durs[i] / tempo; a, b = int(fine * sr), int((fine + 0.3) * sr)
         c, bo, vo, f0 = M[i]
-        L(f'{nome} frase {i + 1}: click {c:.1f}dB bordo {bo:.1f}dBFS fondo {fondo(wav16(g[i])):.1f}dBFS coda {db(y48[-int(0.3 * 48000):]):.1f}dBFS dopo la frase mix-musica {db(x[a:b]) - db(mu[a:b]):+.1f}dB')
+        L(f'{nome} frase {i + 1}: click {c:.1f}dB a {PK[i][0]:.2f}s centroide {PK[i][1]:.0f}Hz durata {PK[i][2]}ms bordo {bo:.1f}dBFS fondo {fondo(wav16(g[i])):.1f}dBFS coda dopo il parlato {db(y48[-int(0.04 * 48000):]):.1f}dBFS')
         if i < len(g) - 1:
             pausa = ini[i + 1] - ini[i] - durs[i] / tempo
             st = 12 * np.log2(M[i + 1][3] / M[i][3]) if M[i][3] and M[i + 1][3] else float('nan')
             L(f'{nome} giuntura {i + 1}: pausa {pausa:.2f}s volume {M[i + 1][2] - M[i][2]:+.1f}dB intonazione {st:+.1f}st')
 for n, g in enumerate(clip): sez(f'giunture reel {n + 1}', lambda: giunture(f'reel {n + 1}', g))
-# negativi delle giunture: click inserito, taglio secco, +8 dB
+# negativi delle giunture: click inserito, taglio dentro una parola, +8 dB, frase trasposta di 5 semitoni
 if clip:
     g = list(clip[0]); y, sr = sf.read(g[1], dtype='float32'); y = y.copy(); y[int(0.3 * sr)] = 0.95; y[int(len(y) / 2)] = -0.9; sf.write('/tmp/n1.wav', y, sr)
-    y, sr = sf.read(g[2], dtype='float32'); sf.write('/tmp/n2.wav', y[:int(len(y) - 0.15 * sr)] * 1.0, sr)
+    y, sr = sf.read(g[2], dtype='float32'); h = len(y) // 2; sf.write('/tmp/n2.wav', np.concatenate([y[:h], y[h + int(0.15 * sr):]]), sr)
     y, sr = sf.read(g[3], dtype='float32'); sf.write('/tmp/n3.wav', np.clip(y * 2.5, -1, 1), sr)
-    sez('giunture negativo', lambda: giunture('negativo', [g[0], '/tmp/n1.wav', '/tmp/n2.wav', '/tmp/n3.wav', g[4]]))
+    y, sr = sf.read(g[4], dtype='float32'); sf.write('/tmp/n4.wav', librosa.effects.pitch_shift(y, sr=sr, n_steps=5), sr)
+    sez('giunture negativo', lambda: giunture('negativo', [g[0], '/tmp/n1.wav', '/tmp/n2.wav', '/tmp/n3.wav', '/tmp/n4.wav']))
 # giunture vere nel rif (frasi consecutive della lettura)
 seg = clip_da_silenzi(rif, gap=0.35, minimo=0.8); iv = []
 for i in range(len(seg) - 1):
