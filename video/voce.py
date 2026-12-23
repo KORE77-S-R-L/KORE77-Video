@@ -346,19 +346,22 @@ def mixa(video, tempi, clip, uscita):
           '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]')   # picco -2 (23/12): con -1,5 l AAC arrivava a -0,9
     cmd = lambda fc: ['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita]
     subprocess.run(cmd(fc), check=True)
-    try:   # picco vero oltre -1 dBTP dopo l AAC (collaudo del 23/12: -0,9 con TP -2): una seconda passata appena piu bassa
-        p = volume(uscita)['picco']; g = ritocco(p)
-        if g:
-            subprocess.run(cmd(fc.replace('loudnorm=I=-14:TP=-2[out]', f'loudnorm=I=-14:TP=-2,volume={g:.2f}dB[out]')), check=True)
-            print(f'{video}: picco {p:.1f} dBTP, volume {g:.2f} dB', flush=True)
-    except (KeyError, AttributeError, ValueError) as e: print(f'{video}: picco non misurato,', type(e).__name__, flush=True)
+    try: v1 = volume(uscita)
+    except (AttributeError, ValueError) as e: v1 = None; print(f'{video}: picco non misurato,', type(e).__name__, flush=True)
+    tp = ritocco(v1['picco']) if v1 else None
+    if tp is not None:   # picco vero oltre -1 dBTP dopo l AAC (collaudo del 23/12: -0,9 con TP -2): una sola seconda passata
+        subprocess.run(cmd(fc.replace('loudnorm=I=-14:TP=-2[out]', f'loudnorm=I=-14:TP={tp}[out]')), check=True)
+        v2 = volume(uscita)
+        print(f'{video}: picco {v1["picco"]:.1f} dBTP e {v1["lufs"]:.1f} LUFS, con TP {tp}: {v2["picco"]:.1f} dBTP e {v2["lufs"]:.1f} LUFS', flush=True)
+        if v2['picco'] > -1.0: raise Paracadute(f'picco di {video} oltre -1 dBTP anche dopo la seconda passata')
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
     return ini, tempo
 
 
 def ritocco(picco):
-    """dB da togliere se il picco vero supera -1 dBTP (soglia del criterio 3): lo porta a -1,5, cioe meno di 1 LU sul volume."""
-    return round(-1.5 - picco, 2) if picco > -1.0 else 0.0
+    """Se il picco vero supera -1 dBTP (soglia del criterio 3), il TP della seconda e ultima passata: loudnorm con il limite piu basso
+    tiene i -14 LUFS e taglia solo i picchi (un volume piu basso, con un picco a -0,1, toglierebbe 1,4 LU). None se non serve."""
+    return -3.5 if picco > -1.0 else None
 
 
 def volume(f):
@@ -660,7 +663,7 @@ def prova():
     # con la musica sotto (23/12): passa, passa con la musica piu bassa, paracadute
     assert conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci') == (2, 0, 1), conta('fermarsi non vuol dire spegnere', 'fermarsi non vuole dire spegnere le luci')
     assert conta('buone feste a tutti', 'buone feste') == (0, 2, 0) and conta('a b', 'a b') == (0, 0, 0)
-    assert ritocco(-0.9) == -0.6 and ritocco(-1.9) == 0.0 and ritocco(0.3) == -1.8 and ritocco(-1.0) == 0.0
+    assert ritocco(-0.9) == -3.5 and ritocco(-0.1) == -3.5 and ritocco(0.3) == -3.5 and ritocco(-1.0) is None and ritocco(-1.9) is None
     MIX['duck'] = DUCK; rif = []
     assert con_musica(lambda: [1.0, 0.95], lambda: rif.append(1)) == ([1.0, 0.95], 'normale') and not rif and MIX['duck'] == DUCK
     seq = iter([[1.0, 0.89], [1.0, 1.0]])
