@@ -534,7 +534,11 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             sl = vr = None
             try:
                 s0 = salto_bordi(f'/tmp/r{k}.wav')
-                if bordi_morbidi(f'/tmp/r{k}.wav'): sl = (s0, salto_bordi(f'/tmp/r{k}.wav'))
+                if bordi_morbidi(f'/tmp/r{k}.wav'):
+                    sl = (s0, salto_bordi(f'/tmp/r{k}.wav'))
+                    try: bt = scatto_bordi(f'/tmp/r{k}.wav')   # la presa come la vede la traccia voce-sola dei lunghi (zero attorno), con i bordi
+                    except Exception: bt = None
+                    if bo and bt: sl = sl + (max(bo[0], bo[2]), max(bt[0], bt[2]))   # tracce senza e con i bordi (audit 24/12 notte: +1 dB al massimo)
             except Exception as e: print('bordi morbidi non applicati,', type(e).__name__, flush=True)
             if sl:
                 try: vr = voto(testo, ' '.join(s.text for s in wm.transcribe(f'/tmp/r{k}.wav', language='it', beam_size=5)[0]))   # rilettura della presa che esce, bordi compresi (audit 24/12 sera)
@@ -545,7 +549,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else '')
                   + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else '')
-                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '') + (f' salto ai bordi {sl[0]:.2f}->{sl[1]:.2f}' if sl else '') + (f' riletta {vr:.2f}' if vr is not None else '')
+                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '') + (f' salto ai bordi {sl[0]:.2f}->{sl[1]:.2f}' if sl else '') + (f' tracce {sl[2]:.1f}->{sl[3]:.1f} dB' if sl and len(sl) > 2 else '') + (f' riletta {vr:.2f}' if vr is not None else '')
                   + (f' diverse: {dv}' if v < SOGLIA and (dv := diverse(testo, sentito)) else ''), flush=True)
             if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
