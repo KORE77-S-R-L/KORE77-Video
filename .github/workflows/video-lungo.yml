@@ -44,7 +44,7 @@ jobs:
         run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
       - name: Collaudo del controllo del mix (pulito passa, buco, cucitura, rumore, scatto, attacco e salto si fermano)
         timeout-minutes: 10
-        run: bash tutorial/prova_controllo.sh lungo/esempio.json
+        run: bash tutorial/prova_controllo.sh lungo/esempio.json && bash tutorial/codifica.sh --prova
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -395,7 +395,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
           rm -f /tmp/k *.enc
           cp mix/frasi/f-*.wav frasi/ && rm -rf mix/frasi
-          ffmpeg -v error -y -i uscita/muto.mp4 -i mix/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -movflags +faststart uscita/video.mp4
+          bash tutorial/codifica.sh uscita/muto.mp4 mix/audio.wav uscita/video.mp4   # 24/12: picco del mix e del video nel log, una seconda codifica se serve
           rm -f uscita/muto.mp4
           ffprobe -v error -show_entries format=duration,size -of compact uscita/video.mp4
       - name: Campione tenuto da parte
