@@ -841,7 +841,13 @@ def prova_scatti_mix(np, sf, parlato, click, sr):
         print(f'prova degli scatti del mix: click {nome} colto a {s[0][0]:.3f} s ({s[0][1]:.1f} dB, musica {s[0][2]:.1f})', flush=True)
     sf.write('/tmp/scm-2.wav', m2, s2, subtype='FLOAT'); x, _ = scatto('/tmp/scm-2.wav'); r = curva_scatto(m2, s2)
     assert abs(float(np.max(r)) - x) < 0.01, (float(np.max(r)), x)   # stessa misura di scatto()
-    for f in ('/tmp/scm-mu.wav', '/tmp/scm-0.wav', '/tmp/scm-1.wav', '/tmp/scm-2.wav'): os.remove(f)
+    # paracadute del montaggio: niente col reel pulito, paracadute con lo scatto sull ultima sillaba; e mixa lo chiama davvero
+    sf.write('/tmp/scm-c.wav', voce, s2, subtype='FLOAT')
+    scatti_mix_ko('/tmp/scm-mu.wav', '/tmp/scm-0.wav', [1.2], ['/tmp/scm-c.wav'], 1.0)
+    try: scatti_mix_ko('/tmp/scm-mu.wav', '/tmp/scm-1.wav', [1.2], ['/tmp/scm-c.wav'], 1.0); assert False, 'scatto senza paracadute'
+    except Paracadute as e: assert 'scatto della voce' in str(e), e
+    import inspect; assert 'scatti_mix_ko(video, uscita, ini, clip, tempo)' in inspect.getsource(mixa), 'mixa senza il controllo degli scatti'
+    for f in ('/tmp/scm-mu.wav', '/tmp/scm-0.wav', '/tmp/scm-1.wav', '/tmp/scm-2.wav', '/tmp/scm-c.wav'): os.remove(f)
     print(f'prova degli scatti del mix: ok (colpi della musica {colpi:.1f} dB, voce pulita senza scatti)', flush=True)
 
 
