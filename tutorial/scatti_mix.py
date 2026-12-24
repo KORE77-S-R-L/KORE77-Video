@@ -32,15 +32,22 @@ def leggi(p):
     x, _ = sf.read('/tmp/sx.wav', dtype='float32'); os.remove('/tmp/sx.wav'); return x
 
 
-def curva(x):
-    """r di voce.py scatto() per ogni blocco (stessa formula, senza il ciclo): -inf nei primi e negli ultimi 30 blocchi."""
+def curva(x, pav=None):
+    """r di voce.py scatto() per ogni blocco (stessa formula, senza il ciclo): -inf nei primi e negli ultimi 30 blocchi.
+    pav (24/12 sera, bordi morbidi di voce.py: zero vero attorno alle prese): il riferimento dei blocchi vicini e il piu alto fra quello
+    di x e quello di pav (il mix) nello stesso punto, cosi l attacco di una presa dopo lo zero digitale non vale 40-60 dB nella traccia
+    della voce e non copre uno scatto vero del mix li vicino. Senza pav la formula di voce.py, identica."""
     from scipy.signal import butter, sosfilt
-    w = SR // 500; h = np.abs(sosfilt(butter(4, 6000, 'hp', fs=SR, output='sos'), x)); n = len(h) // w
+    w = SR // 500; hp = butter(4, 6000, 'hp', fs=SR, output='sos'); h = np.abs(sosfilt(hp, x)); n = len(h) // w
     r = np.full(n, -np.inf)
     if n < 70: return r
     P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1)) + 1e-6
     j = np.arange(30, n - 30)
     lato = np.max(np.stack([Q[j - 4], Q[j - 3], Q[j - 2], Q[j + 2], Q[j + 3], Q[j + 4]]), axis=0)
+    if pav is not None:
+        g = np.abs(sosfilt(hp, pav[:n * w])); g = np.concatenate([g, np.zeros(n * w - len(g))])
+        G = np.sqrt((g.reshape(n, w) ** 2).mean(axis=1)) + 1e-6
+        lato = np.maximum(lato, np.max(np.stack([G[j - 4], G[j - 3], G[j - 2], G[j + 2], G[j + 3], G[j + 4]]), axis=0))
     r[30:n - 30] = 20 * np.log10(np.maximum(P[30:n - 30], 1e-12) / lato); return r
 
 
@@ -67,7 +74,7 @@ def scatti(video, mix, voce, musica):
     # tracce allo stesso livello del mix (il piano di 1e-6 di scatto() fa salire r col volume): mix = a voce + b musica, minimi quadrati
     L_ = min(len(mix), len(voce), len(musica)); A = np.stack([voce[:L_], musica[:L_]], axis=1).astype(np.float64)
     a, b = np.linalg.lstsq(A, mix[:L_].astype(np.float64), rcond=None)[0]
-    ra = curva(mix); n = len(ra); rt = np.maximum(vicino(curva(voce * np.float32(abs(a))), n), vicino(curva(musica * np.float32(abs(b))), n))
+    ra = curva(mix); n = len(ra); rt = np.maximum(vicino(curva(voce * np.float32(abs(a)), mix), n), vicino(curva(musica * np.float32(abs(b))), n))
     nel_mix = elenco(np.where((ra > V.SCATTO_MAX) & (rt < V.SCATTO_MAX - MARGINE_DB))[0], ra, 'mix', rt)
     # il punto del mix piu alto dove le tracce restano sotto tetto - margine (il primo a diventare KO): nel log, per tarare (audit, 24/12)
     k = np.where(np.isfinite(ra[:len(rt)]) & (rt < V.SCATTO_MAX - MARGINE_DB))[0]
@@ -195,8 +202,25 @@ def prova():
             sf.write('/tmp/sp.wav', m2, SR, subtype='FLOAT'); a_, _ = V.scatto('/tmp/sp.wav'); os.remove('/tmp/sp.wav')
             r = curva(m2); assert abs(float(np.max(r[np.isfinite(r)])) - a_) < 0.01, 'curva diversa da voce.py scatto()'
     prova_margine()
+    prova_zero()
     prova_codifica()
     print('prova degli scatti del video: ok', flush=True)
+
+
+def prova_zero():
+    """24/12 sera (bordi morbidi di voce.py): voce a zero vero prima dell attacco, rampa di 5 ms, musica sotto. Senza click nessuno
+    scatto; un click vero del mix 20 ms dopo l attacco va preso (senza il pavimento la traccia della voce valeva oltre 40 dB contro lo
+    zero e lo copriva). Nel log la traccia della voce all attacco senza e con il pavimento."""
+    t = np.arange(int(4 * SR)) / SR; a = int(2.0 * SR); r5 = int(0.005 * SR)
+    g = np.zeros(len(t), np.float32); g[a:a + r5] = 0.5 - 0.5 * np.cos(np.pi * np.arange(r5) / r5); g[a + r5:] = 1
+    voce = (0.2 * np.sin(2 * np.pi * 180 * t) * (1 + 0.3 * np.sin(2 * np.pi * 2300 * t)) * g).astype(np.float32)
+    musica = (0.05 * np.sin(2 * np.pi * 220 * t)).astype(np.float32); mix = (voce + musica) * np.float32(3.2); j = a // 96
+    v3 = voce * np.float32(3.2); senza = float(np.max(curva(v3)[j - VICINI:j + VICINI + 12])); con = float(np.max(curva(v3, mix)[j - VICINI:j + VICINI + 12]))
+    s = scatti(mix, mix, voce, musica)[0]; assert s == [], f'presa dopo lo zero: falso scatto {s}'
+    clic = 0.5 * np.sign(np.sin(np.arange(96) * 1.7)).astype(np.float32); b = a + int(0.02 * SR)
+    m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, voce, musica)[0]
+    assert any(abs(z[0] - b / SR) < 0.01 and z[2] == 'mix' for z in s), f'click del mix 20 ms dopo un attacco dallo zero non preso (voce {senza:.1f} dB senza pavimento, {con:.1f} con): {s}'
+    print(f'prova dello zero attorno alle prese: ok (traccia della voce all attacco {senza:.1f} dB senza pavimento, {con:.1f} con; click a +20 ms preso)', flush=True)
 
 
 def prova_margine():
