@@ -13,10 +13,18 @@ SOGLIA = 0.90
 TAGLIO_PRIMA, TAGLIO_DOPO = 0.05, 0.15   # secondi prima e dopo la frase nel taglio riletto (anche voce_tutorial.rileggi, 24/12)
 
 
-def scegli(vm, vs):
-    """vm: voti con la musica (frase -> voto), vs: voti della sola voce per le stesse frasi. Musica giu solo dove la voce sola passa."""
-    sotto = [j for j in sorted(vm) if vm[j] < SOGLIA]
-    return [j for j in sotto if vs.get(j, 0) >= SOGLIA], [j for j in sotto if vs.get(j, 0) < SOGLIA]
+MARGINE_SOPRA = 20.0   # dB di voce sopra la musica oltre i quali la musica non copre la frase (audit 24/12)
+
+
+def scegli(vm, vs, sp=None):
+    """vm: voti con la musica (frase -> voto), vs: voti della sola voce, sp: voce sopra la musica in dB per le frasi sotto soglia.
+    Musica giu solo dove la voce sola passa e la voce sta meno di MARGINE_SOPRA sopra la musica; dove sta gia oltre, abbassarla non
+    serve (video lungo 51621597095: frase 7 a 0,86 con la voce 29 dB sopra, Whisper cambiava una parola breve in coda) e la frase va
+    alla riparazione dalla voce, come quelle sotto anche senza musica."""
+    sp = sp or {}; sotto = [j for j in sorted(vm) if vm[j] < SOGLIA]
+    coperta = lambda j: sp.get(j, float('-inf')) < MARGINE_SOPRA
+    return ([j for j in sotto if vs.get(j, 0) >= SOGLIA and coperta(j)],
+            [j for j in sotto if vs.get(j, 0) < SOGLIA or not coperta(j)])
 
 
 def sopra(mix_d, T, giu):
@@ -60,12 +68,16 @@ def main(cop_f, mix_d):
         s = leggi(f, 'audio.wav'); vm[j + 1] = V.voto(testi[j], s)
         if vm[j + 1] < SOGLIA:
             s2 = leggi(f, 'voce-sola.wav'); vs[j + 1] = V.voto(testi[j], s2)
-            print(f'musica sotto: frase {j + 1} riletta a {vm[j + 1]:.2f}, voce sola {vs[j + 1]:.2f}', flush=True)
+            # 24/12 (audit): solo le parole lette diverse (diverse() di voce.py), mai la trascrizione intera
+            print(f'musica sotto: frase {j + 1} riletta a {vm[j + 1]:.2f}, voce sola {vs[j + 1]:.2f}; diverse con la musica: {V.diverse(testi[j], s) or "nessuna"}'
+                  + (f'; senza: {V.diverse(testi[j], s2)}' if vs[j + 1] < SOGLIA else ''), flush=True)
     os.remove('/tmp/sm.wav')
-    for k, x in sopra(mix_d, T, os.environ.get('MUSICA_GIU', '')): print(f'musica sotto: frase {k} abbassata, voce sopra la musica {x:.1f} dB', flush=True)
-    giu, voce = scegli(vm, vs)
+    abb = {int(x.split(':')[0]) for x in os.environ.get('MUSICA_GIU', '').split(',') if x.split(':')[0].strip().isdigit()}
+    sp = dict(sopra(mix_d, T, ','.join(map(str, sorted(abb | {j for j in vm if vm[j] < SOGLIA})))))
+    for k, x in sorted(sp.items()): print(f'musica sotto: frase {k}' + (' abbassata' if k in abb else '') + f', voce sopra la musica {x:.1f} dB', flush=True)
+    giu, voce = scegli(vm, vs, sp)
     print(f'musica sotto: min {min(vm.values()):.2f}, sotto {SOGLIA:.2f}: {len(giu) + len(voce)}; musica piu bassa: {",".join(map(str, giu)) or "nessuna"}; '
-          f'da rifare dalla voce (sotto anche senza musica): {",".join(map(str, voce)) or "nessuna"}', flush=True)
+          f'da rifare dalla voce (sotto anche senza musica o con la voce gia {MARGINE_SOPRA:.0f} dB sopra): {",".join(map(str, voce)) or "nessuna"}', flush=True)
     open(os.path.join(mix_d, 'giu.txt'), 'w').write(','.join(map(str, giu)))
     open(os.path.join(mix_d, 'voce.txt'), 'w').write(','.join(map(str, voce)))
 
@@ -85,6 +97,8 @@ def gradino(liv, giu):
 
 
 def prova():
+    assert scegli({7: 0.86, 35: 0.89}, {7: 1.0, 35: 1.0}, {7: 22.0, 35: 15.0}) == ([35], [7])   # la 7 gia oltre il margine: riparazione
+    assert scegli({7: 0.86}, {7: 1.0}, {7: 19.9}) == ([7], []) and scegli({7: 0.86}, {7: 0.8}, {7: 5.0}) == ([], [7])
     assert gradino('', '32') == '32:4' and gradino('32:4', '32') == '32:7' and gradino('32:7,21:4', '32') == '21:4,32:10'
     assert gradino('32:10', '32') == '' and gradino('21:4,32:10', '32,21') == '21:7,32:10'
     assert scegli({1: 0.85, 2: 1.0, 3: 0.67}, {1: 0.85, 3: 1.0}) == ([3], [1])   # la 1 (anche senza musica) non abbassa la musica

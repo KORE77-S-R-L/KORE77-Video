@@ -80,12 +80,16 @@ jobs:
           python tutorial/scatti_mix.py --prova
           # gradini della musica (24/12, audit): le frasi dell esempio con 4 e 10 dB in piu, musica piu bassa di tanto sotto di loro e volume uguale
           python tutorial/audio.py --prova; python tutorial/sotto_musica.py --prova; python tutorial/sotto_musica.py --prova-sopra
-          N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']))")
+          N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']) // 2)")
           MUSICA_GIU="1:4,$N:10" /tmp/va/bin/python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix3 > /dev/null
           python tutorial/prova_giu.py /tmp/pc/mix2 /tmp/pc/mix3 1:4 $N:10
-          # 24/12 (video lungo 51621597095): il letto con 10 dB in meno sotto una frase non deve dare salti al controllo del mix
-          python3 tutorial/controllo_mix.py /tmp/pc/mix3 > /tmp/cm3.log 2>&1 || { grep -E '^DIFETTO' /tmp/cm3.log; echo 'gradino di 10 dB preso per un difetto del mix'; exit 1; }
-          grep -E '^musica: salto' /tmp/cm3.log
+          # 24/12 (video lungo 51621597095): 10 dB in meno sotto una frase a meta non devono dare difetti nuovi al controllo del mix (salti
+          # del letto, soglia 6 invariata); il mix dell esempio ha gia difetti suoi col controllo pieno, quindi si confrontano i due elenchi
+          python3 tutorial/controllo_mix.py /tmp/pc/mix2 > /tmp/cm2.log 2>&1 || true; python3 tutorial/controllo_mix.py /tmp/pc/mix3 > /tmp/cm3.log 2>&1 || true
+          grep -E '^musica: salto' /tmp/cm2.log /tmp/cm3.log
+          NUOVI=$(grep -E '^DIFETTO' /tmp/cm3.log | grep -vxFf <(grep -E '^DIFETTO' /tmp/cm2.log) || true)
+          if [ -n "$NUOVI" ]; then echo "$NUOVI"; echo 'gradino di 10 dB preso per un difetto del mix'; exit 1; fi
+          echo 'prova della rampa: nessun difetto nuovo con 10 dB in meno'
           python tutorial/scatti_mix.py /tmp/pc/mix2 /tmp/pc/mix2/audio.wav > /tmp/sx.log; cat /tmp/sx.log
           if grep -q '^DIFETTO' /tmp/sx.log; then echo 'scatti sul mix pulito dell esempio: falso allarme, il rilascio si ferma'; exit 1; fi
           if grep -E 'undefined name|referenced before assignment|invalid syntax|unexpected indent' /tmp/pf.log; then echo 'nomi non definiti o sintassi: il rilascio si ferma'; exit 1; fi
@@ -319,7 +323,8 @@ jobs:
           }
           mixa
           # frasi rilette male con la musica sotto (24/12, video lungo 51483426564): la misura della finale fatta qui, prima del montaggio;
-          # la musica scende a gradini (sotto_musica.GRADINI: 4, 7, 10 dB) solo sotto le frasi ancora sotto 0,90 con la voce sola a posto,
+          # la musica scende a gradini (sotto_musica.GRADINI: 4, 7, 10 dB) solo sotto le frasi ancora sotto 0,90 con la voce sola a posto
+          # e la voce meno di MARGINE_SOPRA (20 dB) sopra la musica; oltre il margine la frase va alla riparazione dalla voce (audit 24/12),
           # un mix e una misura per gradino, ferma appena passano (audit 24/12, video lungo 51597525680: frase 32 a 0,85 dopo 4 dB);
           # al tetto restano KO (la finale le boccia), la soglia non cambia; loudnorm dopo, volume finale uguale
           # se Whisper non si scarica o cade, il mix si tiene: la finale fa la stessa misura (24/12, audit)
