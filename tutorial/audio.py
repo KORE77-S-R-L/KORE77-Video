@@ -52,8 +52,53 @@ def tempi(cop, voce):
     return {'dur': round(t, 3), 'scene': scene, 'frasi': frasi}
 
 
+# volume fra frasi vicine (23/12 notte, misura di B: giunture 7-8, 18-19, 19-20, 24-25 oltre 3,5 dB). Stessa misura della giuntura
+# (90 percentile dei livelli su 0,4 s): nella stessa scena una frase lontana piu di LIVELLA_DB dalla mediana della scena torna al
+# bordo di quella fascia, con il guadagno limitato dal picco (-1 dBFS) e al massimo LIVELLA_MAX. Un guadagno, nessuna compressione.
+LIVELLA_DB, LIVELLA_MAX = 1.5, 5.0
+
+
+def livello(f):
+    import array, math
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'aformat=sample_rates=48000:channel_layouts=mono', '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    x = array.array('h'); x.frombytes(raw[:len(raw) // 2 * 2])
+    b = []
+    for i in range(0, max(1, len(x) - 19200), 4800):
+        z = x[i:i + 19200]; e = sum(v * v for v in z) / max(1, len(z))
+        b.append(10 * math.log10(e / 32768 ** 2 + 1e-12))
+    b.sort(); picco = max((abs(v) for v in x), default=1) / 32768
+    return b[min(len(b) - 1, int(0.9 * (len(b) - 1) + 0.5))], 20 * math.log10(picco + 1e-9)
+
+
+def livella(cop, voce):
+    righe, n = [], 0
+    for s in cop['scene']:
+        idx = list(range(n, n + len(s.get('frasi', [])))); n += len(idx)
+        if len(idx) < 2: continue
+        L_ = {i: livello(os.path.join(voce, f'f-{i}.wav')) for i in idx}
+        med = sorted(v[0] for v in L_.values())[len(idx) // 2]
+        # se una frase piu bassa non puo salire (picco), la fascia scende: le piu forti si abbassano (23/12 notte, guadagni fermi a +0,5)
+        su = {i: min(LIVELLA_MAX, -1.0 - L_[i][1]) for i in idx}
+        med = min([med] + [L_[i][0] + su[i] + LIVELLA_DB for i in idx if L_[i][0] < med - LIVELLA_DB])
+        for i in idx:
+            v, pk = L_[i]; d = v - med
+            if abs(d) <= LIVELLA_DB: continue
+            g = -(d - LIVELLA_DB) if d > 0 else (-d - LIVELLA_DB)
+            g = max(-LIVELLA_MAX, min(LIVELLA_MAX, g, -1.0 - pk))
+            if abs(g) < 0.1: continue
+            f = os.path.join(voce, f'f-{i}.wav')
+            subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f, '-af', f'volume={g:.2f}dB', '-c:a', 'pcm_s16le', f + '.l.wav'], check=True)
+            os.replace(f + '.l.wav', f)
+            fo = os.path.join(voce, f'orig-{i}.wav')   # lo stesso guadagno alla presa prima di adeclick: la misura confronta solo adeclick
+            if os.path.exists(fo):
+                subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', fo, '-af', f'volume={g:.2f}dB', '-c:a', 'pcm_s16le', fo + '.l.wav'], check=True); os.replace(fo + '.l.wav', fo)
+            righe.append(f'frase {i + 1}: livello {v:.1f} dB, mediana della scena {med:.1f}, guadagno {g:+.1f} dB')
+    return righe
+
+
 def main(cop_f, voce, musica, out):
     cop = json.load(open(cop_f, encoding='utf-8'))
+    for r in livella(cop, voce): print('audio: livella ' + r, flush=True)   # 24/12: giunture fra prese con volume diverso
     os.makedirs(out, exist_ok=True)
     T = tempi(cop, voce)
     brani = []

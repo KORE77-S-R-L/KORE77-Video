@@ -55,6 +55,7 @@ jobs:
           python3 -c "import sys; sys.path.insert(0, 'video'); import voce as V; assert V.SCATTO_MAX == 30.0, V.SCATTO_MAX"
           test "$(grep -rlE 'SCATTO_MAX *= ' video tutorial lungo | sort | tr '\n' ' ')" = 'tutorial/voce_tutorial.py video/voce.py '
           python3 -c "import ast; [ast.parse(open(f).read()) for f in ('tutorial/voce_tutorial.py', 'tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/misura_tutorial.py')]"
+          python3 tutorial/ko_sicuro.py --prova   # righe KO senza frasi del copione (24/12, audit)
           python3 video/voce.py --prova && python3 tutorial/voce_tutorial.py --prova   # 23/12 notte: presa vuota e nomi di except, senza librerie
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
@@ -96,7 +97,7 @@ jobs:
           mkdir -p lavoro/media
           while IFS=$'\t' read -r n tipo url; do
             [ -n "$n" ] || continue
-            f=/tmp/m-$n; u=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
+            f=/tmp/m-$n; u=$(curl -fsSL --retry 4 --retry-delay 15 --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
             echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; continue; }
             if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
             else ffmpeg -nostdin -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
@@ -229,12 +230,22 @@ jobs:
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km
           python3 tutorial/audio.py lavoro/copione.json frasi video/musica mix
-          python3 tutorial/controllo_mix.py mix || { rm -f /tmp/k video/musica/*.mp3; rm -rf frasi mix; exit 1; }
+          # le righe DIFETTO (solo numeri, tempi e numeri di frase) vanno in un artefatto piccolo: il job esito le mette in misura.json per K-Hub (24/12)
+          set -o pipefail
+          python3 tutorial/controllo_mix.py mix 2>&1 | tee /tmp/cm.log || { mkdir -p ko; grep -E '^DIFETTO:' /tmp/cm.log | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; rm -f /tmp/k /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix; exit 1; }
+          rm -f /tmp/cm.log
           rm -f mix/letto.wav mix/brano.wav
           cp frasi/voti-*.json mix/ && mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/
           tar -C mix -cf /tmp/mix.tar . && openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: ko-audio
+          path: ko
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mix
@@ -371,7 +382,14 @@ jobs:
           cp mix/voti-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
-          python3 -c "import json, sys; sys.exit(0 if json.load(open('misura.json'))['esito'] == 'PASSA' else 1)"
+          python3 -c "import json, sys, os; d = json.load(open('misura.json')); ok = d['esito'] == 'PASSA'; os.makedirs('ko', exist_ok=True); ok or open('ko/finale.txt', 'w', encoding='utf-8').write(''.join(str(x) + chr(10) for x in d.get('non_passa', [])[:30])); sys.exit(0 if ok else 1)" || { [ -f ko/finale.txt ] && python3 tutorial/ko_sicuro.py lavoro/copione.json ko/finale.txt; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: ko-finale
+          path: ko
+          if-no-files-found: ignore
+          retention-days: 3
       # Apps Script scarica al massimo 50 MB per risposta: il video va in parti da 40 MB (41943040 byte, multiplo di 256 KB come vogliono
       # le riprese di Drive e YouTube), ognuna in un artefatto suo senza compressione; parti.json dice quante sono, i byte e lo sha256.
       - name: Consegna (solo con esito PASSA)
@@ -457,12 +475,18 @@ jobs:
           pattern: non-capite-*
           path: nc
           merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true   # righe KO del controllo del mix e della misura finale (24/12): testo e numeri, mai voce
+        with:
+          pattern: ko-*
+          path: ko
+          merge-multiple: true
       - name: Esito NON PASSA
         env:
           R: "prepara=${{ needs.prepara.result }} voce=${{ needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
         run: |
           mkdir -p esito
-          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
+          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
           cat esito/misura.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
