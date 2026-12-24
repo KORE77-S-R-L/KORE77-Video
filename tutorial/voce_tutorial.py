@@ -61,13 +61,13 @@ def main(cop_f, parte, parti, rif, uscita):
                     print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
-            pt = CM.piatto_frase(clip[0]); ok = pt < CM.VICINO_PIATTO   # 23/12, audit: una presa con un tratto piatto da 0,22 s si rifa, come lo scatto
-            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s', flush=True)
+            pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
+            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB', flush=True)
             if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
-                migliore = (sm, V.FRASI[-1]['voto'], ok, pt); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
+                migliore = (sm, V.FRASI[-1]['voto'], ok, pt, fo); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
             if ok and (not scegli or sm >= 0.56): break
         if not migliore: continue   # frase non capita, gia annotata
-        if not migliore[2]: print(f'AVVISO: frase {i + 1} con un tratto piatto di {migliore[3]:.2f} s in tutte le prese, tenuta la migliore', flush=True)
+        if not migliore[2]: print(f'AVVISO: frase {i + 1} con tratto piatto ({migliore[3]:.2f} s) o fondo sporco ({migliore[4]:.1f} dB) in tutte le prese, tenuta la migliore', flush=True)
         voti[i] = migliore[1]
         if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)
     if non_capite:   # niente voti: la parte non passa e il file va all esito (solo numeri di frase e parole del copione, pubblico)
@@ -75,6 +75,26 @@ def main(cop_f, parte, parti, rif, uscita):
         print('parte', parte, 'frasi non capite:', [x['frase'] for x in non_capite], flush=True); sys.exit(4)
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
+
+
+# fondo della presa (24/12, video lungo 51483426564: frase 11 a -39,5 contro -42 della finale): la stessa misura di
+# misura_tutorial.fondo (rumore fuori dalla voce, split a 30 dB, 20 ms di margine) sulla presa a 16 kHz; FONDO_MAX con 2 dB di
+# margine perche livella puo alzare la frase. Una presa sporca si rifa come quella con il tratto piatto.
+FONDO_MAX = -44.0
+
+
+def fondo_presa(p):
+    import numpy as np, librosa
+    x = librosa.load(p, sr=16000, mono=True)[0]
+    m = np.zeros(len(x), bool)
+    for a, b in librosa.effects.split(x, top_db=30, frame_length=512, hop_length=160): m[max(0, a - 320):b + 320] = True
+    z = x[~m]; z = z[np.abs(z) > 1e-7]
+    return float(20 * np.log10(np.sqrt(np.mean(np.square(z))) + 1e-9)) if len(z) >= int(0.06 * 16000) else float('nan')
+
+
+def presa_ok(pt, fo):
+    """Senza tratto piatto vicino alla soglia e senza fondo sporco (nan = niente pause da misurare, come nella finale)."""
+    return pt < CM.VICINO_PIATTO and (fo != fo or fo <= FONDO_MAX)
 
 
 def prova():
@@ -93,6 +113,8 @@ def prova():
     pv = {h.name for h in ast.walk(fv) if isinstance(h, ast.ExceptHandler) and h.name}
     uv = {x.id for f in ast.walk(fv) if isinstance(f, ast.FunctionDef) and f is not fv for x in ast.walk(f) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)}
     assert pv & uv == {'e'}
+    import types; globals()['CM'] = types.SimpleNamespace(VICINO_PIATTO=0.22) if 'CM' not in globals() else CM
+    assert presa_ok(0.05, -50.0) and presa_ok(0.05, float('nan')) and not presa_ok(0.05, -39.5) and not presa_ok(0.05, -43.0) and not presa_ok(0.25, -50.0)
     print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate)', flush=True)
 
 

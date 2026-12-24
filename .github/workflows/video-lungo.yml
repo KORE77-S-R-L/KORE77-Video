@@ -54,7 +54,7 @@ jobs:
           # scatto a 25 solo nei video lunghi (23/12, audit): il processo dei reel resta a 30 e solo voce_tutorial.py lo cambia
           python3 -c "import sys; sys.path.insert(0, 'video'); import voce as V; assert V.SCATTO_MAX == 30.0, V.SCATTO_MAX"
           test "$(grep -rlE 'SCATTO_MAX *= ' video tutorial lungo | sort | tr '\n' ' ')" = 'tutorial/voce_tutorial.py video/voce.py '
-          python3 -c "import ast; [ast.parse(open(f).read()) for f in ('tutorial/voce_tutorial.py', 'tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/misura_tutorial.py')]"
+          python3 -c "import ast; [ast.parse(open(f).read()) for f in ('tutorial/voce_tutorial.py', 'tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/misura_tutorial.py', 'tutorial/sotto_musica.py')]"
           python3 tutorial/ko_sicuro.py --prova   # righe KO senza frasi del copione (24/12, audit)
           python3 video/voce.py --prova && python3 tutorial/voce_tutorial.py --prova   # 23/12 notte: presa vuota e nomi di except, senza librerie
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
@@ -230,7 +230,7 @@ jobs:
   audio:
     needs: voce
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 55   # 24/12: piu Whisper sulle frasi con la musica sotto, una o due volte
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -248,6 +248,12 @@ jobs:
         with:
           pattern: voce-*
           merge-multiple: true
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Whisper per le frasi con la musica sotto
+        timeout-minutes: 10
+        run: pip install -q --no-cache-dir faster-whisper==1.1.1
       - name: Frasi, musica e mix (un difetto del controllo ferma il video qui)
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}
@@ -258,10 +264,26 @@ jobs:
           for m in $(python3 -c "import json; print(' '.join(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km
+          cp -r frasi /tmp/frasi0   # le prese prima di livella e adeclick: un secondo mix riparte da qui
+          mixa() {
           python3 tutorial/audio.py lavoro/copione.json frasi video/musica mix
           # le righe DIFETTO (solo numeri, tempi e numeri di frase) vanno in un artefatto piccolo: il job esito le mette in misura.json per K-Hub (24/12)
           set -o pipefail
-          python3 tutorial/controllo_mix.py mix 2>&1 | tee /tmp/cm.log || { mkdir -p ko; grep -E '^DIFETTO:' /tmp/cm.log | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; rm -f /tmp/k /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix; exit 1; }
+          python3 tutorial/controllo_mix.py mix 2>&1 | tee /tmp/cm.log || { mkdir -p ko; grep -E '^DIFETTO:' /tmp/cm.log | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; rm -f /tmp/k /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix /tmp/frasi0; exit 1; }
+          }
+          mixa
+          # frasi rilette male con la musica sotto (24/12, video lungo 51483426564): la misura della finale fatta qui, prima del montaggio;
+          # un solo secondo mix con la musica GIU_DB piu bassa sotto di loro, poi la misura solo per il log (mai un terzo mix)
+          python tutorial/sotto_musica.py lavoro/copione.json mix
+          G=$(cat mix/giu.txt)
+          if [ -n "$G" ]; then
+            echo "secondo mix, musica piu bassa sotto le frasi $G"
+            rm -rf frasi mix && cp -r /tmp/frasi0 frasi
+            MUSICA_GIU="$G" mixa
+            python tutorial/sotto_musica.py lavoro/copione.json mix
+            G2=$(cat mix/giu.txt); [ -z "$G2" ] || echo "frasi ancora sotto 0,90 dopo il secondo mix: $G2 (da rifare dalla voce, la finale le mette in misura.json)"
+          fi
+          rm -rf /tmp/frasi0 mix/giu.txt
           rm -f /tmp/cm.log
           rm -f mix/letto.wav mix/brano.wav
           cp frasi/voti-*.json mix/ && mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/

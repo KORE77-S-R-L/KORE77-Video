@@ -43,6 +43,21 @@ print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tip
 PY
 }
 prova pulito 0
+# musica piu bassa sotto una frase (24/12, Orchestratore): circa GIU_DB sotto la frase 3, e ancora udibile (sopra -50 dBFS)
+cp $W/mix/musica.wav $W/mu0.wav
+export MUSICA_GIU=3; prova giu 0; unset MUSICA_GIU
+python3 - "$W" <<'PY' || esito=1
+import json, math, sys, wave, array
+d = sys.argv[1]; f = json.load(open(d + '/mix/tempi.json'))['frasi'][2]
+def rms(p):
+    w = wave.open(p, 'rb'); r = w.getframerate(); c = w.getnchannels(); w.setpos(int((f['start'] + 0.2) * r))
+    a = array.array('h', w.readframes(int((f['dur'] - 0.4) * r))); w.close()
+    return 20 * math.log10(math.sqrt(sum(v * v for v in a) / len(a)) / 32768 + 1e-12)
+a, b = rms(d + '/mu0.wav'), rms(d + '/mix/musica.wav')
+ok = -5.0 <= b - a <= -3.0 and b > -50
+print(f'PROVA giu: musica sotto la frase 3 da {a:.1f} a {b:.1f} dBFS ({b - a:+.1f} dB): ' + ('OK' if ok else 'SBAGLIATA'))
+sys.exit(0 if ok else 1)
+PY
 python3 -c "import json; t=json.load(open('$W/mix/tempi.json')); print('  collaudo: cuciture del loop', t['cuciture'])"
 GUASTA=buco prova buco 1
 GUASTA=click prova cucitura 1

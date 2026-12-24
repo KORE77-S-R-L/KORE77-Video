@@ -57,6 +57,9 @@ def tempi(cop, voce):
 # (90 percentile dei livelli su 0,4 s): nella stessa scena una frase lontana piu di LIVELLA_DB dalla mediana della scena torna al
 # bordo di quella fascia, con il guadagno limitato dal picco (-1 dBFS) e al massimo LIVELLA_MAX. Un guadagno, nessuna compressione.
 LIVELLA_DB, LIVELLA_MAX = 1.5, 5.0
+# musica piu bassa sotto le frasi rilette male con la musica (24/12): musica_giu del copione piu MUSICA_GIU del workflow (frasi da 1,
+# scelte da sotto_musica.py), un solo abbassamento di GIU_DB con rampe di GIU_RAMPA s, fermo prima che la frase cominci
+GIU_DB, GIU_RAMPA = 4.0, 1.5
 
 
 def livello(f):
@@ -130,7 +133,13 @@ def main(cop_f, voce, musica, out):
         cat = f'[{n}]aformat=sample_rates=48000:channel_layouts=stereo[c0];'
         for k in range(1, giri):
             cat += f'[{n + k}]aformat=sample_rates=48000:channel_layouts=stereo[i{k}];[c{k - 1}][i{k}]acrossfade=d={X:.3f}:c1=qsin:c2=qsin[c{k}];'
-        fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB,afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
+        nn = sorted({int(k) for k in list(cop.get('musica_giu', [])) + [x for x in os.environ.get('MUSICA_GIU', '').split(',') if x.strip().isdigit()]})
+        giu = [T['frasi'][k - 1] for k in nn if 1 <= k <= len(T['frasi'])]
+        g = 1 - 10 ** (-GIU_DB / 20); R_ = GIU_RAMPA
+        S = '+'.join(f"clip((t-{f['start'] - R_:.3f})/{R_},0,1)*clip(({f['start'] + f['dur'] + R_:.3f}-t)/{R_},0,1)" for f in giu)
+        giu_f = f",volume='1-{g:.4f}*min(1,{S})':eval=frame" if giu else ''   # min(1, ...): frasi vicine non sommano, mai oltre GIU_DB
+        if giu: print(f'audio: musica {GIU_DB:.0f} dB piu bassa sotto le frasi {nn}', flush=True)
+        fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB{giu_f},afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
         fc += '[v]asplit=3[v1][v2][v3];[mu][v1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
         fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},loudnorm=I=-14:TP=-2.0[out]'
     else:
