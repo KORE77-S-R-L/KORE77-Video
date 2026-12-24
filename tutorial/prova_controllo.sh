@@ -22,7 +22,7 @@ cmp -s <(ffmpeg -v error -i $W/musica/$M.mp3 -f s16le -) <(ffmpeg -v error -i $W
 rm -f $W/b2.mp3; echo "PROVA brano: due giri uguali, stesso brano"
 echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
-prova() {   # nome, atteso (0 passa, 1 si ferma)
+prova() {   # nome, atteso (0 passa, 1 si ferma), origine attesa del salto massimo della musica (facoltativa: brano, cucitura, rampa)
   rm -rf $W/mix; python3 tutorial/audio.py "$C" $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
   grep "^audio: frase" $W/a.log | sed "s/^/  $1: /"
   [ -n "${GUASTA:-}" ] && guasta
@@ -31,6 +31,10 @@ prova() {   # nome, atteso (0 passa, 1 si ferma)
   # un negativo vale solo se il controllo arriva al suo verdetto: un errore di Python esce anche lui con 1 (23/12 sera, scarti_blocchi)
   grep -q "^controllo del mix: " $W/c.log || { tail -3 $W/c.log; echo "PROVA $1: SBAGLIATA (il controllo non e arrivato al verdetto)"; esito=1; return; }
   [ "$r" = "$2" ] && echo "PROVA $1: OK (uscita $r)" || { echo "PROVA $1: SBAGLIATA (uscita $r, attesa $2)"; esito=1; }
+  # 25/12 (audit): da dove viene il salto massimo della musica, nei casi in cui lo sappiamo (rampa, cucitura guasta, gradino nel brano)
+  if [ -n "${3:-}" ]; then
+    grep -qE "^musica: salto massimo .* s \(.*: $3" $W/c.log && echo "PROVA $1: salto della musica attribuito a $3" || { echo "PROVA $1: SBAGLIATA (salto della musica non attribuito a $3)"; esito=1; }
+  fi
 }
 guasta() {   # cucitura sbagliata, scritta nei campioni del letto (Python di sistema, modulo wave): 300 ms di silenzio da 0,5 s dopo la
   # prima cucitura e un click di 1 ms a 0,9 a 1,2 s dopo (la prima versione generava il click in un segnale di 1 s e non arrivava mai)
@@ -50,7 +54,7 @@ PY
 prova pulito 0
 # musica piu bassa sotto una frase (24/12, Orchestratore): circa GIU_DB sotto la frase 3, e ancora udibile (sopra -50 dBFS)
 cp $W/mix/musica.wav $W/mu0.wav
-export MUSICA_GIU=3; prova giu 0; unset MUSICA_GIU
+export MUSICA_GIU=3; prova giu 0 rampa; unset MUSICA_GIU
 python3 - "$W" <<'PY' || esito=1
 import json, math, sys, wave, array
 d = sys.argv[1]; f = json.load(open(d + '/mix/tempi.json'))['frasi'][2]
@@ -65,7 +69,7 @@ sys.exit(0 if ok else 1)
 PY
 python3 -c "import json; t=json.load(open('$W/mix/tempi.json')); print('  collaudo: cuciture del loop', t['cuciture'])"
 GUASTA=buco prova buco 1
-GUASTA=click prova cucitura 1
+GUASTA=click prova cucitura 1 cucitura
 cp $W/frasi/f-10.wav $W/f10.wav
 ffmpeg -v error -y -i $W/f10.wav -f lavfi -i "anoisesrc=c=white:d=1:a=0.25" -filter_complex "[1]aresample=24000[n];[0][n]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-10.wav
 prova rumore 1
@@ -77,5 +81,5 @@ ffmpeg -v error -y -i $W/f20.wav -f lavfi -i "aevalsrc='if(between(t,0.020,0.020
 prova attacco 1
 cp $W/f20.wav $W/frasi/f-20.wav
 brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"
-prova salto 1
+prova salto 1 brano
 exit $esito
