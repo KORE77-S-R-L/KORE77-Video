@@ -61,12 +61,18 @@ def scatti(video, mix, voce, musica):
     rx = curva(video); m = len(rx); ram = vicino(ra, m)
     nella_cod = elenco(np.where((rx > V.SCATTO_MAX) & (rx > ram + MARGINE_DB))[0], rx, 'codifica', ram)
     fin = rx[np.isfinite(rx)]
-    return sorted(nel_mix + nella_cod), float(fin.max()) if len(fin) else 0.0
+    if not len(fin): return sorted(nel_mix + nella_cod), 0.0, None
+    # dove sta lo scatto piu forte del video e quanto valgono li il mix e le tracce allo stesso livello (24/12, audit: 47,6 dB nel video
+    # lungo 51541037304 con 0 scatti nati nel mix e nella codifica: senza il tempo non si poteva ascoltare)
+    jm = int(np.argmax(np.where(np.isfinite(rx), rx, -np.inf)))
+    forte = (jm / 500, float(rx[jm]), float(ram[jm]), float(vicino(rt, m)[jm]))   # rt: la piu forte delle due tracce allo stesso livello
+    return sorted(nel_mix + nella_cod), float(fin.max()), forte
 
 
 def controlla(mix_d, video):
-    s, mx = scatti(leggi(video), leggi(os.path.join(mix_d, 'audio.wav')), leggi(os.path.join(mix_d, 'voce-sola.wav')), leggi(os.path.join(mix_d, 'musica.wav')))
-    print(f'scatti del video finito: piu forte {mx:.1f} dB; nati nel mix {sum(x[2] == "mix" for x in s)}, nella codifica '
+    s, mx, fo = scatti(leggi(video), leggi(os.path.join(mix_d, 'audio.wav')), leggi(os.path.join(mix_d, 'voce-sola.wav')), leggi(os.path.join(mix_d, 'musica.wav')))
+    dove = f' a {int(fo[0] // 60)}:{fo[0] % 60:05.2f} (mix li {fo[2]:.1f}, tracce allo stesso livello {fo[3]:.1f})' if fo else ''
+    print(f'scatti del video finito: piu forte {mx:.1f} dB{dove}; nati nel mix {sum(x[2] == "mix" for x in s)}, nella codifica '
           f'{sum(x[2] == "codifica" for x in s)} (tetto {V.SCATTO_MAX:.0f}, margine {MARGINE_DB:.0f} dB)', flush=True)
     return [f'scatto nel video a {int(t // 60)}:{t % 60:05.2f}: {x:.1f} dB, nato nel{"la" if d == "codifica" else ""} {d} '
             f'({"mix" if d == "codifica" else "tracce"} {r:.1f} dB)' for t, x, d, r in s]
@@ -82,13 +88,14 @@ def prova():
     voce = (0.2 * np.sin(2 * np.pi * 180 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * t)) * (frase(0.5, 2.5) + frase(3.0, 5.5))).astype(np.float32)
     musica = (0.05 * np.sin(2 * np.pi * 220 * t) * inv).astype(np.float32)
     mix = (voce + musica) * np.float32(3.2)   # volume finale
-    s, _ = scatti(mix, mix, voce, musica); assert s == [], f'mix pulito con scatti: {s}'
+    s, _, fo = scatti(mix, mix, voce, musica); assert s == [], f'mix pulito con scatti: {s}'
     clic = 0.5 * np.sign(np.sin(np.arange(96) * 1.7)).astype(np.float32)
     for dove, nome in ((1.5, 'dentro una frase'), (2.5, 'sulla giuntura')):
         a = int(dove * SR)
         m2 = mix.copy(); m2[a:a + 96] += clic
         for vid, mx_, dove_d in ((m2, m2, 'mix'), (m2, mix, 'codifica')):
-            s, _ = scatti(vid, mx_, voce, musica)
+            s, mx, fo = scatti(vid, mx_, voce, musica)
+            assert abs(fo[0] - dove) < 0.01 and abs(fo[1] - mx) < 1e-9, f'scatto piu forte non al tempo del click: {fo}'   # 24/12: il tempo nel log
             assert len(s) == 1 and abs(s[0][0] - dove) < 0.01 and s[0][2] == dove_d, f'click {nome} ({dove_d}) non colto: {s}'
             print(f'prova degli scatti del video: click {nome} nato nel{"la" if dove_d == "codifica" else ""} {dove_d} a {dove:.2f} s colto ({s[0][1]:.1f} dB)', flush=True)
         if dove == 2.5:

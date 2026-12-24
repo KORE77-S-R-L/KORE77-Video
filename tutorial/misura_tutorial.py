@@ -5,6 +5,7 @@
 import sys, os, json, re, subprocess
 import numpy as np, soundfile as sf, librosa, torch
 sys.path.insert(0, 'video'); import voce as V
+import giunture as G   # intonazione delle giunture: la stessa misura del job audio e della voce (24/12)
 cop_f, frasi_d, mix_d, video = sys.argv[1:5]
 SR = 16000
 ko, att, righe = [], [], []
@@ -17,7 +18,7 @@ T = json.load(open(os.path.join(mix_d, 'tempi.json')))
 N = len(T['frasi']); clip = [os.path.join(frasi_d, f'f-{i}.wav') for i in range(N)]
 sint = [wav16(f) for f in clip]
 voti = {}
-for f in os.listdir(frasi_d):
+for f in sorted(os.listdir(frasi_d)):   # voti-r* (frasi riparate nel job audio, 24/12) dopo quelli del job della voce
     if f.startswith('voti-'): voti.update({int(k): v for k, v in json.load(open(os.path.join(frasi_d, f))).items()})
 # registrazioni vere tenute da parte (mai usate come riferimento della voce), trattate come le frasi sintetiche
 assert os.path.exists('/tmp/tenuto.flac'), 'campione tenuto non aperto'   # aperto nel passo prima, senza librerie pip
@@ -65,10 +66,9 @@ def misure(p):
     r = np.where(a, 20 * np.log10((P + 1e-9) / (loc + 1e-9)), -99.0); j = int(np.argmax(r))
     bordo = 20 * np.log10(max(np.abs(x[:48]).max(), np.abs(x[-48:]).max()) + 1e-9)
     bl = [db(x[i:i + 19200]) for i in range(0, max(1, len(x) - 19200), 4800)]
-    f, _, _ = librosa.pyin(librosa.resample(x, orig_sr=48000, target_sr=SR), fmin=60, fmax=300, sr=SR); f = f[~np.isnan(f)]
-    # intonazione di inizio e fine frase (primo e ultimo secondo con voce), per le giunture fra frasi vicine
+    f0i, f0f = G.bordi(librosa.resample(x, orig_sr=48000, target_sr=SR))   # intonazione di inizio e fine frase, per le giunture fra frasi vicine
     return dict(click=float(r[j]), t=j * w / 48000, bordo=float(bordo), vol=float(np.percentile(bl, 90)), coda=coda(x), sec=len(x) / 48000,
-                f0i=float(np.median(f[:60])) if len(f) else None, f0f=float(np.median(f[-60:])) if len(f) else None)
+                f0i=f0i, f0f=f0f)
 CLICK_VERO = max(misure(f'/tmp/t{i}.wav')['click'] for i in range(len(ten)))
 L(f'click: massimo delle registrazioni vere {CLICK_VERO:.1f} dB')
 Mi = [misure(f) for f in clip]
@@ -96,9 +96,9 @@ gi = []
 for i in range(N - 1):
     if scena_di[i] != scena_di[i + 1]: continue
     vo = Mi[i + 1]['vol'] - Mi[i]['vol']
-    st = 12 * np.log2(Mi[i + 1]['f0i'] / Mi[i]['f0f']) if Mi[i]['f0f'] and Mi[i + 1]['f0i'] else float('nan')
+    st = G.salto(Mi[i]['f0f'], Mi[i + 1]['f0i'])
     gi.append((vo, st)); soglia(abs(vo) <= 3.5, f'giuntura {i + 1}-{i + 2} volume {vo:+.1f} dB oltre 3,5')
-    soglia(np.isnan(st) or abs(st) <= 4, f'giuntura {i + 1}-{i + 2} intonazione {st:+.1f} st oltre 4')
+    soglia(np.isnan(st) or abs(st) <= G.TETTO_ST, f'giuntura {i + 1}-{i + 2} intonazione {st:+.1f} st oltre 4')
 L(f'giunture: {len(gi)}, volume max {max(abs(g[0]) for g in gi):.1f} dB, intonazione max {np.nanmax([abs(g[1]) for g in gi]):.1f} st')
 tr = wav16(os.path.join(mix_d, 'voce-sola.wav')); fondo_tr = fondo(tr)
 bak = [dn(x)[2] for x in sint]; bak_tr = float(np.mean(bak))
@@ -121,12 +121,13 @@ if mm is not None:
     soglia(np.nanmin(sopra) >= 12, f'voce sopra la musica {np.nanmin(sopra):.1f} dB < 12')
 # Whisper sul video finito, frase per frase, con la musica sotto
 from faster_whisper import WhisperModel
+import sotto_musica as SM   # taglio della frase riletta: lo stesso del job audio e della voce (24/12)
 wm = WhisperModel('medium', device='cpu', compute_type='int8')
 cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
 V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
 vm = []
 for j, f in enumerate(T['frasi']):
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - 0.05):.3f}', '-t', f'{f["dur"] + 0.2:.3f}', '-i', video, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - SM.TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + SM.TAGLIO_PRIMA + SM.TAGLIO_DOPO:.3f}', '-i', video, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
     s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); vm.append(V.voto(testi[j], ' '.join(s.text for s in s_)))
     righe[j]['mix'] = round(vm[-1], 3)
     soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta a {vm[-1]:.2f} < 0,90')

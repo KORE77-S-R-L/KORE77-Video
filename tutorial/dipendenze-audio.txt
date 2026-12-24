@@ -2,3 +2,5 @@
 # requests: faster-whisper 1.1.1 lo importa ma non lo dichiara (run 51508399437, ModuleNotFoundError)
 faster-whisper==1.1.1
 requests==2.32.3
+# librosa: intonazione delle giunture nel job audio (giunture.py, 24/12)
+librosa==0.11.0

@@ -6,9 +6,46 @@ cosi le parti girano in parallelo.
   python tutorial/voce_tutorial.py tutorial/copione.json PARTE PARTI /tmp/rif.flac uscita/
 Scrive uscita/f-<n>.wav (48 kHz, rifinita) e uscita/voti-<parte>.json { n: voto }. Nel log solo i voti, mai i testi.
 """
-import sys, os, json
+import sys, os, json, time
 sys.path.insert(0, 'video')
 import voce as V
+
+# rifacimenti dentro il job della voce (24/12, Orchestratore): una frase incerta o che non si attacca alle vicine si rifa con prese
+# nuove fino a GIRI, tenuta la migliore; tetto per parte (GIRI_EXTRA_MAX giri oltre il primo, nessun giro in piu dopo MINUTI_EXTRA
+# minuti dall avvio: il passo Voce ha 55 minuti, il job 75)
+GIRI = 6
+VOTO_SICURO = 0.95   # voto di V.genera sotto cui la presa e al limite anche se passa 0,90 (12 e 32 di 51541037304: 0,93 e 0,91)
+GIRI_EXTRA_MAX = 10
+MINUTI_EXTRA = 40
+GIRI_SOLO_SM = 3   # una presa che passa tutto con somiglianza fra 0,48 e 0,56: al massimo 3 giri, fuori dal tetto dei giri in piu
+# riparazione nel job audio (24/12, audit): la presa rifatta non deve cambiare la durata della frase oltre la tolleranza, perche
+# linea del tempo del montaggio e avatar sono costruiti sulle durate; DURATE = '12:5.90,33:4.80' (secondi della presa di prima)
+DURATA_MIN_S, DURATA_PCT = 0.5, 0.15
+
+
+def durata_ok(d, prima):
+    return prima is None or abs(d - prima) <= max(DURATA_MIN_S, DURATA_PCT * prima)
+
+
+def puo_rifare(extra, secondi):
+    return extra < GIRI_EXTRA_MAX and secondi < MINUTI_EXTRA * 60
+
+
+def scelta(sm, ok, capita, unita, rv, eg, tiene=True):
+    """Chiave della presa migliore: somiglianza minima (una voce che non sembra Dino non vince mai per la sola pronuncia), poi la presa
+    che passa tutto, poi capita (pronuncia), pulita (piatto e fondo), unita alle vicine, durata tenuta, rilettura piu alta, salto piu
+    piccolo, piu somigliante."""
+    return (sm >= 0.48, ok and capita and unita and tiene, capita, ok, unita, tiene, rv, -eg, sm)
+
+
+def rileggi(wm, p, testo):
+    """Voto della presa con la misura della finale e di sotto_musica.py: Whisper medium (beam 5) sul taglio della frase con
+    TAGLIO_PRIMA secondi prima e TAGLIO_DOPO dopo (qui silenzio: nel mix sono le pause fra le frasi), mono a 16 kHz. (voto, sentito)"""
+    import subprocess, sotto_musica as SM
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', p, '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
+                    '-ac', '1', '-ar', '16000', '/tmp/rl.wav'], check=True)
+    s_, _ = wm.transcribe('/tmp/rl.wav', language='it', beam_size=5); sentito = ' '.join(s.text for s in s_); os.remove('/tmp/rl.wav')
+    return V.voto(testo, sentito), sentito
 
 def frasi(cop):
     out = []
@@ -31,6 +68,7 @@ def main(cop_f, parte, parti, rif, uscita):
     scegli = os.environ.get('SCEGLI') == '1'   # 23/12, audit: fino a 6 prese per frase, tenuta quella che somiglia di piu (>= 0,48)
     if scegli: import somiglianza as S
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import controllo_mix as CM   # tratto piatto per presa (23/12)
+    import soundfile as sf, giunture as G   # 24/12: intonazione delle giunture, la stessa misura della finale e del job audio
     os.makedirs(uscita, exist_ok=True)
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
@@ -49,9 +87,20 @@ def main(cop_f, parte, parti, rif, uscita):
     voti = {}
     som = {}
     non_capite = []   # 23/12 sera (yt-lunghi): frasi che Whisper non capisce in nessuna presa, con le parole sbagliate, per K-Hub
+    mire = G.leggi_mire(os.environ.get('MIRE', ''))   # 24/12: frasi rifatte per una giuntura, intonazione di inizio e fine a cui mirare
+    durate = {int(n) - 1: float(s) for n, s in (x.split(':') for x in os.environ.get('DURATE', '').split(',') if x.strip())}
+    t0, extra, giri_fatti = time.time(), 0, []
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
-        migliore, cadute = None, 0
-        for giro in range(6 if scegli else 2):
+        migliore, cadute, fatte = None, 0, 0
+        for giro in range(GIRI if scegli else 2):
+            if giro:   # 24/12: tetto dei rifacimenti della parte, cosi il passo resta nel suo timeout
+                solo_sm = bool(migliore) and migliore['chiave'][0] and migliore['chiave'][1]   # tutto a posto, si cerca solo piu somiglianza
+                if solo_sm and giro >= GIRI_SOLO_SM:
+                    break   # video-tutorial (24/12): oltre il terzo giro la somiglianza da sola non consuma i giri delle frasi che non passano
+                if not puo_rifare(0 if solo_sm else extra, time.time() - t0):
+                    print(f'frase {i + 1}: tetto dei rifacimenti della parte ({extra} giri in piu, {(time.time() - t0) / 60:.0f} minuti), tenuta la presa migliore', flush=True); break
+                if not solo_sm: extra += 1
+            fatte += 1
             try: clip = V.genera(m, wm, [tutte[i]], 'reel')
             except V.Paracadute as err:
                 cadute += 1; print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
@@ -61,14 +110,30 @@ def main(cop_f, parte, parti, rif, uscita):
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
             pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo, CM.VICINO_PIATTO)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
-            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB', flush=True)
-            if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
-                migliore = (sm, V.FRASI[-1]['voto'], ok, pt, fo); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
-            if ok and (not scegli or sm >= 0.56): break
+            # 24/12 (video lungo 51541037304: frasi 12 e 32 tenute con 0,93 e 0,91 al giro 1, rilette dalla finale a 0,81 e 0,85): la presa
+            # vale solo con il voto di genera sicuro E la rilettura con la misura della finale sopra soglia, se no un altro giro
+            vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); capita = vg >= VOTO_SICURO and rv >= V.SOGLIA
+            eg = G.errore(G.bordi_file(clip[0]), mire[i]) if i in mire else 0.0; unita = eg <= G.MIRA_ST
+            du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
+            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
+                  + (f' giuntura {eg:.1f} st' if i in mire else '') + (f' durata {du:.2f} s (prima {durate[i]:.2f})' if du is not None else ''), flush=True)
+            chiave = scelta(sm, ok, capita, unita, rv, eg, tiene)
+            if not migliore or chiave > migliore['chiave']:
+                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, conta=V.conta(tutte[i], sentito))
+                V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
+            if ok and capita and unita and tiene and (not scegli or sm >= 0.56): break
+        giri_fatti.append(fatte)
         if not migliore: continue   # frase non capita, gia annotata
-        if not migliore[2]: print(f'AVVISO: frase {i + 1} con tratto piatto ({migliore[3]:.2f} s) o fondo sporco ({migliore[4]:.1f} dB) in tutte le prese, tenuta la migliore', flush=True)
-        voti[i] = migliore[1]
-        if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)
+        if not migliore['ok']: print(f'AVVISO: frase {i + 1} con tratto piatto ({migliore["pt"]:.2f} s) o fondo sporco ({migliore["fo"]:.1f} dB) in tutte le prese, tenuta la migliore', flush=True)
+        if not migliore['capita']:   # solo numeri (repository pubblico): parole in piu, mancanti e diverse della rilettura
+            c = migliore['conta']; print(f'AVVISO: frase {i + 1} incerta in tutte le prese: voto {migliore["voto"]:.2f}, riletta {migliore["rv"]:.2f} '
+                                         f'(parole in piu {c[0]}, mancanti {c[1]}, diverse {c[2]}), tenuta la migliore', flush=True)
+        if not migliore['tiene']: print(f'AVVISO: frase {i + 1} con la durata fuori tolleranza in tutte le prese ({migliore["du"]:.2f} s contro {durate[i]:.2f}), tenuta la migliore', flush=True)
+        if not migliore['unita']: print(f'AVVISO: frase {i + 1} con la giuntura a {migliore["eg"]:.1f} st in tutte le prese, tenuta la migliore', flush=True)
+        voti[i] = migliore['voto']
+        if scegli: som[i] = round(migliore['sm'], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore["sm"]:.3f}' + ('' if migliore['sm'] >= 0.48 else ' SOTTO 0,48'), flush=True)
+    if giri_fatti:   # 24/12 (video-tutorial): costo dei rifacimenti per parte, da confrontare con il tetto dei minuti
+        print(f'parte {parte}: giri medi {sum(giri_fatti) / len(giri_fatti):.1f}, massimi {max(giri_fatti)}, giri in piu {extra}, {(time.time() - t0) / 60:.1f} minuti', flush=True)
     if non_capite:   # niente voti: la parte non passa e il file va all esito (solo numeri di frase e parole del copione, pubblico)
         json.dump(non_capite, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False)
         print('parte', parte, 'frasi non capite:', [x['frase'] for x in non_capite], flush=True); sys.exit(4)

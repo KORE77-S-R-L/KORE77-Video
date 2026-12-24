@@ -10,6 +10,7 @@ import sys, os, json, subprocess
 sys.path.insert(0, 'video'); import voce as V
 
 SOGLIA = 0.90
+TAGLIO_PRIMA, TAGLIO_DOPO = 0.05, 0.15   # secondi prima e dopo la frase nel taglio riletto (anche voce_tutorial.rileggi, 24/12)
 
 
 def scegli(vm, vs):
@@ -26,7 +27,7 @@ def main(cop_f, mix_d):
     T = json.load(open(os.path.join(mix_d, 'tempi.json'))); vm, vs = {}, {}
 
     def leggi(f, sorgente):
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - 0.05):.3f}', '-t', f'{f["dur"] + 0.2:.3f}', '-i', os.path.join(mix_d, sorgente),
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + TAGLIO_PRIMA + TAGLIO_DOPO:.3f}', '-i', os.path.join(mix_d, sorgente),
                         '-ac', '1', '-ar', '16000', '/tmp/sm.wav'], check=True)
         s_, _ = wm.transcribe('/tmp/sm.wav', language='it', beam_size=5); return ' '.join(s.text for s in s_)
 
