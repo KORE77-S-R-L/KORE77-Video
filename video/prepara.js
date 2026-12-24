@@ -137,7 +137,7 @@ function voceDati(d) {
     return x.length === 5 && x.every(t => t && t.split(' ').length <= maxParole) ? x : null;
   };
   const testi = frasi(v.testi, 16);
-  if (!testi) { console.log('voce: servono 5 frasi brevi, reel solo musica'); return null; }
+  if (!testi) { console.log('voce: servono 5 frasi brevi, reel solo musica (' + voceMotivo(d) + ')'); return null; }
   const out = { testi, testiTt: frasi(v.testi_tt || v.testiTt, 8) || [] };
   // dizionario e varianti confermati in K-Hub (2026-12-23): passano come testo corto, il formato lo controlla voce.py
   if (Array.isArray(v.diz)) out.diz = v.diz.slice(0, 300).filter(x => Array.isArray(x) && x.length === 2).map(x => [corto(x[0], 40), corto(x[1], 40)]);
@@ -148,6 +148,20 @@ function voceDati(d) {
     Object.keys(v.varianti).slice(0, 300).forEach(k => { if (Array.isArray(v.varianti[k])) out.varianti[corto(k, 40)] = v.varianti[k].slice(0, 12).map(x => corto(x, 40)); });
   }
   return out;
+}
+
+/**
+ * Perche la voce chiesta da K-Hub non parte (audit 2026-12-24, blocchi silenziosi): '' se la voce non e chiesta o i testi vanno bene.
+ * Con un motivo prepara.js scrive voce.json { esito: 'paracadute', motivo } nell artefatto, cosi K-Hub avvisa Dino come per ogni
+ * altro paracadute invece di pubblicare il reel solo musica in silenzio. Il motivo non contiene mai i testi.
+ */
+function voceMotivo(d) {
+  const v = d && typeof d.voce === 'object' && d.voce ? d.voce : null;
+  if (!v) return '';
+  const x = (Array.isArray(v.testi) ? v.testi : []).map(t => corto(t, 140));
+  if (x.length !== 5 || !x.every(Boolean)) return 'frasi della voce non valide (' + x.length + ' invece di 5)';
+  const lunghe = x.filter(t => t.split(' ').length > 16).length;
+  return lunghe ? 'frasi troppo lunghe (' + lunghe + ' oltre 16 parole)' : '';
 }
 
 function errore(msg) { console.error('::error::' + msg); process.exit(1); }
@@ -236,10 +250,12 @@ async function main() {
   fs.mkdirSync(lavoro, { recursive: true });
   // regia: video del sito (scaletta fissa del repo o scelta di Claude dal catalogo) o racconto per immagini
   const regia = d.regia && typeof d.regia === 'object' ? d.regia : {};
-  let scaletta = scalettaFissa(id);
-  if (!scaletta && regia.formato === 'sito') { scaletta = scalettaRegia(id, regia, dati); if (!scaletta) console.log('regia del sito incompleta: formato standard'); }
-  if (!scaletta && regia.formato === 'cliente') { scaletta = scalettaCliente(id, regia, dati); if (!scaletta) console.log('regia del sito cliente incompleta: formato standard'); }
+  let scaletta = scalettaFissa(id), ripiego = '';
+  if (!scaletta && regia.formato === 'sito') { scaletta = scalettaRegia(id, regia, dati); if (!scaletta) ripiego = 'regia del sito incompleta: formato standard'; }
+  if (!scaletta && regia.formato === 'cliente') { scaletta = scalettaCliente(id, regia, dati); if (!scaletta) ripiego = 'regia del sito cliente incompleta: formato standard'; }
   if (scaletta) fs.writeFileSync(path.join(lavoro, 'scaletta.json'), JSON.stringify(scaletta, null, 2));
+  // ripiego della regia (audit 2026-12-24): regia.json nell artefatto, K-Hub lo legge e lo segnala invece di non saperlo
+  if (ripiego) { console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: regia.formato, motivo: ripiego })); }
   if (!scaletta && regia.formato === 'foto' && reel) {
     const sc = (Array.isArray(regia.scene) ? regia.scene : []).slice(0, 3);
     if (sc.length === 3 && sc.every(s => s && IMG_RE.test(String(s.immagine || '')) && corto(s.titolo, 45))) {
@@ -274,6 +290,10 @@ async function main() {
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
   const voce = reel && !scaletta ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
+  // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo
+  // riscrivono), cosi K-Hub avvisa Dino; prima il reel usciva solo musica senza nessun avviso
+  const vm = reel && !scaletta && !voce ? voceMotivo(d) : '';
+  if (vm) fs.writeFileSync('voce.json', JSON.stringify({ esito: 'paracadute', motivo: vm }));
   // collaudo della voce (2026-12-22, audit-dicembre): id collaudo-<...> esce come artefatto collaudo-<...>, mai storia-<id>, cosi il
   // recupero orario di K-Hub non lo prende; collaudo.guasto ('modello' o 'chiave') simula il guasto e mostra il paracadute vero
   const collaudo = /^collaudo-/.test(id);
@@ -281,5 +301,17 @@ async function main() {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=' + (collaudo ? id : 'storia-' + id) + '\nguasto=' + guasto + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\nvoce=' + (voce ? 'true' : 'false') + '\n');
   console.log('dati pronti per ' + id + (scaletta ? ' con il video del sito' : dati.scene ? ' con il racconto per immagini' : reel ? ' con il reel' : '') + (soloReel ? ', solo il reel' : '') + ' (' + dati.modello + ', movimento ' + dati.movimento + ', font ' + path.basename(dati.fontTitolo) + ' e ' + path.basename(dati.fontTesto) + ')');
 }
-if (require.main === module) main().catch(e => errore(e.message));
-module.exports = { voceDati };
+/** Prova senza rete: node video/prepara.js --prova (motivi del paracadute della voce, mai i testi nel motivo). */
+function prova() {
+  const assert = require('assert'), cinque = ['uno', 'due', 'tre', 'quattro', 'cinque'], lunga = new Array(17).fill('parola').join(' ');
+  assert.strictEqual(voceMotivo({}), '');
+  assert.strictEqual(voceMotivo({ voce: { testi: cinque } }), '');
+  assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([new Array(16).fill('parola').join(' ')]) } }), '');
+  assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([lunga]) } }), 'frasi troppo lunghe (1 oltre 16 parole)');
+  assert.strictEqual(voceDati({ voce: { testi: cinque.slice(0, 4).concat([lunga]) } }), null);
+  assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 3) } }), 'frasi della voce non valide (3 invece di 5)');
+  assert.ok(!/parola/.test(voceMotivo({ voce: { testi: [lunga, lunga, lunga, lunga, lunga] } })), 'nel motivo mai i testi');
+  console.log('prepara.js: prova ok');
+}
+if (require.main === module) { if (process.argv[2] === '--prova') prova(); else main().catch(e => errore(e.message)); }
+module.exports = { voceDati, voceMotivo };

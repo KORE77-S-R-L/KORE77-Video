@@ -79,7 +79,7 @@ jobs:
       # repository pubblico vede chiunque (testi non ancora pubblicati); gli indirizzi sensibili sono mascherati (video/prepara.js)
       - name: Dati, foto e loghi
         id: dati
-        run: node video/prepara.js
+        run: node video/prepara.js --prova && node video/prepara.js
 
       - name: Playwright (video del sito)
         if: steps.dati.outputs.sito == 'true'
@@ -245,6 +245,7 @@ jobs:
             reel-45-voce.mp4
             reel-tt-voce.mp4
             voce.json
+            regia.json
             controllo-*.jpg
             verifica-*.jpg
           retention-days: 1   # repository pubblico: K-Hub scarica ogni ora e poi cancella l artefatto
