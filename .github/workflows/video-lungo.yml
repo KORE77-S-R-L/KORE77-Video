@@ -56,6 +56,10 @@ jobs:
           pip install -q --no-cache-dir numpy librosa soundfile pyflakes==3.2.0
           python tutorial/prova_voce.py
           python -m pyflakes tutorial/*.py video/*.py > /tmp/pf.log || true
+          # sotto_musica con l ambiente del job audio (24/12, run 51508399437: requests mancante), modello tiny sul mix dei toni sintetici
+          pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt
+          python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix2 > /dev/null
+          SOTTO_MODELLO=tiny python tutorial/sotto_musica.py lungo/esempio.json /tmp/pc/mix2 && test -f /tmp/pc/mix2/giu.txt && echo 'prova di sotto_musica: ok'
           if grep 'undefined name' /tmp/pf.log; then echo 'nomi non definiti: il rilascio si ferma'; exit 1; fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -265,7 +269,7 @@ jobs:
           python-version: '3.11'
       - name: Whisper per le frasi con la musica sotto
         timeout-minutes: 10
-        run: pip install -q --no-cache-dir faster-whisper==1.1.1
+        run: pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt   # le stesse del collaudo dell esempio
       - name: Frasi, musica e mix (un difetto del controllo ferma il video qui)
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}

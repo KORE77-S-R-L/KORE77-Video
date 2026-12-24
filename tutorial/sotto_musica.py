@@ -11,7 +11,7 @@ SOGLIA = 0.90
 
 def main(cop_f, mix_d):
     from faster_whisper import WhisperModel
-    wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    wm = WhisperModel(os.environ.get('SOTTO_MODELLO', 'medium'), device='cpu', compute_type='int8')   # tiny solo nel collaudo dell esempio
     cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
     for a, b in cop.get('diz', []):
         if a.lower() not in dict(V.DIZ): V.DIZ.append((a.lower(), b))
