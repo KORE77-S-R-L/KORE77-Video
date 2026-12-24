@@ -17,6 +17,9 @@ rifatta), misura_tutorial.py (frase) e controllo_mix.py (voce montata, anche fra
 anche il mix e zero prima dell attacco: contro lo zero ogni attacco valeva 40-60 dB nella traccia della voce e copriva uno scatto vero
 del mix li vicino. Ora il riferimento dei blocchi vicini ha un pavimento fisso, FONDO_DB nella banda misurata (oltre 6 kHz), uguale
 per mix, tracce e video. Sotto il pavimento un click non conta come scatto: serve un picco oltre 6 kHz di almeno FONDO_DB + tetto.
+Con il pavimento un click nel silenzio vero conta solo sopra circa -30 dBFS: per questo (audit) dove voce e musica sono tutte e due
+in silenzio (picco sotto FONDO_DB, a tutta banda, per SILENZIO_INTORNO s prima e dopo) il mix e il video non devono superare SILENZIO_DB
+nella banda oltre 6 kHz: se no KO "rumore nel silenzio".
 Nel log solo tempi e numeri.
 24/12 (video lungo 51597525680, scatto di 32,1 dB a 0:23.82 nato nella codifica AAC, mix 19,2): prima della misura finale --codifica
 rifa l audio del video con altre impostazioni dell encoder AAC, misurate con la stessa regola, e tiene la prima senza scatti nati
@@ -29,6 +32,7 @@ sys.path.insert(0, 'video'); import voce as V
 
 MARGINE_DB, VICINI, SR = 6.0, 5, 48000
 FONDO_DB = -60.0; FONDO = 10 ** (FONDO_DB / 20)   # pavimento del riferimento (24/12 sera, audit)
+SILENZIO_DB, SILENZIO_INTORNO = -50.0, 0.06   # rumore nel silenzio delle tracce: KO sopra, oltre 6 kHz (24/12 sera, audit)
 
 
 def leggi(p):
@@ -90,8 +94,31 @@ def scatti(video, mix, voce, musica):
     return sorted(nel_mix + nella_cod), float(fin.max()), forte
 
 
+def silenzio(video, mix, voce, musica):
+    """Rumore nel silenzio (24/12 sera, audit): blocchi da 2 ms dove voce e musica, allo stesso livello del mix, restano sotto FONDO_DB
+    (picco a tutta banda) per SILENZIO_INTORNO s prima e dopo; li il picco oltre 6 kHz di mix e video non deve superare SILENZIO_DB.
+    [(secondi, dBFS, 'mix' o 'video')] e il piu alto trovato nel silenzio (per tarare)."""
+    from scipy.signal import butter, sosfilt
+    L_ = min(len(mix), len(voce), len(musica), len(video)); w = SR // 500; n = L_ // w
+    A = np.stack([voce[:L_], musica[:L_]], axis=1).astype(np.float64)
+    a, b = np.linalg.lstsq(A, mix[:L_].astype(np.float64), rcond=None)[0]
+    blocchi = lambda x: np.abs(x[:n * w]).reshape(n, w).max(axis=1)
+    tr = np.maximum(blocchi(voce[:L_] * abs(a)), blocchi(musica[:L_] * abs(b))); k = int(SILENZIO_INTORNO * 500)
+    tr = np.max(np.stack([np.roll(np.concatenate([tr, np.full(k, np.inf)]), s)[:n] for s in range(-k, k + 1)]), axis=0)   # bordi: non silenzio
+    zitto = tr < FONDO; hp = butter(4, 6000, 'hp', fs=SR, output='sos'); out, alto = [], None
+    for x, nome in ((mix, 'mix'), (video, 'video')):
+        h = blocchi(sosfilt(hp, x[:L_].astype(np.float64))); d = 20 * np.log10(np.maximum(h, 1e-12))
+        if zitto.any():
+            j = int(np.argmax(np.where(zitto, d, -np.inf))); alto = max(alto or (-999, 0, ''), (float(d[j]), j / 500, nome))
+        out += [(t_, x_, nome) for t_, x_, _, _ in elenco(np.where(zitto & (d > SILENZIO_DB))[0], d, nome)]
+    return sorted(out), alto
+
+
 def controlla(mix_d, video):
-    s, mx, fo = scatti(leggi(video), leggi(os.path.join(mix_d, 'audio.wav')), leggi(os.path.join(mix_d, 'voce-sola.wav')), leggi(os.path.join(mix_d, 'musica.wav')))
+    vi, mi, vo, mu = leggi(video), leggi(os.path.join(mix_d, 'audio.wav')), leggi(os.path.join(mix_d, 'voce-sola.wav')), leggi(os.path.join(mix_d, 'musica.wav'))
+    s, mx, fo = scatti(vi, mi, vo, mu); zs, za = silenzio(vi, mi, vo, mu)
+    print(f'rumore nel silenzio delle tracce: ' + (f'piu alto {za[0]:.1f} dBFS oltre 6 kHz a {int(za[1] // 60)}:{za[1] % 60:05.2f} nel {za[2]}' if za else 'nessun silenzio')
+          + f' (KO sopra {SILENZIO_DB:.0f}); KO {len(zs)}', flush=True)
     dove = f' a {int(fo[0] // 60)}:{fo[0] % 60:05.2f} (mix li {fo[2]:.1f}, tracce allo stesso livello {fo[3]:.1f})' if fo else ''
     print(f'scatti del video finito: piu forte {mx:.1f} dB{dove}; nati nel mix {sum(x[2] == "mix" for x in s)}, nella codifica '
           f'{sum(x[2] == "codifica" for x in s)} (tetto {V.SCATTO_MAX:.0f}, margine {MARGINE_DB:.0f} dB)', flush=True)
@@ -99,7 +126,8 @@ def controlla(mix_d, video):
         t, x, r = DIAG['mix']; print(f'scatti del mix: piu alto dove le tracce restano sotto {V.SCATTO_MAX - MARGINE_DB:.0f} a {int(t // 60)}:{t % 60:05.2f}, '
                                     f'{x:.1f} dB (tracce {r:.1f} dB, KO sopra {V.SCATTO_MAX:.0f})', flush=True)
     return [f'scatto nel video a {int(t // 60)}:{t % 60:05.2f}: {x:.1f} dB, nato nel{"la" if d == "codifica" else ""} {d} '
-            f'({"mix" if d == "codifica" else "tracce"} {r:.1f} dB)' for t, x, d, r in s]
+            f'({"mix" if d == "codifica" else "tracce"} {r:.1f} dB)' for t, x, d, r in s] + \
+           [f'rumore nel silenzio a {int(t // 60)}:{t % 60:05.2f}: {x:.1f} dBFS oltre 6 kHz nel {d} (voce e musica in silenzio)' for t, x, d in zs]
 
 
 PROVE_COD = (('fast', '192k'), ('twoloop', '256k'), ('fast', '256k'), ('twoloop', '320k'))   # coder e bitrate AAC provati in ordine
@@ -203,6 +231,7 @@ def prova():
             r = curva(m2); assert abs(float(np.max(r[np.isfinite(r)])) - a_) < 0.01, 'curva diversa da voce.py scatto()'
     prova_margine()
     prova_zero()
+    prova_silenzio()
     prova_codifica()
     print('prova degli scatti del video: ok', flush=True)
 
@@ -226,6 +255,22 @@ def prova_zero():
     b = a + int(0.02 * SR); m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, voce, musica)[0]
     assert any(abs(z[0] - b / SR) < 0.01 and z[2] == 'mix' for z in s), f'3) click del mix 20 ms dopo l attacco, con la musica, non preso: {s}'
     print(f'prova dello zero attorno alle prese: ok (consonante senza KO; click sull attacco preso, voce li {senza:.1f} dB senza pavimento e {con:.1f} con; click con la musica preso)', flush=True)
+
+
+def prova_silenzio():
+    """24/12 sera (audit): voce da 1 a 2 s con le rampe, musica assente, zero vero attorno. Pulito: nessun KO. Click a 3 s nel silenzio:
+    a -40 dBFS KO nel mix e nel video, a -60 dBFS passa. Click nel solo video (codifica): KO nel video."""
+    t = np.arange(int(4 * SR)) / SR; g = np.clip(np.minimum((t - 1.0) / 0.005, (2.0 - t) / 0.03), 0, 1)
+    voce = (0.2 * np.sin(2 * np.pi * 180 * t) * g).astype(np.float32); zero = np.zeros(len(t), np.float32); mix = voce * np.float32(3.2)
+    clic = np.sign(np.sin(np.arange(96) * 1.7)).astype(np.float32); a = int(3.0 * SR)
+    zs, za = silenzio(mix, mix, voce, zero); assert zs == [], f'silenzio pulito con KO: {zs}'
+    for db, atteso in ((-40.0, True), (-60.0, False)):
+        m2 = mix.copy(); m2[a:a + 96] += np.float32(10 ** (db / 20)) * clic; zs, za = silenzio(m2, m2, voce, zero)
+        presi = {d for t_, _, d in zs if abs(t_ - 3.0) < 0.01}
+        assert (presi == {'mix', 'video'}) if atteso else not zs, f'click a {db:.0f} dBFS nel silenzio: {zs} (piu alto {za})'
+        print(f'prova del rumore nel silenzio: click a {db:.0f} dBFS ' + ('preso' if atteso else 'passato') + f' (oltre 6 kHz {za[0]:.1f} dBFS)', flush=True)
+    v2 = mix.copy(); v2[a:a + 96] += np.float32(0.01) * clic; zs, _ = silenzio(v2, mix, voce, zero)
+    assert [d for _, _, d in zs] == ['video'], f'click nel solo video non preso: {zs}'
 
 
 def prova_margine():
