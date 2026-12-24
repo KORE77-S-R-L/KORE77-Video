@@ -66,6 +66,11 @@ GIU_DB, GIU_RAMPA = 4.0, 1.5
 GIU_MAX_DB = 10.0
 
 
+def rampa(db):
+    """Secondi di rampa per un abbassamento di db: GIU_RAMPA fino a GIU_DB, poi in proporzione (stessa pendenza)."""
+    return GIU_RAMPA * max(1.0, db / GIU_DB)
+
+
 def livelli_giu(cop, env):
     """{frase da 1: dB piu bassi} da musica_giu del copione (GIU_DB) e da env 'n' o 'n:dB' separati da virgole; il piu profondo vince."""
     d = {}
@@ -156,8 +161,9 @@ def main(cop_f, voce, musica, out):
         for k in range(1, giri):
             cat += f'[{n + k}]aformat=sample_rates=48000:channel_layouts=stereo[i{k}];[c{k - 1}][i{k}]acrossfade=d={X:.3f}:c1=qsin:c2=qsin[c{k}];'
         lv = {k: db for k, db in sorted(livelli_giu(cop, os.environ.get('MUSICA_GIU', '')).items()) if 1 <= k <= len(T['frasi'])}
-        R_ = GIU_RAMPA
-        S = [f"{1 - 10 ** (-db / 20):.4f}*clip((t-{T['frasi'][k - 1]['start'] - R_:.3f})/{R_},0,1)*clip(({T['frasi'][k - 1]['start'] + T['frasi'][k - 1]['dur'] + R_:.3f}-t)/{R_},0,1)"
+        # rampe lunghe in proporzione ai dB (24/12, video lungo 51621597095: 10 dB in 1,5 s davano salti di 6,7 e 7,4 dB fra due secondi
+        # vicini al controllo del letto, soglia 6): pendenza sempre quella dei 4 dB in GIU_RAMPA, circa 2,7 dB al secondo
+        S = [f"{1 - 10 ** (-db / 20):.4f}*clip((t-{T['frasi'][k - 1]['start'] - rampa(db):.3f})/{rampa(db):.3f},0,1)*clip(({T['frasi'][k - 1]['start'] + T['frasi'][k - 1]['dur'] + rampa(db):.3f}-t)/{rampa(db):.3f},0,1)"
              for k, db in lv.items()]
         piu = S[0] if S else ''
         for s_ in S[1:]: piu = f'max({piu},{s_})'   # frasi vicine non sommano: vale la piu profonda, mai oltre GIU_MAX_DB
@@ -183,6 +189,7 @@ def main(cop_f, voce, musica, out):
 def prova():
     assert livelli_giu({}, '') == {} and livelli_giu({'musica_giu': [3]}, '') == {3: GIU_DB}
     assert livelli_giu({}, '32,21:7') == {32: GIU_DB, 21: 7.0} and livelli_giu({'musica_giu': [5]}, '5:10,5:7, x:3,6:15') == {5: 10.0, 6: GIU_MAX_DB}
+    assert rampa(4) == GIU_RAMPA and rampa(2) == GIU_RAMPA and abs(rampa(10) - 3.75) < 1e-9
     print('prova dei gradini della musica: ok', flush=True)
 
 

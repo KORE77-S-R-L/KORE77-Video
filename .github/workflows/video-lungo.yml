@@ -83,6 +83,9 @@ jobs:
           N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']))")
           MUSICA_GIU="1:4,$N:10" /tmp/va/bin/python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix3 > /dev/null
           python tutorial/prova_giu.py /tmp/pc/mix2 /tmp/pc/mix3 1:4 $N:10
+          # 24/12 (video lungo 51621597095): il letto con 10 dB in meno sotto una frase non deve dare salti al controllo del mix
+          python3 tutorial/controllo_mix.py /tmp/pc/mix3 > /tmp/cm3.log 2>&1 || { grep -E '^DIFETTO' /tmp/cm3.log; echo 'gradino di 10 dB preso per un difetto del mix'; exit 1; }
+          grep -E '^musica: salto' /tmp/cm3.log
           python tutorial/scatti_mix.py /tmp/pc/mix2 /tmp/pc/mix2/audio.wav > /tmp/sx.log; cat /tmp/sx.log
           if grep -q '^DIFETTO' /tmp/sx.log; then echo 'scatti sul mix pulito dell esempio: falso allarme, il rilascio si ferma'; exit 1; fi
           if grep -E 'undefined name|referenced before assignment|invalid syntax|unexpected indent' /tmp/pf.log; then echo 'nomi non definiti o sintassi: il rilascio si ferma'; exit 1; fi
