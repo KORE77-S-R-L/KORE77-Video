@@ -508,8 +508,10 @@ jobs:
           path: ko
           if-no-files-found: ignore
           retention-days: 3
-      # Apps Script scarica al massimo 50 MB per risposta: il video va in parti da 40 MB (41943040 byte, multiplo di 256 KB come vogliono
-      # le riprese di Drive e YouTube), ognuna in un artefatto suo senza compressione; parti.json dice quante sono, i byte e lo sha256.
+      # Apps Script scarica al massimo 50 MB per risposta: il video va in parti da 16 MiB (16777216 byte, multiplo di 256 KB come vogliono
+      # le riprese di Drive e YouTube), ognuna in un artefatto suo; parti.json dice quante sono, i byte e lo sha256.
+      # 24/12: prima 40 MB senza compressione, K-Hub finiva la memoria nella ricomposizione (run 51579512033): parti piu piccole e zip
+      # compresso, che Utilities.unzip apre come blob senza passare da un array JS. Fino a 10 parti (160 MiB, 6 minuti con margine).
       - name: Consegna (solo con esito PASSA)
         run: |
           cp misura.json lavoro/registro.json uscita/
@@ -519,10 +521,10 @@ jobs:
           python3 -c "import json; c = json.load(open('lavoro/copione.json', encoding='utf-8'))['scene']; t = json.load(open('/tmp/tempi.json'))['scene']; k = [j for j, x in enumerate(c) if x['tipo'] not in ('titolo', 'capitolo', 'finale')]; cap = [j for j, x in enumerate(c) if x['tipo'] == 'capitolo']; sc = [0] + cap[:1] + k[:1] + k[len(k) // 2:len(k) // 2 + 1] + [len(c) - 1]; sc = sorted(set(sc)); print(' '.join('%.2f' % (t[j]['start'] + 0.7 * t[j]['dur']) for j in sc))" > /tmp/punti
           n=0; for p in $(cat /tmp/punti); do n=$((n + 1)); ffmpeg -v error -y -ss $p -i uscita/video.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 uscita/verifica-$n.jpg; done
           ls -la uscita/verifica-*.jpg
-          mkdir -p parti; split -b 41943040 -d -a 1 --numeric-suffixes=1 uscita/video.mp4 parti/p
-          n=$(ls parti | wc -l); [ "$n" -le 6 ] || { echo "video di $n parti, oltre 6 (240 MB)"; exit 1; }
-          for i in $(seq 1 $n); do mkdir -p parti/$i; mv parti/p$i parti/$i/parte; done
-          python3 -c "import json, os, hashlib; f = 'uscita/video.mp4'; h = hashlib.sha256(open(f, 'rb').read()).hexdigest(); json.dump({'n': $n, 'byte': os.path.getsize(f), 'sha256': h, 'parte_byte': 41943040}, open('uscita/parti.json', 'w'), indent=1)"
+          mkdir -p parti; split -b 16777216 -d -a 2 --numeric-suffixes=1 uscita/video.mp4 parti/p
+          n=$(ls parti | wc -l); [ "$n" -le 10 ] || { echo "video di $n parti, oltre 10 (160 MiB)"; exit 1; }
+          for i in $(seq 1 $n); do mkdir -p parti/$i; mv parti/p$(printf %02d $i) parti/$i/parte; done
+          python3 -c "import json, os, hashlib; f = 'uscita/video.mp4'; h = hashlib.sha256(open(f, 'rb').read()).hexdigest(); json.dump({'n': $n, 'byte': os.path.getsize(f), 'sha256': h, 'parte_byte': 16777216}, open('uscita/parti.json', 'w'), indent=1)"
           rm -f uscita/video.mp4
           cat uscita/parti.json; ls -la uscita parti/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -537,7 +539,7 @@ jobs:
           name: video-lungo-${{ needs.prepara.outputs.id }}-p1
           path: parti/1/parte
           retention-days: 1
-          compression-level: 0
+          compression-level: 6
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: hashFiles('parti/2/parte') != ''
@@ -545,7 +547,7 @@ jobs:
           name: video-lungo-${{ needs.prepara.outputs.id }}-p2
           path: parti/2/parte
           retention-days: 1
-          compression-level: 0
+          compression-level: 6
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: hashFiles('parti/3/parte') != ''
@@ -553,7 +555,7 @@ jobs:
           name: video-lungo-${{ needs.prepara.outputs.id }}-p3
           path: parti/3/parte
           retention-days: 1
-          compression-level: 0
+          compression-level: 6
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: hashFiles('parti/4/parte') != ''
@@ -561,7 +563,7 @@ jobs:
           name: video-lungo-${{ needs.prepara.outputs.id }}-p4
           path: parti/4/parte
           retention-days: 1
-          compression-level: 0
+          compression-level: 6
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: hashFiles('parti/5/parte') != ''
@@ -569,7 +571,7 @@ jobs:
           name: video-lungo-${{ needs.prepara.outputs.id }}-p5
           path: parti/5/parte
           retention-days: 1
-          compression-level: 0
+          compression-level: 6
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: hashFiles('parti/6/parte') != ''
@@ -577,7 +579,39 @@ jobs:
           name: video-lungo-${{ needs.prepara.outputs.id }}-p6
           path: parti/6/parte
           retention-days: 1
-          compression-level: 0
+          compression-level: 6
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('parti/7/parte') != ''
+        with:
+          name: video-lungo-${{ needs.prepara.outputs.id }}-p7
+          path: parti/7/parte
+          retention-days: 1
+          compression-level: 6
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('parti/8/parte') != ''
+        with:
+          name: video-lungo-${{ needs.prepara.outputs.id }}-p8
+          path: parti/8/parte
+          retention-days: 1
+          compression-level: 6
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('parti/9/parte') != ''
+        with:
+          name: video-lungo-${{ needs.prepara.outputs.id }}-p9
+          path: parti/9/parte
+          retention-days: 1
+          compression-level: 6
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('parti/10/parte') != ''
+        with:
+          name: video-lungo-${{ needs.prepara.outputs.id }}-p10
+          path: parti/10/parte
+          retention-days: 1
+          compression-level: 6
           if-no-files-found: error
 
   # se un passo non passa (dati, voce, controllo del mix, montaggio, misura) K-Hub riceve comunque l esito, senza il video

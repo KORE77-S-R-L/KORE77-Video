@@ -17,3 +17,5 @@ fd9e3634fe68bd0a427c95e354c0c677374f62b3f434e45b78599950d860d535  classifier.ckp
 e13c3a167bb4112685670ee896d20e2b565af16b3a4ceeaa8689fa4d22adb8b9  label_encoder.txt" | sed 's/^ *//' | sha256sum -c --quiet || { rm -rf /tmp/ecapa-src /tmp/tenuto.flac; exit 1; }
 sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
 python -c "import speechbrain.inference.speaker" || { rm -rf /tmp/ecapa-src /tmp/tenuto.flac; exit 1; }
+# versioni nel log (24/12, chieste da audit: pip -q le nasconde)
+python -c "import importlib.metadata as m; v = lambda p: m.version(p) if p in {d.metadata['Name'].lower() for d in m.distributions()} else 'assente'; print('librerie della voce:', ', '.join(p + ' ' + v(p) for p in ('numpy', 'librosa', 'torch', 'torchaudio', 'chatterbox-tts', 'faster-whisper', 'ctranslate2', 'speechbrain', 'transformers')))"
