@@ -9,14 +9,12 @@ PR=$1; R=$(echo "$PR" | sed -E 's#https://github.com/([^/]+/[^/]+)/pull/.*#\1#')
 sha=$(gh api "repos/$R/pulls/$N" --jq .head.sha)
 tot=0; fin=-1
 for t in $(seq 1 80); do
-  j=$(gh api "repos/$R/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.name != "unisci") | {n: .name, s: .status, c: .conclusion}]')
-  tot=$(echo "$j" | jq length); fin=$(echo "$j" | jq '[.[] | select(.s == "completed")] | length')
+  Q='[.check_runs[] | select(.name != "unisci")]'   # solo gh --jq, niente jq a parte
+  read -r tot fin male esempio < <(gh api "repos/$R/commits/$sha/check-runs?per_page=100" --jq "$Q"' | [length, ([.[] | select(.status == "completed")] | length), ([.[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length), ([.[] | select(.name == "esempio" and .conclusion == "success")] | length)] | @tsv')
   if [ "$tot" -gt 0 ] && [ "$tot" = "$fin" ]; then break; fi
   sleep 30
 done
-echo "$j" | jq -r '.[] | "controllo \(.n): \(.c // .s)"'
-male=$(echo "$j" | jq '[.[] | select(.c != "success" and .c != "skipped" and .c != "neutral")] | length')
-esempio=$(echo "$j" | jq '[.[] | select(.n == "esempio" and .c == "success")] | length')
+gh api "repos/$R/commits/$sha/check-runs?per_page=100" --jq "$Q"' | .[] | "controllo \(.name): \(.conclusion // .status)"'
 if [ "$tot" -gt 0 ] && [ "$tot" = "$fin" ] && [ "$male" = 0 ] && [ "$esempio" -ge 1 ]; then
   echo "collaudo verde: unisco"
   [ "${2:-}" = "--prova" ] || gh pr merge --squash --delete-branch "$PR"
