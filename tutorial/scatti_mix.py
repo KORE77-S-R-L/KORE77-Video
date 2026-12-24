@@ -247,9 +247,13 @@ def prova_zero():
     cons = voce.copy(); c = a + int(0.003 * SR); k = int(0.02 * SR)   # consonante: rumore oltre 6 kHz per 20 ms da 3 ms
     cons[c:c + k] += (0.05 * rng.standard_normal(k) * np.hanning(k)).astype(np.float32)
     s = scatti(cons * np.float32(3.2), cons * np.float32(3.2), cons, zero)[0]; assert s == [], f'1) consonante dopo lo zero senza musica: KO {s}'
-    mix = voce * np.float32(3.2); senza = float(np.max(curva(mix)[j - VICINI:j + VICINI + 4])); con = float(np.max(curva(mix, FONDO)[j - VICINI:j + VICINI + 4]))
-    b = a + int(0.003 * SR); m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, voce, zero)[0]
+    # 2) l attacco vero (collaudo rosso 51668200838 senza: una rampa di seno non ha nulla oltre 6 kHz e non copriva niente): 2 ms di
+    # fiato all attacco, circa -40 dBFS oltre 6 kHz al volume del mix, contro lo zero prima e il seno pulito dopo, come nelle prese vere
+    va = voce.copy(); va[a:a + 96] += (0.0008 * rng.standard_normal(96)).astype(np.float32); mix = va * np.float32(3.2)
+    senza = float(np.max(curva(mix)[j - VICINI:j + VICINI + 4])); con = float(np.max(curva(mix, FONDO)[j - VICINI:j + VICINI + 4]))
+    b = a + int(0.003 * SR); m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, va, zero)[0]
     assert any(abs(z[0] - b / SR) < 0.01 and z[2] == 'mix' for z in s), f'2) click del mix sull attacco dopo lo zero, senza musica, non preso (voce {senza:.1f} dB senza pavimento, {con:.1f} con): {s}'
+    assert senza > V.SCATTO_MAX - MARGINE_DB, f'2) l attacco senza pavimento non copre ({senza:.1f} dB): la prova non prova niente'
     musica = (0.05 * np.sin(2 * np.pi * 220 * t)).astype(np.float32); mix = (voce + musica) * np.float32(3.2)
     assert scatti(mix, mix, voce, musica)[0] == [], 'presa dopo lo zero con la musica: falso scatto'
     b = a + int(0.02 * SR); m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, voce, musica)[0]
