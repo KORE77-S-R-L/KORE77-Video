@@ -1,4 +1,3 @@
 # dipendenze del job audio (24/12): le stesse nel job e nel collaudo dell esempio
 # requests: faster-whisper 1.1.1 lo importa ma non lo dichiara (run 51508399437, ModuleNotFoundError)
 faster-whisper==1.1.1
-requests==2.32.3

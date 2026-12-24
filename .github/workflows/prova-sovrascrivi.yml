@@ -1,0 +1,42 @@
+name: Prova sovrascrittura artefatto (temporanea)
+on:
+  pull_request:
+    paths: ['.github/workflows/prova-sovrascrivi.yml']
+permissions:
+  contents: read
+jobs:
+  primo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: mkdir -p a; echo primo > a/x.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-stesso-nome
+          path: a
+          retention-days: 1
+  secondo:
+    needs: primo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: mkdir -p b; echo secondo > b/x.txt
+      - id: senza
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-stesso-nome
+          path: b
+          retention-days: 1
+      - id: con
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-stesso-nome
+          path: b
+          retention-days: 1
+          overwrite: true
+      - name: Esito
+        run: |
+          echo "senza overwrite: ${{ steps.senza.outcome }}, con overwrite: ${{ steps.con.outcome }}"
+          test "${{ steps.senza.outcome }}" = failure
+          test "${{ steps.con.outcome }}" = success
