@@ -42,10 +42,6 @@ CON_MUSICA_MIN = 0.85   # con la musica piu bassa: sotto, la frase non si capisc
 # Margini: 11 dB sopra il vero, 3,6 dB sopra le sintetiche pulite. Limite noto: uno scatto debole (click a +-0,1, circa -34 dBFS)
 # a meta di una vocale puo passare (colti 6 su 16); quelli in pausa si colgono quasi tutti (5 su 6).
 SCATTO_MAX = 30.0
-# bordi morbidi di ogni presa (24/12 sera, audit): rampa a coseno dal silenzio prima del primo suono e verso lo zero sull ultimo suono.
-# Durate provvisorie sui dati del 24/12 (arresto netto a 42 ms dalla fine, scatti a 24 e 40 ms dai bordi nel silenzio tenuto dal taglio),
-# da confermare con la prova generale: 5 ms dentro l attacco (non smussa la consonante), 30 ms sulla fine del suono (coda che gia cala).
-BORDO_SOGLIA, BORDO_IN, BORDO_OUT = -45.0, 0.005, 0.03
 # scatti nel reel finito (24/12, B2 dell audit): uno scatto conta se supera SCATTO_MAX e la sola musica, nello stesso punto (+-6 ms),
 # resta piu bassa di SCATTO_MIX_MARGINE dB. I colpi di batteria arrivano da soli a 33-43 dB (6 reel usciti, misura del 24/12) e
 # stanno uguali nel mix; gli scatti della voce trovati stavano da 21,8 a 35,3 dB sopra la musica. Stesso margine dei video lunghi.
@@ -187,8 +183,7 @@ def curva_scatto(x, sr):
 def scatto_bordi(f):
     """Solo diagnosi (24/12 sera, audit): lo scatto ai bordi della presa rifinita, che scatto() non guarda (primi e ultimi 60 ms).
     La presa si misura con 0,2 s di silenzio attorno, come finisce nel mix. Torna (dB all inizio, ms dall inizio, dB alla fine,
-    ms dalla fine) nei primi e negli ultimi 120 ms, fine con i 6 ms dopo (lo scatto di un arresto netto cade nel blocco a meta). Dal 24/12 sera
-    decide anche: oltre SCATTO_MAX la presa si rifa in genera(), come per lo scatto."""
+    ms dalla fine) nei primi e negli ultimi 120 ms, fine con i 6 ms dopo (lo scatto di un arresto netto cade nel blocco a meta). Non decide nulla: va solo nel log dei tentativi."""
     import numpy as np, soundfile as sf
     x, sr = sf.read(f, dtype='float32')
     if x.ndim > 1: x = x.mean(axis=1)
@@ -196,27 +191,6 @@ def scatto_bordi(f):
     if nb < 120: return None
     a = r[100:160]; b = r[100 + nb - 60:100 + nb + 3]; ia = int(np.argmax(a)); ib = int(np.argmax(b))   # +3: l ultimo blocco a meta
     return float(a[ia]), ia * 2, float(b[ib]), (60 - ib) * 2
-
-
-def bordi_morbidi(f):
-    """Bordi morbidi della presa rifinita, sul file (24/12 sera). Suono = 5 blocchi di 2 ms di fila sopra BORDO_SOGLIA (soglia del taglio del silenzio).
-    Prima del primo suono zero, poi rampa a coseno da zero sull attacco per BORDO_IN; sull ultimo suono rampa
-    a coseno di BORDO_OUT che arriva a zero dove il suono finisce, poi zero. Il resto della presa resta identico. Il silenzio tenuto
-    dal taglio (40 ms) diventa zero vero: li stavano gli scatti a 24 e 40 ms dai bordi. False se la presa non ha suono."""
-    import numpy as np, soundfile as sf
-    x, sr = sf.read(f, dtype='float32'); m = x.mean(axis=1) if x.ndim > 1 else x
-    w = sr // 500; n = len(m) // w
-    if n < 10: return False
-    s = (10 * np.log10((m[:n * w].reshape(n, w) ** 2).mean(axis=1) + 1e-12) > BORDO_SOGLIA).astype(int)
-    on = np.nonzero(np.convolve(s, np.ones(5, int), 'valid') == 5)[0]   # suono: 10 ms di fila sopra la soglia, un colpo isolato no
-    if not len(on): return False
-    a, b = int(on[0]) * w, int(on[-1] + 5) * w; g = np.ones(len(m), np.float32)
-    a1 = min(len(m), a + int(BORDO_IN * sr))
-    g[:a] = 0; g[a:a1] = 0.5 - 0.5 * np.cos(np.pi * np.arange(a1 - a) / max(1, a1 - a))   # da zero proprio sull attacco: un attacco netto non lascia gradino
-    b0 = max(a1, b - int(BORDO_OUT * sr))
-    g[b0:b] = 0.5 + 0.5 * np.cos(np.pi * np.arange(1, b - b0 + 1) / max(1, b - b0)); g[b:] = 0
-    sf.write(f, x * (g[:, None] if x.ndim > 1 else g), sr, subtype=sf.info(f).subtype)
-    return True
 
 
 def scatti_mix(uscita, video):
@@ -506,12 +480,11 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
                 seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5)[0])
             sentito = ' '.join(s.text for s in seg)
             v = voto(testo, sentito)
-            rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); bordi_morbidi(f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
+            rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
-            try: bo = scatto_bordi(f'/tmp/r{k}.wav')   # bordi della presa: nel log e, oltre SCATTO_MAX, presa rifatta come per lo scatto (24/12 sera)
+            try: bo = scatto_bordi(f'/tmp/r{k}.wav')   # solo diagnosi: bordi della presa nel log, anche se poi scatta il paracadute
             except Exception: bo = None
-            sbo = bool(bo) and max(bo[0], bo[2]) > SCATTO_MAX
-            if sc > SCATTO_MAX or sbo: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
+            if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
             try: cd = coda(f'/tmp/r{k}.wav', wm)   # coda rumorosa: la presa si rifa, ma da sola non toglie mai la voce (prima fase)
             except Exception as e: cd = None; print('coda non misurata,', type(e).__name__, flush=True)
             ec = eccesso_coda(cd)
@@ -522,7 +495,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else '')
                   + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else '')
-                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '') + (' scatto ai bordi, presa rifatta' if sbo else '')
+                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '')
                   + (f' diverse: {dv}' if v < SOGLIA and (dv := diverse(testo, sentito)) else ''), flush=True)
             if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
@@ -868,29 +841,6 @@ def prova_scatti_bordi():
     print('prova dei bordi delle prese: ok', flush=True)
 
 
-def prova_bordi_morbidi():
-    """bordi_morbidi (24/12 sera): presa rifinita con attacco e arresto netti a meta onda e un colpo a 24 ms dall inizio nel silenzio
-    tenuto dal taglio (i dati del 24/12): prima scatti ai bordi oltre la soglia, dopo sotto; il parlato in mezzo resta identico; in
-    genera() i bordi morbidi stanno prima delle misure e lo scatto ai bordi fa rifare la presa."""
-    import numpy as np, soundfile as sf, inspect
-    sr = 48000; g = np.random.default_rng(11); z = lambda s: (0.0001 * g.standard_normal(int(s * sr))).astype(np.float32)
-    t = np.arange(int(1.0017 * sr)) / sr; v = (0.3 * np.sin(2 * np.pi * 150 * t + 1.3)).astype(np.float32)   # parte e finisce a meta onda
-    x = np.concatenate([z(0.04), v, z(0.04)]); c = int(0.024 * sr); x[c:c + 96] += (0.05 * g.uniform(-1, 1, 96)).astype(np.float32)
-    sf.write('/tmp/bm.wav', x, sr, subtype='PCM_16'); prima = scatto_bordi('/tmp/bm.wav'); x16 = sf.read('/tmp/bm.wav', dtype='float32')[0]
-    assert prima[0] > SCATTO_MAX and prima[2] > SCATTO_MAX, prima   # la prova ha senso solo se i due bordi scattano
-    assert bordi_morbidi('/tmp/bm.wav'); dopo = scatto_bordi('/tmp/bm.wav'); y = sf.read('/tmp/bm.wav', dtype='float32')[0]
-    assert dopo[0] < SCATTO_MAX and dopo[2] < SCATTO_MAX, dopo
-    a, b = int(0.04 * sr), int(0.04 * sr) + len(v); m = slice(a + int(BORDO_IN * sr) + 96, b - int(BORDO_OUT * sr) - 96)
-    assert np.allclose(y[m], x16[m], atol=1e-4), 'parlato in mezzo cambiato'
-    assert np.abs(y[:a - 96]).max() == 0 and np.abs(y[b + 96:]).max() == 0, 'silenzio ai bordi non a zero'
-    assert np.abs(y[a + int(BORDO_IN * sr):a + int(BORDO_IN * sr) + 480]).max() > 0.25, 'attacco smussato oltre BORDO_IN'
-    sf.write('/tmp/bm0.wav', z(0.5), sr, subtype='PCM_16'); assert bordi_morbidi('/tmp/bm0.wav') is False   # niente suono: non tocca
-    src = inspect.getsource(genera)
-    assert src.index("bordi_morbidi(f'/tmp/r{k}.wav')") < src.index("sc, _ = scatto(f'/tmp/r{k}.wav')") < src.index('scatto_bordi'), 'bordi morbidi dopo le misure'
-    assert 'sbo = bool(bo) and max(bo[0], bo[2]) > SCATTO_MAX' in src and 'if sc > SCATTO_MAX or sbo:' in src, 'scatto ai bordi senza presa rifatta'
-    print(f'prova dei bordi morbidi: ok (prima {prima[0]:.1f}/{prima[2]:.1f} dB, dopo {dopo[0]:.1f}/{dopo[2]:.1f} dB)', flush=True)
-
-
 def prova_scatti():
     """Pulizia dei bordi e misura dello scatto (23/12): servono numpy, scipy e librosa, quindi girano dopo le librerie della voce."""
     try:
@@ -898,7 +848,6 @@ def prova_scatti():
     except ImportError:
         print('prova degli scatti: saltata, mancano le librerie', flush=True); return
     prova_scatti_bordi()
-    prova_bordi_morbidi()
     sr = 24000; t = np.arange(int(1.5 * sr)) / sr
     inv = np.sin(np.pi * t / 1.5) ** 0.5   # 1,5 s di "parlato": voce a 150 Hz e un po di fruscio acuto, come le vocali vere
     parlato = (inv * (0.3 * np.sin(2 * np.pi * 150 * t) + 0.004 * np.random.default_rng(3).standard_normal(len(t)))).astype(np.float32)
