@@ -424,6 +424,15 @@ def straniera(p):
     return bool(re.search(r'[kwxyj]', q)) or (len(q) > 3 and q[-1] not in 'aeiou')
 
 
+def diverse(testo, sentito):
+    """Solo diagnosi (24/12 sera, audit): le parole lette diverse da Whisper, 'attesa->sentita' (o '(manca)', '(in piu)'), per le
+    frasi sotto soglia; nel log solo queste, non la trascrizione intera. Es. marketplace->market place."""
+    a, b = norm(testo), norm(sentito); out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op != 'equal': out.append((' '.join(a[i1:i2]) or '(in piu)') + '->' + (' '.join(b[j1:j2]) or '(manca)'))
+    return '; '.join(out)
+
+
 def sbagliate(testo, sentito):
     """Parole straniere del testo che la trascrizione non ritrova (sostituite o mancanti)."""
     pezzi = []   # (parola normalizzata, parola originale)
@@ -486,7 +495,8 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else '')
                   + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else '')
-                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else ''), flush=True)
+                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '')
+                  + (f' diverse: {dv}' if v < SOGLIA and (dv := diverse(testo, sentito)) else ''), flush=True)
             if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
         if migliore is None:   # tutte le prese vuote: frase non capita, come le altre (K-Hub la elenca)
@@ -824,6 +834,10 @@ def prova_scatti_bordi():
     src = inspect.getsource(genera)
     assert "bo = scatto_bordi(f'/tmp/r{k}.wav')" in src and "bordi {bo[0]:.1f} dB" in src, 'genera senza i bordi nel log'
     assert src.index('scatto_bordi') < src.index('raise Paracadute'), 'bordi misurati dopo il paracadute'
+    assert "if v < SOGLIA and (dv := diverse(testo, sentito))" in src, 'genera senza le parole diverse nel log'
+    assert diverse('Vendiamo sul marketplace.', 'vendiamo sul market place') == 'marketplace->market place', diverse('Vendiamo sul marketplace.', 'vendiamo sul market place')
+    assert diverse('Le feste fermano tutto.', 'le feste fermano tutto') == ''
+    assert diverse('Gennaio incalza.', 'gennaio') == 'incalza->(manca)'
     print('prova dei bordi delle prese: ok', flush=True)
 
 
