@@ -14,5 +14,6 @@ echo "riparazione delle frasi $R (durate $D)"
 /usr/bin/python3 -I -S -c "import sys; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(open('/tmp/kt').read().strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))"
 openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in video/voce/rif.flac.enc -out /tmp/rif.flac
 bash tutorial/installa_voce.sh
+python video/voce.py --prova   # 24/12 (audit): pulizia dei bordi e misura dello scatto con le librerie appena installate, come nel job della voce
 RIFAI="$R" MIRE="$M" DURATE="$D" SCEGLI=1 ESPRESSIVITA="$TONO" python tutorial/voce_tutorial.py lavoro/copione.json 0 1 /tmp/rif.flac "$OUT" 2>&1 | { grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true; }
 test -f "$OUT/voti-r0.json"

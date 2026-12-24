@@ -73,10 +73,16 @@ jobs:
           # riparazione che non riesce (24/12, video-tutorial): chiavi mancanti con le mire non vuote, ripara.sh esce con errore prima di
           # installare qualcosa, senza prese ne campioni lasciati, e chi la chiama va avanti con le prese di prima
           bash -n tutorial/ripara.sh; bash -n tutorial/installa_voce.sh
+          grep -A1 '^bash tutorial/installa_voce.sh' tutorial/ripara.sh | grep -q '^python video/voce.py --prova' || { echo 'ripara.sh senza la prova degli scatti dopo le librerie'; exit 1; }
           rm -f /tmp/k /tmp/kt; r=0; bash tutorial/ripara.sh '1:150.0:-' a /tmp/pc/frasi /tmp/rip-prova || r=$?
           test "$r" != 0; test ! -e /tmp/rip-prova/voti-r0.json; test ! -e /tmp/tenuto.flac; test ! -e /tmp/rif.flac; echo "prova della riparazione: chiavi mancanti, saltata (uscita $r) e passo avanti"
           # scatti nati nel mix o nella codifica (24/12, Orchestratore): click in una frase e su una giuntura colti, mix vero dell esempio senza falsi allarmi
           python tutorial/scatti_mix.py --prova
+          # gradini della musica (24/12, audit): le frasi dell esempio con 4 e 10 dB in piu, musica piu bassa di tanto sotto di loro e volume uguale
+          python tutorial/audio.py --prova; python tutorial/sotto_musica.py --prova; python tutorial/sotto_musica.py --prova-sopra
+          N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']))")
+          MUSICA_GIU="1:4,$N:10" /tmp/va/bin/python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix3 > /dev/null
+          python tutorial/prova_giu.py /tmp/pc/mix2 /tmp/pc/mix3 1:4 $N:10
           python tutorial/scatti_mix.py /tmp/pc/mix2 /tmp/pc/mix2/audio.wav > /tmp/sx.log; cat /tmp/sx.log
           if grep -q '^DIFETTO' /tmp/sx.log; then echo 'scatti sul mix pulito dell esempio: falso allarme, il rilascio si ferma'; exit 1; fi
           if grep -E 'undefined name|referenced before assignment|invalid syntax|unexpected indent' /tmp/pf.log; then echo 'nomi non definiti o sintassi: il rilascio si ferma'; exit 1; fi
@@ -265,7 +271,7 @@ jobs:
     needs: [prepara, voce]   # prepara: il tono della voce per la riparazione (24/12)
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 95   # 24/12: piu Whisper sulle frasi con la musica sotto, una o due volte; riparazione di al massimo 4 frasi (librerie della voce, prese, un mix nuovo)
+    timeout-minutes: 110   # 24/12: gradini della musica (fino a 3 mix e misure in piu); piu Whisper sulle frasi con la musica sotto, una o due volte; riparazione di al massimo 4 frasi (librerie della voce, prese, un mix nuovo)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -310,17 +316,21 @@ jobs:
           }
           mixa
           # frasi rilette male con la musica sotto (24/12, video lungo 51483426564): la misura della finale fatta qui, prima del montaggio;
-          # un solo secondo mix con la musica GIU_DB piu bassa sotto di loro, poi la misura solo per il log (mai un terzo mix)
+          # la musica scende a gradini (sotto_musica.GRADINI: 4, 7, 10 dB) solo sotto le frasi ancora sotto 0,90 con la voce sola a posto,
+          # un mix e una misura per gradino, ferma appena passano (audit 24/12, video lungo 51597525680: frase 32 a 0,85 dopo 4 dB);
+          # al tetto restano KO (la finale le boccia), la soglia non cambia; loudnorm dopo, volume finale uguale
           # se Whisper non si scarica o cade, il mix si tiene: la finale fa la stessa misura (24/12, audit)
           python tutorial/sotto_musica.py lavoro/copione.json mix || { echo "musica sotto: non misurata (errore), mix tenuto"; : > mix/giu.txt; }
-          G=$(cat mix/giu.txt)
-          if [ -n "$G" ]; then
-            echo "secondo mix, musica piu bassa sotto le frasi $G"
+          G=""; S=$(cat mix/giu.txt)
+          while [ -n "$S" ]; do
+            G2=$(python tutorial/sotto_musica.py --gradino "$G" "$S")
+            if [ -z "$G2" ]; then echo "frasi ancora sotto 0,90 con la musica al tetto: $S (la finale le mette in misura.json)"; break; fi
+            G="$G2"; echo "mix con la musica piu bassa: $G (frase:dB)"
             rm -rf frasi mix; cp -r /tmp/frasi0 frasi
             MUSICA_GIU="$G" mixa
-            python tutorial/sotto_musica.py lavoro/copione.json mix || { echo "musica sotto: non misurata dopo il secondo mix (errore)"; : > mix/giu.txt; }
-            G2=$(cat mix/giu.txt); [ -z "$G2" ] || echo "frasi ancora sotto 0,90 dopo il secondo mix: $G2 (da rifare dalla voce, la finale le mette in misura.json)"
-          fi
+            MUSICA_GIU="$G" python tutorial/sotto_musica.py lavoro/copione.json mix || { echo "musica sotto: non misurata dopo il gradino (errore)"; : > mix/giu.txt; }
+            S=$(cat mix/giu.txt)
+          done
           # 24/12 (Orchestratore, video lungo 51541037304): frasi da rifare dalla voce e giunture oltre 4 st riparate qui, prima del montaggio.
           # Un solo giro, al massimo giunture.RIPARA_MAX frasi, prese nuove con le stesse librerie del job della voce (installa_voce.sh) e
           # le mire di intonazione delle vicine, poi un mix nuovo con la stessa musica; la finale misura comunque tutto
@@ -462,8 +472,7 @@ jobs:
           rm -f /tmp/k *.enc
           cp mix/frasi/f-*.wav frasi/; rm -rf mix/frasi
           bash tutorial/codifica.sh uscita/muto.mp4 mix/audio.wav uscita/video.mp4   # 24/12: picco del mix e del video nel log, una seconda codifica se serve
-          rm -f uscita/muto.mp4
-          ffprobe -v error -show_entries format=duration,size -of compact uscita/video.mp4
+          ffprobe -v error -show_entries format=duration,size -of compact uscita/video.mp4   # muto.mp4 resta per la codifica rifatta
       - name: Campione tenuto da parte
         env:
           TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
@@ -493,6 +502,13 @@ jobs:
           fd9e3634fe68bd0a427c95e354c0c677374f62b3f434e45b78599950d860d535  classifier.ckpt
           e13c3a167bb4112685670ee896d20e2b565af16b3a4ceeaa8689fa4d22adb8b9  label_encoder.txt" | sed 's/^ *//' | sha256sum -c --quiet || { rm -rf /tmp/ecapa-src /tmp/tenuto.flac; exit 1; }
           sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
+      - name: Codifica senza scatti nati nella codifica
+        timeout-minutes: 15
+        run: |
+          # 24/12 (video lungo 51597525680): scatto di 32,1 dB nato nella codifica AAC; rifatta con altre impostazioni finche non ne nasce
+          # nessuno (scatti_mix.py --codifica). Un errore qui non ferma il passo: la misura finale controlla comunque il video tenuto
+          python tutorial/scatti_mix.py --codifica mix uscita/muto.mp4 uscita/video.mp4 || echo "codifica: non rifatta (errore), decide la misura"
+          rm -f uscita/muto.mp4 uscita/video.mp4.c*.mp4
       - name: Misura (stesse soglie della voce dei reel)
         timeout-minutes: 30
         run: |

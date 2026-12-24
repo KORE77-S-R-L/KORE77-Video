@@ -14,8 +14,12 @@ brano) un click nato nel mix non si vede, a qualsiasi altezza; nessun altro cont
 il DRY-RUN dei video lunghi: almeno un video vero ascoltato per intero prima. I click nati nella voce li prendono voce.py (presa
 rifatta), misura_tutorial.py (frase) e controllo_mix.py (voce montata, anche fra le frasi, e cuciture del loop).
 Nel log solo tempi e numeri.
-  python tutorial/scatti_mix.py mix/ video.mp4        python tutorial/scatti_mix.py --prova"""
-import sys, os, subprocess
+24/12 (video lungo 51597525680, scatto di 32,1 dB a 0:23.82 nato nella codifica AAC, mix 19,2): prima della misura finale --codifica
+rifa l audio del video con altre impostazioni dell encoder AAC, misurate con la stessa regola, e tiene la prima senza scatti nati
+nella codifica (o la migliore) con il picco sotto -1 dBFS; la misura finale controlla comunque il video tenuto.
+  python tutorial/scatti_mix.py mix/ video.mp4        python tutorial/scatti_mix.py --prova
+  python tutorial/scatti_mix.py --codifica mix/ muto.mp4 video.mp4"""
+import sys, os, json, subprocess
 import numpy as np, soundfile as sf
 sys.path.insert(0, 'video'); import voce as V
 
@@ -91,6 +95,82 @@ def controlla(mix_d, video):
             f'({"mix" if d == "codifica" else "tracce"} {r:.1f} dB)' for t, x, d, r in s]
 
 
+PROVE_COD = (('fast', '192k'), ('twoloop', '256k'), ('fast', '256k'), ('twoloop', '320k'))   # coder e bitrate AAC provati in ordine
+
+
+def picco(p):
+    """True peak dell audio di p in dBFS (ebur128 di ffmpeg, come codifica.sh e la misura finale)."""
+    import re
+    e = subprocess.run(['ffmpeg', '-nostats', '-i', p, '-map', '0:a', '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    return float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', e)[-1])
+
+
+def nati_cod(video, mix, voce, musica, dove=None):
+    """Scatti nati nella codifica nel video: quanti e il piu forte. Con dove (cartella del mix) stampa per ognuno i dati per la causa
+    (audit 24/12: cercarla nel video, senza allargare il controllo): frame AAC da 1024 campioni e posizione nel frame, distanza dal
+    confine di scena piu vicino (tempi.json), livello del mix in dBFS nei 20 ms attorno e picco del mix li."""
+    c = [x for x in scatti(leggi(video), mix, voce, musica)[0] if x[2] == 'codifica']
+    if dove and c:
+        try: sc = [s['start'] for s in json.load(open(os.path.join(dove, 'tempi.json'))).get('scene', [])]
+        except Exception: sc = []
+        for t_, x_, _, r_ in c:
+            i = int(t_ * SR); w = mix[max(0, i - SR // 50):i + SR // 50]
+            lv = 20 * np.log10(max(float(np.sqrt(np.mean(w ** 2))), 1e-9)); pk = 20 * np.log10(max(float(np.max(np.abs(w))), 1e-9))
+            ds = min((t_ - s for s in sc), key=abs, default=float('nan'))
+            print(f'codifica: scatto a {int(t_ // 60)}:{t_ % 60:05.2f}, {x_:.1f} dB (mix {r_:.1f}): frame AAC {i // 1024} al campione {i % 1024}, '
+                  f'confine di scena a {ds:+.2f} s, mix {lv:.1f} dBFS (picco {pk:.1f})', flush=True)
+    return len(c), max((x[1] for x in c), default=0.0)
+
+
+def ricodifica(mix_d, muto, video, prove=PROVE_COD):
+    """Se nel video ci sono scatti nati nella codifica, rifa l audio da audio.wav con le impostazioni di prove e tiene la prima senza
+    (o quella con meno scatti, poi piu bassa) con picco <= -1 dBFS; se nessuna prova e migliore resta il video com era. Torna quanti ne restano."""
+    mix, voce, musica = (leggi(os.path.join(mix_d, f)) for f in ('audio.wav', 'voce-sola.wav', 'musica.wav'))
+    n, x = nati_cod(video, mix, voce, musica, mix_d)
+    print(f'codifica: scatti nati nella codifica {n}' + (f', piu forte {x:.1f} dB' if n else ''), flush=True)
+    if not n: return 0
+    tieni = (n, x, None)
+    for i, (coder, br) in enumerate(prove):
+        out = f'{video}.c{i}.mp4'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', muto, '-i', os.path.join(mix_d, 'audio.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
+                        '-c:a', 'aac', '-aac_coder', coder, '-b:a', br, '-ar', '48000', '-movflags', '+faststart', out], check=True)
+        n2, x2 = nati_cod(out, mix, voce, musica); p2 = picco(out)
+        print(f'codifica: prova {i + 1} ({coder}, {br}): scatti {n2}' + (f', piu forte {x2:.1f} dB' if n2 else '') + f', picco {p2:.1f} dBFS', flush=True)
+        if p2 <= -1.0 and (n2, x2) < tieni[:2]:
+            if tieni[2]: os.remove(tieni[2])
+            tieni = (n2, x2, out)
+        else: os.remove(out)
+        if tieni[0] == 0: break
+    if tieni[2]: os.replace(tieni[2], video); print(f'codifica: rifatta, scatti nati nella codifica {tieni[0]}', flush=True)
+    else: print('codifica: nessuna prova migliore, tenuta la prima', flush=True)
+    return tieni[0]
+
+
+def prova_codifica():
+    """Un video con un click solo nell audio del video (come uno scatto nato nella codifica): ricodifica() lo rifa da audio.wav e il
+    click sparisce; un video pulito resta com e."""
+    import tempfile
+    d = tempfile.mkdtemp(); t = np.arange(int(6 * SR)) / SR
+    frase = lambda a, b: np.clip(np.minimum((t - a) / 0.02, (b - t) / 0.02), 0, 1)
+    voce = (0.2 * np.sin(2 * np.pi * 180 * t) * (frase(0.5, 2.5) + frase(3.0, 5.5))).astype(np.float32)
+    musica = (0.05 * np.sin(2 * np.pi * 220 * t) * np.clip(np.minimum(t / 0.05, (6 - t) / 0.05), 0, 1)).astype(np.float32)
+    mix = (voce + musica) * np.float32(2.5)
+    for nome, x in (('audio.wav', mix), ('voce-sola.wav', voce), ('musica.wav', musica)): sf.write(os.path.join(d, nome), x, SR, subtype='FLOAT')
+    clic = 0.5 * np.sign(np.sin(np.arange(96) * 1.7)).astype(np.float32); m2 = mix.copy(); m2[int(1.5 * SR):int(1.5 * SR) + 96] += clic
+    sf.write(os.path.join(d, 'rotto.wav'), m2, SR, subtype='FLOAT')
+    muto, video = os.path.join(d, 'muto.mp4'), os.path.join(d, 'video.mp4')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=320x180:d=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', muto], check=True)
+    for sorg in ('rotto.wav', 'audio.wav'):
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', muto, '-i', os.path.join(d, sorg), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac',
+                        '-b:a', '192k', '-ar', '48000', video], check=True)
+        prima = nati_cod(video, mix, voce, musica)[0]
+        assert (prima > 0) == (sorg == 'rotto.wav'), f'{sorg}: scatti nati nella codifica prima {prima}'
+        resta = ricodifica(d, muto, video)
+        assert resta == 0 and nati_cod(video, mix, voce, musica)[0] == 0, f'{sorg}: scatti rimasti dopo la ricodifica {resta}'
+    import shutil; shutil.rmtree(d)
+    print('prova della codifica rifatta: ok (click solo nel video tolto, video pulito tenuto)', flush=True)
+
+
 def prova():
     """Voce e musica sintetiche pulite, mix e video piu forti delle tracce: nessuno scatto. Poi un click di 2 ms dentro una frase e uno
     su una giuntura (fine di una frase), prima nel mix e poi solo nel video: tutti colti al tempo giusto. Infine curva() uguale a
@@ -115,6 +195,7 @@ def prova():
             sf.write('/tmp/sp.wav', m2, SR, subtype='FLOAT'); a_, _ = V.scatto('/tmp/sp.wav'); os.remove('/tmp/sp.wav')
             r = curva(m2); assert abs(float(np.max(r[np.isfinite(r)])) - a_) < 0.01, 'curva diversa da voce.py scatto()'
     prova_margine()
+    prova_codifica()
     print('prova degli scatti del video: ok', flush=True)
 
 
@@ -148,5 +229,6 @@ def prova_margine():
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['--prova']: prova(); sys.exit(0)
+    if sys.argv[1:2] == ['--codifica']: ricodifica(*sys.argv[2:5]); sys.exit(0)
     k = controlla(*sys.argv[1:3])
     for x in k: print('DIFETTO: ' + x, flush=True)
