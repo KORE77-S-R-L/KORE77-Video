@@ -180,6 +180,19 @@ def curva_scatto(x, sr):
     r[30:n - 30] = 20 * np.log10(np.maximum(P[30:n - 30], 1e-12) / lato); return r
 
 
+def scatto_bordi(f):
+    """Solo diagnosi (24/12 sera, audit): lo scatto ai bordi della presa rifinita, che scatto() non guarda (primi e ultimi 60 ms).
+    La presa si misura con 0,2 s di silenzio attorno, come finisce nel mix. Torna (dB all inizio, ms dall inizio, dB alla fine,
+    ms dalla fine) nei primi e negli ultimi 120 ms, fine con i 6 ms dopo (lo scatto di un arresto netto cade nel blocco a meta). Non decide nulla: va solo nel log dei tentativi."""
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(f, dtype='float32')
+    if x.ndim > 1: x = x.mean(axis=1)
+    z = np.zeros(int(0.2 * sr), np.float32); r = curva_scatto(np.concatenate([z, x, z]), sr); nb = len(x) * 500 // sr
+    if nb < 120: return None
+    a = r[100:160]; b = r[100 + nb - 60:100 + nb + 3]; ia = int(np.argmax(a)); ib = int(np.argmax(b))   # +3: l ultimo blocco a meta
+    return float(a[ia]), ia * 2, float(b[ib]), (60 - ib) * 2
+
+
 def scatti_mix(uscita, video):
     """Scatti della voce nel reel finito (24/12, B2 dell audit): la misura di scatto() su tutto l audio, bordi delle frasi compresi,
     contro lo stesso reel con la sola musica. Il reel con la voce del 23/12 (profilo-7440767504899153921) aveva uno scatto di 32,7 dB
@@ -460,6 +473,8 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             v = voto(testo, sentito)
             rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
+            try: bo = scatto_bordi(f'/tmp/r{k}.wav')   # solo diagnosi: bordi della presa nel log, anche se poi scatta il paracadute
+            except Exception: bo = None
             if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
             try: cd = coda(f'/tmp/r{k}.wav', wm)   # coda rumorosa: la presa si rifa, ma da sola non toglie mai la voce (prima fase)
             except Exception as e: cd = None; print('coda non misurata,', type(e).__name__, flush=True)
@@ -470,7 +485,8 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             except Exception: sb = []
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else '')
-                  + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else ''), flush=True)
+                  + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else '')
+                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else ''), flush=True)
             if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
         if migliore is None:   # tutte le prese vuote: frase non capita, come le altre (K-Hub la elenca)
@@ -792,12 +808,32 @@ def prova_bordi():
     print(f'prova dei bordi: ok (da {max(prima):.0f} a {max(dopo):.0f} dBFS)', flush=True)
 
 
+def prova_scatti_bordi():
+    """scatto_bordi (24/12 sera): una presa che si ferma di colpo a meta onda ha lo scatto alla fine, la stessa con 40 ms di
+    dissolvenza no; il valore finisce nel log dei tentativi di genera() e non cambia nulla di cosa esce."""
+    import numpy as np, soundfile as sf, inspect
+    sr = 24000; t = np.arange(int(1.0017 * sr)) / sr; g = np.random.default_rng(5)   # finisce a meta onda: gradino netto, come le prese del 24/12
+    x = (0.3 * np.sin(2 * np.pi * 150 * t) + 0.001 * g.standard_normal(len(t))).astype(np.float32)
+    sf.write('/tmp/pb-netta.wav', x, sr)
+    y = x.copy(); n = int(0.04 * sr); y[-n:] *= np.linspace(1, 0, n, dtype=np.float32); y[:n] *= np.linspace(0, 1, n, dtype=np.float32)
+    sf.write('/tmp/pb-morbida.wav', y, sr)
+    a, b = scatto_bordi('/tmp/pb-netta.wav'), scatto_bordi('/tmp/pb-morbida.wav')
+    assert a[2] > SCATTO_MAX and a[3] <= 4, a   # fine netta: scatto oltre la soglia negli ultimi ms
+    assert b[2] < SCATTO_MAX and b[0] < SCATTO_MAX, b   # dissolvenza: niente scatto ai bordi
+    assert scatto_bordi(f'/tmp/pb-netta.wav') == a and len(a) == 4
+    src = inspect.getsource(genera)
+    assert "bo = scatto_bordi(f'/tmp/r{k}.wav')" in src and "bordi {bo[0]:.1f} dB" in src, 'genera senza i bordi nel log'
+    assert src.index('scatto_bordi') < src.index('raise Paracadute'), 'bordi misurati dopo il paracadute'
+    print('prova dei bordi delle prese: ok', flush=True)
+
+
 def prova_scatti():
     """Pulizia dei bordi e misura dello scatto (23/12): servono numpy, scipy e librosa, quindi girano dopo le librerie della voce."""
     try:
         import numpy as np, soundfile as sf
     except ImportError:
         print('prova degli scatti: saltata, mancano le librerie', flush=True); return
+    prova_scatti_bordi()
     sr = 24000; t = np.arange(int(1.5 * sr)) / sr
     inv = np.sin(np.pi * t / 1.5) ** 0.5   # 1,5 s di "parlato": voce a 150 Hz e un po di fruscio acuto, come le vocali vere
     parlato = (inv * (0.3 * np.sin(2 * np.pi * 150 * t) + 0.004 * np.random.default_rng(3).standard_normal(len(t)))).astype(np.float32)
