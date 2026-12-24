@@ -16,7 +16,9 @@ on:
         description: "JSON con id, prova, tono, copione e media (lo manda K-Hub)"
         required: true
   push:   # un workflow nuovo non si lancia a mano finche non e sul ramo principale: al push di questi file solo il controllo dell esempio
-    paths: ['.github/workflows/video-lungo.yml', 'lungo/**', 'tutorial/**', 'video/*.py', 'video/ffmpeg.sh']   # tutorial: controllo del mix e il suo collaudo (24/12)
+    paths: ['.github/workflows/video-lungo.yml', 'lungo/**', 'tutorial/**', 'video/*.py', 'video/ffmpeg.sh']
+  pull_request:   # 24/12: il collaudo anche sulle PR, cosi Dependabot unisce solo con l esempio verde (dependabot-auto.yml)
+    paths: ['.github/workflows/**', '.github/scripts/**', 'lungo/**', 'tutorial/**', 'video/*.py', 'video/ffmpeg.sh']   # tutorial: controllo del mix e il suo collaudo (24/12)
 
 permissions:
   contents: read
@@ -29,7 +31,7 @@ concurrency:
 jobs:
   # al push: solo il copione di esempio attraverso prepara e montaggio (nessuna voce, nessun artefatto)
   esempio:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -164,6 +166,7 @@ jobs:
 
   voce:
     needs: prepara
+    if: github.event_name == 'workflow_dispatch'   # 24/12, audit: mai su push o PR (segreti e voce), anche se prepara non gira
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -251,6 +254,7 @@ jobs:
 
   audio:
     needs: voce
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 55   # 24/12: piu Whisper sulle frasi con la musica sotto, una o due volte
     steps:
@@ -331,6 +335,7 @@ jobs:
 
   montaggio:
     needs: audio
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -387,6 +392,7 @@ jobs:
 
   finale:
     needs: [prepara, montaggio]
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -567,5 +573,6 @@ jobs:
         with:
           name: video-lungo-${{ needs.prepara.outputs.id || 'senza-id' }}
           path: esito
+          overwrite: true   # 24/12, audit: se il finale ha gia caricato video-lungo-<id> e poi e caduto, l esito NON PASSA lo sostituisce
           retention-days: 1
           if-no-files-found: error
