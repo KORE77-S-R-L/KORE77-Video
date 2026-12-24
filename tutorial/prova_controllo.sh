@@ -12,9 +12,14 @@ for i in $(seq 0 $((N - 1))); do frase $W/frasi/f-$i.wav $i; done
 # brano sintetico con un ritmo acuto (colpi di rumore filtrato sopra 4 kHz a ogni battuta, come i piatti di minimal-ambient-tech):
 # senza, il brano non ha nulla sopra 4 kHz e la misura delle cuciture si confronterebbe con il silenzio (23/12 sera)
 brano() { ffmpeg -v error -y -f lavfi -i "sine=f=110:d=70" -f lavfi -i "sine=f=165:d=70" -f lavfi -i "sine=f=220:d=70" \
-    -f lavfi -i "anoisesrc=c=white:d=70:a=0.5,highpass=f=5000,volume='0.6*lt(mod(t,0.5556),0.04)':eval=frame" \
+    -f lavfi -i "anoisesrc=c=white:d=70:a=0.5:seed=${SEME:-7},highpass=f=5000,volume='0.6*lt(mod(t,0.5556),0.04)':eval=frame" \
     -filter_complex "amix=inputs=4:normalize=0,volume='$2*0.5':eval=frame" -ac 2 -ar 48000 -b:a 192k "$1"; }
 brano $W/musica/$M.mp3 0.5
+# 24/12 (audit, collaudo 51661883467 rosso e 51638995303 verde sullo stesso codice: scatto del mix a 30,1 e 29,3 dB in punti diversi):
+# il rumore dei colpi era senza seme, quindi un brano diverso a ogni giro. Seme fisso, e lo stesso brano rifatto deve tornare identico
+brano $W/b2.mp3 0.5
+cmp -s <(ffmpeg -v error -i $W/musica/$M.mp3 -f s16le -) <(ffmpeg -v error -i $W/b2.mp3 -f s16le -) || { echo "PROVA brano: due giri uguali danno brani diversi"; exit 1; }
+rm -f $W/b2.mp3; echo "PROVA brano: due giri uguali, stesso brano"
 echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
 prova() {   # nome, atteso (0 passa, 1 si ferma)
