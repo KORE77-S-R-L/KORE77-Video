@@ -306,8 +306,22 @@ def prova_margine():
             assert rif > V.SCATTO_MAX - MARGINE_DB and not presi and any(x > V.SCATTO_MAX + 6 for x in passati), 'limite dichiarato non provato'
 
 
+def silenzio_esempio(da, a, click='no'):
+    """25/12 (audit): il mix vero dell esempio non ha mai voce e musica zitte insieme, quindi il rumore nel silenzio non misurava
+    niente nel collaudo. Copia audio.wav, voce-sola.wav e musica.wav di da in a con 1 s di silenzio vero (10,0-11,0 s, dissolvenze di
+    10 ms uguali nei tre file) e, con click in dBFS, un campione solo nel mix a 10,5 s: il collaudo li passa a controlla()."""
+    os.makedirs(a, exist_ok=True)
+    for nome in ('audio.wav', 'voce-sola.wav', 'musica.wav'):
+        x, sr = sf.read(os.path.join(da, nome), dtype='float32', always_2d=True); i0, i1, r = int(10.0 * sr), int(11.0 * sr), int(0.01 * sr)
+        x[i0 - r:i0] *= np.linspace(1, 0, r, dtype=np.float32)[:, None]; x[i0:i1] = 0
+        x[i1:i1 + r] *= np.linspace(0, 1, r, dtype=np.float32)[:, None]
+        if nome == 'audio.wav' and click != 'no': x[int(10.5 * sr)] = 10 ** (float(click) / 20)
+        sf.write(os.path.join(a, nome), x, sr, subtype='FLOAT')
+
+
 if __name__ == '__main__':
     if sys.argv[1:] == ['--prova']: prova(); sys.exit(0)
+    if sys.argv[1:2] == ['--silenzio']: silenzio_esempio(*sys.argv[2:5]); sys.exit(0)
     if sys.argv[1:2] == ['--codifica']: ricodifica(*sys.argv[2:5]); sys.exit(0)
     k = controlla(*sys.argv[1:3])
     for x in k: print('DIFETTO: ' + x, flush=True)

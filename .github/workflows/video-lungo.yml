@@ -97,6 +97,14 @@ jobs:
           echo 'prova della rampa: nessun difetto nuovo con 10 dB in meno'
           python tutorial/scatti_mix.py /tmp/pc/mix2 /tmp/pc/mix2/audio.wav > /tmp/sx.log; cat /tmp/sx.log
           if grep -q '^DIFETTO' /tmp/sx.log; then echo 'scatti sul mix pulito dell esempio: falso allarme, il rilascio si ferma'; exit 1; fi
+          # rumore nel silenzio sul percorso intero (25/12, audit): il mix dell esempio con 1 s di silenzio vero nelle tre tracce, pulito
+          # (tratto misurato e nessun KO) e con un click a -40 dBFS nel mix (KO rumore nel silenzio)
+          python tutorial/scatti_mix.py --silenzio /tmp/pc/mix2 /tmp/pc/mix4 no; python tutorial/scatti_mix.py --silenzio /tmp/pc/mix2 /tmp/pc/mix5 -40
+          python tutorial/scatti_mix.py /tmp/pc/mix4 /tmp/pc/mix4/audio.wav > /tmp/sx4.log || true; grep -E '^rumore nel silenzio|^DIFETTO' /tmp/sx4.log
+          python tutorial/scatti_mix.py /tmp/pc/mix5 /tmp/pc/mix5/audio.wav > /tmp/sx5.log || true; grep -E '^rumore nel silenzio|^DIFETTO' /tmp/sx5.log
+          if ! grep -qE 'tratti di silenzio misurati [1-9]' /tmp/sx4.log || grep -q '^DIFETTO' /tmp/sx4.log; then echo 'silenzio dell esempio: tratto non misurato o falso allarme, il rilascio si ferma'; exit 1; fi
+          if ! grep -q '^DIFETTO: rumore nel silenzio' /tmp/sx5.log; then echo 'silenzio dell esempio: click a -40 dBFS non preso, il rilascio si ferma'; exit 1; fi
+          echo 'prova del silenzio sul mix dell esempio: tratto misurato senza KO, click a -40 dBFS preso'
           if grep -E 'undefined name|referenced before assignment|invalid syntax|unexpected indent' /tmp/pf.log; then echo 'nomi non definiti o sintassi: il rilascio si ferma'; exit 1; fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
