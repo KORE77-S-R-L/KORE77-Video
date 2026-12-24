@@ -61,7 +61,7 @@ def main(cop_f, parte, parti, rif, uscita):
                     print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
-            pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
+            pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo, CM.VICINO_PIATTO)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB', flush=True)
             if not migliore or (sm >= 0.48, ok, sm) > (migliore[0] >= 0.48, migliore[2], migliore[0]):   # prima la somiglianza minima, poi il piatto
                 migliore = (sm, V.FRASI[-1]['voto'], ok, pt, fo); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
@@ -92,9 +92,9 @@ def fondo_presa(p):
     return float(20 * np.log10(np.sqrt(np.mean(np.square(z))) + 1e-9)) if len(z) >= int(0.06 * 16000) else float('nan')
 
 
-def presa_ok(pt, fo):
+def presa_ok(pt, fo, vicino):   # vicino = CM.VICINO_PIATTO: CM e importato dentro main, qui non si vede (24/12, run 51505670945)
     """Senza tratto piatto vicino alla soglia e senza fondo sporco (nan = niente pause da misurare, come nella finale)."""
-    return pt < CM.VICINO_PIATTO and (fo != fo or fo <= FONDO_MAX)
+    return pt < vicino and (fo != fo or fo <= FONDO_MAX)
 
 
 def prova():
@@ -113,8 +113,14 @@ def prova():
     pv = {h.name for h in ast.walk(fv) if isinstance(h, ast.ExceptHandler) and h.name}
     uv = {x.id for f in ast.walk(fv) if isinstance(f, ast.FunctionDef) and f is not fv for x in ast.walk(f) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)}
     assert pv & uv == {'e'}
-    import types; globals()['CM'] = types.SimpleNamespace(VICINO_PIATTO=0.22) if 'CM' not in globals() else CM
-    assert presa_ok(0.05, -50.0) and presa_ok(0.05, float('nan')) and not presa_ok(0.05, -39.5) and not presa_ok(0.05, -43.0) and not presa_ok(0.25, -50.0)
+    v = 0.22; assert presa_ok(0.05, -50.0, v) and presa_ok(0.05, float('nan'), v) and not presa_ok(0.05, -39.5, v) and not presa_ok(0.05, -43.0, v) and not presa_ok(0.25, -50.0, v)
+    # nessun nome globale non definito nelle funzioni del modulo (24/12: CM usato fuori da main, NameError in produzione)
+    import builtins
+    albero = ast.parse(open(__file__, encoding='utf-8').read()); glob = set(dir(builtins)) | {n.id for n in ast.walk(albero) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n in [x for t in albero.body if not isinstance(t, ast.FunctionDef) for x in ast.walk(t)]} | {a.asname or a.name.split('.')[0] for t in albero.body if isinstance(t, (ast.Import, ast.ImportFrom)) for a in t.names} | {t.name for t in albero.body if isinstance(t, ast.FunctionDef)}
+    for fn in [t for t in albero.body if isinstance(t, ast.FunctionDef) and t.name in ('presa_ok', 'fondo_presa')]:
+        loc = {a.arg for a in fn.args.args} | {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {a.asname or a.name.split('.')[0] for n in ast.walk(fn) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+        usati = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        assert usati <= loc | glob, (fn.name, sorted(usati - loc - glob))
     print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate)', flush=True)
 
 
