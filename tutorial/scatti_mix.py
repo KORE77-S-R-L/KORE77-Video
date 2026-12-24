@@ -13,8 +13,8 @@ RISCHIO APERTO (audit, 24/12): dove voce o musica stanno gia sopra tetto - MARGI
 brano) un click nato nel mix non si vede, a qualsiasi altezza; nessun altro controllo automatico lo prende. Condizione per spegnere
 il DRY-RUN dei video lunghi: almeno un video vero ascoltato per intero prima. I click nati nella voce li prendono voce.py (presa
 rifatta), misura_tutorial.py (frase) e controllo_mix.py (voce montata, anche fra le frasi, e cuciture del loop).
-24/12 sera (bordi morbidi di voce.py, audit): attorno alle prese c e lo zero vero, e senza musica sotto (inizio, fine, pause del brano)
-anche il mix e zero prima dell attacco: contro lo zero ogni attacco valeva 40-60 dB nella traccia della voce e copriva uno scatto vero
+24/12 sera (reel-linkedin, audit): le prese rifinite partono gia dallo zero digitale dopo il taglio con il silenzio tenuto, e
+anche il brano ha silenzi; senza musica sotto (inizio, fine, pause del brano) anche il mix e zero prima dell attacco: contro lo zero ogni attacco valeva 40-60 dB nella traccia della voce e copriva uno scatto vero
 del mix li vicino. Ora il riferimento dei blocchi vicini ha un pavimento fisso, FONDO_DB nella banda misurata (oltre 6 kHz), uguale
 per mix, tracce e video. Sotto il pavimento un click non conta come scatto: serve un picco oltre 6 kHz di almeno FONDO_DB + tetto.
 Con il pavimento un click nel silenzio vero conta solo sopra circa -30 dBFS: per questo (audit) dove voce e musica sono tutte e due
@@ -238,7 +238,7 @@ def prova():
 
 
 def prova_zero():
-    """24/12 sera (bordi morbidi di voce.py, audit): voce SENZA musica, zero vero prima dell attacco, rampa di 5 ms. 1) con una
+    """24/12 sera (prese che partono dallo zero digitale, audit): voce SENZA musica, zero vero prima dell attacco, rampa di 5 ms. 1) con una
     consonante a 3 ms nessun KO; 2) un click vero del mix sull attacco (rampa, senza consonante) preso come nato nel mix; 3) con la
     musica sotto, click 20 ms dopo l attacco preso. Senza il pavimento la traccia della voce all attacco copriva il click del 2)."""
     rng = np.random.default_rng(7); t = np.arange(int(4 * SR)) / SR; a = int(2.0 * SR); r5 = int(0.005 * SR); j = a // 96
