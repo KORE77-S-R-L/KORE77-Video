@@ -2,10 +2,11 @@
 il tetto). La voce montata e il letto musicale li controlla gia controllo_mix.py (job audio); qui si guarda cio che viene dopo, su
 tutta la durata e quindi anche sulle giunture, con la STESSA misura di voce.py scatto() (blocchi di 2 ms, picco oltre 6 kHz contro
 il piu forte dei blocchi da 4 a 8 ms prima e dopo, tetto V.SCATTO_MAX):
-  - il mix (audio.wav: voce e musica sommate, volume finale): scatto oltre il tetto dove ne la voce sola ne la musica sola (allo
-    stesso livello, +-VICINI blocchi) arrivano a tetto - MARGINE_DB. Un attacco di consonante o un colpo del brano stanno gia
-    nelle tracce e non contano; il ricampionamento di loudnorm alza di circa 6 dB gli spigoli gia presenti (collaudo 51534507246,
-    toni sintetici dell esempio), per questo il confronto e con il tetto e non con il valore della traccia;
+  - il mix (audio.wav: voce e musica sommate, volume finale): scatto oltre il tetto e oltre 2 MARGINE_DB sopra la somma lineare
+    delle tracce allo stesso livello (a voce + b musica, +-VICINI blocchi). Un attacco di consonante o un colpo del brano stanno gia
+    nella somma e non contano; il ricampionamento di loudnorm alza di circa 6 dB gli spigoli gia presenti (collaudo 51534507246),
+    per questo due margini. La prima regola (tracce sotto tetto - MARGINE_DB) dava un falso allarme a 30,2 dB sull esempio
+    (collaudo 51557761053, 24/12);
   - la codifica (audio del video contro audio.wav): scatto oltre il tetto e oltre MARGINE_DB sopra il mix nello stesso punto.
 Nel log solo tempi e numeri.
   python tutorial/scatti_mix.py mix/ video.mp4        python tutorial/scatti_mix.py --prova"""
@@ -40,11 +41,11 @@ def vicino(r, n):
     return np.max(np.stack([np.roll(r, k) for k in range(-VICINI, VICINI + 1)]), axis=0)
 
 
-def elenco(k, r, dove):
+def elenco(k, r, dove, rif=None):
     out, ultimo = [], -1.0
     for j in k:
         t = j / 500
-        if t - ultimo > 0.05: out.append((t, float(r[j]), dove))
+        if t - ultimo > 0.05: out.append((t, float(r[j]), dove, float(rif[j]) if rif is not None and j < len(rif) else float('nan')))
         ultimo = t
     return out
 
@@ -54,10 +55,11 @@ def scatti(video, mix, voce, musica):
     # tracce allo stesso livello del mix (il piano di 1e-6 di scatto() fa salire r col volume): mix = a voce + b musica, minimi quadrati
     L_ = min(len(mix), len(voce), len(musica)); A = np.stack([voce[:L_], musica[:L_]], axis=1).astype(np.float64)
     a, b = np.linalg.lstsq(A, mix[:L_].astype(np.float64), rcond=None)[0]
-    ra = curva(mix); n = len(ra); rt = np.maximum(vicino(curva(voce * np.float32(abs(a))), n), vicino(curva(musica * np.float32(abs(b))), n))
-    nel_mix = elenco(np.where((ra > V.SCATTO_MAX) & (rt < V.SCATTO_MAX - MARGINE_DB))[0], ra, 'mix')
+    ra = curva(mix); n = len(ra); somma = (voce[:L_] * np.float32(a) + musica[:L_] * np.float32(b)).astype(np.float32)
+    rs = vicino(curva(somma), n)
+    nel_mix = elenco(np.where((ra > V.SCATTO_MAX) & (ra > rs + 2 * MARGINE_DB))[0], ra, 'mix', rs)
     rx = curva(video); m = len(rx); ram = vicino(ra, m)
-    nella_cod = elenco(np.where((rx > V.SCATTO_MAX) & (rx > ram + MARGINE_DB))[0], rx, 'codifica')
+    nella_cod = elenco(np.where((rx > V.SCATTO_MAX) & (rx > ram + MARGINE_DB))[0], rx, 'codifica', ram)
     fin = rx[np.isfinite(rx)]
     return sorted(nel_mix + nella_cod), float(fin.max()) if len(fin) else 0.0
 
@@ -66,7 +68,8 @@ def controlla(mix_d, video):
     s, mx = scatti(leggi(video), leggi(os.path.join(mix_d, 'audio.wav')), leggi(os.path.join(mix_d, 'voce-sola.wav')), leggi(os.path.join(mix_d, 'musica.wav')))
     print(f'scatti del video finito: piu forte {mx:.1f} dB; nati nel mix {sum(x[2] == "mix" for x in s)}, nella codifica '
           f'{sum(x[2] == "codifica" for x in s)} (tetto {V.SCATTO_MAX:.0f}, margine {MARGINE_DB:.0f} dB)', flush=True)
-    return [f'scatto nel video a {int(t // 60)}:{t % 60:05.2f}: {x:.1f} dB, nato nel{"la" if d == "codifica" else ""} {d}' for t, x, d in s]
+    return [f'scatto nel video a {int(t // 60)}:{t % 60:05.2f}: {x:.1f} dB, nato nel{"la" if d == "codifica" else ""} {d} '
+            f'({"mix" if d == "codifica" else "somma delle tracce"} {r:.1f} dB)' for t, x, d, r in s]
 
 
 def prova():
