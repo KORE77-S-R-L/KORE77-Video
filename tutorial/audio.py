@@ -64,6 +64,7 @@ GIU_DB, GIU_RAMPA = 4.0, 1.5
 # 24/12 (audit, video lungo 51597525680: frase 32 ancora a 0,85 con 4 dB): MUSICA_GIU accetta anche frase:dB (gradini 4, 7, 10 scelti
 # dal workflow), mai oltre GIU_MAX_DB; una frase senza :dB scende di GIU_DB come prima
 GIU_MAX_DB = 10.0
+DISS_IN, DISS_OUT = 0.8, 4.5   # dissolvenze della musica in testa e in coda (secondi), lette anche da sotto_musica.py
 
 
 def rampa(db):
@@ -169,7 +170,7 @@ def main(cop_f, voce, musica, out):
         for s_ in S[1:]: piu = f'max({piu},{s_})'   # frasi vicine non sommano: vale la piu profonda, mai oltre GIU_MAX_DB
         giu_f = f",volume='1-{piu}':eval=frame" if S else ''
         if S: print('audio: musica piu bassa sotto le frasi ' + ', '.join(f'{k} di {db:.0f} dB' for k, db in lv.items()), flush=True)
-        fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB{giu_f},afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
+        fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB{giu_f},afade=t=in:d={DISS_IN},afade=t=out:st={T["dur"] - DISS_OUT:.3f}:d={DISS_OUT},apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
         fc += '[v]asplit=3[v1][v2][v3];[mu][v1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
         fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},{CODA_LN}[out]'
     else:

@@ -310,6 +310,7 @@ jobs:
           CM: ${{ secrets.MUSICA_CHIAVE }}
           TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
         run: |
+          T0=$(date +%s)   # durata del passo nel log (audit 24/12: margine sul timeout di 110 minuti)
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/k /tmp/km /tmp/kt; unset CV CM TK
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
           for m in $(python3 -c "import json; print(' '.join(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica']))"); do
@@ -351,7 +352,7 @@ jobs:
             # ripara.sh in un processo a parte: un errore (chiave, campione, librerie, voce) ferma la riparazione e mai il passo
             # frasi lette male solo con la musica (voce gia oltre 20 dB sopra): prese nuove tenute solo se passano con la musica sopra (audit 24/12)
             rm -rf /tmp/mixrif; cp -r mix /tmp/mixrif
-            SOTTO="$(cat mix/sopra.txt 2>/dev/null || true)" SOTTO_MIX=/tmp/mixrif bash tutorial/ripara.sh "$M" '${{ needs.prepara.outputs.tono }}' /tmp/frasi0 /tmp/rip || echo "riparazione non riuscita: tenute le prese di prima"
+            SOTTO="$(cat mix/sopra.txt 2>/dev/null || true)" SOTTO_MIX=/tmp/mixrif bash tutorial/ripara.sh "$M" '${{ needs.prepara.outputs.tono }}' /tmp/frasi0 /tmp/rip 2>&1 | tee /tmp/rip.log || echo "riparazione non riuscita: tenute le prese di prima"
             if [ -f /tmp/rip/voti-r0.json ]; then
               cp /tmp/rip/f-*.wav /tmp/rip/voti-r0.json /tmp/frasi0/
               rm -rf frasi mix; cp -r /tmp/frasi0 frasi   # mix nuovo dalle prese pulite (prima di livella e adeclick), mai da quelle gia livellate
@@ -369,6 +370,7 @@ jobs:
             mkdir -p ko; for n in $(echo "$V" | tr , " "); do echo "frase $n: da rifare dalla voce"; done >> ko/audio.txt
           fi
           rm -rf /tmp/frasi0 mix/giu.txt mix/voce.txt
+          echo "passo audio: $(( ($(date +%s) - T0) / 60 )) minuti su 110, prese nuove nella riparazione $(grep -cE '^frase [0-9]+ giro [0-9]+:' /tmp/rip.log 2>/dev/null || echo 0)"; rm -f /tmp/rip.log
           rm -f /tmp/cm.log
           rm -f mix/letto.wav mix/brano.wav
           cp frasi/voti-*.json mix/; mkdir -p mix/frasi; cp frasi/f-*.wav mix/frasi/

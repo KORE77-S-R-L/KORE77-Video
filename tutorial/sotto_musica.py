@@ -16,6 +16,14 @@ TAGLIO_PRIMA, TAGLIO_DOPO = 0.05, 0.15   # secondi prima e dopo la frase nel tag
 MARGINE_SOPRA = 20.0   # dB di voce sopra la musica oltre i quali la musica non copre la frase (audit 24/12)
 
 
+def in_dissolvenza(f, dur):
+    """La frase (start, dur) con la rampa del gradino piu profondo tocca la dissolvenza d ingresso o d uscita della musica (audit 24/12:
+    4 dB sotto la frase 1 nella dissolvenza davano un buco nella musica al controllo del mix, creato da noi): niente gradini li."""
+    import audio as A
+    r = A.rampa(max(GRADINI)); a, b = f['start'] - r, f['start'] + f['dur'] + r
+    return a < A.DISS_IN or b > dur - A.DISS_OUT
+
+
 def scegli(vm, vs, sp=None):
     """vm: voti con la musica (frase -> voto), vs: voti della sola voce, sp: voce sopra la musica in dB per le frasi sotto soglia.
     Musica giu solo dove la voce sola passa e la voce sta meno di MARGINE_SOPRA sopra la musica; dove sta gia oltre, abbassarla non
@@ -92,6 +100,8 @@ def main(cop_f, mix_d):
     abb = {int(x.split(':')[0]) for x in os.environ.get('MUSICA_GIU', '').split(',') if x.split(':')[0].strip().isdigit()}
     sp = dict(sopra(mix_d, T, ','.join(map(str, sorted(abb | {j for j in vm if vm[j] < SOGLIA})))))
     for k, x in sorted(sp.items()): print(f'musica sotto: frase {k}' + (' abbassata' if k in abb else '') + f', voce sopra la musica {x:.1f} dB', flush=True)
+    for j in [j for j in vm if vm[j] < SOGLIA and vs.get(j, 0) >= SOGLIA and in_dissolvenza(T['frasi'][j - 1], T['dur'])]:
+        sp[j] = float('inf'); print(f'musica sotto: frase {j} nella dissolvenza della musica, niente gradini: riparazione dalla voce', flush=True)
     giu, voce = scegli(vm, vs, sp)
     print(f'musica sotto: min {min(vm.values()):.2f}, sotto {SOGLIA:.2f}: {len(giu) + len(voce)}; musica piu bassa: {",".join(map(str, giu)) or "nessuna"}; '
           f'da rifare dalla voce (sotto anche senza musica o con la voce gia {MARGINE_SOPRA:.0f} dB sopra): {",".join(map(str, voce)) or "nessuna"}', flush=True)
@@ -117,6 +127,7 @@ def gradino(liv, giu):
 
 
 def prova():
+    T_ = {'start': 1.0, 'dur': 2.0}; assert in_dissolvenza(T_, 100) and in_dissolvenza({'start': 95.0, 'dur': 2.0}, 100) and not in_dissolvenza({'start': 50.0, 'dur': 2.0}, 100)
     assert scegli({7: 0.86, 35: 0.89}, {7: 1.0, 35: 1.0}, {7: 22.0, 35: 15.0}) == ([35], [7])   # la 7 gia oltre il margine: riparazione
     assert scegli({7: 0.86}, {7: 1.0}, {7: 19.9}) == ([7], []) and scegli({7: 0.86}, {7: 0.8}, {7: 5.0}) == ([], [7])
     assert gradino('', '32') == '32:4' and gradino('32:4', '32') == '32:7' and gradino('32:7,21:4', '32') == '21:4,32:10'
