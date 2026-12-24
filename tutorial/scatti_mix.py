@@ -13,6 +13,10 @@ RISCHIO APERTO (audit, 24/12): dove voce o musica stanno gia sopra tetto - MARGI
 brano) un click nato nel mix non si vede, a qualsiasi altezza; nessun altro controllo automatico lo prende. Condizione per spegnere
 il DRY-RUN dei video lunghi: almeno un video vero ascoltato per intero prima. I click nati nella voce li prendono voce.py (presa
 rifatta), misura_tutorial.py (frase) e controllo_mix.py (voce montata, anche fra le frasi, e cuciture del loop).
+24/12 sera (bordi morbidi di voce.py, audit): attorno alle prese c e lo zero vero, e senza musica sotto (inizio, fine, pause del brano)
+anche il mix e zero prima dell attacco: contro lo zero ogni attacco valeva 40-60 dB nella traccia della voce e copriva uno scatto vero
+del mix li vicino. Ora il riferimento dei blocchi vicini ha un pavimento fisso, FONDO_DB nella banda misurata (oltre 6 kHz), uguale
+per mix, tracce e video. Sotto il pavimento un click non conta come scatto: serve un picco oltre 6 kHz di almeno FONDO_DB + tetto.
 Nel log solo tempi e numeri.
 24/12 (video lungo 51597525680, scatto di 32,1 dB a 0:23.82 nato nella codifica AAC, mix 19,2): prima della misura finale --codifica
 rifa l audio del video con altre impostazioni dell encoder AAC, misurate con la stessa regola, e tiene la prima senza scatti nati
@@ -24,6 +28,7 @@ import numpy as np, soundfile as sf
 sys.path.insert(0, 'video'); import voce as V
 
 MARGINE_DB, VICINI, SR = 6.0, 5, 48000
+FONDO_DB = -60.0; FONDO = 10 ** (FONDO_DB / 20)   # pavimento del riferimento (24/12 sera, audit)
 
 
 def leggi(p):
@@ -32,22 +37,17 @@ def leggi(p):
     x, _ = sf.read('/tmp/sx.wav', dtype='float32'); os.remove('/tmp/sx.wav'); return x
 
 
-def curva(x, pav=None):
-    """r di voce.py scatto() per ogni blocco (stessa formula, senza il ciclo): -inf nei primi e negli ultimi 30 blocchi.
-    pav (24/12 sera, bordi morbidi di voce.py: zero vero attorno alle prese): il riferimento dei blocchi vicini e il piu alto fra quello
-    di x e quello di pav (il mix) nello stesso punto, cosi l attacco di una presa dopo lo zero digitale non vale 40-60 dB nella traccia
-    della voce e non copre uno scatto vero del mix li vicino. Senza pav la formula di voce.py, identica."""
+def curva(x, fondo=0.0):
+    """r di voce.py scatto() per ogni blocco (stessa formula, senza il ciclo): -inf nei primi e negli ultimi 30 blocchi. Con fondo il
+    riferimento dei blocchi vicini non scende sotto fondo (24/12 sera); con 0 la formula di voce.py, identica."""
     from scipy.signal import butter, sosfilt
-    w = SR // 500; hp = butter(4, 6000, 'hp', fs=SR, output='sos'); h = np.abs(sosfilt(hp, x)); n = len(h) // w
+    w = SR // 500; h = np.abs(sosfilt(butter(4, 6000, 'hp', fs=SR, output='sos'), x)); n = len(h) // w
     r = np.full(n, -np.inf)
     if n < 70: return r
     P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1)) + 1e-6
     j = np.arange(30, n - 30)
     lato = np.max(np.stack([Q[j - 4], Q[j - 3], Q[j - 2], Q[j + 2], Q[j + 3], Q[j + 4]]), axis=0)
-    if pav is not None:
-        g = np.abs(sosfilt(hp, pav[:n * w])); g = np.concatenate([g, np.zeros(n * w - len(g))])
-        G = np.sqrt((g.reshape(n, w) ** 2).mean(axis=1)) + 1e-6
-        lato = np.maximum(lato, np.max(np.stack([G[j - 4], G[j - 3], G[j - 2], G[j + 2], G[j + 3], G[j + 4]]), axis=0))
+    lato = np.maximum(lato, fondo)
     r[30:n - 30] = 20 * np.log10(np.maximum(P[30:n - 30], 1e-12) / lato); return r
 
 
@@ -74,12 +74,12 @@ def scatti(video, mix, voce, musica):
     # tracce allo stesso livello del mix (il piano di 1e-6 di scatto() fa salire r col volume): mix = a voce + b musica, minimi quadrati
     L_ = min(len(mix), len(voce), len(musica)); A = np.stack([voce[:L_], musica[:L_]], axis=1).astype(np.float64)
     a, b = np.linalg.lstsq(A, mix[:L_].astype(np.float64), rcond=None)[0]
-    ra = curva(mix); n = len(ra); rt = np.maximum(vicino(curva(voce * np.float32(abs(a)), mix), n), vicino(curva(musica * np.float32(abs(b))), n))
+    ra = curva(mix, FONDO); n = len(ra); rt = np.maximum(vicino(curva(voce * np.float32(abs(a)), FONDO), n), vicino(curva(musica * np.float32(abs(b)), FONDO), n))
     nel_mix = elenco(np.where((ra > V.SCATTO_MAX) & (rt < V.SCATTO_MAX - MARGINE_DB))[0], ra, 'mix', rt)
     # il punto del mix piu alto dove le tracce restano sotto tetto - margine (il primo a diventare KO): nel log, per tarare (audit, 24/12)
     k = np.where(np.isfinite(ra[:len(rt)]) & (rt < V.SCATTO_MAX - MARGINE_DB))[0]
     DIAG['mix'] = (k[int(np.argmax(ra[k]))] / 500, float(ra[k].max()), float(rt[k[int(np.argmax(ra[k]))]])) if len(k) else None
-    rx = curva(video); m = len(rx); ram = vicino(ra, m)
+    rx = curva(video, FONDO); m = len(rx); ram = vicino(ra, m)
     nella_cod = elenco(np.where((rx > V.SCATTO_MAX) & (rx > ram + MARGINE_DB))[0], rx, 'codifica', ram)
     fin = rx[np.isfinite(rx)]
     if not len(fin): return sorted(nel_mix + nella_cod), 0.0, None
@@ -208,19 +208,24 @@ def prova():
 
 
 def prova_zero():
-    """24/12 sera (bordi morbidi di voce.py): voce a zero vero prima dell attacco, rampa di 5 ms, musica sotto. Senza click nessuno
-    scatto; un click vero del mix 20 ms dopo l attacco va preso (senza il pavimento la traccia della voce valeva oltre 40 dB contro lo
-    zero e lo copriva). Nel log la traccia della voce all attacco senza e con il pavimento."""
-    t = np.arange(int(4 * SR)) / SR; a = int(2.0 * SR); r5 = int(0.005 * SR)
+    """24/12 sera (bordi morbidi di voce.py, audit): voce SENZA musica, zero vero prima dell attacco, rampa di 5 ms. 1) con una
+    consonante a 3 ms nessun KO; 2) un click vero del mix sull attacco (rampa, senza consonante) preso come nato nel mix; 3) con la
+    musica sotto, click 20 ms dopo l attacco preso. Senza il pavimento la traccia della voce all attacco copriva il click del 2)."""
+    rng = np.random.default_rng(7); t = np.arange(int(4 * SR)) / SR; a = int(2.0 * SR); r5 = int(0.005 * SR); j = a // 96
     g = np.zeros(len(t), np.float32); g[a:a + r5] = 0.5 - 0.5 * np.cos(np.pi * np.arange(r5) / r5); g[a + r5:] = 1
-    voce = (0.2 * np.sin(2 * np.pi * 180 * t) * (1 + 0.3 * np.sin(2 * np.pi * 2300 * t)) * g).astype(np.float32)
-    musica = (0.05 * np.sin(2 * np.pi * 220 * t)).astype(np.float32); mix = (voce + musica) * np.float32(3.2); j = a // 96
-    v3 = voce * np.float32(3.2); senza = float(np.max(curva(v3)[j - VICINI:j + VICINI + 12])); con = float(np.max(curva(v3, mix)[j - VICINI:j + VICINI + 12]))
-    s = scatti(mix, mix, voce, musica)[0]; assert s == [], f'presa dopo lo zero: falso scatto {s}'
-    clic = 0.5 * np.sign(np.sin(np.arange(96) * 1.7)).astype(np.float32); b = a + int(0.02 * SR)
-    m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, voce, musica)[0]
-    assert any(abs(z[0] - b / SR) < 0.01 and z[2] == 'mix' for z in s), f'click del mix 20 ms dopo un attacco dallo zero non preso (voce {senza:.1f} dB senza pavimento, {con:.1f} con): {s}'
-    print(f'prova dello zero attorno alle prese: ok (traccia della voce all attacco {senza:.1f} dB senza pavimento, {con:.1f} con; click a +20 ms preso)', flush=True)
+    voce = (0.2 * np.sin(2 * np.pi * 180 * t) * g).astype(np.float32); zero = np.zeros(len(t), np.float32)
+    clic = 0.5 * np.sign(np.sin(np.arange(96) * 1.7)).astype(np.float32)
+    cons = voce.copy(); c = a + int(0.003 * SR); k = int(0.02 * SR)   # consonante: rumore oltre 6 kHz per 20 ms da 3 ms
+    cons[c:c + k] += (0.05 * rng.standard_normal(k) * np.hanning(k)).astype(np.float32)
+    s = scatti(cons * np.float32(3.2), cons * np.float32(3.2), cons, zero)[0]; assert s == [], f'1) consonante dopo lo zero senza musica: KO {s}'
+    mix = voce * np.float32(3.2); senza = float(np.max(curva(mix)[j - VICINI:j + VICINI + 4])); con = float(np.max(curva(mix, FONDO)[j - VICINI:j + VICINI + 4]))
+    b = a + int(0.003 * SR); m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, voce, zero)[0]
+    assert any(abs(z[0] - b / SR) < 0.01 and z[2] == 'mix' for z in s), f'2) click del mix sull attacco dopo lo zero, senza musica, non preso (voce {senza:.1f} dB senza pavimento, {con:.1f} con): {s}'
+    musica = (0.05 * np.sin(2 * np.pi * 220 * t)).astype(np.float32); mix = (voce + musica) * np.float32(3.2)
+    assert scatti(mix, mix, voce, musica)[0] == [], 'presa dopo lo zero con la musica: falso scatto'
+    b = a + int(0.02 * SR); m2 = mix.copy(); m2[b:b + 96] += clic; s = scatti(m2, m2, voce, musica)[0]
+    assert any(abs(z[0] - b / SR) < 0.01 and z[2] == 'mix' for z in s), f'3) click del mix 20 ms dopo l attacco, con la musica, non preso: {s}'
+    print(f'prova dello zero attorno alle prese: ok (consonante senza KO; click sull attacco preso, voce li {senza:.1f} dB senza pavimento e {con:.1f} con; click con la musica preso)', flush=True)
 
 
 def prova_margine():
@@ -234,11 +239,11 @@ def prova_margine():
         voce = (0.15 * np.sin(2 * np.pi * 170 * t) + 0.004 * rng.standard_t(3, len(t))).astype(np.float32)
         voce[a:a + 96] += np.float32(spigolo) * clic   # tracce sopra: uno spigolo gia nella voce (consonante forte) nello stesso punto
         musica = (0.04 * np.sin(2 * np.pi * 330 * t)).astype(np.float32); mix = voce + musica
-        rif = float(np.max(curva(voce)[j - VICINI:j + VICINI + 1]))
+        rif = float(np.max(curva(voce, FONDO)[j - VICINI:j + VICINI + 1]))
         presi, passati = [], []
         for amp in np.geomspace(0.002, 0.5, 60):
             m2 = mix.copy(); m2[a:a + 96] += np.float32(amp) * clic
-            x = float(np.max(curva(m2)[j - 1:j + 2])); s = scatti(m2, m2, voce, musica)[0]
+            x = float(np.max(curva(m2, FONDO)[j - 1:j + 2])); s = scatti(m2, m2, voce, musica)[0]
             preso = any(abs(z[0] - 2.0) < 0.01 and z[2] == 'mix' for z in s)
             if abs(x - V.SCATTO_MAX) < 0.5 or abs(rif - (V.SCATTO_MAX - MARGINE_DB)) < 0.5: continue   # sul filo: non prova niente
             atteso = x > V.SCATTO_MAX and rif < V.SCATTO_MAX - MARGINE_DB
