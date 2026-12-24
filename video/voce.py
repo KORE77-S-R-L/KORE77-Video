@@ -184,13 +184,16 @@ SCELTE = {'kore77.com': 'kòresettantasette puntocòm', 'kore77': 'kòresettanta
 
 def dati_voce(v):
     """Dizionario e varianti confermati da Dino con la taratura di K-Hub (dati.voce.diz e varianti, 2026-12-23): completano DIZ e
-    VARIANTI senza un rilascio. Una parola gia nel dizionario prende la grafia confermata; le voci malformate si scartano."""
+    VARIANTI senza un rilascio. Una parola gia nel dizionario prende la grafia confermata; le voci malformate si scartano.
+    dino (24/12, reel-linkedin, audit e Orchestratore): parole la cui grafia in diz e una conferma a mano di Dino in K-Hub; vincono
+    anche sulle SCELTE (l ultima scelta di Dino conta). Senza dino tutto come prima."""
     nuove, scarti = 0, 0
+    dino = {p.strip().lower() for p in (v.get('dino') or []) if isinstance(p, str)}
     for x in v.get('diz') or []:
         a, b = (str(x[0]).strip(), str(x[1]).strip()) if isinstance(x, (list, tuple)) and len(x) == 2 else ('', '')
         if not PAROLA_OK.fullmatch(a) or not GRAFIA_OK.fullmatch(b): scarti += 1; continue
         k = a.lower()
-        if k in SCELTE: scarti += 1; continue   # scelta di Dino: cambia solo con un rilascio e una sua nuova scelta
+        if k in SCELTE and k not in dino: scarti += 1; continue   # scelta di Dino: cambia solo con un rilascio o una sua nuova conferma a mano
         i = next((j for j, (c, _) in enumerate(DIZ) if c == k), None)
         if i is None: DIZ.append((k, b)); nuove += 1
         else: DIZ[i] = (k, b)
@@ -854,6 +857,13 @@ def prova():
     dati_voce({'diz': [['know-how', 'nou-àu'], ['KORE77', 'kòre settantasette'], ['kore77.com', 'kòre settantasette punto com']]})
     assert dict(DIZ)['know-how'] == 'nóuhau' and dict(DIZ)['kore77'] == 'kòresettantasette' and dict(DIZ)['kore77.com'] == 'kòresettantasette puntocòm'   # i dati non toccano le scelte
     assert 'nóuhau' in pron('Il know-how resta.')
+    # 24/12: con la parola in dino la conferma a mano di Dino vince sulla SCELTA; le altre SCELTE restano
+    dati_voce({'diz': [['know-how', 'nou-àu'], ['tech', 'tecc']], 'dino': ['Know-How']})
+    assert dict(DIZ)['know-how'] == 'nou-àu' and dict(DIZ)['tech'] == 'tèk', 'dino non applicato o applicato a tutto'
+    DIZ[:] = [(k, SCELTE.get(k, b)) for k, b in DIZ]   # ripristino per i controlli che seguono
+    dati_voce({'diz': [['tech', 'tecc']], 'dino': []}); assert dict(DIZ)['tech'] == 'tèk', 'dino vuoto: la SCELTA deve restare'
+    t0 = dict(DIZ)['team']; dati_voce({'diz': [['team', 'tiim']], 'dino': ['team']}); assert dict(DIZ)['team'] == 'tiim', 'parola in dino fuori dalle SCELTE: come prima'
+    DIZ[:] = [(k, t0 if k == 'team' else b) for k, b in DIZ]
     # scatti nello stato (23/12): in voce.json solo se misurati, con un decimale (in una cartella a parte: il voce.json del workflow resta)
     import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
     esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json'))

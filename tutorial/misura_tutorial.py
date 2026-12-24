@@ -123,7 +123,7 @@ if mm is not None:
 from faster_whisper import WhisperModel
 wm = WhisperModel('medium', device='cpu', compute_type='int8')
 cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
-V.dati_voce({'diz': cop.get('diz', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
+V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
 vm = []
 for j, f in enumerate(T['frasi']):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - 0.05):.3f}', '-t', f'{f["dur"] + 0.2:.3f}', '-i', video, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)

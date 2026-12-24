@@ -57,6 +57,7 @@ jobs:
         run: |
           pip install -q --no-cache-dir numpy librosa soundfile pyflakes==3.2.0
           python tutorial/prova_voce.py
+          python tutorial/prova_dino.py   # dino (24/12) anche in sotto_musica e misura_tutorial
           python -m py_compile tutorial/*.py video/*.py   # errori di sintassi: si ferma qui
           python -m pyflakes tutorial/*.py video/*.py > /tmp/pf.log 2>&1 || true
           # sotto_musica con l ambiente del job audio (24/12, run 51508399437: requests mancante), modello tiny sul mix dei toni sintetici
@@ -92,6 +93,11 @@ jobs:
           node -e "const c=require('./lungo/esempio.json'); const P='https://cdn.pixabay.com/x/'; require('fs').writeFileSync('/tmp/ev3.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-candidati', copione:c, media:{'2':[{tipo:'video',url:P+'a.mp4'},{tipo:'foto',url:'https://evil.example/b.jpg'},{tipo:'foto',url:P+'c.jpg'},{tipo:'foto',url:P+'d.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev3.json /tmp/lav3
           test "$(cut -f1,2,3 /tmp/lav3/media.tsv | tr '\t\n' ',;')" = '2,1,video;2,2,foto;'   # 2 candidati validi al massimo, nell ordine
+          # conferme a mano di Dino (dino, 24/12): arrivano nel copione dei tutorial e nel voce.json dei reel
+          node -e "const c=require('./lungo/esempio.json'); c.diz=[['lock-in','lochin']]; c.dino=['Lock-in']; require('fs').writeFileSync('/tmp/ev4.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-dino', copione:c})}}))"
+          node lungo/prepara.js /tmp/ev4.json /tmp/lav4 > /dev/null
+          node -e "const c=require('/tmp/lav4/copione.json'); if (JSON.stringify(c.dino) !== JSON.stringify(['lock-in'])) { console.log('dino non arrivato nel copione'); process.exit(1); }"
+          node -e "const o=require('./video/prepara.js').voceDati({voce:{testi:['a b','c d','e f','g h','i j'], diz:[['lock-in','lochin']], dino:['lock-in']}}); if (!o || JSON.stringify(o.dino) !== JSON.stringify(['lock-in'])) { console.log('dino non arrivato nel voce.json dei reel'); process.exit(1); }"
           node -e "const c=require('./lungo/esempio.json'); c.scene[0].frasi=['troppo corta']; require('fs').writeFileSync('/tmp/ev2.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'x', copione:c})}}))"
           r=0; node lungo/prepara.js /tmp/ev2.json /tmp/lav2 || r=$?; test "$r" = 3; grep -q "NON PASSA" /tmp/lav2/misura.json
           mkdir -p /tmp/hf; (cd /tmp/hf; npm init -y > /dev/null; npm i --no-audit --no-fund gsap@3.15.0 > /dev/null)

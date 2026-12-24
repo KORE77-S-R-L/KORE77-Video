@@ -22,7 +22,7 @@ def main(cop_f, mix_d):
     from faster_whisper import WhisperModel
     wm = WhisperModel(os.environ.get('SOTTO_MODELLO', 'medium'), device='cpu', compute_type='int8')   # tiny solo nel collaudo dell esempio
     cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
-    V.dati_voce({'diz': cop.get('diz', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
+    V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
     T = json.load(open(os.path.join(mix_d, 'tempi.json'))); vm, vs = {}, {}
 
     def leggi(f, sorgente):

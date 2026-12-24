@@ -33,6 +33,13 @@ function prepara(dati) {
     if (Array.isArray(d) && PAROLA_OK.test(String(d[0])) && GRAFIA_OK.test(String(d[1]))) diz.push([String(d[0]), String(d[1])]);
     else ko.push('voce del dizionario non valida');
   }
+  // conferme a mano di Dino (24/12): parole di diz la cui grafia vince anche sulle scelte fisse di voce.py
+  const dino = []; let scartate = 0;
+  for (const p of (cop && Array.isArray(cop.dino) ? cop.dino : [])) {
+    if (typeof p === 'string' && PAROLA_OK.test(p) && diz.some(d => d[0].toLowerCase() === p.toLowerCase())) dino.push(p.toLowerCase());
+    else scartate++;   // dato sporco: la parola si scarta e il video va avanti (audit, 24/12)
+  }
+  if (scartate) console.log('conferme di Dino scartate (non valide o senza grafia nel dizionario): ' + scartate);
   const media = [];
   const m = dati.media && typeof dati.media === 'object' ? dati.media : {};
   for (const k of Object.keys(m)) {
@@ -43,7 +50,7 @@ function prepara(dati) {
     validi.forEach((scelta, c) => media.push({ scena: n, candidato: c + 1, tipo: scelta.tipo, url: String(scelta.url), id: scelta.id, autore: String(scelta.autore || ''), pagina: PIXABAY.test(String(scelta.pagina || '')) ? String(scelta.pagina) : '' }));
   }
   if (ko.length) return { ko };
-  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, copione: Object.assign({}, cop, { diz }), media };
+  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, copione: Object.assign({}, cop, { diz, dino }), media };
 }
 
 function main() {

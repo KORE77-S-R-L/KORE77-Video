@@ -141,6 +141,8 @@ function voceDati(d) {
   const out = { testi, testiTt: frasi(v.testi_tt || v.testiTt, 8) || [] };
   // dizionario e varianti confermati in K-Hub (2026-12-23): passano come testo corto, il formato lo controlla voce.py
   if (Array.isArray(v.diz)) out.diz = v.diz.slice(0, 300).filter(x => Array.isArray(x) && x.length === 2).map(x => [corto(x[0], 40), corto(x[1], 40)]);
+  // conferme a mano di Dino (24/12): parole di diz che vincono anche sulle scelte fisse di voce.py
+  if (Array.isArray(v.dino)) out.dino = v.dino.slice(0, 300).map(x => corto(x, 40)).filter(Boolean);
   if (v.varianti && typeof v.varianti === 'object' && !Array.isArray(v.varianti)) {
     out.varianti = {};
     Object.keys(v.varianti).slice(0, 300).forEach(k => { if (Array.isArray(v.varianti[k])) out.varianti[corto(k, 40)] = v.varianti[k].slice(0, 12).map(x => corto(x, 40)); });
