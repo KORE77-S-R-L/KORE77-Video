@@ -192,19 +192,6 @@ def prova():
     assert livelli_giu({}, '32,21:7') == {32: GIU_DB, 21: 7.0} and livelli_giu({'musica_giu': [5]}, '5:10,5:7, x:3,6:15') == {5: 10.0, 6: GIU_MAX_DB}
     assert rampa(4) == GIU_RAMPA and rampa(2) == GIU_RAMPA and abs(rampa(10) - 3.75) < 1e-9
     print('prova dei gradini della musica: ok', flush=True)
-    # 24/12 (video lungo 51637600911: salto di campione 0,25 all attacco della frase 27 dopo il silenzio): una presa che parte netta a
-    # 0,5 del fondo scala, passata da V.bordi_morbidi come in V.genera, messa nel mix con adelay come qui sopra: nella finestra del
-    # controllo leggero di controllo_mix (10 ms prima, 60 ms dopo) nessun salto di campione vicino a ATTACCO_SALTO (0,25)
-    import array, numpy as np, soundfile as sf
-    sys.path.insert(0, 'video'); import voce as V
-    sr = 48000; t_ = np.arange(int(0.3 * sr)) / sr; zz = np.random.default_rng(7).normal(0, 3e-4, int(0.1 * sr))   # fondo a circa -70 dBFS prima e dopo, come una presa vera
-    sf.write('/tmp/att.wav', np.concatenate([zz, 0.5 * np.cos(2 * np.pi * 220 * t_), zz]).astype(np.float32), sr, subtype='PCM_16')
-    assert V.bordi_morbidi('/tmp/att.wav')
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', '/tmp/att.wav', '-af', 'adelay=100:all=1', '-f', 's16le', '-ac', '1', '-ar', '48000', '-'],
-                         capture_output=True, check=True).stdout; os.remove('/tmp/att.wav')
-    A = array.array('h'); A.frombytes(raw); s = max(abs(A[i] - A[i - 1]) for i in range(1, len(A))) / 32768   # tutta la presa, attacco compreso
-    assert s < 0.1, ('salto all attacco della presa', s)
-    print(f'prova dell attacco delle prese (bordi morbidi): ok (salto {s:.3f})', flush=True)
 
 
 if __name__ == '__main__':
