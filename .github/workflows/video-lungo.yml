@@ -60,6 +60,9 @@ jobs:
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
           test "$(wc -c < /tmp/lav/media.tsv)" -le 1   # il dominio fuori da pixabay.com e scartato
+          node -e "const c=require('./lungo/esempio.json'); const P='https://cdn.pixabay.com/x/'; require('fs').writeFileSync('/tmp/ev3.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-candidati', copione:c, media:{'2':[{tipo:'video',url:P+'a.mp4'},{tipo:'foto',url:'https://evil.example/b.jpg'},{tipo:'foto',url:P+'c.jpg'},{tipo:'foto',url:P+'d.jpg'}]}})}}))"
+          node lungo/prepara.js /tmp/ev3.json /tmp/lav3
+          test "$(cut -f1,2,3 /tmp/lav3/media.tsv | tr '\t\n' ',;')" = '2,1,video;2,2,foto;'   # 2 candidati validi al massimo, nell ordine
           node -e "const c=require('./lungo/esempio.json'); c.scene[0].frasi=['troppo corta']; require('fs').writeFileSync('/tmp/ev2.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'x', copione:c})}}))"
           r=0; node lungo/prepara.js /tmp/ev2.json /tmp/lav2 || r=$?; test "$r" = 3 && grep -q "NON PASSA" /tmp/lav2/misura.json
           mkdir -p /tmp/hf && (cd /tmp/hf && npm init -y > /dev/null && npm i --no-audit --no-fund gsap@3.15.0 > /dev/null)
@@ -91,19 +94,45 @@ jobs:
         run: node lungo/prepara.js "$GITHUB_EVENT_PATH" lavoro "$GITHUB_OUTPUT"
       # -nostdin (23/12 notte): dentro il while read ffmpeg leggeva le righe dopo e meta dei media sparivano (5 su 9 nel tutorial)
       # foto e clip di Pixabay: solo https, solo (sottodomini di) pixabay.com anche dopo i rinvii, al massimo 40 MB; di una clip si tiene
-      # un fotogramma (lo sfondo delle scene e una foto tenue). Un media che non si scarica si salta: la scena resta senza sfondo.
+      # un fotogramma (lo sfondo delle scene e una foto tenue).
+      # 24/12 (Orchestratore e audit): fino a 2 candidati per scena da K-Hub, due giri a 30 s di distanza; una scena chiesta che resta
+      # senza media ferma il run qui, prima della voce (2 minuti persi, non il montaggio), con il motivo in misura.json. I crediti in
+      # registro.json restano solo per i media usati.
       - name: Media di Pixabay
         run: |
-          mkdir -p lavoro/media
-          while IFS=$'\t' read -r n tipo url; do
-            [ -n "$n" ] || continue
-            f=/tmp/m-$n; u=$(curl -fsSL --retry 4 --retry-delay 15 --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; continue; }
-            echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; continue; }
+          mkdir -p lavoro/media ko; : > lavoro/media-usati.tsv
+          scarica() {
+            local n=$1 tipo=$2 url=$3 f=/tmp/m-$1 u
+            u=$(curl -fsSL --retry 4 --retry-delay 15 --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; rm -f "$f"; return 1; }
+            echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; return 1; }
             if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
             else ffmpeg -nostdin -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
-            rm -f "$f"
-          done < lavoro/media.tsv
+            rm -f "$f"; [ -s lavoro/media/$n.jpg ] || { rm -f lavoro/media/$n.jpg; return 1; }
+          }
+          for giro in 1 2; do
+            if [ $giro = 2 ]; then
+              [ -n "$(cut -f1 lavoro/media.tsv | sort -u | while read -r n; do [ -s lavoro/media/$n.jpg ] || echo $n; done)" ] || break
+              echo "secondo giro dei media fra 30 s"; sleep 30
+            fi
+            while IFS=$'\t' read -r n c tipo url; do
+              [ -n "$n" ] || continue; [ -s lavoro/media/$n.jpg ] && continue
+              scarica "$n" "$tipo" "$url" && printf '%s\t%s\n' "$n" "$c" >> lavoro/media-usati.tsv && echo "media della scena $n: candidato $c"
+            done < lavoro/media.tsv
+          done
           echo "media pronti: $(ls lavoro/media | wc -l)"
+          node -e "const fs=require('fs'),u=new Set(fs.readFileSync('lavoro/media-usati.tsv','utf8').split('\n').filter(Boolean).map(x=>x.replace('\t',':'))),r=JSON.parse(fs.readFileSync('lavoro/registro.json','utf8'));r.media=(r.media||[]).filter(x=>u.has(x.scena+':'+x.candidato));fs.writeFileSync('lavoro/registro.json',JSON.stringify(r,null,1))"
+          manca=$(cut -f1 lavoro/media.tsv | sort -un | while read -r n; do [ -n "$n" ] && { [ -s lavoro/media/$n.jpg ] || echo $n; }; done | tr '\n' ' ')
+          if [ -n "$manca" ]; then
+            for n in $manca; do echo "media della scena $n mancante dopo due giri"; done | tee ko/prepara.txt
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: ko-prepara
+          path: ko
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: lavoro

@@ -38,8 +38,9 @@ function prepara(dati) {
   for (const k of Object.keys(m)) {
     const n = parseInt(k, 10);
     if (!(n >= 1) || !cop || !Array.isArray(cop.scene) || n > cop.scene.length) continue;
-    const scelta = (Array.isArray(m[k]) ? m[k] : []).find(x => x && (x.tipo === 'foto' || x.tipo === 'video') && PIXABAY.test(String(x.url || '')));
-    if (scelta) media.push({ scena: n, tipo: scelta.tipo, url: String(scelta.url), id: scelta.id, autore: String(scelta.autore || ''), pagina: PIXABAY.test(String(scelta.pagina || '')) ? String(scelta.pagina) : '' });
+    // fino a 2 candidati per scena, nell ordine di K-Hub (24/12): se il primo non si scarica, il ciclo dei media prova il secondo
+    const validi = (Array.isArray(m[k]) ? m[k] : []).filter(x => x && (x.tipo === 'foto' || x.tipo === 'video') && PIXABAY.test(String(x.url || ''))).slice(0, 2);
+    validi.forEach((scelta, c) => media.push({ scena: n, candidato: c + 1, tipo: scelta.tipo, url: String(scelta.url), id: scelta.id, autore: String(scelta.autore || ''), pagina: PIXABAY.test(String(scelta.pagina || '')) ? String(scelta.pagina) : '' }));
   }
   if (ko.length) return { ko };
   return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, copione: Object.assign({}, cop, { diz }), media };
@@ -59,8 +60,8 @@ function main() {
     process.exit(3);
   }
   fs.writeFileSync(path.join(dir, 'copione.json'), JSON.stringify(p.copione, null, 1));
-  fs.writeFileSync(path.join(dir, 'media.tsv'), p.media.map(x => `${x.scena}\t${x.tipo}\t${x.url}`).join('\n') + (p.media.length ? '\n' : ''));
-  fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
+  fs.writeFileSync(path.join(dir, 'media.tsv'), p.media.map(x => `${x.scena}\t${x.candidato}\t${x.tipo}\t${x.url}`).join('\n') + (p.media.length ? '\n' : ''));
+  fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, candidato: x.candidato, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
   if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\n`);
   const fr = [].concat(...p.copione.scene.map(s => s.frasi || []));
   console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}`);
