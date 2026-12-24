@@ -106,6 +106,7 @@ def silenzio(video, mix, voce, musica):
     tr = np.maximum(blocchi(voce[:L_] * abs(a)), blocchi(musica[:L_] * abs(b))); k = int(SILENZIO_INTORNO * 500)
     tr = np.max(np.stack([np.roll(np.concatenate([tr, np.full(k, np.inf)]), s)[:n] for s in range(-k, k + 1)]), axis=0)   # bordi: non silenzio
     zitto = tr < FONDO; hp = butter(4, 6000, 'hp', fs=SR, output='sos'); out, alto = [], None
+    DIAG['silenzio'] = (int(np.sum(np.diff(np.concatenate([[0], zitto.astype(np.int8)])) == 1)), float(zitto.sum()) / 500)   # tratti e secondi (audit)
     for x, nome in ((mix, 'mix'), (video, 'video')):
         h = blocchi(sosfilt(hp, x[:L_].astype(np.float64))); d = 20 * np.log10(np.maximum(h, 1e-12))
         if zitto.any():
@@ -118,7 +119,7 @@ def controlla(mix_d, video):
     vi, mi, vo, mu = leggi(video), leggi(os.path.join(mix_d, 'audio.wav')), leggi(os.path.join(mix_d, 'voce-sola.wav')), leggi(os.path.join(mix_d, 'musica.wav'))
     s, mx, fo = scatti(vi, mi, vo, mu); zs, za = silenzio(vi, mi, vo, mu)
     print(f'rumore nel silenzio delle tracce: ' + (f'piu alto {za[0]:.1f} dBFS oltre 6 kHz a {int(za[1] // 60)}:{za[1] % 60:05.2f} nel {za[2]}' if za else 'nessun silenzio')
-          + f' (KO sopra {SILENZIO_DB:.0f}); KO {len(zs)}', flush=True)
+          + f' (KO sopra {SILENZIO_DB:.0f}); tratti di silenzio misurati {DIAG["silenzio"][0]}, {DIAG["silenzio"][1]:.1f} s; KO {len(zs)}', flush=True)
     dove = f' a {int(fo[0] // 60)}:{fo[0] % 60:05.2f} (mix li {fo[2]:.1f}, tracce allo stesso livello {fo[3]:.1f})' if fo else ''
     print(f'scatti del video finito: piu forte {mx:.1f} dB{dove}; nati nel mix {sum(x[2] == "mix" for x in s)}, nella codifica '
           f'{sum(x[2] == "codifica" for x in s)} (tetto {V.SCATTO_MAX:.0f}, margine {MARGINE_DB:.0f} dB)', flush=True)
