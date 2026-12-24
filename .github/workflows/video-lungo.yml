@@ -63,7 +63,7 @@ jobs:
           # in un Python pulito (venv) con il solo file del job audio: librosa qui sopra porta requests con pooch e lo nasconderebbe (audit)
           python -m venv /tmp/va; /tmp/va/bin/pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt
           /tmp/va/bin/python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix2 > /dev/null
-          SOTTO_MODELLO=tiny /tmp/va/bin/python tutorial/sotto_musica.py lungo/esempio.json /tmp/pc/mix2; grep -qE '^[0-9]+(,[0-9]+)*$' /tmp/pc/mix2/giu.txt; echo 'prova di sotto_musica: ok'
+          SOTTO_MODELLO=tiny /tmp/va/bin/python tutorial/sotto_musica.py lungo/esempio.json /tmp/pc/mix2; test -z "$(cat /tmp/pc/mix2/giu.txt)"; grep -qE '^[0-9]+(,[0-9]+)*$' /tmp/pc/mix2/voce.txt; echo 'prova di sotto_musica: ok (toni sintetici: nessuna frase capita nemmeno senza musica, quindi tutte da rifare dalla voce e musica mai abbassata)'
           if grep -E 'undefined name|referenced before assignment|invalid syntax|unexpected indent' /tmp/pf.log; then echo 'nomi non definiti o sintassi: il rilascio si ferma'; exit 1; fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -81,6 +81,7 @@ jobs:
           # sopra, librosa e scipy ci sono e la prova degli scatti cade sul torch finto); su due righe, con && bash -e non si fermava
           /usr/bin/python3 video/voce.py --prova
           /usr/bin/python3 tutorial/voce_tutorial.py --prova
+          /usr/bin/python3 tutorial/sotto_musica.py --prova   # musica giu solo dove la voce sola passa (24/12)
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
           test "$(wc -c < /tmp/lav/media.tsv)" -le 1   # il dominio fuori da pixabay.com e scartato
@@ -310,7 +311,13 @@ jobs:
             python tutorial/sotto_musica.py lavoro/copione.json mix || { echo "musica sotto: non misurata dopo il secondo mix (errore)"; : > mix/giu.txt; }
             G2=$(cat mix/giu.txt); [ -z "$G2" ] || echo "frasi ancora sotto 0,90 dopo il secondo mix: $G2 (da rifare dalla voce, la finale le mette in misura.json)"
           fi
-          rm -rf /tmp/frasi0 mix/giu.txt
+          V=$(cat mix/voce.txt 2>/dev/null || true)
+          # 24/12, audit: le frasi da rifare dalla voce arrivano a K-Hub (ko-audio, poi misura.json), solo numeri di frase
+          if [ -n "$V" ]; then
+            echo "frasi sotto 0,90 anche senza musica: $V (da rifare dalla voce)"
+            mkdir -p ko; for n in $(echo "$V" | tr , " "); do echo "frase $n: da rifare dalla voce"; done >> ko/audio.txt
+          fi
+          rm -rf /tmp/frasi0 mix/giu.txt mix/voce.txt
           rm -f /tmp/cm.log
           rm -f mix/letto.wav mix/brano.wav
           cp frasi/voti-*.json mix/; mkdir -p mix/frasi; cp frasi/f-*.wav mix/frasi/
@@ -318,7 +325,7 @@ jobs:
           cp mix/tempi.json tempi.json
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
+        if: failure() || hashFiles('ko/audio.txt') != ''   # anche con il job riuscito: frasi da rifare dalla voce (24/12)
         with:
           name: ko-audio
           path: ko
