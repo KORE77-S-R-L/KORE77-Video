@@ -86,7 +86,8 @@ for i in range(N):
     # coda: solo informativa (23/12, audit e contenuti-qualita): coda() non e validata, anche le registrazioni vere di Dino stanno a -31
     sc, _ = V.scatto(clip[i])   # scatto di produzione (voce.py), bloccante come nei reel (audit, 23/12: mai un video con scatti a Dino)
     soglia(sc <= V.SCATTO_MAX, f'frase {i + 1} scatto {sc:.1f} dB > {V.SCATTO_MAX:.0f}')
-    if m['click'] > CLICK_VERO: att.append(f'frase {i + 1} possibile scatto ({m["click"]:.1f} dB a {m["t"]:.2f}s)')
+    # 24/12: niente piu 'possibile scatto' con la prima misura (contro la mediana di 50 ms): segnava le sibilanti (27 frasi su 58 nel
+    # video lungo 51514281416, tutte con lo scatto di voce.py sotto il tetto). Gli scatti veri: qui sopra, controllo_mix.py e scatti_mix.py
 # giunture: frasi consecutive della stessa scena (fra due scene c e il cambio di quadro e spesso la scheda del capitolo)
 scena_di, n = [], 0
 for k, s in enumerate(json.load(open(cop_f, encoding='utf-8'))['scene']):
@@ -137,6 +138,12 @@ L(f'video: {lu:.1f} LUFS, true peak {tp:.1f} dBFS')
 soglia(abs(lu + 14) <= 0.5 and tp <= -1.0, f'volume {lu:.1f} LUFS o picco {tp:.1f} fuori (-14 +-0,5, picco <= -1)')
 for a in att: L('da ascoltare: ' + a)
 for k in ko: L('NON PASSA: ' + k)
+# scatti nati nel mix o nella codifica, su tutto il video finito, giunture comprese (24/12, Orchestratore): bloccanti
+import scatti_mix
+try:
+    for x in scatti_mix.controlla(mix_d, video): soglia(False, x)
+except Exception as e:   # mai un video che passa senza questa misura
+    soglia(False, f'scatti del video: non misurati ({type(e).__name__})')
 L('ESITO: ' + ('PASSA' if not ko else f'NON PASSA ({len(ko)})'))
 for x in ko[:30]: L('KO: ' + x)
 _m = json.dumps(dict(  # default=float: i numeri di numpy (float32) non sono serializzabili (errore del 23/12 dopo l ESITO)
