@@ -199,14 +199,15 @@ def scatto_bordi(f):
     return float(a[ia]), ia * 2, float(b[ib]), (60 - ib) * 2
 
 
-def salto_bordi(f, ms=120):
-    """Salto di campione piu grande (frazione del fondo scala) nei primi e negli ultimi 120 ms della presa, con lo zero prima e dopo
-    come nel mix: la misura di controllo_mix dei video lunghi, qui solo nel log di genera() per vedere i bordi morbidi sulle prese vere."""
+def salto_bordi(f, ms=60):
+    """Salto di campione piu grande (frazione del fondo scala) all attacco della presa: i primi 60 ms con lo zero prima, la finestra
+    del controllo leggero all attacco di controllo_mix dei video lunghi (da 10 ms prima a 60 ms dopo l inizio della frase, dove e
+    nato il KO della frase 27 del 24/12). Solo nel log di genera(), per vedere sulle prese vere cosa cambiano i bordi morbidi."""
     import numpy as np, soundfile as sf
     x, sr = sf.read(f, dtype='float32')
     if x.ndim > 1: x = x.mean(axis=1)
-    n = int(ms * sr / 1000); y = np.concatenate([[0.0], x[:n]]), np.concatenate([x[-n:], [0.0]])
-    return float(max(np.abs(np.diff(y[0])).max(), np.abs(np.diff(y[1])).max()))
+    y = np.concatenate([[0.0], x[:int(ms * sr / 1000)]])
+    return float(np.abs(np.diff(y)).max())
 
 
 def bordi_morbidi(f):
@@ -549,7 +550,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             sbagli = sb if sbagli is None else [p for p in sbagli if p in sb]   # sbagliate in tutti i tentativi
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else '')
                   + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else '')
-                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '') + (f' salto ai bordi {sl[0]:.2f}->{sl[1]:.2f}' if sl else '') + (f' tracce {sl[2]:.1f}->{sl[3]:.1f} dB' if sl and len(sl) > 2 else '') + (f' riletta {vr:.2f}' if vr is not None else '')
+                  + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '') + (f' salto all attacco {sl[0]:.3f}->{sl[1]:.3f}' if sl else '') + (f' tracce {sl[2]:.1f}->{sl[3]:.1f} dB' if sl and len(sl) > 2 else '') + (f' riletta {vr:.2f}' if vr is not None else '')
                   + (f' diverse: {dv}' if v < SOGLIA and (dv := diverse(testo, sentito)) else ''), flush=True)
             if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
@@ -903,10 +904,11 @@ def prova_bordi_morbidi():
     sr = 48000; g = np.random.default_rng(11); z = lambda s: (0.0001 * g.standard_normal(int(s * sr))).astype(np.float32)
     t = np.arange(int(1.0017 * sr)) / sr; v = (0.3 * np.sin(2 * np.pi * 150 * t + 1.3)).astype(np.float32)   # parte e finisce a meta onda
     x = np.concatenate([z(0.04), v, z(0.04)]); c = int(0.024 * sr); x[c:c + 96] += (0.05 * g.uniform(-1, 1, 96)).astype(np.float32)
-    sf.write('/tmp/bm.wav', x, sr, subtype='PCM_16'); prima = scatto_bordi('/tmp/bm.wav'); x16 = sf.read('/tmp/bm.wav', dtype='float32')[0]
+    sf.write('/tmp/bm.wav', x, sr, subtype='PCM_16'); prima = scatto_bordi('/tmp/bm.wav'); sa0 = salto_bordi('/tmp/bm.wav'); x16 = sf.read('/tmp/bm.wav', dtype='float32')[0]
     assert prima[0] > SCATTO_MAX and prima[2] > SCATTO_MAX, prima   # la prova ha senso solo se i due bordi scattano
     assert bordi_morbidi('/tmp/bm.wav'); dopo = scatto_bordi('/tmp/bm.wav'); y = sf.read('/tmp/bm.wav', dtype='float32')[0]
     assert dopo[0] < SCATTO_MAX and dopo[2] < SCATTO_MAX, dopo
+    sa1 = salto_bordi('/tmp/bm.wav'); assert sa0 > 0.25 and sa1 < 0.05, ('salto all attacco netto non tolto', sa0, sa1)   # il KO della frase 27 (0,25)
     a, b = int(0.04 * sr), int(0.04 * sr) + len(v); m = slice(a + int(BORDO_IN * sr) + 96, b - int(BORDO_OUT * sr) - 96)
     assert np.allclose(y[m], x16[m], atol=1e-4), 'parlato in mezzo cambiato'
     assert np.abs(y[:a - 96]).max() == 0 and np.abs(y[b + 96:]).max() == 0, 'silenzio ai bordi non a zero'
@@ -940,7 +942,7 @@ def prova_bordi_morbidi():
     assert i("bordi_morbidi(f'/tmp/r{k}.wav')") < i("vr = voto(testo, ' '.join(s.text for s in wm.transcribe(f'/tmp/r{k}.wav'") < i('if meglio(') \
         and 'if vr is not None and vr < v: v = vr' in src, 'presa con i bordi non riletta'
     print(f'prova dei bordi, caso reale: prima {pr[0]:.1f}/{pr[2]:.1f} dB, dopo i bordi {fa[0]:.1f}/{fa[2]:.1f} dB (per questo si misura prima), salto {ps:.3f}', flush=True)
-    print(f'prova dei bordi morbidi: ok (prima {prima[0]:.1f}/{prima[2]:.1f} dB, dopo {dopo[0]:.1f}/{dopo[2]:.1f} dB)', flush=True)
+    print(f'prova dei bordi morbidi: ok (prima {prima[0]:.1f}/{prima[2]:.1f} dB, dopo {dopo[0]:.1f}/{dopo[2]:.1f} dB, salto all attacco {sa0:.3f}->{sa1:.3f})', flush=True)
 
 
 def prova_scatti():
