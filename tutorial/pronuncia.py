@@ -79,17 +79,36 @@ def parole(testo, diz, voce_re):
     return out
 
 
-def controlla(x16, testo, wm, diz, voce_re):
-    """[(parola, fonemi, consonanti, attese, ok)] per ogni voce del dizionario nel testo; x16 = la frase a 16 kHz."""
+TEMPI = []   # tempi dell ultima controlla: [{parola, start, end, dopo}], il job della voce li salva per la presa scelta
+
+
+class _Parola:
+    def __init__(self, word, start, end): self.word, self.start, self.end = word, start, end
+
+
+def controlla(x16, testo, wm, diz, voce_re, tempi=None):
+    """[(parola, fonemi, consonanti, attese, ok)] per ogni voce del dizionario nel testo; x16 = la frase a 16 kHz.
+    tempi (24/12, audit): quelli salvati dal job della voce per questa presa; la misura giudica lo stesso taglio, senza rifare Whisper."""
+    global TEMPI
+    TEMPI = []
     pr = parole(testo, diz, voce_re)
     if not pr: return []
-    par = [w for s in wm.transcribe(x16, language='it', beam_size=5, word_timestamps=True)[0] for w in (s.words or [])]
+    if tempi is not None:
+        par = []
+        for t in tempi:
+            par.append(_Parola(t['parola'], t['start'], t['end']))
+            if t['dopo'] < len(x16) / 16000 - 1e-3: par.append(_Parola('~', t['dopo'], t['dopo'] + 0.01))   # inizio della parola dopo
+        par.sort(key=lambda w: w.start)
+    else:
+        par = [w for s in wm.transcribe(x16, language='it', beam_size=5, word_timestamps=True)[0] for w in (s.words or [])]
     norm = lambda q: re.sub(r'[^a-z0-9]', '', q.lower())
     out = []
     for p, gr in pr:
         att = sch_grafia(gr)
         if not par: out.append((p, [], [], att, False)); continue
         b = max(par, key=lambda w: difflib.SequenceMatcher(None, norm(w.word), norm(p)).ratio())
+        k = par.index(b); TEMPI.append(dict(parola=p, start=round(b.start, 3), end=round(b.end, 3),
+                                            dopo=round(par[k + 1].start if k + 1 < len(par) else len(x16) / 16000, 3)))
         ph = fonemi(x16[int(max(0, b.start - 0.03) * 16000):int((b.end + 0.03) * 16000)]); sk = sch_ipa(ph)
         ok = regola(sk, att, ph, p)
         if not ok:   # parola prima di un silenzio (audit 24/12, frase 1 senza la s): coda fino a 90 ms dopo il tempo di Whisper, non oltre la parola dopo
@@ -137,6 +156,11 @@ def prova():
             fonemi = lambda x, largo=largo: (largo if len(x) > int(1.53 * 16000) - int(0.97 * 16000) + 160 else 'ɑːɹ k ɪ p l eɪ s').split()
             r = controlla([0.0] * 32000, 'il marketplace oggi', WM([parola(' il', 0.7, 0.98), parola(' marketplace', 1.0, 1.5), parola(' oggi', 1.52, 1.8)]), diz, vr)
             assert r[0][4] == atteso, (largo, r)
+        # tempi salvati: senza Whisper (wm None) la misura ritrova lo stesso taglio e la stessa risposta
+        fonemi = lambda x: ('m a r k i p l eː s' if len(x) > int(1.56 * 16000) - int(0.97 * 16000) + 160 else 'm a r k i p l eː').split()
+        r1 = controlla([0.0] * 32000, 'sul marketplace', WM([parola(' sul', 0.6, 0.95), parola(' marketplace.', 1.0, 1.5)]), diz, vr); t1 = list(TEMPI)
+        r2 = controlla([0.0] * 32000, 'sul marketplace', None, diz, vr, tempi=t1)
+        assert t1 == [dict(parola='marketplace', start=1.0, end=1.5, dopo=2.0)] and r1 == r2, (t1, r1, r2)
     finally:
         fonemi = vero
     print('prova della pronuncia: ok', flush=True)

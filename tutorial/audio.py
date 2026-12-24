@@ -26,12 +26,13 @@ def lufs(f, da=0, t=60):
 
 
 def normalizza(f):
+    # picco a -2,0 (24/12, audit: la codifica AAC aggiunge circa 0,5 dB, il video di B era a -1,0 con il controllo a -1,0)
     # seconda passata lineare a -14 LUFS (23/12): la sola loudnorm dinamica resta sotto di 0,5-0,7 LU sulle clip brevi (varianti da
     # 30 s: -14,6 e -14,7); con le misure della prima passata il guadagno e uno solo, senza pompare. Se il picco non lo consente,
     # loudnorm torna da sola dinamica, e la misura finale lo vede.
-    e = subprocess.run(['ffmpeg', '-nostats', '-i', f, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    e = subprocess.run(['ffmpeg', '-nostats', '-i', f, '-af', 'loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
     j = json.loads(e[e.rindex('{'):e.rindex('}') + 1])
-    filtro = (f'loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:measured_I={j["input_i"]}:measured_TP={j["input_tp"]}:measured_LRA={j["input_lra"]}:'
+    filtro = (f'loudnorm=I=-14:TP=-2.0:LRA=11:linear=true:measured_I={j["input_i"]}:measured_TP={j["input_tp"]}:measured_LRA={j["input_lra"]}:'
               f'measured_thresh={j["input_thresh"]}:offset={j["target_offset"]}')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', filtro, '-ar', '48000', '-c:a', 'pcm_s16le', f + '.n.wav'], check=True)
     os.replace(f + '.n.wav', f)
@@ -181,9 +182,9 @@ def main(cop_f, voce, musica, out):
         if giu: print(f'audio: musica {GIU_DB:.0f} dB piu bassa sotto le frasi {cop["musica_giu"]}', flush=True)
         fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB{giu_f},afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
         fc += '[v]asplit=3[v1][v2][v3];[mu][v1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
-        fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},loudnorm=I=-14:TP=-1.5[out]'
+        fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},loudnorm=I=-14:TP=-2.0[out]'
     else:
-        fc += f'[v]asplit=2[v2][v3];[v2]atrim=0:{T["dur"]},loudnorm=I=-14:TP=-1.5[out]'
+        fc += f'[v]asplit=2[v2][v3];[v2]atrim=0:{T["dur"]},loudnorm=I=-14:TP=-2.0[out]'
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc, '-map', '[out]', '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'audio.wav'),
                     '-map', '[v3]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'voce-sola.wav')]
                    + (['-map', '[mm]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'musica.wav'),

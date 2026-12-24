@@ -192,9 +192,18 @@ for i in range(len(T['frasi'])):
 sys.path.insert(0, 'tutorial'); import pronuncia as PR   # regola unica con voce_tutorial (scelta della presa)
 if PR.disponibile():
     DIZ_T = dict(V.DIZ); DIZ_T.update({a_.lower(): b_ for a_, b_ in cop.get('diz', [])})
+    # 24/12, audit: tempi delle parole salvati dal job della voce per la presa scelta (riconosciuta dal numero di campioni, che
+    # livella e adeclick non cambiano); senza, Whisper sulla frase come prima
+    import soundfile as _sf
+    TP_ = {}
+    for f_ in sorted(x for x in os.listdir(frasi_d) if x.startswith('pron-')):
+        for k_, v_ in json.load(open(os.path.join(frasi_d, f_))).items(): TP_.setdefault(int(k_), []).append(v_)
     for i, t in enumerate(testi):
-        for p_, ph, sk, att_, ok_ in PR.controlla(librosa.resample(leggi48(os.path.join(frasi_d, f'f-{i}.wav')), orig_sr=48000, target_sr=16000), t, wm, DIZ_T, V.voce_re):
-            _min = T['frasi'][i]['start']; L(f'pronuncia: {int(_min // 60)}:{_min % 60:04.1f} frase {i + 1} {p_} [{" ".join(ph)}] consonanti {"-".join(sk)} attese {"-".join(att_)}' + ('' if ok_ else ' DIVERSA'))
+        fi_ = os.path.join(frasi_d, f'f-{i}.wav'); n_ = _sf.info(fi_).frames
+        tp_ = next((v_['parole'] for v_ in reversed(TP_.get(i, [])) if v_['campioni'] == n_), None)
+        if TP_.get(i) and tp_ is None: L(f'pronuncia: frase {i + 1} tempi della voce di un altra presa, Whisper sulla frase')
+        for p_, ph, sk, att_, ok_ in PR.controlla(librosa.resample(leggi48(fi_), orig_sr=48000, target_sr=16000), t, wm, DIZ_T, V.voce_re, tempi=tp_):
+            _min = T['frasi'][i]['start']; L(f'pronuncia: {int(_min // 60)}:{_min % 60:04.1f} frase {i + 1} {p_} [{" ".join(ph)}] consonanti {"-".join(sk)} attese {"-".join(att_)}' + ('' if ok_ else ' DIVERSA') + (' (tempi della voce)' if tp_ is not None else ''))
             soglia(ok_, f'frase {i + 1}: {p_} pronunciata [{" ".join(ph)}], consonanti attese {"-".join(att_)}')
 else:
     L('pronuncia: modello dei fonemi assente, controllo saltato'); soglia(False, 'controllo della pronuncia non eseguito')

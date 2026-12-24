@@ -59,6 +59,7 @@ def main(cop_f, parte, parti, rif, uscita):
     if not PR.disponibile(): print('pronuncia: modello dei fonemi assente, scelta senza', flush=True)
     voti = {}
     som = {}
+    tempi_pr = {}   # 24/12, audit: tempi delle parole del dizionario nella presa scelta, la misura usa gli stessi
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
         migliore, cadute = None, 0
         for giro in range(6 if scegli else 2):
@@ -77,12 +78,14 @@ def main(cop_f, parte, parti, rif, uscita):
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s scatto {sb:.1f} dB', flush=True)
             if not migliore or (sm >= 0.48, pok, ok, sm) > (migliore[0] >= 0.48, migliore[4], migliore[2], migliore[0]):   # prima la somiglianza minima, poi la pronuncia, poi il piatto
                 migliore = (sm, V.FRASI[-1]['voto'], ok, pt, pok); V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
+                if pr: import soundfile as _sf; tempi_pr[i] = dict(campioni=_sf.info(clip[0]).frames, parole=list(PR.TEMPI))
             if ok and (not scegli or sm >= 0.56): break
         if not migliore[4]: print(f'AVVISO: frase {i + 1} con una parola del dizionario detta diversa in tutte le prese: la misura la fermera', flush=True)
         if not migliore[2]: print(f'AVVISO: frase {i + 1} con tratto piatto o scatto al bordo in tutte le prese ({migliore[3]:.2f} s), tenuta la migliore', flush=True)
         voti[i] = migliore[1]
         if scegli: som[i] = round(migliore[0], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore[0]:.3f}' + ('' if migliore[0] >= 0.48 else ' SOTTO 0,48'), flush=True)
-    json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
+    json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))
+    if tempi_pr: json.dump(tempi_pr, open(os.path.join(uscita, f'pron-{parte}-{os.environ.get("GITHUB_RUN_ID", "locale")}.json'), 'w'))   # nome unico per strato   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 
 

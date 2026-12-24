@@ -160,7 +160,7 @@ jobs:
           # controllo di tutto il mix (23/12): rumore nella voce, picchi improvvisi, salti o cambi della musica fermano il video qui
           python3 tutorial/controllo_mix.py mix || { rm -f /tmp/k video/musica/*.mp3; rm -rf frasi mix; exit 1; }
           rm -f mix/letto.wav mix/brano.wav
-          cp frasi/voti-*.json mix/
+          cp frasi/voti-*.json mix/; cp frasi/pron-*.json mix/ 2>/dev/null || true
           mkdir -p mix/frasi && cp frasi/f-*.wav mix/frasi/ && { cp frasi/orig-*.wav mix/frasi/ 2>/dev/null || true; }   # le frasi usate davvero (base + rifatte) vanno alla misura con il mix
           tar -C mix -cf /tmp/mix.tar . && openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json
@@ -307,7 +307,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          cp mix/voti-*.json frasi/ 2>/dev/null || true
+          cp mix/voti-*.json frasi/ 2>/dev/null || true; cp mix/pron-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py tutorial/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
       - name: Consegna cifrata (chiave pubblica di chi ha avviato la prova)
