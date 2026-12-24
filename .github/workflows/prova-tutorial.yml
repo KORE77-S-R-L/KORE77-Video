@@ -20,6 +20,9 @@ on:
       grafie:
         description: "grafie di prova per le frasi rifatte, es. marketplace=màrchiplèis (separate da ;)"
         default: ""
+      allunga:
+        description: "frasi (es. 2) da allungare alla durata della presa che sostituiscono, con silenzio in coda"
+        default: ""
       tono:
         description: "vuoto = 0,45,0,4 di voce.py del ramo; b = 0,55,0,4 (scelta di Dino del 23/12)"
         default: ""
@@ -147,12 +150,15 @@ jobs:
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}
           CM: ${{ secrets.MUSICA_CHIAVE }}
+          ALLUNGA_IN: ${{ inputs.allunga }}   # dall ambiente, non nel testo dello script
         run: |
+          echo "$ALLUNGA_IN" | grep -Eq '^([0-9]+(,[0-9]+)*)?$' || { echo "allunga non valido"; exit 1; }
           printf '%s' "$CV" > /tmp/k && printf '%s' "$CM" > /tmp/km && chmod 600 /tmp/k /tmp/km; unset CV CM
           # in ordine: base, ogni run di rifatte, questo run; ogni gruppo sopra il precedente, i voti con un prefisso che li tiene in ordine
           mkdir -p frasi && n=0; for d in $(ls -d strati/* 2>/dev/null) .; do mkdir -p /tmp/g && for f in $(ls $d/voce-*.enc $d/*/voce-*.enc 2>/dev/null | grep -v '^\./strati'); do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C /tmp/g -xf -; done
-            for v in $(ls /tmp/g/voti-*.json 2>/dev/null); do mv $v /tmp/g/voti-$n-$(basename $v | cut -c6-); done; cp -r /tmp/g/. frasi/ 2>/dev/null; rm -rf /tmp/g; n=$((n + 1)); done
+            for v in $(ls /tmp/g/voti-*.json 2>/dev/null); do mv $v /tmp/g/voti-$n-$(basename $v | cut -c6-); done; for k in $(echo "$ALLUNGA_IN" | tr ',' ' '); do i=$((k - 1)); [ -f /tmp/g/f-$i.wav ] && [ -f frasi/f-$i.wav ] && python3 -c "import wave, sys; print(wave.open(sys.argv[1]).getnframes())" frasi/f-$i.wav > /tmp/lungo-$i.txt || true; done; cp -r /tmp/g/. frasi/ 2>/dev/null; rm -rf /tmp/g; n=$((n + 1)); done
           ls frasi/f-*.wav | wc -l
+          cp /tmp/lungo-*.txt frasi/ 2>/dev/null || true; rm -f /tmp/lungo-*.txt   # la durata della presa sostituita per ultima
           for m in $(python3 -c "import json; print(' '.join(json.load(open('tutorial/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km

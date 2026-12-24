@@ -140,13 +140,74 @@ def livella(cop, voce):
     return righe
 
 
+# frase rifatta allungata alla durata della presa che sostituisce (24/12, audit: frase 2 di B da 4,4 a 4,7 s): la linea del tempo,
+# il brano sotto le frasi e i pezzi dell avatar restano quelli del run di prima. In coda silenzio vero (campioni a zero), come le
+# pause fra le frasi, che nel mix sono silenzio sotto la musica. Il workflow scrive lungo-N.txt (campioni della presa sostituita).
+def allunga(voce):
+    import wave
+    righe = []
+    for g in sorted(x for x in os.listdir(voce) if re.fullmatch(r'lungo-\d+\.txt', x)):
+        i = int(g[6:-4]); n = int(open(os.path.join(voce, g)).read().strip())
+        for f in (os.path.join(voce, f'f-{i}.wav'), os.path.join(voce, f'orig-{i}.wav')):
+            if not os.path.exists(f): continue
+            w = wave.open(f, 'rb'); p = w.getparams(); dati = w.readframes(p.nframes); w.close()
+            if p.nframes >= n: righe.append(f'frase {i + 1}: {p.nframes} campioni, gia lunga almeno {n}'); continue
+            w = wave.open(f, 'wb'); w.setparams(p); w.writeframes(dati + bytes((n - p.nframes) * p.sampwidth * p.nchannels)); w.close()
+            righe.append(f'{os.path.basename(f)}: da {p.nframes / p.framerate:.3f} a {n / p.framerate:.3f} s, coda di silenzio {(n - p.nframes) / p.framerate:.3f} s')
+    return righe
+
+
+def pause(cop, voce, T):
+    """Pausa vera fra frasi vicine della stessa scena: spazio del montaggio + silenzio in coda e in testa alle prese (sotto -45 dB)."""
+    import array, math
+    def bordi(f):
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'aformat=sample_rates=48000:channel_layouts=mono', '-f', 's16le', '-'], capture_output=True, check=True).stdout
+        x = array.array('h'); x.frombytes(raw[:len(raw) // 2 * 2]); s = 32768 * 10 ** (-45 / 20)
+        a = next((k for k, v in enumerate(x) if abs(v) > s), len(x)); z = next((k for k in range(len(x) - 1, -1, -1) if abs(x[k]) > s), 0)
+        return a / 48000, (len(x) - 1 - z) / 48000
+    B, out, n = {}, [], 0
+    for s in cop['scene']:
+        idx = list(range(n, n + len(s.get('frasi', [])))); n += len(idx)
+        for i in idx[:-1]:
+            for k in (i, i + 1):
+                if k not in B: B[k] = bordi(os.path.join(voce, f'f-{k}.wav'))
+            sp = T['frasi'][i + 1]['start'] - T['frasi'][i]['start'] - T['frasi'][i]['dur']
+            out.append((i + 1, round(sp + B[i][1] + B[i + 1][0], 2)))
+    return out
+
+
+def prova_allunga():
+    """Senza librerie: durata esatta e coda a zero (sotto -60 dB), il resto della presa intatto."""
+    import wave, tempfile, math, random
+    d = tempfile.mkdtemp(); f = os.path.join(d, 'f-1.wav'); random.seed(1)
+    orig = bytes(b for _ in range(24000) for b in int(random.uniform(-3000, 3000)).to_bytes(2, 'little', signed=True))
+    w = wave.open(f, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(orig); w.close()
+    open(os.path.join(d, 'lungo-1.txt'), 'w').write('31200\n')
+    allunga(d)
+    w = wave.open(f, 'rb'); n = w.getnframes(); x = w.readframes(n); w.close()
+    assert n == 31200, n
+    assert x[:len(orig)] == orig
+    coda = [int.from_bytes(x[k:k + 2], 'little', signed=True) for k in range(len(orig), len(x), 2)]
+    rms = math.sqrt(sum(v * v for v in coda) / len(coda)) / 32768
+    assert 20 * math.log10(rms + 1e-12) < -60, rms
+    assert allunga(d) == ['frase 2: 31200 campioni, gia lunga almeno 31200']   # una seconda volta non cambia nulla
+    print('prova di allunga: ok', flush=True)
+
+
 def main(cop_f, voce, musica, out):
     cop = json.load(open(cop_f, encoding='utf-8'))
     os.makedirs(out, exist_ok=True)
     nf = sum(len(s.get('frasi', [])) for s in cop['scene'])
+    for r in allunga(voce): print('audio: allunga ' + r, flush=True)
     for r in togli_click(voce, nf): print('audio: ' + r, flush=True)
     for r in livella(cop, voce): print('audio: livella ' + r, flush=True)
     T = tempi(cop, voce)
+    pa = pause(cop, voce, T)
+    if pa:
+        v = sorted(p for _, p in pa); lunghe = sorted(pa, key=lambda x: -x[1])[:3]
+        print(f'audio: pause fra frasi della stessa scena {len(v)}, mediana {v[len(v) // 2]:.2f} s, massimo {v[-1]:.2f} s; le piu lunghe: ' + ', '.join(f'{a}-{a + 1} {p:.2f} s' for a, p in lunghe), flush=True)
+        for a, p in pa:
+            if a in [int(g[6:-4]) + 1 for g in os.listdir(voce) if re.fullmatch(r'lungo-\d+\.txt', g)]: print(f'audio: pausa dopo la frase allungata {a}: {a}-{a + 1} {p:.2f} s, posto {v.index(p) + 1} su {len(v)}', flush=True)
     brani = []
     for nome in cop['musica'][:1]:   # un brano solo, in loop
         f = os.path.join(musica, nome + '.mp3'); j = json.load(open(os.path.join(musica, nome + '.json')))
@@ -198,4 +259,5 @@ def main(cop_f, voce, musica, out):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--prova']: prova_allunga(); sys.exit(0)
     main(*sys.argv[1:5])

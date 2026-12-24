@@ -27,7 +27,7 @@ jobs:
         run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
       - name: Prove della voce senza librerie (dizionario, pron)
         timeout-minutes: 3
-        run: python3 video/voce.py --prova && python3 -m py_compile tutorial/misura_tutorial.py tutorial/audio.py tutorial/voce_tutorial.py && node --check tutorial/montaggio.js && python3 tutorial/pronuncia.py
+        run: python3 video/voce.py --prova && python3 -m py_compile tutorial/misura_tutorial.py tutorial/audio.py tutorial/voce_tutorial.py && node --check tutorial/montaggio.js && python3 tutorial/pronuncia.py && python3 tutorial/audio.py --prova
       - name: Toni sintetici
         id: sintetici
         continue-on-error: true   # il mix vero si prova comunque; l ultimo passo ferma il job se qui una prova e sbagliata
