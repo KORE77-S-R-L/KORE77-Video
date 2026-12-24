@@ -225,6 +225,7 @@ jobs:
           python video/voce.py --prova
           python tutorial/voce_tutorial.py --prova
           bash tutorial/installa_voce.sh   # 24/12: le stesse librerie della riparazione nel job audio
+          python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto, come nei reel (24/12)
       - name: Voce
         timeout-minutes: 55
         env:
