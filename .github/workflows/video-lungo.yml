@@ -73,7 +73,10 @@ jobs:
           test "$(grep -rlE 'SCATTO_MAX *= ' video tutorial lungo | sort | tr '\n' ' ')" = 'tutorial/voce_tutorial.py video/voce.py '
           python3 -c "import ast; [ast.parse(open(f).read()) for f in ('tutorial/voce_tutorial.py', 'tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/misura_tutorial.py', 'tutorial/sotto_musica.py')]"
           python3 tutorial/ko_sicuro.py --prova   # righe KO senza frasi del copione (24/12, audit)
-          python3 video/voce.py --prova && python3 tutorial/voce_tutorial.py --prova   # 23/12 notte: presa vuota e nomi di except, senza librerie
+          # 23/12 notte: presa vuota e nomi di except, senza librerie: Python di sistema (24/12: con il Python 3.11 del collaudo della voce
+          # sopra, librosa e scipy ci sono e la prova degli scatti cade sul torch finto); su due righe, con && bash -e non si fermava
+          /usr/bin/python3 video/voce.py --prova
+          /usr/bin/python3 tutorial/voce_tutorial.py --prova
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
           test "$(wc -c < /tmp/lav/media.tsv)" -le 1   # il dominio fuori da pixabay.com e scartato
