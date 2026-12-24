@@ -31,7 +31,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
 def main(percorso):
     V.genera = genera
     spec = importlib.util.spec_from_file_location('voce_tutorial_prova', percorso); vt = importlib.util.module_from_spec(spec); spec.loader.exec_module(vt)
-    cop = os.path.join(d, 'copione.json'); json.dump({'scene': [{'tipo': 'testo', 'frasi': ['Prima frase di prova.', 'Seconda frase di prova.']}]}, open(cop, 'w'))
+    cop = os.path.join(d, 'copione.json'); json.dump({'diz': [['team', 'tiim'], ['marketplace', 'marchetto']], 'scene': [{'tipo': 'testo', 'frasi': ['Prima frase di prova.', 'Seconda frase di prova.']}]}, open(cop, 'w'))
     rif = os.path.join(d, 'rif.wav'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=200:d=2', rif], check=True)
     out = os.path.join(d, 'uscita'); log = io.StringIO()
     os.environ['SCEGLI'] = '1'
@@ -43,6 +43,9 @@ def main(percorso):
     assert prese[:2] == [True, False]
     # la presa tenuta della frase 1 e quella pulita
     assert vt.fondo_presa(os.path.join(out, 'f-0.wav')) <= vt.FONDO_MAX
+    # 24/12: il dizionario del copione vale (team) ma non cambia le scelte di Dino (marketplace): prima il copione era ignorato
+    D = dict(V.DIZ); assert D['team'] == 'tiim', 'dizionario del copione ignorato'
+    assert D['marketplace'] == V.SCELTE['marketplace'], 'scelta di Dino cambiata dal copione'
     print('prova del job della voce: ok', flush=True)
 
 

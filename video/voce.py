@@ -168,7 +168,7 @@ def rifinisci(src, out):
 DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
        ('fashion', 'fescion'), ('luxury', 'luxury'), ('digital core', 'digital còr'), ('kpi', 'kèipiài'), ('api', 'èi pi ài'),
        ('b2b', 'bitubì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nóuhau'), ('tech', 'tèk'),
-       ('e-commerce', 'i-còmmers'), ('marketplace', 'màrchepleis'), ('pricing', 'praising'), ('retail', 'reteil'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
+       ('e-commerce', 'i-còmmers'), ('marketplace', 'màrket-pleis'), ('pricing', 'praising'), ('retail', 'reteil'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
        ('k-hub', 'chèi-hab'), ('k-orchestrator', 'chèi-orchestrèitor'), ('k-platform', 'chèi-plàtform')]
 VIDEO = [('reel.mp4', 'testi'), ('reel-45.mp4', 'testi'), ('reel-tt.mp4', 'testiTt')]
 
@@ -179,7 +179,7 @@ GRAFIA_OK = re.compile(r"[a-zA-Z\u00c0-\u00ff' -]{1,40}")
 
 # grafie scelte da Dino all ascolto delle prove 20 e 21 (22/12): fisse, i dati di K-Hub non le cambiano mai
 SCELTE = {'kore77.com': 'kòresettantasette puntocòm', 'kore77': 'kòresettantasette', 'know-how': 'nóuhau', 'lock-in': 'lòk-in', 'tech': 'tèk', 'fashion': 'fescion', 'b2b': 'bitubì',
-          'luxury': 'luxury', 'marketplace': 'màrchepleis', 'pricing': 'praising', 'retail': 'reteil'}   # Dino, 23/12 (marketplace senza T: la chiusura della T faceva lo stacco prima di place)
+          'luxury': 'luxury', 'marketplace': 'màrket-pleis', 'pricing': 'praising', 'retail': 'reteil'}   # Dino, 23/12; marketplace 24/12 (taratura: màrket-pleis 1,00 in tutte le prese, màrchepleis oscillava fra 0,80 e 1,00)
 
 
 def dati_voce(v):

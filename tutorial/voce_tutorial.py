@@ -19,8 +19,7 @@ def frasi(cop):
 
 def main(cop_f, parte, parti, rif, uscita):
     cop = json.load(open(cop_f, encoding='utf-8'))
-    for a, b in cop.get('diz', []):
-        if a.lower() not in dict(V.DIZ): V.DIZ.append((a.lower(), b))
+    V.dati_voce({'diz': cop.get('diz', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
     V.DIZ.sort(key=lambda x: -len(x[0]))
     # 23/12, audit: in 5 minuti la soglia dei reel (30) lascia passare per caso prese al bordo; nei video lunghi una presa con lo scatto
     # oltre 25 si rifa (stessa misura V.scatto). Solo questo processo: i reel restano a 30.
