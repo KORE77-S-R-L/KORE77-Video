@@ -42,6 +42,17 @@ def sopra(mix_d, T, giu):
     return out
 
 
+def con_musica(presa, v, m, sr, start, dur):
+    """La presa nuova (mono, a sr) al posto della vecchia nel mix: portata al livello RMS della vecchia (v = voce-sola.wav, nella frase
+    da start per dur secondi) e sommata alla musica del mix (m = musica.wav) da start - TAGLIO_PRIMA, con TAGLIO_PRIMA prima e
+    TAGLIO_DOPO dopo, come il taglio che rilegge sotto_musica (24/12, audit: la presa nuova si tiene solo se passa con la musica sopra)."""
+    import numpy as np
+    a, b = int(start * sr), int((start + dur) * sr); pre, dopo = int(TAGLIO_PRIMA * sr), int(TAGLIO_DOPO * sr)
+    rv = float(np.sqrt(np.mean(v[a:b] ** 2))); rp = float(np.sqrt(np.mean(presa ** 2))) + 1e-12
+    n = pre + len(presa) + dopo; mu = np.zeros(n); seg = m[max(0, a - pre):max(0, a - pre) + n]; mu[:len(seg)] = seg
+    y = mu.copy(); y[pre:pre + len(presa)] += presa * (rv / rp); return y
+
+
 def prova_sopra():
     import tempfile, numpy as np, soundfile as sf
     d = tempfile.mkdtemp(); sr = 48000; t = np.arange(4 * sr) / sr
@@ -50,6 +61,12 @@ def prova_sopra():
     r = sopra(d, T, '2:7,9:4'); assert len(r) == 1 and r[0][0] == 2 and abs(r[0][1] - 20) < 0.1, r
     assert sopra(d, T, '') == [] and sopra(d, T, '1')[0][0] == 1
     import shutil; shutil.rmtree(d); print('prova della voce sopra la musica: ok (20,0 dB attesi)', flush=True)
+    # con_musica: presa al livello della vecchia, al posto giusto, musica sotto per tutta la durata
+    v = np.zeros(4 * sr); v[sr:2 * sr] = 0.1 * np.sin(2 * np.pi * 200 * t[:sr]); m = 0.01 * np.ones(4 * sr)
+    pr = 0.5 * np.sin(2 * np.pi * 200 * t[:int(1.2 * sr)]); y = con_musica(pr, v, m, sr, 1.0, 1.0); pre = int(TAGLIO_PRIMA * sr)
+    assert len(y) == pre + len(pr) + int(TAGLIO_DOPO * sr) and abs(y[0] - 0.01) < 1e-9 and abs(y[-1] - 0.01) < 1e-9
+    assert abs(np.sqrt(np.mean((y[pre:pre + len(pr)] - 0.01) ** 2)) - np.sqrt(np.mean(v[sr:2 * sr] ** 2))) < 1e-3
+    print('prova della presa nuova con la musica sotto: ok', flush=True)
 
 
 def main(cop_f, mix_d):
@@ -80,6 +97,9 @@ def main(cop_f, mix_d):
           f'da rifare dalla voce (sotto anche senza musica o con la voce gia {MARGINE_SOPRA:.0f} dB sopra): {",".join(map(str, voce)) or "nessuna"}', flush=True)
     open(os.path.join(mix_d, 'giu.txt'), 'w').write(','.join(map(str, giu)))
     open(os.path.join(mix_d, 'voce.txt'), 'w').write(','.join(map(str, voce)))
+    # frasi da rifare con la voce sola a posto (voce gia oltre MARGINE_SOPRA): la riparazione tiene una presa nuova solo se passa con la
+    # musica sopra (voce_tutorial.py, SOTTO), al massimo 2 prese; frase:voto con la musica, il punteggio di prima nel log
+    open(os.path.join(mix_d, 'sopra.txt'), 'w').write(','.join(f'{j}:{vm[j]:.2f}' for j in voce if vs.get(j, 0) >= SOGLIA))
 
 
 GRADINI = (4, 7, 10)   # dB di musica piu bassa sotto le frasi ancora sotto soglia (audit 24/12); al tetto la frase resta KO

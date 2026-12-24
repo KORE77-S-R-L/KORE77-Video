@@ -17,6 +17,7 @@ GIRI = 6
 VOTO_SICURO = 0.95   # voto di V.genera sotto cui la presa e al limite anche se passa 0,90 (12 e 32 di 51541037304: 0,93 e 0,91)
 GIRI_EXTRA_MAX = 10
 MINUTI_EXTRA = 40
+GIRI_SOTTO = 2   # 24/12 (audit): prese nuove al massimo per una frase rifatta perche Whisper la legge male solo con la musica sotto
 GIRI_SOLO_SM = 3   # una presa che passa tutto con somiglianza fra 0,48 e 0,56: al massimo 3 giri, fuori dal tetto dei giri in piu
 # riparazione nel job audio (24/12, audit): la presa rifatta non deve cambiare la durata della frase oltre la tolleranza, perche
 # linea del tempo del montaggio e avatar sono costruiti sulle durate; DURATE = '12:5.90,33:4.80' (secondi della presa di prima)
@@ -46,6 +47,19 @@ def rileggi(wm, p, testo):
                     '-ac', '1', '-ar', '16000', '/tmp/rl.wav'], check=True)
     s_, _ = wm.transcribe('/tmp/rl.wav', language='it', beam_size=5); sentito = ' '.join(s.text for s in s_); os.remove('/tmp/rl.wav')
     return V.voto(testo, sentito), sentito
+
+def rileggi_musica(wm, p, testo, mix_d, f):
+    """Come rileggi, ma con la presa nuova messa nel mix al posto della vecchia (sotto_musica.con_musica): voto e sentito."""
+    import subprocess, numpy as np, soundfile as sf, sotto_musica as SM
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', p, '-ac', '1', '-ar', '48000', '-c:a', 'pcm_f32le', '/tmp/rm.wav'], check=True)
+    x, sr = sf.read('/tmp/rm.wav', dtype='float64')
+    v, _ = sf.read(os.path.join(mix_d, 'voce-sola.wav'), dtype='float64'); m, _ = sf.read(os.path.join(mix_d, 'musica.wav'), dtype='float64')
+    v, m = (a.mean(axis=1) if a.ndim > 1 else a for a in (v, m))
+    sf.write('/tmp/rm.wav', SM.con_musica(x, v, m, sr, f['start'], f['dur']).astype(np.float32), sr)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/rm.wav', '-ac', '1', '-ar', '16000', '/tmp/rl.wav'], check=True); os.remove('/tmp/rm.wav')
+    s_, _ = wm.transcribe('/tmp/rl.wav', language='it', beam_size=5); sentito = ' '.join(s.text for s in s_); os.remove('/tmp/rl.wav')
+    return V.voto(testo, sentito), sentito
+
 
 def frasi(cop):
     out = []
@@ -89,10 +103,14 @@ def main(cop_f, parte, parti, rif, uscita):
     non_capite = []   # 23/12 sera (yt-lunghi): frasi che Whisper non capisce in nessuna presa, con le parole sbagliate, per K-Hub
     mire = G.leggi_mire(os.environ.get('MIRE', ''))   # 24/12: frasi rifatte per una giuntura, intonazione di inizio e fine a cui mirare
     durate = {int(n) - 1: float(s) for n, s in (x.split(':') for x in os.environ.get('DURATE', '').split(',') if x.strip())}
+    # 24/12 (audit): frasi rifatte perche lette male solo con la musica (SOTTO 'n:voto', SOTTO_MIX = cartella del mix): al massimo
+    # GIRI_SOTTO prese, ognuna con tutti i controlli della voce sola, tenuta solo se passa anche con la musica sopra (rileggi_musica)
+    sotto = {int(n) - 1: float(s) for n, s in (x.split(':') for x in os.environ.get('SOTTO', '').split(',') if x.strip())}
+    tempi_mix = json.load(open(os.path.join(os.environ['SOTTO_MIX'], 'tempi.json')))['frasi'] if sotto else []
     t0, extra, giri_fatti = time.time(), 0, []
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
         migliore, cadute, fatte = None, 0, 0
-        for giro in range(GIRI if scegli else 2):
+        for giro in range(GIRI_SOTTO if i in sotto else GIRI if scegli else 2):
             if giro:   # 24/12: tetto dei rifacimenti della parte, cosi il passo resta nel suo timeout
                 solo_sm = bool(migliore) and migliore['chiave'][0] and migliore['chiave'][1]   # tutto a posto, si cerca solo piu somiglianza
                 if solo_sm and giro >= GIRI_SOLO_SM:
@@ -113,6 +131,9 @@ def main(cop_f, parte, parti, rif, uscita):
             # 24/12 (video lungo 51541037304: frasi 12 e 32 tenute con 0,93 e 0,91 al giro 1, rilette dalla finale a 0,81 e 0,85): la presa
             # vale solo con il voto di genera sicuro E la rilettura con la misura della finale sopra soglia, se no un altro giro
             vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); capita = vg >= VOTO_SICURO and rv >= V.SOGLIA
+            if i in sotto:
+                rm_, sm_ = rileggi_musica(wm, clip[0], tutte[i], os.environ['SOTTO_MIX'], tempi_mix[i]); capita = capita and rm_ >= V.SOGLIA
+                print(f'frase {i + 1} tentativo {giro + 1}: con la musica prima {sotto[i]:.2f}, dopo {rm_:.2f}; diverse: {V.diverse(tutte[i], sm_) or "nessuna"}', flush=True)
             eg = G.errore(G.bordi_file(clip[0]), mire[i]) if i in mire else 0.0; unita = eg <= G.MIRA_ST
             du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
