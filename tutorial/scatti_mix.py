@@ -9,6 +9,10 @@ il piu forte dei blocchi da 4 a 8 ms prima e dopo, tetto V.SCATTO_MAX):
     (revert di 6952699, audit): lo scatto a 3:16.60 dell esempio (30,2 dB nel collaudo 51557761053) e nato davvero nel mix, circa
     20 dB sopra le tracce; nei KO si stampa il valore delle tracce in quel punto;
   - la codifica (audio del video contro audio.wav): scatto oltre il tetto e oltre MARGINE_DB sopra il mix nello stesso punto.
+RISCHIO APERTO (audit, 24/12): dove voce o musica stanno gia sopra tetto - MARGINE_DB (24 dB, consonanti forti e colpi del
+brano) un click nato nel mix non si vede, a qualsiasi altezza; nessun altro controllo automatico lo prende. Condizione per spegnere
+il DRY-RUN dei video lunghi: almeno un video vero ascoltato per intero prima. I click nati nella voce li prendono voce.py (presa
+rifatta), misura_tutorial.py (frase) e controllo_mix.py (voce montata, anche fra le frasi, e cuciture del loop).
 Nel log solo tempi e numeri.
   python tutorial/scatti_mix.py mix/ video.mp4        python tutorial/scatti_mix.py --prova"""
 import sys, os, subprocess
@@ -51,6 +55,9 @@ def elenco(k, r, dove, rif=None):
     return out
 
 
+DIAG = {}
+
+
 def scatti(video, mix, voce, musica):
     """Scatti nati nel mix o nella codifica: [(secondi, dB, 'mix' o 'codifica')], e lo scatto piu forte del video."""
     # tracce allo stesso livello del mix (il piano di 1e-6 di scatto() fa salire r col volume): mix = a voce + b musica, minimi quadrati
@@ -58,6 +65,9 @@ def scatti(video, mix, voce, musica):
     a, b = np.linalg.lstsq(A, mix[:L_].astype(np.float64), rcond=None)[0]
     ra = curva(mix); n = len(ra); rt = np.maximum(vicino(curva(voce * np.float32(abs(a))), n), vicino(curva(musica * np.float32(abs(b))), n))
     nel_mix = elenco(np.where((ra > V.SCATTO_MAX) & (rt < V.SCATTO_MAX - MARGINE_DB))[0], ra, 'mix', rt)
+    # il punto del mix piu alto dove le tracce restano sotto tetto - margine (il primo a diventare KO): nel log, per tarare (audit, 24/12)
+    k = np.where(np.isfinite(ra[:len(rt)]) & (rt < V.SCATTO_MAX - MARGINE_DB))[0]
+    DIAG['mix'] = (k[int(np.argmax(ra[k]))] / 500, float(ra[k].max()), float(rt[k[int(np.argmax(ra[k]))]])) if len(k) else None
     rx = curva(video); m = len(rx); ram = vicino(ra, m)
     nella_cod = elenco(np.where((rx > V.SCATTO_MAX) & (rx > ram + MARGINE_DB))[0], rx, 'codifica', ram)
     fin = rx[np.isfinite(rx)]
@@ -74,6 +84,9 @@ def controlla(mix_d, video):
     dove = f' a {int(fo[0] // 60)}:{fo[0] % 60:05.2f} (mix li {fo[2]:.1f}, tracce allo stesso livello {fo[3]:.1f})' if fo else ''
     print(f'scatti del video finito: piu forte {mx:.1f} dB{dove}; nati nel mix {sum(x[2] == "mix" for x in s)}, nella codifica '
           f'{sum(x[2] == "codifica" for x in s)} (tetto {V.SCATTO_MAX:.0f}, margine {MARGINE_DB:.0f} dB)', flush=True)
+    if DIAG.get('mix'):
+        t, x, r = DIAG['mix']; print(f'scatti del mix: piu alto dove le tracce restano sotto {V.SCATTO_MAX - MARGINE_DB:.0f} a {int(t // 60)}:{t % 60:05.2f}, '
+                                    f'{x:.1f} dB (tracce {r:.1f} dB, KO sopra {V.SCATTO_MAX:.0f})', flush=True)
     return [f'scatto nel video a {int(t // 60)}:{t % 60:05.2f}: {x:.1f} dB, nato nel{"la" if d == "codifica" else ""} {d} '
             f'({"mix" if d == "codifica" else "tracce"} {r:.1f} dB)' for t, x, d, r in s]
 
@@ -101,7 +114,36 @@ def prova():
         if dove == 2.5:
             sf.write('/tmp/sp.wav', m2, SR, subtype='FLOAT'); a_, _ = V.scatto('/tmp/sp.wav'); os.remove('/tmp/sp.wav')
             r = curva(m2); assert abs(float(np.max(r[np.isfinite(r)])) - a_) < 0.01, 'curva diversa da voce.py scatto()'
+    prova_margine()
     print('prova degli scatti del video: ok', flush=True)
+
+
+def prova_margine():
+    """Il margine vero (audit, 24/12): su un fondo con dettaglio acuto (rumore a code lunghe, come consonanti e piatti), click di 2 ms
+    di ampiezza crescente nati nel mix: KO se e solo se sopra il tetto con le tracce sotto tetto - MARGINE_DB. Devono esserci click
+    presi fra 4 e 8 dB sopra il tetto e click sotto il tetto che passano. Limite dichiarato: dove le tracce stanno gia sopra
+    tetto - MARGINE_DB (24 dB) un click nato nel mix non si vede, a qualsiasi altezza (provato con uno spigolo gia nella voce nello stesso punto)."""
+    rng = np.random.default_rng(7); t = np.arange(int(4 * SR)) / SR; a = int(2.0 * SR); j = a // 96
+    clic = np.sign(np.sin(np.arange(96) * 1.7)).astype(np.float32)
+    for spigolo, nome in ((0.0, 'tracce sotto'), (0.3, 'tracce sopra')):
+        voce = (0.15 * np.sin(2 * np.pi * 170 * t) + 0.004 * rng.standard_t(3, len(t))).astype(np.float32)
+        voce[a:a + 96] += np.float32(spigolo) * clic   # tracce sopra: uno spigolo gia nella voce (consonante forte) nello stesso punto
+        musica = (0.04 * np.sin(2 * np.pi * 330 * t)).astype(np.float32); mix = voce + musica
+        rif = float(np.max(curva(voce)[j - VICINI:j + VICINI + 1]))
+        presi, passati = [], []
+        for amp in np.geomspace(0.002, 0.5, 60):
+            m2 = mix.copy(); m2[a:a + 96] += np.float32(amp) * clic
+            x = float(np.max(curva(m2)[j - 1:j + 2])); s = scatti(m2, m2, voce, musica)[0]
+            preso = any(abs(z[0] - 2.0) < 0.01 and z[2] == 'mix' for z in s)
+            if abs(x - V.SCATTO_MAX) < 0.5 or abs(rif - (V.SCATTO_MAX - MARGINE_DB)) < 0.5: continue   # sul filo: non prova niente
+            atteso = x > V.SCATTO_MAX and rif < V.SCATTO_MAX - MARGINE_DB
+            assert preso == atteso, f'{nome}: click a {x:.1f} dB, tracce {rif:.1f}: preso {preso}, atteso {atteso}'
+            (presi if preso else passati).append(round(x, 1))
+        print(f'prova del margine ({nome}, tracce {rif:.1f} dB): presi {len(presi)} click da {min(presi, default=0)} dB, passati {len(passati)} fino a {max(passati, default=0)} dB', flush=True)
+        if nome == 'tracce sotto':
+            assert rif < V.SCATTO_MAX - MARGINE_DB and any(V.SCATTO_MAX + 4 <= x <= V.SCATTO_MAX + 8 for x in presi) and passati, 'margine non provato'
+        else:
+            assert rif > V.SCATTO_MAX - MARGINE_DB and not presi and any(x > V.SCATTO_MAX + 6 for x in passati), 'limite dichiarato non provato'
 
 
 if __name__ == '__main__':

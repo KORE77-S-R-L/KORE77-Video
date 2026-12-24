@@ -10,6 +10,7 @@ abbassarlo, per il controllo dei salti).
 import sys, os, re, json, subprocess
 
 LEAD, PAUSA, PAUSA_PUNTO, RESPIRO, CAPITOLO, CODA = 0.8, 0.35, 0.5, 0.6, 2.8, 4.5
+CODA_LN_S = 4.0   # secondi di silenzio dopo la fine per loudnorm (vedi mix)
 PAUSA_DOMANDA = 0.9   # dopo una domanda una pausa piu lunga: attesa prima della risposta (Dino, 23/12: ritmo piu vario)
 LETTO = -27.0      # LUFS della musica da sola: letto sotto la voce (le frasi escono da voce.py a -16)
 BATTUTE = 2       # dissolvenza incrociata del loop: 2 battute, giunture sul tempo del brano
@@ -122,6 +123,12 @@ def main(cop_f, voce, musica, out):
     T['cuciture'] = [round(k * (L - X), 3) for b, L, X, g in seg for k in range(1, g)]
     json.dump(T, open(os.path.join(out, 'tempi.json'), 'w'), indent=1)
     clip = [os.path.join(voce, f'f-{n}.wav') for n in range(len(T['frasi']))]
+    # 24/12 (audit, scatto a 3:16.60 dell esempio, 2,9 s dalla fine, 20 dB sopra le tracce): loudnorm dinamico guarda 3 s avanti e
+    # alla fine del flusso cambia il guadagno di colpo. Silenzio in coda (dopo la dissolvenza) prima di loudnorm e taglio dopo: il
+    # salto cade nel silenzio tolto
+    # Nota di audit: il collaudo di f338229 su main (run 51566768610) era rosso solo per lo spigolo di loudnorm all esempio a 3:16.60
+    # (30.5 dB, nato nel mix, tracce 7.9); unito lo stesso con l OK di audit
+    CODA_LN = f'apad=pad_dur={CODA_LN_S},loudnorm=I=-14:TP=-2.0,atrim=0:{T["dur"]}'
     ing, fc = [], ''
     for j, f in enumerate(clip):
         ing += ['-i', f]; fc += f'[{j}]adelay={round(T["frasi"][j]["start"] * 1000)}:all=1[s{j}];'
@@ -141,9 +148,9 @@ def main(cop_f, voce, musica, out):
         if giu: print(f'audio: musica {GIU_DB:.0f} dB piu bassa sotto le frasi {nn}', flush=True)
         fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB{giu_f},afade=t=in:d=0.8,afade=t=out:st={T["dur"] - 4.5:.3f}:d=4.5,apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
         fc += '[v]asplit=3[v1][v2][v3];[mu][v1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
-        fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},loudnorm=I=-14:TP=-2.0[out]'
+        fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},{CODA_LN}[out]'
     else:
-        fc += f'[v]asplit=2[v2][v3];[v2]atrim=0:{T["dur"]},loudnorm=I=-14:TP=-2.0[out]'
+        fc += f'[v]asplit=2[v2][v3];[v2]atrim=0:{T["dur"]},{CODA_LN}[out]'
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc, '-map', '[out]', '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'audio.wav'),
                     '-map', '[v3]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'voce-sola.wav')]
                    + (['-map', '[mm]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'musica.wav'),
