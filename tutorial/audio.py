@@ -152,8 +152,14 @@ def allunga(voce):
             if not os.path.exists(f): continue
             w = wave.open(f, 'rb'); p = w.getparams(); dati = w.readframes(p.nframes); w.close()
             if p.nframes >= n: righe.append(f'frase {i + 1}: {p.nframes} campioni, gia lunga almeno {n}'); continue
-            w = wave.open(f, 'wb'); w.setparams(p); w.writeframes(dati + bytes((n - p.nframes) * p.sampwidth * p.nchannels)); w.close()
-            righe.append(f'{os.path.basename(f)}: da {p.nframes / p.framerate:.3f} a {n / p.framerate:.3f} s, coda di silenzio {(n - p.nframes) / p.framerate:.3f} s')
+            # 24/12, audit: niente silenzio in coda (pausa 2-3 la piu lunga del video, gradino a fine presa), la frase rallentata con atempo
+            r = p.nframes / n
+            subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f, '-af', f'atempo={r:.6f},apad=whole_len={n},atrim=end_sample={n}',
+                            '-ar', str(p.framerate), '-ac', str(p.nchannels), '-c:a', 'pcm_s16le', f + '.t.wav'], check=True)
+            os.replace(f + '.t.wav', f)
+            w = wave.open(f, 'rb'); m = w.getnframes(); w.close()
+            if m != n: raise SystemExit(f'allunga: {os.path.basename(f)} {m} campioni invece di {n}')
+            righe.append(f'{os.path.basename(f)}: da {p.nframes / p.framerate:.3f} a {n / p.framerate:.3f} s, rallentata a {r:.3f}')
     return righe
 
 
@@ -165,6 +171,7 @@ def pause(cop, voce, T):
         x = array.array('h'); x.frombytes(raw[:len(raw) // 2 * 2]); s = 32768 * 10 ** (-45 / 20)
         a = next((k for k, v in enumerate(x) if abs(v) > s), len(x)); z = next((k for k in range(len(x) - 1, -1, -1) if abs(x[k]) > s), 0)
         return a / 48000, (len(x) - 1 - z) / 48000
+    pause.bordi = bordi
     B, out, n = {}, [], 0
     for s in cop['scene']:
         idx = list(range(n, n + len(s.get('frasi', [])))); n += len(idx)
@@ -177,7 +184,7 @@ def pause(cop, voce, T):
 
 
 def prova_allunga():
-    """Senza librerie: durata esatta e coda a zero (sotto -60 dB), il resto della presa intatto."""
+    """Con ffmpeg, senza librerie: durata esatta al campione, presa rallentata e non allungata con il silenzio (coda non a zero)."""
     import wave, tempfile, math, random
     d = tempfile.mkdtemp(); f = os.path.join(d, 'f-1.wav'); random.seed(1)
     orig = bytes(b for _ in range(24000) for b in int(random.uniform(-3000, 3000)).to_bytes(2, 'little', signed=True))
@@ -186,10 +193,9 @@ def prova_allunga():
     allunga(d)
     w = wave.open(f, 'rb'); n = w.getnframes(); x = w.readframes(n); w.close()
     assert n == 31200, n
-    assert x[:len(orig)] == orig
-    coda = [int.from_bytes(x[k:k + 2], 'little', signed=True) for k in range(len(orig), len(x), 2)]
+    coda = [int.from_bytes(x[k:k + 2], 'little', signed=True) for k in range(len(x) - 4800, len(x) - 1200, 2)]
     rms = math.sqrt(sum(v * v for v in coda) / len(coda)) / 32768
-    assert 20 * math.log10(rms + 1e-12) < -60, rms
+    assert 20 * math.log10(rms + 1e-12) > -40, rms   # rumore della presa fino in fondo: rallentata, non silenzio aggiunto
     assert allunga(d) == ['frase 2: 31200 campioni, gia lunga almeno 31200']   # una seconda volta non cambia nulla
     print('prova di allunga: ok', flush=True)
 
@@ -203,6 +209,16 @@ def main(cop_f, voce, musica, out):
     for r in livella(cop, voce): print('audio: livella ' + r, flush=True)
     T = tempi(cop, voce)
     pa = pause(cop, voce, T)
+    # velocita (24/12, audit): sillabe al secondo di parlato (senza il silenzio in testa e in coda), posto dal piu lento
+    testi = [x for s in cop['scene'] for x in s.get('frasi', [])]; vel = []
+    for i, tx in enumerate(testi):
+        b = pause.bordi(os.path.join(voce, f'f-{i}.wav')); sill = len(re.findall(r'[aeiouàèéìíòóùú]+', tx.lower()))
+        vel.append(sill / max(0.3, T['frasi'][i]['dur'] - b[0] - b[1]))
+    ordine = sorted(range(len(vel)), key=lambda k: vel[k])
+    print(f'audio: velocita sillabe al secondo mediana {sorted(vel)[len(vel) // 2]:.2f}, min {min(vel):.2f}, max {max(vel):.2f}', flush=True)
+    for g in os.listdir(voce):
+        if re.fullmatch(r'lungo-\d+\.txt', g):
+            k = int(g[6:-4]); print(f'audio: velocita della frase allungata {k + 1}: {vel[k]:.2f} sillabe al secondo, posto {ordine.index(k) + 1} su {len(vel)} dal piu lento', flush=True)
     if pa:
         v = sorted(p for _, p in pa); lunghe = sorted(pa, key=lambda x: -x[1])[:3]
         print(f'audio: pause fra frasi della stessa scena {len(v)}, mediana {v[len(v) // 2]:.2f} s, massimo {v[-1]:.2f} s; le piu lunghe: ' + ', '.join(f'{a}-{a + 1} {p:.2f} s' for a, p in lunghe), flush=True)
