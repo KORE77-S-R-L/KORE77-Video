@@ -64,6 +64,10 @@ jobs:
           # in un Python pulito (venv) con il solo file del job audio: librosa qui sopra porta requests con pooch e lo nasconderebbe (audit)
           python -m venv /tmp/va; /tmp/va/bin/pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt
           /tmp/va/bin/python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix2 > /dev/null
+          # 24/12 (audit): lo stesso mix rifatto deve tornare identico al campione, se no una misura al bordo cambia colore a caso
+          /tmp/va/bin/python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix2b > /dev/null
+          for f in audio.wav voce-sola.wav musica.wav; do cmp -s /tmp/pc/mix2/$f /tmp/pc/mix2b/$f || { echo "mix non deterministico: $f diverso fra due giri uguali"; exit 1; }; done
+          rm -rf /tmp/pc/mix2b; echo 'prova del mix: due giri uguali, stessi campioni'
           SOTTO_MODELLO=tiny /tmp/va/bin/python tutorial/sotto_musica.py lungo/esempio.json /tmp/pc/mix2; test -z "$(cat /tmp/pc/mix2/giu.txt)"; grep -qE '^[0-9]+(,[0-9]+)*$' /tmp/pc/mix2/voce.txt; echo 'prova di sotto_musica: ok (toni sintetici: nessuna frase capita nemmeno senza musica, quindi tutte da rifare dalla voce e musica mai abbassata)'
           # giunture (24/12): la misura unica sui toni sintetici, poi nell ambiente del job audio sulle frasi dell esempio, tutte da rifare
           # dalla voce: oltre il tetto di frasi riparate, quindi nessuna riparazione (mire vuote)
