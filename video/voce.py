@@ -212,8 +212,10 @@ def scatti_mix_ko(video, uscita, ini, clip, tempo):
         if fr is not None:
             try:
                 import soundfile as sf
-                x, sr = sf.read(clip[fr], dtype='float32'); c = curva_scatto(x, sr); k = int((t - ini[fr]) * tempo / 0.002)
-                pr = f', presa da sola {float(c[max(0, k - 3):k + 4].max()):.1f}' if 0 <= k < len(c) else ''
+                import numpy as np   # presa con 0,2 s di silenzio attorno: anche i suoi bordi si misurano (scatto() li esclude)
+                x, sr = sf.read(clip[fr], dtype='float32'); x = x.mean(axis=1) if x.ndim > 1 else x; z = np.zeros(int(0.2 * sr), np.float32)
+                c = curva_scatto(np.concatenate([z, x, z]), sr); k = int((t - ini[fr]) * tempo / 0.002) + 100
+                pr = f', presa da sola {float(c[max(0, k - 3):k + 4].max()):.1f} ({min(t - ini[fr], fine[fr] - t):.3f} s dal bordo)' if 0 <= k < len(c) else ''
             except Exception: pr = ''
         print(f'{video}: scatto della voce a {t:.3f} s, {db:.1f} dB (musica {mu:.1f})' + (f', frase {fr + 1} a {t - ini[fr]:.3f} s{pr}' if fr is not None else ''), flush=True)
     raise Paracadute(f'scatto della voce nel montaggio di {video} ({max(x[1] for x in sm):.1f} dB)')
