@@ -98,8 +98,11 @@ def controlla(x16, testo, wm, diz, voce_re):
                 ph2 = fonemi(x16[int(max(0, b.start - 0.03) * 16000):int(min(fine, b.end + 0.09) * 16000)]); sk2 = sch_ipa(ph2)
                 if regola(sk2, att, ph2, p): ph, sk, ok = ph2, sk2, True
         if ok and not regola(sk, att, ph, p, True):   # manca la prima consonante (audit, brand letto rend): taglio con 90 ms prima, deve esserci
+            # 24/12, run 51465128719: col taglio piu largo il modello dei fonemi cambia anche il resto (t fra k e p nelle frasi 7 e 15,
+            # che al taglio stretto passavano): il resto l ha gia verificato il primo taglio, qui conta solo che la prima consonante ci sia
+            # fra le prime due (una della parola prima puo stare al bordo)
             ph = fonemi(x16[int(max(0, b.start - 0.09) * 16000):int((b.end + 0.03) * 16000)]); sk = sch_ipa(ph)
-            ok = regola(sk, att, ph, p, True) or regola(sk[1:], att, ph, p, True)   # una consonante della parola prima al bordo
+            ok = att[0] in sk[:2]
         out.append((p, ph, sk, att, ok))
     return out
 
@@ -129,6 +132,11 @@ def prova():
         assert r[0][4] and r[0][1][-1] == 's', r
         r = controlla([0.0] * 32000, 'il marketplace oggi', WM([parola(' marketplace', 1.0, 1.5), parola(' oggi', 1.52, 1.8)]), diz, vr)
         assert not r[0][4], r
+        # prima consonante col margine: m presente (anche se il taglio largo aggiunge una t) passa, m assente resta DIVERSA
+        for largo, atteso in (('m ɑːɹ k ɪ t p l eɪ s', True), ('l ɑːɹ k ɪ p l eɪ s', False)):
+            fonemi = lambda x, largo=largo: (largo if len(x) > int(1.53 * 16000) - int(0.97 * 16000) + 160 else 'ɑːɹ k ɪ p l eɪ s').split()
+            r = controlla([0.0] * 32000, 'il marketplace oggi', WM([parola(' il', 0.7, 0.98), parola(' marketplace', 1.0, 1.5), parola(' oggi', 1.52, 1.8)]), diz, vr)
+            assert r[0][4] == atteso, (largo, r)
     finally:
         fonemi = vero
     print('prova della pronuncia: ok', flush=True)
