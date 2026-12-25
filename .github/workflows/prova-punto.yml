@@ -153,6 +153,9 @@ jobs:
           zitta = np.zeros(m, bool); fs_ = [(f['start'], f['start'] + f['dur']) for f in T['frasi']]
           for (a_, b_), (c_, d_) in zip(fs_, fs_[1:]): zitta[max(0, int((b_ + 0.05) / W)):max(0, int((c_ - 0.05) / W))] = True
           vr = tr['voce-sola.wav'][1][:m]   # impulso nella voce sulla mediana dei 200 ms
+          # anche le pause dentro le prese (audit: il tic di bm3 era nello span della frase 47): mediana della voce nei 200 ms sotto -45 dB,
+          # che un impulso di 10 ms non alza
+          ve = tr['voce-sola.wav'][0][:m]; zitta |= (ve - vr) < -45
           sopra = tr['audio.wav'][1][:m]; mu = tr['musica.wav'][1][:m]
           print(f'pause della voce: {zitta.sum() * W:.1f} s su {m * W:.1f}')
           for q in (50, 99, 99.9, 100):
