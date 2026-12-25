@@ -1,0 +1,56 @@
+/**
+ * Reel a racconto: scelte possibili, varieta e controllo dei dati, senza disegni e senza librerie. K-Hub tiene la stessa copia, parola per
+ * parola, in K-Hub - Social Racconto.gs (un test ferma il rilascio se cambia una sola delle due): i dati si controllano prima del montaggio.
+ */
+'use strict';
+const SIMBOLI = ['lucchetto', 'domanda', 'presa'], PEZZI = ['richieste', 'conto', 'lista'];
+const SCELTE = { apertura: ['parete', 'coda', 'strappo'], fondi: ['notte', 'avorio', 'oro'], posizioni: ['alto', 'basso'], uscite: ['affonda', 'sale', 'apre', 'lato'], camera: ['avanti', 'indietro', 'lato'], arrivo: ['cade', 'scorre', 'timbro'] };
+const STILE0 = { apertura: 'parete', fondi: ['oro', 'notte', 'avorio'], posizioni: ['alto', 'alto', 'alto'], uscite: ['affonda', 'sale', 'apre'], camera: 'avanti', arrivo: 'cade' };
+const FONDO_ARRIVO = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
+
+/** Quante scelte due reel hanno in comune, posto per posto (apertura, simbolo, ordine dei pezzi, fondi, posizioni, uscite, camera, arrivo): 14 in tutto. */
+function impronta(r) { const s = Object.assign({}, STILE0, r.stile || {}); return [s.apertura, r.blocco.simbolo].concat(r.punti.map(x => x.pezzo).join('-'), s.fondi, s.posizioni, s.uscite, s.camera, s.arrivo); }
+const PESI = [2, 2, 2, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 2];
+function somiglianza(a, b) { const x = impronta(a), y = impronta(b); return x.reduce((t, v, i) => t + (v === y[i] ? PESI[i] : 0), 0) / PESI.reduce((t, v) => t + v, 0); }
+const SOGLIA = 0.4;   // oltre, due reel sembrano lo stesso modello
+/** Motivi per cui un reel e troppo simile agli ultimi (dal piu recente): vuoto se va bene. */
+function troppoSimile(r, ultimi) { const m = [], L = (ultimi || []).slice(0, 3); if (L[0]) { const x = impronta(r), y = impronta(L[0]); [[0, 'stessa apertura'], [1, 'stesso simbolo'], [2, 'stesso ordine dei pezzi'], [13, 'stesso arrivo']].forEach(([i, t]) => { if (x[i] === y[i]) m.push(t + ' del reel prima'); }); }
+  L.forEach((u, i) => { const s = somiglianza(r, u); if (s > SOGLIA) m.push('uguale al ' + Math.round(s * 100) + '% al reel di ' + (i + 1) + ' prima'); }); return m; }
+/** Stile per un racconto gia scritto (simbolo e ordine li decide il contenuto): il meno simile agli ultimi tre, sempre lo stesso a parita di dati. */
+function scegliStile(r, ultimi) {
+  const L = (ultimi || []).slice(0, 3), seme = String(r.oggetto && r.oggetto.valore || '').split('').reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7), S = SCELTE, tutti = [];
+  S.apertura.forEach(apertura => S.arrivo.forEach(arrivo => S.camera.forEach(camera => S.fondi.forEach(f0 => S.fondi.forEach(f1 => S.fondi.forEach(f2 => { if (f0 === f1 || f1 === f2 || f2 === FONDO_ARRIVO[arrivo]) return;
+    ['alto-basso-alto', 'basso-alto-basso', 'alto-alto-basso', 'basso-alto-alto', 'alto-alto-alto'].forEach(p => ['affonda-sale-apre', 'lato-affonda-sale', 'apre-lato-affonda', 'sale-apre-lato'].forEach(u => tutti.push({ apertura, fondi: [f0, f1, f2], posizioni: p.split('-'), uscite: u.split('-'), camera, arrivo }))); }))))));
+  let meglio = null, voto = Infinity; for (let i = 0; i < tutti.length; i++) { const st = tutti[(i * 7 + seme) % tutti.length], q = Object.assign({}, r, { stile: st }), v = L.reduce((t, u, j) => t + somiglianza(q, u) * [1, 0.7, 0.5][j], 0) + troppoSimile(q, L).length; if (v < voto - 1e-9) { voto = v; meglio = st; } }
+  return meglio;
+}
+
+/** Problemi dei dati (vuoto se vanno bene): con un problema il reel resta quello di sempre. */
+function controlla(d) {
+  const ko = [], r = d && d.racconto, t = (o, q, max, dove) => { const v = o && o[q]; if (typeof v !== 'string' || !v.trim() || v.length > max) ko.push(`${dove}${q} manca o supera ${max} caratteri`); };
+  try {
+    if (!r || typeof r !== 'object' || !r.oggetto || !r.blocco || !r.arrivo || !Array.isArray(r.punti) || r.punti.length !== 3) return ['servono oggetto, blocco, 3 punti e arrivo'];
+    t(d, 'titolo', 72, ''); t(d, 'occhiello', 30, ''); t(d, 'chiusuraTitolo', 40, ''); t(d, 'chiusuraTesto', 64, '');
+    t(r.oggetto, 'nome', 18, 'oggetto: '); t(r.oggetto, 'valore', 10, 'oggetto: '); t(r.oggetto, 'stato', 24, 'oggetto: ');
+    if (r.oggetto.esempio !== undefined && typeof r.oggetto.esempio !== 'boolean') ko.push('oggetto: esempio e un si o no');
+    if (SIMBOLI.indexOf(r.blocco.simbolo) < 0) ko.push('blocco: simbolo sconosciuto');
+    t(r.blocco, 'esito', 20, 'blocco: '); t(r.arrivo, 'esito', 20, 'arrivo: ');
+    if (r.stile !== undefined) { const s = r.stile; if (!s || typeof s !== 'object') ko.push('stile: non e un oggetto'); else {
+      ['apertura', 'camera', 'arrivo'].forEach(q => { if (s[q] !== undefined && SCELTE[q].indexOf(s[q]) < 0) ko.push('stile: ' + q + ' sconosciuta'); });
+      ['fondi', 'posizioni', 'uscite'].forEach(q => { if (s[q] !== undefined && !(Array.isArray(s[q]) && s[q].length === 3 && s[q].every(v => SCELTE[q].indexOf(v) >= 0))) ko.push('stile: ' + q + ' vuole 3 valori fra ' + SCELTE[q].join(', ')); });
+      const f = s.fondi || STILE0.fondi; if (Array.isArray(f) && (f[0] === f[1] || f[1] === f[2] || f[2] === FONDO_ARRIVO[s.arrivo || STILE0.arrivo])) ko.push('stile: due scene di seguito sullo stesso fondo'); } }
+    if (new Set(r.punti.map(x => x && x.pezzo)).size < 3) ko.push('punti: ogni pezzo una volta sola');
+    r.punti.forEach((s, i) => { const w = 'punto ' + (i + 1) + ': ', q = (d.punti || [])[i], lista = (v, a, b) => Array.isArray(v) && v.length >= a && v.length <= b;
+      t(q, 'titolo', 38, w); t(q, 'testo', 64, w);
+      const riga = (v, limiti) => Array.isArray(v) && v.length === limiti.length && v.every((x, j) => typeof x === 'string' && x.trim() && x.length <= limiti[j]);
+      if (s && s.esempio !== undefined && typeof s.esempio !== 'boolean') ko.push(w + 'esempio e un si o no');
+      if (!s || PEZZI.indexOf(s.pezzo) < 0) ko.push(w + 'pezzo sconosciuto');
+      else if (s.pezzo === 'richieste') { if (!lista(s.voci, 3, 4) || !s.voci.every(v => typeof v === 'string' && v.trim() && v.length <= 34)) ko.push(w + 'voci: da 3 a 4, massimo 34 caratteri'); }
+      else if (s.pezzo === 'conto') { if (!lista(s.voci, 3, 4) || !s.voci.every(v => riga(v, [13, 10]))) ko.push(w + 'voci: da 3 a 4, [cosa 13, chi 10]'); else if ((s.nostro === undefined) === (s.vuoto === undefined)) ko.push(w + 'conto: o nostro o vuoto, uno solo'); else { const c = s.voci.filter(v => v[1] === (s.nostro === undefined ? s.vuoto : s.nostro)).length; if (!c || c === s.voci.length) ko.push(w + 'nostro o vuoto: uno dei "chi", non tutti'); } }
+      else if (!lista(s.righe, 3, 3) || !s.righe.every(v => riga(v, [11, 18, 18]))) ko.push(w + 'righe: 3, [cosa 11, prima 18, dopo 18]');
+      else if (s.righe.some(v => v[1] === v[2])) ko.push(w + 'righe: dopo la spunta lo stato deve cambiare'); });
+  } catch (e) { ko.push('dati che il racconto non riesce a leggere'); }
+  return ko;
+}
+
+module.exports = { SIMBOLI, PEZZI, SCELTE, STILE0, FONDO_ARRIVO, somiglianza, troppoSimile, scegliStile, controlla };
