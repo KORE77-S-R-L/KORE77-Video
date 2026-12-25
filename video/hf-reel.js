@@ -28,15 +28,16 @@ let H = 1920;
 // sx/dx: colonna dei testi e dei loghi; fx/fw: riquadro delle foto. Nel 4:5 (2026-12-18) testi e loghi stanno tra 130 e 950 px
 // (12% per lato): l app LinkedIn da telefono mostra il video nel feed a circa 0,69 e ne taglia il 7% per lato; regge anche il 2:3.
 const GEO = {
-  reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, moCop: 660, moTop: 370, moH: 690, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 730, fTesto: 1110, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
-  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, moCop: 450, moTop: 186, moH: 560, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 540, fTesto: 760, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 },
+  reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, moCop: 700, moTop: 370, moH: 760, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 730, fTesto: 1110, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
+  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, moCop: 560, moTop: 186, moH: 640, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 540, fTesto: 760, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 },
   // tiktok (2026-12-22, solo se richiesto): zone sicure di TikTok, piu larghe di quelle di Instagram: libera la fascia alta (240 px,
   // schede Per te e Seguiti), la colonna destra (170 px: cuore, commenti, condividi) e il basso (480 px: nome, didascalia, suono)
-  tiktok: { sx: 72, dx: 900, fx: 72, fw: 828, H: 1920, copTop: 250, copFoto: 600, copCentra: 0.5, copRiga: 560, moCop: 470, moTop: 290, moH: 560, barra: 250, logo: 278, pTop: 290, pAlt: 1100, fTop: 290, fH: 600, fTesto: 930, num: 200, tit: 68, txt: 48, cTop: 290, cAlt: 1100, cTit: 76 }
+  tiktok: { sx: 72, dx: 900, fx: 72, fw: 828, H: 1920, copTop: 250, copFoto: 600, copCentra: 0.5, copRiga: 560, moCop: 640, moTop: 290, moH: 680, barra: 250, logo: 278, pTop: 290, pAlt: 1100, fTop: 290, fH: 600, fTesto: 930, num: 200, tit: 68, txt: 48, cTop: 290, cAlt: 1100, cTit: 76 }
 };
 // profilo tiktok attivo (main, tipo 'tiktok'): gancio a schermo come titolo della copertina, schede di 3 s, testi piu corti, niente
 // logo piccolo durante i punti e logo nel finale sotto il cuore. Spento per reel, reel45 e storia: per loro il progetto resta identico.
 let TT = false;
+let TTM = false;   // tiktok con le scene di mostra.js: tempi del reel (le scene vanno lette), un solo logo nel finale, KORE77.COM come testo
 let G = GEO.reel;
 const TEMI = {
   notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
@@ -59,7 +60,7 @@ R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FI
  * finale batte a tempo. Senza bpm (o fuori 60-180) restano i tempi fissi. Ritorna il secondo del brano da cui partire.
  */
 function ritmo(m, durata, nAltre) {
-  const B = TT ? R0_TT : durata === 'breve' ? R0_BREVE : R0;
+  const B = TT && !TTM ? R0_TT : durata === 'breve' ? R0_BREVE : R0;
   const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
   const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
   const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
@@ -363,13 +364,13 @@ function reel(d, assets) {
   c += `<div class="col" style="left:${SX}px;top:${G.cTop}px;height:${G.cAlt}px;justify-content:center;width:${L}px;">` +
     `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;">${parole(d.chiusuraTitolo)}</div>` +
     `<div class="txt" id="c-x" style="width:${L}px;font-size:${cxPt}px;margin-top:30px;">${esc(d.chiusuraTesto)}</div>` +
-    `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>` +
-    (urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>';
+    (TTM ? `<div class="url" id="c-b" style="margin-top:56px;font-size:52px;letter-spacing:0.06em;">${profilo(d) ? 'SEGUI KORE77' : 'KORE77.COM'}</div></div>` : `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>` +
+    (urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>');
   clip('s-chiusura', ca, cb, c, '', 2);
   tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + 0.1)});`);
   tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + 0.7)});`);
   tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.1)});`);
-  if (urlFinale(d)) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
+  if (urlFinale(d) && !TTM) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
   if (ritorno) anello(el, tl, ritorno, !!cop);
@@ -394,9 +395,9 @@ function anello(el, tl, ritorno, foto) {
 function finale(el, tl, T, fine, dur, battito) {
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
     `<div id="fine-velo" class="fill" style="background:${T.finale};"></div>` +
-    `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">` +
-    (TT ? `<img id="fine-logo" src="assets/logo.png" alt="" style="position:absolute;left:${(W - 360) / 2}px;top:${(H - 300) / 2 + 300}px;width:360px;">` : '') + '</div>');
-  if (TT) tl.push(`tl.fromTo('#fine-logo', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.7)}); tl.to('#fine-logo', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
+    (TTM ? `<img id="cuore" src="assets/logo.png" alt="" style="position:absolute;left:${(W - 640) / 2}px;top:820px;width:640px;">` : `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">`) +
+    (TT && !TTM ? `<img id="fine-logo" src="assets/logo.png" alt="" style="position:absolute;left:${(W - 360) / 2}px;top:${(H - 300) / 2 + 300}px;width:360px;">` : '') + '</div>');
+  if (TT && !TTM) tl.push(`tl.fromTo('#fine-logo', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.7)}); tl.to('#fine-logo', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
   tl.push(`tl.fromTo('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, ${r2(fine)});`);
   tl.push(`tl.fromTo('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.4)});`);
   battitiCuore(fine, battito || 0).forEach(t => {
@@ -460,7 +461,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css() : ''}</style>
+<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css() + '.txt{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
@@ -496,6 +497,7 @@ function main() {
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
     if (d.mostra) { const ko = M.controlla(d); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
+    TTM = TT && !!d.mostra && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');
   }
