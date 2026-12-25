@@ -163,7 +163,7 @@ function main() {
     const fineSc = i < cop.scene.length - 1 ? T.scene[i + 1].start : sc.start + sc.dur, ultima = F[F.length - 1];
     // finale con le immagini: restano fino a marchio e indirizzo, che entrano con l ultima parola (il cuore dura 3 s e non 4)
     const marchio = mo.ok[i] && s.tipo === 'finale' ? MO.fineImmagini(cop, T, i) : null;
-    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(sc.start), a: r2(marchio || fineSc) }); if (marchio == null) return; }
+    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(i ? sc.start : 0), a: r2(marchio || fineSc) }); if (marchio == null) return; }
     let h = '';
     if (media[i] && s.tipo !== 'capitolo' && s.tipo !== 'finale') {
       h += `<img class="foto" id="${id}-fo" src="${media[i]}"><div class="velo"></div>`;

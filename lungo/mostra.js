@@ -129,9 +129,10 @@ function colonne(cop, mo) {
 /** Disegna le immagini di una scena: aggiunge gli elementi a el, le animazioni a tl, le righe alla scaletta. */
 function disegna(o) {
   const { s, i, F, sc, fine, tema, media, assets, el, tl, scaletta, ripieghi } = o, C = M.TEMI[tema], fr = s.frasi, B = o.colonna ? BOX_COLONNA : BOX;
+  // la prima immagine del video comincia a 0 e non con la voce (25/12): 0,8 s di fondo vuoto in apertura nel primo montaggio vero
   let usata = 0;   // secondi di ripresa gia mostrati: due immagini della stessa scena non rivedono lo stesso pezzo
   s.mostra.forEach((x, k) => {
-    const a = k ? istante(x.da, fr, F) : sc.start, b = k < s.mostra.length - 1 ? istante(s.mostra[k + 1].da, fr, F) : fine, D = b - a, id = `m${i}-${k}`, z = 2 + i * 10 + k;
+    const a = k ? istante(x.da, fr, F) : i ? sc.start : 0, b = k < s.mostra.length - 1 ? istante(s.mostra[k + 1].da, fr, F) : fine, D = b - a, id = `m${i}-${k}`, z = 2 + i * 10 + k;
     let fondo = `<div class="fill" style="background:${C.fondo};"></div>`, clip = x.clip === true;
     if (clip) {
       const v = path.join(media, `${i + 1}.mp4`), g = path.join(media, `${i + 1}.jpg`), d = fs.existsSync(v) ? durataClip(v) : 0;
