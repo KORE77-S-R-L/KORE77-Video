@@ -99,19 +99,19 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
           const f = await p.evaluate(() => [...document.querySelectorAll('#s-ra0 .ra-m, #s-ra0 .ra-i, #s-ra0 svg *')].map(e => { const c = e.getBoundingClientRect(); return c.width && +getComputedStyle(e).opacity > 0.3 && (c.top < 240 || c.bottom > 1680) ? (e.textContent.slice(0, 20) || e.tagName) + ' ' + Math.round(c.top) + '-' + Math.round(c.bottom) : null; }).filter(Boolean));
           if (f.length) male.push('copertina fuori dal taglio 3:4: ' + f.join(', ')); }
         // il numero gigante sta sempre dietro le schede: con e senza, i pixel delle schede non cambiano (l ordine del browser nei click qui non fa fede)
-        { const ir = casi[id].pezzi.indexOf('richieste'), kr = 'p' + ir; await vai(R.COP + (ir + 1) * R.PUNTO - 0.35);
+        if (casi[id].pezzi.includes('richieste')) { const ir = casi[id].pezzi.indexOf('richieste'), kr = 'p' + ir; await vai(R.COP + (ir + 1) * R.PUNTO - 0.35);
           const box = await p.evaluate(k => [...document.querySelectorAll('.' + k + '-w [class*="' + k + '-c"]')].filter(e => /-c\d$/.test(e.className)).map(e => { const c = e.getBoundingClientRect(); return { x: c.left + 40, y: c.top + 30, width: c.width - 80, height: c.height - 60 }; }), kr);
           const foto = async () => { const r = []; for (const clip of box) r.push(await p.screenshot({ encoding: 'base64', clip })); return r; }, con = await foto(); await p.addStyleTag({ content: '.ra-sfondo{visibility:hidden!important}' }); const senza = await foto(); await p.evaluate(() => document.head.lastElementChild.remove());
           if (box.length < 3) male.push('schede non trovate'); for (let q = 0; q < box.length; q++) { const n = await quanti(con[q], senza[q]); if (n > 500) /* davanti sono migliaia, 20-40 e solo il bordo ridisegnato */ male.push('il numero dello sfondo passa davanti alla scheda ' + (q + 1) + ': ' + n + ' punti'); } }
         // il simbolo della lista non copre mai le scritte mentre si apre: tutto il movimento, con lo spessore del tratto
         const il = casi[id].pezzi.indexOf('lista'), k = 'p' + il, coperte = new Set(); let visti = 0;
-        for (let t = R.COP + il * R.PUNTO + 0.15; formato !== 'reel45' && t < R.COP + (il + 1) * R.PUNTO - 0.2; t += 1 / 15) { await vai(t);
+        for (let t = R.COP + il * R.PUNTO + 0.15; il >= 0 && t < R.COP + (il + 1) * R.PUNTO - 0.2; t += 1 / 15) { await vai(t);
           const q = await p.evaluate(k => { const s = document.querySelector('.' + k + '-w .' + k + '-sim'); if (!s) return null; const f = s.getScreenCTM().a, m = [];
             const pezzi = [...s.querySelectorAll('*')].filter(e => e.getBBox && !e.querySelector('*') && +getComputedStyle(e).opacity > 0.3).map(e => { const c = e.getBoundingClientRect(), z = (parseFloat(e.getAttribute('stroke-width')) || 0) / 2 * f; return { l: c.left - z, r: c.right + z, t: c.top - z, b: c.bottom + z }; });
             document.querySelectorAll('.' + k + '-w .ra-m').forEach(e => { const tx = [...e.childNodes].find(x => x.nodeType === 3); if (!tx || +getComputedStyle(e).opacity < 0.3) return; const r = document.createRange(); r.selectNodeContents(tx); const c = r.getBoundingClientRect(), h = parseFloat(getComputedStyle(e).fontSize);
               if (pezzi.some(z => c.right > z.l && c.left < z.r && c.bottom - h * 0.2 > z.t && c.top + h * 0.24 < z.b)) m.push(tx.data); }); return m; }, k);
           if (q) { visti++; q.forEach(x => coperte.add(x)); } }
-        if (formato !== 'reel45' && !visti) male.push('simbolo della lista non trovato'); coperte.forEach(x => male.push('il simbolo copre: ' + x));
+        if (il >= 0 && !visti) male.push('simbolo della lista non trovato'); coperte.forEach(x => male.push('il simbolo copre: ' + x));
         // fogli dei fotogrammi da guardare: SCHEDE=cartella
         if (process.env.SCHEDE) { fs.mkdirSync(process.env.SCHEDE, { recursive: true }); let j = 0; for (const t of [0, RA.copertinaMs(R) / 1000, R.COP + 0.15, R.COP + R.PUNTO - 0.35, R.COP + R.PUNTO + 0.05, R.COP + 2 * R.PUNTO - 0.35, R.COP + 2 * R.PUNTO + 0.05, R.C0 - 0.35, R.C0 + 0.1, R.FINE - 0.1]) { await vai(t); await p.screenshot({ path: path.join(process.env.SCHEDE, formato + '-' + id.padStart(2, '0') + '-' + (j++) + '.jpg'), type: 'jpeg', quality: 60 }); } }
         await vai(0); const a = await p.screenshot({ encoding: 'base64' }); await vai(R.DUR - 1 / 30); const z = await p.screenshot({ encoding: 'base64' });

@@ -182,11 +182,11 @@
       },
       {
        "tipo": "testo",
-       "max": 18
+       "max": 16
       },
       {
        "tipo": "testo",
-       "max": 18
+       "max": 16
       }
      ]
     }
@@ -225,11 +225,11 @@
      "voce": [
       {
        "tipo": "testo",
-       "max": 9
+       "max": 8
       },
       {
        "tipo": "testo",
-       "max": 11
+       "max": 9
       },
       {
        "tipo": "testo",

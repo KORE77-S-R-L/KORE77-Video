@@ -1,5 +1,5 @@
 /** flusso: due sistemi collegati: il ponte cambia e il valore di esempio non arriva piu.
- *  { da, daDato, ponte, a, aDato: [voce, valore], guasto, domanda } */
+ *  { da, daDato, ponte, a, aDato: [voce, valore], aDopo (facoltativo: che cosa si legge al posto del valore dopo il guasto, senza vale un punto interrogativo), guasto, domanda } */
 'use strict';
 const { largo } = require('./disegni/spazio.js');
 module.exports = {
@@ -7,7 +7,8 @@ module.exports = {
   controlla(s, t, ko) {
     t('da', 12); t('a', 12); t('ponte', 5); t('guasto', 16); t('domanda', 26);
     if (s.daDato && String(s.daDato).length > 14) ko.push('daDato supera 14 caratteri');
-    if (s.aDato && !(Array.isArray(s.aDato) && s.aDato.length === 2 && s.aDato.every(v => v && String(v).length <= 10))) ko.push('aDato [voce, valore] di 10 caratteri');
+    if (s.aDato && !(Array.isArray(s.aDato) && s.aDato.length === 2 && s.aDato.every((v, i) => v && String(v).length <= (s.aDopo && !i ? 14 : 10)))) ko.push('aDato [voce, valore] di 10 caratteri (14 la voce, con aDopo)');
+    if (s.aDopo && (!s.aDato || typeof s.aDopo !== 'string' || s.aDopo.length > 14)) ko.push('aDopo vuole aDato e sta in 14 caratteri');
   },
   disegna(c, s) {
     const { ev, id, b, D, k, C, box, tw, entra, to, riga, esc, r2, nasc } = c;
@@ -16,8 +17,8 @@ module.exports = {
     box('l2', cx, ym - 3, L / 2, 6, 'mo', `background:${C.oro};transform-origin:0 50%;`);
     [0, 1, 2].forEach(j => box('d' + j, l0 - 11, ym - 11, 22, 22, 'mo', `border-radius:50%;background:${C.avorio};opacity:0;`));
     const barre = s.daDato ? `<div class="mo mo-m" style="left:32px;top:${ch - 76}px;font-size:${riga(s.daDato, cw - 64, 36, 0.602)}px;color:${C.oro};">${esc(s.daDato)}</div>` : [0.8, 0.55, 0.68].map((q, j) => `<div class="mo" style="left:34px;top:${ch - 104 + j * 28}px;width:${Math.round((cw - 74) * q)}px;height:12px;border-radius:6px;background:${j === 1 ? C.oro : C.velaTesto(0.45)};"></div>`).join('');
-    const W = largo(c), cella = s.aDato ? `${W ? `<div class="mo" style="right:28px;top:36px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>` : ''}<div class="mo mo-l" style="left:32px;top:${ch - 112}px;font-size:32px;">${esc(s.aDato[0])}</div>` +
-      `<div class="mo mo-t" id="${id}-v" style="left:32px;top:${ch - 68}px;font-size:44px;">${esc(s.aDato[1])}</div><div class="mo mo-t" id="${id}-v2" style="left:32px;top:${ch - 68}px;font-size:44px;color:${C.ko};opacity:0;">?</div>` : [0, 1, 2, 3, 4, 5].map(j => `<div class="mo" style="left:${34 + (j % 3) * 78}px;top:${ch - 104 + Math.floor(j / 3) * 42}px;width:66px;height:30px;border-radius:6px;background:${j === 4 ? C.oro : C.velaTesto(0.35)};"></div>`).join('');
+    const W = largo(c), cella = s.aDato ? `${W ? `<div class="mo" style="right:28px;top:36px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>` : ''}<div class="mo mo-l" style="left:32px;top:${ch - 112}px;font-size:${s.aDopo ? riga(s.aDato[0], cw - 56, 32, 0.6) : 32}px;white-space:nowrap;">${esc(s.aDato[0])}</div>` +
+      `<div class="mo mo-t" id="${id}-v" style="left:32px;top:${ch - 68}px;font-size:44px;">${esc(s.aDato[1])}</div><div class="mo mo-t" id="${id}-v2" style="left:32px;top:${ch - 68}px;font-size:${s.aDopo ? riga(s.aDopo, cw - 56, 44, 0.62) : 44}px;white-space:nowrap;color:${C.ko};opacity:0;">${s.aDopo ? esc(s.aDopo) : '?'}</div>` : [0, 1, 2, 3, 4, 5].map(j => `<div class="mo" style="left:${34 + (j % 3) * 78}px;top:${ch - 104 + Math.floor(j / 3) * 42}px;width:66px;height:30px;border-radius:6px;background:${j === 4 ? C.oro : C.velaTesto(0.35)};"></div>`).join('');
     box('a', b.x, y, cw, ch, 'mo-c', '', `<div class="mo mo-t" style="left:32px;top:30px;width:${cw - 60}px;font-size:${riga(s.da, cw - 64, 44, 0.64)}px;">${esc(s.da)}</div>${barre}`);
     box('b', x2, y, cw, ch, 'mo-c', '', `<div class="mo mo-t" style="left:32px;top:30px;width:${cw - 60}px;font-size:${riga(s.a, cw - 64, 44, 0.64)}px;">${esc(s.a)}</div>${cella}`);
     if (s.aDato && !W) box('es', x2, y + ch + 8, cw, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');   // in verticale sotto il riquadro: accanto al nome si sovrapponeva
