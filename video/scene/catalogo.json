@@ -1,10 +1,11 @@
 {
- "nota": "Tipi di scena per chi li sceglie (regia di K-Hub): a cosa servono, quando evitarli, campi con i limiti, altre regole ed esempio valido. I limiti li decide il codice dei tipi: il test di K-Hub scene-reel prova ogni soglia.",
+ "nota": "Tipi di scena per chi li sceglie (regia di K-Hub): a cosa servono, quando evitarli, campi con i limiti, altre regole ed esempio valido. I limiti li decide il codice dei tipi: il test di K-Hub scene-reel prova ogni soglia. apertura: true se il tipo puo aprire un reel (primo fotogramma gia pieno, misurato da prova-anello.js); chi sceglie la copertina usa solo questi.",
  "comuni": ["mai il campo tempi","numeri solo se nel testo dell articolo, con la loro unita; altrimenti esempio: true dove il tipo lo prevede"],
  "tipi": {
   "accesso": {
    "serve": "chi ha in mano accessi, codice o competenze",
    "evita": "se il testo non parla di dipendenza da qualcuno",
+   "apertura": true,
    "campi": {
     "titolo": {"tipo":"testo","max":24},
     "voci": {"tipo":"elenco","min":3,"max":4,"voce":[{"tipo":"testo","max":14},{"tipo":"testo","max":10}]},
@@ -18,6 +19,7 @@
   "attesa": {
    "serve": "poco lavoro e molta attesa, sul calendario",
    "evita": "se i tempi non sono nel testo e non reggono come esempio",
+   "apertura": true,
    "campi": {
     "richiesta": {"tipo":"testo","max":28},
     "lavoro": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":14}},
@@ -31,6 +33,7 @@
   "codice": {
    "serve": "codice scritto in fretta o da un assistente che nasconde un problema",
    "evita": "per temi senza sviluppo; il codice deve essere plausibile per chi programma",
+   "apertura": true,
    "campi": {
     "file": {"tipo":"testo","max":24},
     "righe": {"tipo":"elenco","min":3,"max":6,"voce":{"tipo":"testo","max":38,"facoltativo":true}},
@@ -44,6 +47,7 @@
   "confronto": {
    "serve": "lo stesso prodotto con prezzi diversi nei canali",
    "evita": "se il tema non sono i prezzi",
+   "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
     "capo": {"tipo":"testo","max":18},
@@ -57,6 +61,7 @@
   "corsa": {
    "serve": "la stessa urgenza gestita da due strade, una arriva e una no",
    "evita": "per confronti senza un tempo o un arrivo",
+   "apertura": true,
    "campi": {
     "evento": {"tipo":"testo","max":28},
     "corsie": {"tipo":"elenco","min":2,"max":2,"voce":[{"tipo":"testo","max":22},{"tipo":"testo","max":22},{"tipo":"scelta","valori":[true,false]}]}
@@ -67,6 +72,7 @@
   "errore": {
    "serve": "un modo di fare che sembra giusto e quello che serve davvero",
    "evita": "se il testo non dice cosa fare al suo posto",
+   "apertura": true,
    "campi": {
     "sbagliato": {"tipo":"testo","max":44},
     "giusto": {"tipo":"testo","max":44},
@@ -78,6 +84,7 @@
   "facciata": {
    "serve": "la parte visibile cambia, il lavoro dietro resta uguale",
    "evita": "se il testo non parla di sito, piattaforma o interfaccia",
+   "apertura": true,
    "campi": {
     "prima": {"tipo":"testo","max":22},
     "dopo": {"tipo":"testo","max":22},
@@ -91,6 +98,7 @@
   "flusso": {
    "serve": "un dato che si ferma tra due sistemi",
    "evita": "se non ci sono due sistemi che si parlano",
+   "apertura": true,
    "campi": {
     "da": {"tipo":"testo","max":12},
     "daDato": {"tipo":"testo","max":14,"facoltativo":true},
@@ -106,6 +114,7 @@
   "frase": {
    "serve": "poche parole grandi, solo nei video lunghi",
    "evita": "nei reel: il titolo dice gia le stesse cose",
+   "apertura": true,
    "campi": {
     "testo": {"tipo":"testo","max":40},
     "sotto": {"tipo":"testo","max":40,"facoltativo":true}
@@ -117,6 +126,7 @@
   "liste": {
    "serve": "due elenchi che dovrebbero coincidere e non coincidono",
    "evita": "con meno di 3 voci o senza valori da confrontare",
+   "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
     "sinistra": {"tipo":"testo","max":13},
@@ -131,6 +141,7 @@
   "margine": {
    "serve": "quanto resta di una vendita, canale per canale",
    "evita": "se costi e commissioni non sono nel testo o non reggono come esempio",
+   "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
     "voci": {"tipo":"elenco","min":2,"max":3,"voce":[{"tipo":"testo","max":14},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":0,"max":999}]},
@@ -142,6 +153,7 @@
   "messaggi": {
    "serve": "una conversazione di lavoro che mostra il problema",
    "evita": "per offrire servizi o far parlare un cliente vero",
+   "apertura": true,
    "campi": {
     "nome": {"tipo":"testo","max":20},
     "messaggi": {"tipo":"elenco","min":3,"max":4,"voce":[{"tipo":"scelta","valori":["noi","loro"]},{"tipo":"testo","max":30}]},
@@ -153,6 +165,7 @@
   "ordini": {
    "serve": "lo stesso ultimo pezzo venduto due volte",
    "evita": "se il tema non sono giacenze o ordini",
+   "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
     "capo": {"tipo":"testo","max":18},
@@ -168,6 +181,7 @@
   "passi": {
    "serve": "un ordine sbagliato delle cose: prima il dopo",
    "evita": "se i passi non hanno un ordine",
+   "apertura": true,
    "campi": {
     "voci": {"tipo":"elenco","min":2,"max":3,"voce":[{"tipo":"testo","max":6},{"tipo":"testo","max":11}]},
     "detto": {"tipo":"testo","max":22},
@@ -179,6 +193,7 @@
   "promo": {
    "serve": "uno sconto che resta acceso in un canale",
    "evita": "se il testo non parla di sconti o saldi",
+   "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
     "capo": {"tipo":"testo","max":18},
@@ -197,6 +212,7 @@
   "propaga": {
    "serve": "un prezzo cambiato in un posto che arriva, o non arriva, agli altri",
    "evita": "se non c e una fonte unica da mostrare",
+   "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
     "fonte": {"tipo":"testo","max":14},
@@ -212,6 +228,7 @@
   "strati": {
    "serve": "qualcosa costruito sopra basi che mancano",
    "evita": "se il testo non parla di fondamenta",
+   "apertura": true,
    "campi": {
     "cima": {"tipo":"testo","max":10},
     "sotto": {"tipo":"elenco","min":1,"max":2,"voce":{"tipo":"testo","max":24}},
@@ -223,6 +240,7 @@
   "tabella": {
    "serve": "chi decide o dove sta ogni cosa, con la casella che manca",
    "evita": "con piu di 5 righe o frasi lunghe",
+   "apertura": true,
    "campi": {
     "colonne": {"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}},
     "righe": {"tipo":"elenco","min":2,"max":5,"voce":{"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}}},
