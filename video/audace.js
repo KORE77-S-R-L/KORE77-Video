@@ -75,7 +75,7 @@ function reel(d, o) {
   // 3) chi puo farle: ogni carta si gira sul posto, il conto resta in alto
   const voci = m.punti[1].voci, nostro = m.punti[1].nostro, mie = voci.filter(v => v[1] === nostro).length, hr = 138, gr = 15, yr = 748;
   let s3 = tit(d.punti[1].titolo, 250, AVORIO, 104, 2, 'w-t') +
-    `<div class="au au-m" id="w-n" style="left:${X - 6}px;top:466px;font-size:276px;line-height:1;color:${ORO};white-space:nowrap;"><span style="position:relative;display:inline-block;width:0.64em;"><i id="w-n0" style="position:absolute;right:0;top:0;font-style:normal;line-height:1;">0</i><i id="w-n1" style="position:absolute;right:0;top:0;font-style:normal;line-height:1;opacity:0;">${mie}</i>&nbsp;</span><span style="font-size:150px;color:${AVORIO};"> su ${voci.length}</span></div>` +
+    `<div class="au au-m" id="w-n" style="left:${X - 6}px;top:466px;font-size:276px;line-height:1;color:${ORO};white-space:nowrap;"><span style="position:relative;display:inline-block;width:0.64em;"><i id="w-n0" style="position:absolute;right:0;top:0;font-style:normal;line-height:1;">0</i><i id="w-n1" style="position:absolute;left:0;top:0;font-style:normal;line-height:1;opacity:0;">${mie}</i>&nbsp;</span><span id="w-su" style="display:inline-block;margin-left:34px;font-size:150px;color:${AVORIO};"> su ${voci.length}</span></div>` +
     `<div class="au au-i" id="w-es" style="right:${W - X - L}px;top:660px;font-size:34px;color:#B9C4D4;">esempio</div>`;
   voci.forEach((v, j) => { const mio = v[1] === nostro, y = yr + j * (hr + gr);
     s3 += `<div class="au" id="w-c${j}" style="left:${X}px;top:${y}px;width:${L}px;height:${hr}px;border-radius:26px;background:${NOTTE2};border:3px solid rgba(201,169,98,0.4);box-shadow:0 20px 40px rgba(0,0,0,0.4);backface-visibility:hidden;"><div class="au au-m au-f" style="left:36px;top:0;height:100%;font-size:62px;color:${AVORIO};">${esc(v[0])}</div>` +
@@ -99,7 +99,7 @@ function reel(d, o) {
   ft('#w-g', { x: 160, y: 90 }, { x: -40, y: -30, duration: R.PUNTO + 0.4, ease: 'none' }, T2 - 0.2);
   let primo = false;
   voci.forEach((v, j) => { const t = T2 + 0.75 + j * p; ft('#w-e' + j, { opacity: 0, rotationY: 90 }, { opacity: 1, rotationY: 0, duration: 0.3, ease: 'back.out(1.4)', transformOrigin: '100% 50%' }, t);
-    if (v[1] === nostro) { if (!primo) { primo = true; to('#w-n0', { opacity: 0, y: -90, duration: 0.18, ease: 'power2.in' }, t); ft('#w-n1', { opacity: 0, y: 110 }, { opacity: 1, y: 0, duration: 0.32, ease: 'back.out(1.8)' }, t + 0.12); } }
+    if (v[1] === nostro) { if (!primo) { primo = true; to('#w-n0', { opacity: 0, y: -90, duration: 0.18, ease: 'power2.in' }, t); ft('#w-n1', { opacity: 0, y: 110 }, { opacity: 1, y: 0, duration: 0.32, ease: 'back.out(1.8)' }, t + 0.12); if (mie === 1) to('#w-su', { x: -58, duration: 0.3, ease: 'power2.out' }, t + 0.05); } }
     else { to('#w-c' + j, { x: 10, duration: 0.05 }, t + 0.22); to('#w-c' + j, { x: -7, duration: 0.06 }, t + 0.27); to('#w-c' + j, { x: 0, duration: 0.09 }, t + 0.33); } });
   ft('#w-x', { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out' }, T2 + 0.75 + voci.length * p);
 
