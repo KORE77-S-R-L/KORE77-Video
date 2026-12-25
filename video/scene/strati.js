@@ -14,6 +14,7 @@ module.exports = {
     s.sotto.forEach((v, j) => {
       const w = Math.round(b.w * (m === 1 ? 0.8 : 0.94 - j * (0.26 / (m - 1)))), y = terra - (j + 1) * hs - j * g;
       if (apre) box('v' + j, b.x + (b.w - w) / 2, y, w, hs, 'mo', `box-sizing:border-box;border-radius:22px;border:3px dashed ${C.bordo};`);   // le fondamenta che mancano
+      if (apre && j) to('v' + j, { opacity: 0, duration: 0.2 }, 0.5 * k);   // libera il posto della scritta
       box('s' + j, b.x + (b.w - w) / 2, y, w, hs, 'mo-c mo-f mo-t', `border-color:${C.oro};font-size:${riga(v, w - 60, 50, 0.64)}px;`, esc(v));
       tw('s' + j, { opacity: 0, x: j % 2 ? 380 : -380 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' }, (1.75 + j * 0.4) * k); ev('comparsa', 's' + j);
     });
