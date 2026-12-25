@@ -72,7 +72,7 @@ def misure(p):
 # 25/12 (audit): frasi con il click per frase sopra CLICK_ASCOLTO nell elenco da ascoltare, solo elenco (nessun KO, nessuna soglia):
 # nel lungo 51741906126 erano 8 fra 30 e 36,4 dB con le registrazioni vere a 26,8; spesso sono rilasci di occlusive dopo la chiusura
 # (la 56 a 5,22 s: la doppia t di conflitto), quindi si ascoltano di proposito, non si fermano
-CLICK_ASCOLTO = 30.0
+from ascolto import da_ascoltare_click   # soglia CLICK_ASCOLTO e asserzioni in ascolto.py
 CLICK_VERO = max(misure(f'/tmp/t{i}.wav')['click'] for i in range(len(ten)))
 L(f'click: massimo delle registrazioni vere {CLICK_VERO:.1f} dB')
 Mi = [misure(f) for f in clip]
@@ -84,7 +84,7 @@ for i in range(N):
     soglia(voti.get(i, 0) >= V.SOGLIA, f'frase {i + 1} pronuncia: Whisper {voti.get(i, 0):.2f} < 0,90')
     soglia(som[i] >= 0.48, f'frase {i + 1} somiglianza {som[i]:.3f} < 0,48')
     if som[i] < 0.547: att.append(f'frase {i + 1} meno somigliante ({som[i]:.3f})')
-    if m['click'] > CLICK_ASCOLTO: att.append(f'frase {i + 1} click per frase {m["click"]:.1f} dB a {m["t"]:.2f} s (rilascio di occlusiva o click)')
+    att.extend(da_ascoltare_click(i + 1, m.get('click'), m.get('t')))
     soglia(ut[i] >= max(rob) + 0.5, f'frase {i + 1} UTMOS {ut[i]:.2f} < robotico max + 0,5 ({max(rob) + 0.5:.2f})')
     soglia(np.isnan(fo) or fo <= -42, f'frase {i + 1} fondo {fo:.1f} > -42 dBFS')
     soglia(m['bordo'] <= -23, f'frase {i + 1} bordo {m["bordo"]:.1f} > -23 dBFS')

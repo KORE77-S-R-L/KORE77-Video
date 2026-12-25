@@ -122,6 +122,8 @@ jobs:
           # sopra, librosa e scipy ci sono e la prova degli scatti cade sul torch finto); su due righe, con && bash -e non si fermava
           /usr/bin/python3 video/voce.py --prova
           /usr/bin/python3 tutorial/voce_tutorial.py --prova
+          /usr/bin/python3 tutorial/ascolto.py --prova   # elenco da ascoltare (25/12)
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # come nei job con Whisper (25/12)
           /usr/bin/python3 tutorial/sotto_musica.py --prova   # musica giu solo dove la voce sola passa (24/12)
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
@@ -260,6 +262,7 @@ jobs:
           printf '%s' "$CHIAVE" > /tmp/chiave-voce; chmod 600 /tmp/chiave-voce; unset CHIAVE
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           rm -f /tmp/chiave-voce
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           SCEGLI=1 ESPRESSIVITA='${{ needs.prepara.outputs.tono }}' python tutorial/voce_tutorial.py lavoro/copione.json ${{ matrix.parte }} 8 /tmp/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/f.wav /tmp/g.wav /tmp/tenuto.flac
           test -f /tmp/frasi/voti-${{ matrix.parte }}.json
@@ -322,6 +325,7 @@ jobs:
           CM: ${{ secrets.MUSICA_CHIAVE }}
           TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
         run: |
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           T0=$(date +%s)   # durata del passo nel log (audit 24/12: margine sul timeout di 110 minuti)
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/k /tmp/km /tmp/kt; unset CV CM TK
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
@@ -538,6 +542,7 @@ jobs:
         timeout-minutes: 30
         run: |
           set -o pipefail
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           cp mix/voti-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
