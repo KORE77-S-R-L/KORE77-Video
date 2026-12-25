@@ -19,6 +19,12 @@ on:
       brano:
         description: "con brani si: nome del brano (es. minimal-ambient-tech) da guardare al secondo t del file"
         default: ""
+      codice:
+        description: "ramo del codice di audio.py per il rimix (lettere minuscole, cifre e trattini)"
+        default: "main"
+      tutti:
+        description: "si: il rimix su tutti i brani della libreria invece dei 4"
+        default: ""
       rimix:
         description: "si: con run, la voce-sola del run rimixata da audio.py di main su 3 brani con drop forti, voce sopra la musica a finestre"
         default: ""
@@ -96,15 +102,18 @@ jobs:
   rimix:
     if: github.event_name == 'workflow_dispatch' && inputs.run != '' && inputs.rimix == 'si'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - name: Ingressi solo numerici
         env:
           RUN: ${{ inputs.run }}
-        run: echo "$RUN" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
+          COD: ${{ inputs.codice }}
+        run: |
+          echo "$RUN" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
+          echo "$COD" | grep -Eq '^[a-z0-9-]+$' || { echo "codice non valido"; exit 1; }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: main
+          ref: ${{ inputs.codice }}
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/ffmpeg-statico
@@ -128,10 +137,12 @@ jobs:
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}
           CM: ${{ secrets.MUSICA_CHIAVE }}
+          TUTTI: ${{ inputs.tutti }}
         run: |
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; chmod 600 /tmp/k /tmp/km; unset CV CM
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
-          for m in minimal-ambient-tech ambient-house tech digital-technology-upbeat; do
+          L4="minimal-ambient-tech ambient-house tech digital-technology-upbeat"; [ "$TUTTI" = si ] && L4=$(ls video/musica/*.mp3.enc | xargs -n1 basename | sed 's/\.mp3\.enc$//'); echo "$L4" > /tmp/lista
+          for m in $L4; do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/k /tmp/km voce-*.enc; ls frasi | wc -l
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -160,6 +171,13 @@ jobs:
           v3 = np.array([x for x, _ in fin3])
           print(f'{sys.argv[2]} (banda 300-5500): {len(fin3)} finestre, minimo {v3.min():.1f} dB, percentile 1 {np.percentile(v3, 1):.1f}, 5 {np.percentile(v3, 5):.1f}, mediana {np.median(v3):.1f}; '
                 'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in sorted(fin3)[:5]))
+          import json; T = json.load(open(f'{d}/tempi.json')); sopra = []
+          for f_ in T['frasi']:
+              a_, b_ = int(f_['start'] * sr), int((f_['start'] + f_['dur']) * sr); vb, mb = [], []
+              for k in range(a_, b_ - 4799, 4800):
+                  if 10 * np.log10(np.mean(xv[k:k + 4800] ** 2) + 1e-12) > -40: vb.append(np.mean(xv[k:k + 4800] ** 2)); mb.append(np.mean(xm[k:k + 4800] ** 2))
+              if vb: sopra.append(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12)))
+          print(f'{sys.argv[2]}: voce sopra la musica per frase (come misura_tutorial, KO sotto 12) minimo {min(sopra):.1f} dB')
           if sys.argv[2] in ('minimal-ambient-tech', 'tech'):   # profilo a 50 ms attorno ai due minimi (25/12): voce e musica nella banda
               for t0 in (262.2, 287.7):
                   q0 = int(t0 / 0.05); print(f'{sys.argv[2]} profilo da {t0} s (voce/musica in banda dB, P = parlato): ' + ' '.join(
@@ -180,10 +198,12 @@ jobs:
           print(f'{sys.argv[2]} (solo parole): {len(fin2)} finestre, minimo {v2.min():.1f} dB, percentile 1 {np.percentile(v2, 1):.1f}, 5 {np.percentile(v2, 5):.1f}, mediana {np.median(v2):.1f}; '
                 'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in sorted(fin2)[:5]))
           PY
-          for m in minimal-ambient-tech ambient-house tech digital-technology-upbeat; do
+          git rev-parse --short HEAD
+          for m in $(cat /tmp/lista); do
             python3 -c "import json,sys; c=json.load(open('lavoro/copione.json', encoding='utf-8')); c['musica']=[sys.argv[1]]; json.dump(c, open('/tmp/c.json','w'))" $m
             rm -rf /tmp/mx; python3 tutorial/audio.py /tmp/c.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; echo "$m: audio.py fallito"; continue; }
-            grep -E '^audio: [0-9.]+ s' /tmp/a.log | cut -c1-160; python3 /tmp/fin.py /tmp/mx $m
+            grep -E '^audio: [0-9.]+ s|^audio: musica giu fino' /tmp/a.log | cut -c1-160; python3 /tmp/fin.py /tmp/mx $m
+            python3 tutorial/controllo_mix.py /tmp/mx > /tmp/cm.log 2>&1; echo "$m controllo_mix uscita $?"; grep -E '^musica: salto massimo [0-9.]+ dB a|^DIFETTO|salto del brano' /tmp/cm.log | sed "s/^/$m: /" | cut -c1-220
           done
           rm -rf frasi /tmp/mx video/musica/*.mp3
 
