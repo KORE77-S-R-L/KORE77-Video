@@ -71,6 +71,8 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
       await p.setViewport({ width: 1080, height: H }); const casi = JSON.parse(fs.readFileSync(path.join(dir, 'casi.json'), 'utf8'));
       for (const id of Object.keys(casi)) {
         const R = casi[id].R; errori = []; await p.goto(pathToFileURL(path.join(dir, id, 'index.html')).href); await p.evaluate(() => document.fonts.ready);
+        const quanti = (a, z) => p.evaluate(async (a, z) => { const px = async u => { const i = new Image(); i.src = 'data:image/png;base64,' + u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
+          const A = await px(a), B = await px(z); let k = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 10) k++; return k; }, a, z);
         const vai = s => p.evaluate(s => { tl.seek(s, false); document.querySelectorAll('.clip').forEach(e => { const a = +e.dataset.start, d = +e.dataset.duration; e.style.visibility = s >= a - 1e-6 && s < a + d - 1e-6 ? 'visible' : 'hidden'; }); }, s);
         const fermi = [['copertina', 0, 0], ['copertina di Instagram', RA.copertinaMs(R) / 1000, 0], ['p0', R.COP + R.PUNTO - 0.32, 1], ['p1', R.COP + 2 * R.PUNTO - 0.32, 1], ['p2', R.C0 - 0.32, 1], ['arrivo', R.FINE - 0.1, 1]], male = [];
         for (const [nome, t, logo] of fermi) { await vai(t);
@@ -84,8 +86,6 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
             { const z = document.querySelector('.k-tim'), v = z && z.getBoundingClientRect(); if (nome === 'arrivo' && v) l.forEach(a => { if (a.c.right > v.left + 12 && a.c.left < v.right && a.c.bottom > v.top + 12 && a.c.top < v.bottom) m.push('il timbro copre: ' + a.s); }); }
             const u = document.querySelector('.u-sim'), sim = u.getBoundingClientRect(); if (cop && +getComputedStyle(u).opacity > 0.5 && l.some(a => a.c.bottom > sim.top && a.c.top < sim.bottom && a.c.right > sim.left)) m.push('una scritta tocca il simbolo');
             if (l.length < 4) m.push('quasi vuoto');
-            // il numero sullo sfondo sta sempre dietro
-            l.forEach(a => { [0.15, 0.5, 0.85].forEach(q => { const pila = document.elementsFromPoint(a.c.left + (a.c.right - a.c.left) * q, (a.c.top + a.c.bottom) / 2), i = pila.findIndex(x => x.classList.contains('ra-sfondo') && x.closest('.ra-3') === a.e.closest('.ra-3')), j = pila.indexOf(a.e); if (i >= 0 && j >= 0 && i < j) m.push('sfondo davanti a: ' + a.s); }); });
             l.forEach((a, i) => { if (a.px < MINIMO) m.push('piccolo ' + a.px + ': ' + a.s); if (a.c.left < X - 24 || a.c.right > Z1 + 24 || a.c.top < (cop ? Math.min(Y0, 60) : Y0) - 16 || a.c.bottom > Y1 + 24) m.push('fuori zona: ' + a.s + ' ' + [a.c.left, a.c.top, a.c.right, a.c.bottom].map(Math.round));
               const s = a.e.closest('[style*="border-radius"], [style*="border-top: 4px solid"], [style*="border-top:4px solid"]'); if (s && s !== a.e) { const q = s.getBoundingClientRect(); if (a.c.right > q.right - 6 || a.c.left < q.left + 6 || a.c.top < q.top - 6 || a.c.bottom > q.bottom + 6) m.push('esce dal riquadro: ' + a.s); }
               l.slice(i + 1).forEach(z => { const x = Math.min(a.c.right, z.c.right) - Math.max(a.c.left, z.c.left), y = Math.min(a.c.bottom, z.c.bottom) - Math.max(a.c.top, z.c.top); if (x > 4 && y > 4) m.push('sovrapposti: ' + a.s + ' / ' + z.s + ' ' + Math.round(y)); }); });
@@ -94,6 +94,11 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
         if (formato === 'reel') { await vai(require('./racconto').copertinaMs(R) / 1000);
           const f = await p.evaluate(() => [...document.querySelectorAll('#s-ra0 .ra-m, #s-ra0 .ra-i, #s-ra0 svg *')].map(e => { const c = e.getBoundingClientRect(); return c.width && +getComputedStyle(e).opacity > 0.3 && (c.top < 240 || c.bottom > 1680) ? (e.textContent.slice(0, 20) || e.tagName) + ' ' + Math.round(c.top) + '-' + Math.round(c.bottom) : null; }).filter(Boolean));
           if (f.length) male.push('copertina fuori dal taglio 3:4: ' + f.join(', ')); }
+        // il numero gigante sta sempre dietro le schede: con e senza, i pixel delle schede non cambiano (l ordine del browser nei click qui non fa fede)
+        { const ir = casi[id].pezzi.indexOf('richieste'), kr = 'p' + ir; await vai(R.COP + (ir + 1) * R.PUNTO - 0.35);
+          const box = await p.evaluate(k => [...document.querySelectorAll('.' + k + '-w [class*="' + k + '-c"]')].filter(e => /-c\d$/.test(e.className)).map(e => { const c = e.getBoundingClientRect(); return { x: c.left + 20, y: c.top + 24, width: c.width - 40, height: c.height - 48 }; }), kr);
+          const foto = async () => { const r = []; for (const clip of box) r.push(await p.screenshot({ encoding: 'base64', clip })); return r; }, con = await foto(); await p.addStyleTag({ content: '.ra-sfondo{visibility:hidden!important}' }); const senza = await foto(); await p.evaluate(() => document.head.lastElementChild.remove());
+          if (box.length < 3) male.push('schede non trovate'); for (let q = 0; q < box.length; q++) { const n = await quanti(con[q], senza[q]); if (n > 20) male.push('il numero dello sfondo passa davanti alla scheda ' + (q + 1) + ': ' + n + ' punti'); } }
         // il simbolo della lista non copre mai le scritte mentre si apre: tutto il movimento, con lo spessore del tratto
         const il = casi[id].pezzi.indexOf('lista'), k = 'p' + il, coperte = new Set(); let visti = 0;
         for (let t = R.COP + il * R.PUNTO + 0.9; formato !== 'reel45' && t < R.COP + (il + 1) * R.PUNTO - 0.2; t += 1 / 15) { await vai(t);
@@ -106,8 +111,7 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
         // fogli dei fotogrammi da guardare: SCHEDE=cartella
         if (process.env.SCHEDE) { fs.mkdirSync(process.env.SCHEDE, { recursive: true }); let j = 0; for (const t of [0, RA.copertinaMs(R) / 1000, R.COP + 0.15, R.COP + R.PUNTO - 0.35, R.COP + R.PUNTO + 0.05, R.COP + 2 * R.PUNTO - 0.35, R.COP + 2 * R.PUNTO + 0.05, R.C0 - 0.35, R.C0 + 0.1, R.FINE - 0.1]) { await vai(t); await p.screenshot({ path: path.join(process.env.SCHEDE, formato + '-' + id.padStart(2, '0') + '-' + (j++) + '.jpg'), type: 'jpeg', quality: 60 }); } }
         await vai(0); const a = await p.screenshot({ encoding: 'base64' }); await vai(R.DUR - 1 / 30); const z = await p.screenshot({ encoding: 'base64' });
-        const diversi = await p.evaluate(async (a, z) => { const px = async u => { const i = new Image(); i.src = 'data:image/png;base64,' + u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
-          const A = await px(a), B = await px(z); let k = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 10) k++; return k; }, a, z);
+        const diversi = await quanti(a, z);
         if (diversi > 50) male.push('anello: ' + diversi + ' punti diversi'); errori.forEach(e => male.push('errore: ' + e));
         esito(!male.length, formato + ' ' + id + (male.length ? '\n      ' + male.slice(0, 8).join('\n      ') : ''));
       }
