@@ -102,8 +102,9 @@ def lastra(nome, w, h, z, sp, r, sm, mat):
     for p, v in zip(s.points, pt): p.co = v
     s.use_cyclic_u = True; c.extrude = sp / 2 - sm; c.bevel_depth = sm; c.offset = -sm; c.bevel_resolution = 4; c.materials.append(mat)
     o = bpy.data.objects.new(nome, c); o.location = (W / 2, H / 2, z - sp / 2); sc.collection.objects.link(o)
-lastra('targa', 768, 936, 0, 12, 26, 1.2, M_AV)
-lastra('filo', 773, 941, -5, 6, 28.5, 0.6, M['st0'][1])
+if '--avorio' in A: lastra('piano', 6000, 6000, 0, 12, 26, 1.2, M_AV)       # chiusura dei reel: avorio continuo, come il velo del finale di oggi
+else:
+    lastra('targa', 768, 936, 0, 12, 26, 1.2, M_AV); lastra('filo', 773, 941, -5, 6, 28.5, 0.6, M['st0'][1])
 bpy.ops.mesh.primitive_plane_add(size=9000, location=(W / 2, H / 2, -46)); bpy.context.object.data.materials.append(M_NT)
 
 # ---------- luce: ambiente + sole = 1 in piano ----------
@@ -114,6 +115,12 @@ s = bpy.data.objects.new('sole', L); s.rotation_euler = Vector((math.sin(SOLE_IN
 sc.collection.objects.link(s)
 
 # ---------- movimento (tempi in secondi) ----------
+def largo(t): k = dolce((t - T0) / 1.75); return math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
+def destra(t): return 70 + (W / 2 - 70) * (largo(t) - 205) / 659 + largo(t) / 2
+def entra(x):                               # primo istante in cui il pezzo che finisce a x sta tutto nell inquadratura, con margine
+    t = T0
+    while destra(t) < x + 45: t += 0.01
+    return t
 def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 def posa(o, t0, t1, z0):
     for f in range(int(DUR * FPS)):
@@ -121,8 +128,8 @@ def posa(o, t0, t1, z0):
 n_cuore = sorted((p for p in pezzi if p[0] == 'cuore'), key=lambda p: (p[2], p[1]))
 for i, (gr, cx, cy, alt, o) in enumerate(pezzi):
     if gr == 'cuore': posa(o, 0.2, 1.7 + 0.12 * [q[4] for q in n_cuore].index(o), 5 + 2.2 * [q[4] for q in n_cuore].index(o))   # scende sulla targa
-    elif gr == 'scritta': d = (cx - 166) / 458; posa(o, T0 + 0.45 + 0.55 * d, T0 + 1.1 + 0.55 * d, -alt - 0.6)                                  # sale dalla targa
-    else: d = (cx - 166) / 458; posa(o, T0 + 1.1 + 0.35 * d, T0 + 1.5 + 0.35 * d, -alt - 0.4)
+    elif gr == 'scritta': t = entra(max(v.co.x for v in o.data.vertices)); posa(o, t, t + 0.42, -alt - 0.6)                                  # sale dalla targa
+    else: t = max(T0 + 1.05, entra(max(v.co.x for v in o.data.vertices)) + 0.2); posa(o, t, t + 0.35, -alt - 0.4)
 
 cam = bpy.data.cameras.new('cam'); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.lens = 85; cam.clip_end = 9000; cam.clip_start = 5
 co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
@@ -130,9 +137,9 @@ co.rotation_mode = 'QUATERNION'
 def assi(z):                                # camera senza rollio: la verticale della targa resta verticale
     x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix((x, z.cross(x), z)).transposed().to_quaternion()
 def camera(t):
-    k = dolce((t - T0 + 0.15) / 1.95); lar = math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
+    lar = largo(t)
     kx = (lar - 205) / (864 - 205); mira = Vector((70 + (W / 2 - 70) * kx, H / 2, 3))
-    inc = 1 - dolce(t / (T0 + 1.8)); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
+    inc = 1 - dolce(t / (T0 + 1.75)); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
     dist = lar * cam.lens / 36; dire = Vector((math.sin(ax), -math.sin(ay) * math.cos(ax), math.cos(ay) * math.cos(ax)))
     return mira + dire * dist, assi(dire)
 for f in range(int(DUR * FPS)):

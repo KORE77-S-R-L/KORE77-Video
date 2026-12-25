@@ -40,8 +40,8 @@ jobs:
         run: |
           B="$RUNNER_TEMP/bl/blender"
           prova() { n=$1; shift; timeout 3300 "$B" -b --factory-startup --python-exit-code 1 -P blender/intro.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|RIEMP|Error|error" "$n.log" | tail -70 || true; }
-          if [ "$PASSO" = chiusura ]; then prova chiusura --motore cycles --campioni 16 --veloce --da-a 66,125
-          else prova singoli --motore cycles --campioni 16 --veloce --quadri 0,66,80,92,124; fi
+          if [ "$PASSO" = chiusura ]; then prova chiusura --motore cycles --campioni 16 --veloce --avorio --da-a 66,121
+          else prova singoli --motore cycles --campioni 16 --veloce --avorio --quadri 80,90,98,120; fi
           mkdir -p fuori; cp ./*.log fuori/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
