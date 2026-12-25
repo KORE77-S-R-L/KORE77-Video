@@ -15,7 +15,7 @@ module.exports = {
     const w = s.larga ? 1010 : 820;   // px su 1080: larga solo nel 16:9, se no deve stare anche nel 4:5
     const n = Array.isArray(s.colonne) ? s.colonne.length : 0, max = s.misura ? 18 : n ? Math.min(18, Math.floor(((w - 12 * (n - 1)) / n - 36) / 19.9)) : 0;   // quanti caratteri stanno in una casella a 32 px
     if (n < 2 || n > 4 || s.colonne.some(v => typeof v !== 'string' || !v || v.length > max)) ko.push('da 2 a 4 colonne di ' + max + ' caratteri');
-    if (!Array.isArray(s.righe) || s.righe.length < 2 || s.righe.length > 5 || s.righe.some(r => !Array.isArray(r) || r.length !== n)) { ko.push('da 2 a 5 righe con una casella per colonna'); return; }
+    if (!Array.isArray(s.righe) || s.righe.length < (s.larga && s.vuota ? 1 : 2) || s.righe.length > 5 || s.righe.some(r => !Array.isArray(r) || r.length !== n)) { ko.push('da 2 a 5 righe con una casella per colonna'); return; }
     const v = s.vuota;
     s.righe.forEach((r, i) => r.forEach((x, j) => { const voluta = v && v[0] === i && v[1] === j; if (voluta ? x : !x || /^[\s?.\-]+$/.test(x) || String(x).length > max) ko.push(`casella ${i + 1},${j + 1} ${voluta ? 'voluta vuota ma scritta' : 'vuota, segnaposto o oltre ' + max + ' caratteri'}`); }));
     if (v && !(s.righe[v[0]] && v[1] > 0 && v[1] < n)) ko.push('vuota non indica una casella');
@@ -26,9 +26,9 @@ module.exports = {
     if (s.riempie && (v || !(s.righe[s.riempie[0]] && s.riempie[1] > 0 && s.riempie[1] < n))) ko.push('riempie non indica una casella, o c e anche vuota');
   },
   disegna(c, s) {
-    const { ev, id, b, C, box, tw, entra, apre, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? (s.larga ? 68 : 84) : 0, alto = s.larga && s.vuota && n === 2, hx = s.esempio && !alto ? 46 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - hx - (hs ? 16 : 0) - g * m) / m);
+    const { ev, id, b, C, box, tw, entra, apre, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? (s.larga ? 68 : 84) : 0, alto = s.larga && s.vuota && n === 2, hx = s.esempio && !alto ? 46 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(m === 1 ? 260 : 150, (b.h - ht - hs - hx - (hs ? 16 : 0) - g * m) / m);
     const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), L = s.stretta || s.misura ? lunghi(s) : null, resto = L ? (b.w - g * (n - 1) - SPAZIO * n) / L.reduce((a, x) => a + x, 0) : 0;
-    const W = j => (L ? L[j] * resto + SPAZIO : w), X = j => (L ? b.x + L.slice(0, j).reduce((a, x) => a + x * resto + SPAZIO + g, 0) : b.x + j * (w + g)), f = L ? Math.max(32, Math.min(44, Math.floor(resto / 0.64))) : riga(lungo, w - 44, s.larga && h < 60 ? 36 : 44, 0.64);   // righe basse: la scritta non tocca il bordo
+    const W = j => (L ? L[j] * resto + SPAZIO : w), X = j => (L ? b.x + L.slice(0, j).reduce((a, x) => a + x * resto + SPAZIO + g, 0) : b.x + j * (w + g)), f = L ? Math.max(32, Math.min(44, Math.floor(resto / 0.64))) : m === 1 ? riga(lungo, w - 44, 60, 0.64) : riga(lungo, w - 44, s.larga && h < 60 ? 36 : 44, 0.64);   // righe basse: la scritta non tocca il bordo
     if (s.esempio) box('es', b.x, alto ? b.y + 14 : b.y + ht + m * (h + g) + 8, b.w, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');
     if (s.riempie) {   // gia vista prima: niente righe che rientrano, conta solo la casella che mancava
       s.colonne.forEach((q, j) => box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));

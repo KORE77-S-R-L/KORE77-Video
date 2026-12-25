@@ -34,7 +34,7 @@ const prove = [
   ].map(([n, f, r]) => [n + ': torna il tipo di sempre', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); f(c.scene[0].mostra); const m = monta(c); assert.ok(m.ripieghi.length === 1 && r.test(m.ripieghi[0].motivo.join()), JSON.stringify(m.ripieghi)); assert.ok(/id="s0"/.test(m.html)); }]),
   ['attorno: il primo prezzo c e dal primo fotogramma, gli altri entrano ai loro istanti; posto o prezzi sbagliati tornano al tipo di sempre', () => {
     const q = p => { const c = copia(cop0); c.scene[0].mostra = mostra(); c.scene[0].mostra[0].scena = { tipo: 'attorno', esempio: true, capo: 'Blazer blu notte', disegno: 'blazer blu', prezzi: p }; c.scene[0].mostra[0].tempi = [[1], [2], [3], [4]]; return monta(c); };
-    const P = [['Sito', '189 \u20ac', 'cartellino'], ['Rivenditori', '95 \u20ac', 'listino'], ['Gestionale', '175 \u20ac', 'finestra']], m = q(P);
+    const P = [['Sito', '189 \u20ac', 'cartellino'], ['Rivenditori', '95 \u20ac', 'listino', 'ingrosso'], ['Gestionale', '175 \u20ac', 'finestra']], m = q(P); assert.ok(m.html.includes('>ingrosso<'));
     assert.deepStrictEqual(m.ripieghi, []); assert.strictEqual(m.scaletta[0].da, 0); assert.ok(m.scaletta[0].ingressi.filter(x => x > 1).length >= 3); ['Sito', 'Rivenditori', 'Gestionale', '>esempio<'].forEach(x => assert.ok(m.html.includes(x))); assert.strictEqual(m.html.split('>?<').length, 3);   // il posto degli altri due si vede prima del prezzo
     [[P[0]], [P[0], ['Sito', '189 \u20ac', 'muro']], P.concat(P)].forEach(x => assert.ok(/da 2 a 4 prezzi/.test(q(x).ripieghi[0].motivo.join())));
   }],
