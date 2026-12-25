@@ -105,9 +105,9 @@ targa = cubo('targa', 0.21, 0.003, 0.054, CARTA, 0.001); targa.location = (cx, c
 scritta = foglio('scritta', 0.206, 0.053, immagine('cartellino', 'cartellino.png')); scritta.location = targa.location + Vector((0, -0.0017, 0))
 filo = cubo('filo', 0.216, 0.002, 0.060, ORO, 0.0006); filo.location = targa.location + Vector((0, 0.002, 0))
 # etichetta rossa appesa a un filo: a CADE secondi scende da dietro il ripiano di sopra, si ferma e dondola piano
-CADE, LUN = 2.05, luce_h * 0.30; perno = bpy.data.objects.new('perno', None); sc.collection.objects.link(perno); PERNO = Vector((cx, cy - prof / 2 + 0.07, mn.z + fini[CEN] + luce_h + 0.02)); perno.location = PERNO
-appesi = [cubo('rossa', 0.262, 0.0022, 0.110, liscio('rosso', '9A2A1E', 0.55), 0.0008), foglio('rossa_t', 0.2605, 0.1094, immagine('rosso_t', 'rosso.png', 0.05)), cubo('spago', 0.0022, 0.0022, LUN, liscio('spago', 'D8C7A4', 0.9))]
-for o, p in zip(appesi, ((0, 0, -LUN - 0.055), (0, -0.0013, -LUN - 0.055), (0, 0, -LUN / 2))): o.parent = perno; o.location = p
+CADE, LUN = 2.05, luce_h * 0.26; perno = bpy.data.objects.new('perno', None); sc.collection.objects.link(perno); PERNO = Vector((cx, cy - prof / 2 + 0.07, mn.z + fini[CEN] + luce_h + 0.02)); perno.location = PERNO
+appesi = [cubo('rossa', 0.294, 0.0022, 0.109, liscio('rosso', '9A2A1E', 0.55), 0.0008), foglio('rossa_t', 0.2925, 0.1085, immagine('rosso_t', 'rosso.png', 0.05)), cubo('spago', 0.0022, 0.0022, LUN, liscio('spago', 'D8C7A4', 0.9))]
+for o, p in zip(appesi, ((0, 0, -LUN - 0.0545), (0, -0.0013, -LUN - 0.0545), (0, 0, -LUN / 2))): o.parent = perno; o.location = p
 for f in range(round(DUR * FPS)):
     t = f / FPS - CADE; alto = LUN + 0.146; g = 4.6; ta = math.sqrt(2 * alto / g); s = t - ta
     z = alto if t < 0 else (alto - g * t * t / 2 if s < 0 else 0.022 * math.exp(-7 * s) * abs(math.sin(13 * s)))
