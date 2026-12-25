@@ -96,7 +96,7 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
           if (f.length) male.push('copertina fuori dal taglio 3:4: ' + f.join(', ')); }
         // il numero gigante sta sempre dietro le schede: con e senza, i pixel delle schede non cambiano (l ordine del browser nei click qui non fa fede)
         { const ir = casi[id].pezzi.indexOf('richieste'), kr = 'p' + ir; await vai(R.COP + (ir + 1) * R.PUNTO - 0.35);
-          const box = await p.evaluate(k => [...document.querySelectorAll('.' + k + '-w [class*="' + k + '-c"]')].filter(e => /-c\d$/.test(e.className)).map(e => { const c = e.getBoundingClientRect(); return { x: c.left + 20, y: c.top + 24, width: c.width - 40, height: c.height - 48 }; }), kr);
+          const box = await p.evaluate(k => [...document.querySelectorAll('.' + k + '-w [class*="' + k + '-c"]')].filter(e => /-c\d$/.test(e.className)).map(e => { const c = e.getBoundingClientRect(); return { x: c.left + 40, y: c.top + 30, width: c.width - 80, height: c.height - 60 }; }), kr);
           const foto = async () => { const r = []; for (const clip of box) r.push(await p.screenshot({ encoding: 'base64', clip })); return r; }, con = await foto(); await p.addStyleTag({ content: '.ra-sfondo{visibility:hidden!important}' }); const senza = await foto(); await p.evaluate(() => document.head.lastElementChild.remove());
           if (box.length < 3) male.push('schede non trovate'); for (let q = 0; q < box.length; q++) { const n = await quanti(con[q], senza[q]); if (n > 20) male.push('il numero dello sfondo passa davanti alla scheda ' + (q + 1) + ': ' + n + ' punti'); } }
         // il simbolo della lista non copre mai le scritte mentre si apre: tutto il movimento, con lo spessore del tratto
