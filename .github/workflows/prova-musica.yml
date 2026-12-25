@@ -1,0 +1,89 @@
+name: Prova di musica propria (temporanea)
+
+# Prova: brani strumentali con ACE-Step 1.5 (codice e pesi MIT) su CPU con acestep.cpp (MIT). Nessuna pubblicazione.
+# I brani escono solo cifrati con un certificato la cui chiave privata non e su GitHub.
+on:
+  push:
+    branches: [musica-propria]
+    paths: ['musica-propria/**', '.github/workflows/prova-musica.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prova-musica
+  cancel-in-progress: true
+
+jobs:
+  genera:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: base, dit: acestep-v15-turbo-Q8_0, lm: acestep-5Hz-lm-1.7B-Q8_0 }
+          - { nome: xl, dit: acestep-v15-xl-turbo-Q8_0, lm: acestep-5Hz-lm-4B-Q8_0 }
+    env:
+      CPP: dea01b490beb0a58dfd6d4b8d37bfb8392236176
+      PESI: 666ac70204440867d8c01ba4b119cc79c95b370a
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Macchina
+        run: nproc; free -g; df -h /; lscpu | grep -E 'Model name|Flags' | cut -c1-900
+      - name: Compila acestep.cpp
+        timeout-minutes: 30
+        run: |
+          set -eu
+          SECONDS=0
+          sudo apt-get update -qq && sudo apt-get install -y -qq libopenblas-dev pkg-config ffmpeg time >/dev/null
+          git init -q /tmp/ace && cd /tmp/ace
+          git remote add origin https://github.com/ServeurpersoCom/acestep.cpp.git
+          git fetch -q --depth 1 origin "$CPP" && git checkout -q FETCH_HEAD
+          git submodule update -q --init --recursive --depth 1
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS >/tmp/cmake.log || { tail -40 /tmp/cmake.log; exit 1; }
+          cmake --build build -j"$(nproc)" >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+          echo "TEMPO compilazione ${SECONDS}s"
+      - name: Pesi
+        timeout-minutes: 20
+        run: |
+          set -eu
+          SECONDS=0; mkdir -p /tmp/models; cd /tmp/models
+          for f in ${{ matrix.dit }} ${{ matrix.lm }} Qwen3-Embedding-0.6B-Q8_0 vae-BF16; do
+            curl -sSfL --retry 3 -o "$f.gguf" "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/$PESI/$f.gguf"
+          done
+          sha256sum *.gguf; ls -la; echo "TEMPO pesi ${SECONDS}s"
+      - name: Genera
+        env:
+          DIT: ${{ matrix.dit }}
+          LM: ${{ matrix.lm }}
+        run: |
+          set -eu
+          mkdir -p /tmp/out; cd /tmp/out
+          node -e '
+            const fs=require("fs");
+            for (const b of JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE+"/musica-propria/brani.json")))
+              fs.writeFileSync(b.nome+".json", JSON.stringify({caption:b.caption,lyrics:"[Instrumental]",bpm:b.bpm,duration:48,keyscale:b.keyscale,timesignature:"4",vocal_language:"unknown",seed:77,lm_batch_size:2,synth_model:process.env.DIT,lm_model:process.env.LM,output_format:"wav24"}));
+          '
+          for r in battito-sobrio piano-digitale house-essenziale; do
+            SECONDS=0
+            /usr/bin/time -f "MEMORIA lm %M KB" /tmp/ace/build/ace-lm --models /tmp/models --request $r.json > $r-lm.log 2>&1 || { tail -30 $r-lm.log; exit 1; }
+            grep MEMORIA $r-lm.log; echo "TEMPO $r lm ${SECONDS}s (due varianti)"
+            for i in 0 1; do
+              SECONDS=0
+              /usr/bin/time -f "MEMORIA synth %M KB" /tmp/ace/build/ace-synth --models /tmp/models --request $r$i.json > $r$i-synth.log 2>&1 || { tail -30 $r$i-synth.log; exit 1; }
+              grep MEMORIA $r$i-synth.log; echo "TEMPO $r$i synth ${SECONDS}s"
+            done
+          done
+          ls -la
+      - name: Cifra
+        if: always()
+        run: |
+          cd /tmp/out && tar czf /tmp/b.tgz . 
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/b.tgz -out "$GITHUB_WORKSPACE/brani-${{ matrix.nome }}.cms" "$GITHUB_WORKSPACE/musica-propria/cert.pem"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: brani-cifrati-${{ matrix.nome }}
+          path: brani-${{ matrix.nome }}.cms
+          retention-days: 2
