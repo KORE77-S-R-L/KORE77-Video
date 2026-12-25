@@ -578,12 +578,12 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             parole_t = [p for s in seg for p in (s.words or [])]
             x = w.squeeze(0).detach().cpu()
             xp = pulisci_bordi(x.numpy(), m.sr, parole_t[-1].end if parole_t else None)
-            if len(xp) < len(x):   # tolti suoni attorno al parlato: si rilegge la presa che esce davvero
-                ta.save('/tmp/f.wav', torch.from_numpy(xp.copy()).unsqueeze(0), m.sr)
-                seg = list(wm.transcribe('/tmp/f.wav', language='it', beam_size=5)[0])
-            sentito = ' '.join(s.text for s in seg)
-            v = voto(testo, sentito)
+            if len(xp) < len(x): ta.save('/tmp/f.wav', torch.from_numpy(xp.copy()).unsqueeze(0), m.sr)   # tolti suoni attorno al parlato
             rifinisci('/tmp/f.wav', f'/tmp/r{k}.wav'); sc, _ = scatto(f'/tmp/r{k}.wav')
+            # 25/12 (audit): il voto che sceglie e sulla presa finita, quella che esce (misura su 90 prese: rifinisci ne cambia 15, 7 attraverso
+            # SOGLIA); cosi anche coda_tagliata confronta due letture della stessa catena. La lettura di prima serve solo ai tempi delle parole
+            sentito = ' '.join(s.text for s in wm.transcribe(f'/tmp/r{k}.wav', language='it', beam_size=5)[0])
+            v = voto(testo, sentito)
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
             try: bo = scatto_bordi(f'/tmp/r{k}.wav')   # solo diagnosi: bordi della presa nel log, anche se poi scatta il paracadute
             except Exception: bo = None
@@ -1136,6 +1136,7 @@ def prova_scatto_fine():
     assert 'if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break' in src, 'cambiata la fine dei tentativi'
     assert 'coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)' in src and 'if migliore[5] is not None and migliore[5] >= FINE_MAX:' in src, 'genera senza la seconda strada'
     assert 'shutil.copyfile(presa, out)' in src, 'genera copia la presa intera anche dopo il taglio'
+    assert src.count("wm.transcribe(f'/tmp/r{k}.wav', language='it', beam_size=5)") == 1, 'cambiata la lettura del voto: Raccolta di tutorial/voce_tutorial.py la riconosce dal nome e dai tempi assenti'
     if not shutil.which('ffmpeg'): print('prova della fine delle prese: misure saltate, manca ffmpeg', flush=True); return
     sr = 24000; g = np.random.default_rng(11)
     fondo = lambda s: (0.001 * g.standard_normal(int(s * sr))).astype(np.float32)   # -60 dBFS, come il fondo delle prese vere
@@ -1351,6 +1352,46 @@ def prova_scatti_mix(np, sf, parlato, click, sr):
     print(f'prova degli scatti del mix: ok (colpi della musica {colpi:.1f} dB, voce pulita senza scatti)', flush=True)
 
 
+def prova_voto_finita():
+    """Il voto che sceglie e quello della presa finita (25/12, audit): prima presa buona da grezza e rovinata da rifinisci, si passa
+    alla seconda; prima presa buona solo da finita, basta lei."""
+    import types
+    frase = 'una frase di prova detta bene'; rovinata = 'una frase di prova'
+    class Onda:
+        def squeeze(self, n): return self
+        def detach(self): return self
+        def cpu(self): return self
+        def numpy(self): return [0.0] * 10
+        def __len__(self): return 10
+    class Modello:
+        sr = 24000
+        def generate(self, *a, **k): return Onda()
+    class Orecchio:
+        def __init__(self, grezze, finite): self.g, self.f, self.n = grezze, finite, -1
+        def transcribe(self, f, **k):
+            if f == '/tmp/f.wav': self.n += 1; testo = self.g[self.n]
+            else: testo = self.f[int(re.search(r'r(\d)\.wav$', f).group(1))]
+            return [types.SimpleNamespace(text=testo, words=[])], None
+    copie = []
+    finti = {'presa_vuota': lambda w, sr: False, 'pulisci_bordi': lambda x, sr, fine: x, 'rifinisci': lambda a, b: None, 'scatto': lambda f: (10.0, 0),
+             'scatto_bordi': lambda f: None, 'scatto_fine': lambda f, *a: None, 'coda': lambda f, wm: None, 'eccesso_coda': lambda c: None,
+             'shutil': types.SimpleNamespace(copyfile=lambda a, b: copie.append(a))}
+    vero, sim, scatti, mod = {k: globals()[k] for k in finti}, SIM['f'], dict(SCATTI), {k: sys.modules.get(k) for k in ('torch', 'torchaudio')}
+    try:
+        globals().update(finti); SIM['f'] = None
+        sys.modules['torch'], sys.modules['torchaudio'] = types.ModuleType('torch'), types.SimpleNamespace(save=lambda *a: None)
+        for caso, grezze, finite, attesa in (('rovinata da rifinisci', [frase] * 3, [rovinata, frase, frase], '/tmp/r1.wav'),
+                                            ('buona solo da finita', [rovinata] * 3, [frase] * 3, '/tmp/r0.wav')):
+            copie.clear(); genera(Modello(), Orecchio(grezze, finite), [frase], 'prova')
+            assert copie == [attesa], ('scelta sul voto della presa non finita', caso, copie)
+    finally:
+        globals().update(vero); SIM['f'] = sim; SCATTI.update(scatti)
+        for k, x in mod.items():
+            if x is None: sys.modules.pop(k, None)
+            else: sys.modules[k] = x
+    print('prova del voto sulla presa finita: ok', flush=True)
+
+
 def prova_presa_vuota():
     """genera() con un modello finto che da solo prese vuote: Paracadute (frase non capita), mai ValueError (23/12 notte)."""
     import types
@@ -1540,6 +1581,7 @@ def prova():
     except Paracadute: pass
     for x in os.listdir('.'): os.remove(x)
     os.chdir(qui)
+    prova_voto_finita()
     print('prova della voce: ok')
 
 
