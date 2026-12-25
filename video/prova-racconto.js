@@ -11,7 +11,7 @@ const MINIMO = 40, copia = x => JSON.parse(JSON.stringify(x));
 const PAROLE = 'magazzino commerciale ordini prodotto campagna gestionale marketing dati nuovo cambiamento'.split(' ');
 const lungo = n => { let s = '', i = n; while (s.length < n) { const w = PAROLE[i++ % PAROLE.length]; s += (s ? ' ' : '') + (s.length + w.length + 1 > n ? 'commerciale'.slice(0, Math.max(1, n - s.length - 1)) : w); } s = s.slice(0, n).trim(); return s + 'o'.repeat(n - s.length); };
 const una = n => 'Commercializzazione'.slice(0, n);
-const ORDINI = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], T = cat.testi, P = cat.parti, Z = cat.pezzi;
+const ORDINI = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0], [0, 1, 3], [3, 0, 1], [1, 3, 0], [2, 3, 1]], T = cat.testi, P = cat.parti, Z = cat.pezzi;
 // stili che coprono ogni coppia pezzo-fondo-posizione, ogni apertura, uscita, camera e arrivo: a ogni caso quello che ne aggiunge di piu
 function stili(casi) {
   const S = RA.SCELTE, visti = new Set(), tutti = [], arrivo = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
@@ -22,7 +22,8 @@ function dati(massimo, ordine, simbolo, stile) {
   const t = (c, corto) => massimo ? lungo(c.max) : corto, u = (c, corto) => massimo ? una(c.max) : corto, n = massimo ? 4 : 3, giro = f => Array.from({ length: n }, (x, i) => f(i));
   const pezzi = [{ pezzo: 'richieste', esempio: true, voci: giro(() => t(Z.richieste.campi.voci.voce, 'Resi')) },
     { pezzo: 'conto', esempio: true, nostro: u(Z.conto.campi.nostro, 'Voi'), voci: giro(i => [t(Z.conto.campi.voci.voce[0], 'CRM'), i ? u(Z.conto.campi.voci.voce[1], 'Voi').replace(/.$/, 'x') : u(Z.conto.campi.nostro, 'Voi')]) },
-    { pezzo: 'lista', esempio: true, righe: [0, 1, 2].map(() => [u(Z.lista.campi.righe.voce[0], 'Dati'), t(Z.lista.campi.righe.voce[1], 'No'), t(Z.lista.campi.righe.voce[2], 'Si').replace(/.$/, 'x')]) }];
+    { pezzo: 'lista', esempio: true, righe: [0, 1, 2].map(q => [u(Z.lista.campi.righe.voce[0], 'Dati'), t(Z.lista.campi.righe.voce[1], 'No')].concat(q ? [] : [t(Z.lista.campi.righe.voce[2], 'Si').replace(/.$/, 'x')])) },
+    { pezzo: 'pagina', esempio: true, campi: [0, 1, 2].map(() => [u(Z.pagina.campi.campi.voce[0], 'Peso'), u(Z.pagina.campi.campi.voce[1], '1 kg'), u(Z.pagina.campi.campi.voce[2], 'PIM')]) }];
   return { id: 'prova', modello: 'avorio', titolo: t(T.titolo, 'Titolo'), occhiello: t(T.occhiello, 'Prova'), chiusuraTitolo: t(T.chiusuraTitolo, 'Fine'), chiusuraTesto: t(T.chiusuraTesto, 'Testo.'), punti: [0, 1, 2].map(() => ({ titolo: t(T['punti.titolo'], 'Punto'), testo: t(T['punti.testo'], 'Testo.') })),
     logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), musica: false,
     racconto: { oggetto: { nome: t(P.oggetto.campi.nome, 'Reso').slice(0, 18), valore: u(P.oggetto.campi.valore, '7'), stato: t(P.oggetto.campi.stato, 'In viaggio'), esempio: true }, blocco: { simbolo, esito: t(P.blocco.campi.esito, 'Fermo') }, punti: ordine.map(i => pezzi[i]), arrivo: { esito: t(P.arrivo.campi.esito, 'Qui') }, ...(stile ? { stile } : {}) } };
@@ -47,6 +48,7 @@ let n = 0, ko = 0; const esito = (ok, s) => { n++; if (!ok) ko++; if (!ok || pro
   prova('richieste.voci', Z.richieste.campi.voci.voce.max, (d, v) => { d.racconto.punti[0].voci[1] = v; });
   Z.conto.campi.voci.voce.forEach((c, i) => prova('conto.voci ' + i, c.max, (d, v) => { d.racconto.punti[1].voci[2][i] = v; if (i) { d.racconto.punti[1].voci[1][1] = 'Altri'; } }));
   Z.lista.campi.righe.voce.forEach((c, i) => prova('lista.righe ' + i, c.max, (d, v) => { d.racconto.punti[2].righe[0][i] = v; }));
+  Z.pagina.campi.campi.voce.forEach((c, i) => prova('pagina.campi ' + i, c.max, (d, v) => { d.racconto.punti[2] = { pezzo: 'pagina', campi: [['Peso', '1', 'PIM'], ['Peso', '1', 'PIM'], ['Peso', '1', 'PIM']] }; d.racconto.punti[2].campi[1][i] = v; }));
   esito(cat.parti.blocco.campi.simbolo.valori.join() === RA.SIMBOLI.join() && Object.keys(Z).join() === RA.PEZZI.join(), 'simboli e pezzi del catalogo');
   const vicino = Object.assign({}, RA.STILE0);
   const guasti = { 'stile sconosciuto': d => { d.racconto.stile = Object.assign({}, vicino, { apertura: 'botola' }); }, 'due fondi': d => { d.racconto.stile = Object.assign({}, vicino, { fondi: ['oro', 'notte'] }); }, 'stesso fondo di seguito': d => { d.racconto.stile = Object.assign({}, vicino, { fondi: ['oro', 'oro', 'avorio'] }); }, 'fondo uguale all arrivo': d => { d.racconto.stile = Object.assign({}, vicino, { arrivo: 'scorre' }); }, 'nostro e vuoto': d => { d.racconto.punti[1].vuoto = 'Vox'; }, 'pezzo ripetuto': d => { d.racconto.punti[1] = copia(d.racconto.punti[0]); }, 'nessuno nostro': d => { d.racconto.punti[1].nostro = 'Altri'; }, 'tutti nostri': d => { d.racconto.punti[1].voci.forEach(v => { v[1] = 'Voi'; }); }, 'stato che non cambia': d => { d.racconto.punti[2].righe[0][2] = d.racconto.punti[2].righe[0][1]; }, 'due voci': d => { d.racconto.punti[0].voci.length = 2; }, 'cinque voci': d => { d.racconto.punti[0].voci = ['a', 'b', 'c', 'd', 'e']; }, 'simbolo': d => { d.racconto.blocco.simbolo = 'chiave'; }, 'senza arrivo': d => { delete d.racconto.arrivo; }, 'numero al posto del testo': d => { d.racconto.oggetto.valore = 7; }, 'punto nullo': d => { d.racconto.punti[2] = null; }, 'esempio scritto': d => { d.racconto.punti[0].esempio = 'si'; } };

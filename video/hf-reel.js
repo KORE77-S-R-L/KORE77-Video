@@ -49,6 +49,7 @@ const TEMI = {
 // Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
 const R0 = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, CODA: 3.4 };
 const R0_BREVE = { COP: 3.8, PUNTO: 3.5, CHIUSURA: 2.6, CODA: 2.8 };   // reel breve (circa 20 s), scelto da K-Hub dai tempi di visione
+const R0_RAC = { COP: 3.8, PUNTO: 4.5, CHIUSURA: 3.4, CODA: 2.8 };   // reel a racconto: l apertura dice tutto subito, quindi si entra nel simbolo entro 4 s
 const R0_TT = { COP: 3.0, PUNTO: 3.0, CHIUSURA: 2.8, CODA: 3.4 };      // TikTok: gancio entro 3 s e schede di 2-3 s (circa 19 s)
 const TITOLO = 0.25, TITOLO_ST = 0.35;
 const ALTRA = 0.8;    // secondi per foto della sequenza rapida (sul battito: il numero intero di battiti piu vicino)
@@ -62,7 +63,7 @@ R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FI
  * finale batte a tempo. Senza bpm (o fuori 60-180) restano i tempi fissi. Ritorna il secondo del brano da cui partire.
  */
 function ritmo(m, durata, nAltre) {
-  const B = TT && !TTM ? R0_TT : durata === 'breve' ? R0_BREVE : R0;
+  const B = durata === 'racconto' ? R0_RAC : TT && !TTM ? R0_TT : durata === 'breve' ? R0_BREVE : R0;
   const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
   const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
   const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
@@ -422,7 +423,7 @@ function anello(el, tl, ritorno, foto) {
 }
 
 /** Finale comune: velo avorio, cuore di KORE77 che batte due volte, dissolvenza. */
-function finale(el, tl, T, fine, dur, battito) {
+function finale(el, tl, T, fine, dur, battito, via) {   // via: secondo in cui il cuore esce (racconto: prima che torni l apertura)
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
     `<div id="fine-velo" class="fill" style="background:${TT ? T.fondo : T.finale};"></div>` +
     `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">` + '</div>');
@@ -432,7 +433,7 @@ function finale(el, tl, T, fine, dur, battito) {
     tl.push(`tl.to('#cuore', { scale: 1.13, duration: 0.09, ease: 'power2.out' }, ${r2(t)}); tl.to('#cuore', { scale: 1, duration: 0.14, ease: 'power2.in' }, ${r2(t + 0.09)});`);
     tl.push(`tl.to('#cuore', { scale: 1.08, duration: 0.08, ease: 'power2.out' }, ${r2(t + 0.26)}); tl.to('#cuore', { scale: 1, duration: 0.16, ease: 'power2.in' }, ${r2(t + 0.34)});`);
   });
-  tl.push(`tl.to('#cuore', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
+  tl.push(`tl.to('#cuore', { opacity: 0, duration: ${via ? 0.3 : 0.5} }, ${r2(via || dur - 0.6)});`);
 }
 
 /** Storia (13 s): foto inquadrata, occhiello, titolo, sottotitolo, LEGGI SU KORE77.COM (SEGUI KORE77 per i post del profilo), cuore.
@@ -479,7 +480,7 @@ function progetto(d, dir, tipo) {
   fs.copyFileSync(d.cuore, path.join(assets, 'cuore.png'));
   fs.copyFileSync(d.gsap || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
   const m = musica(d, assets);
-  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, d.durata, Array.isArray(d.scene) && Array.isArray(d.altre) ? d.altre.length : 0);   // il reel taglia sul battito: tempi calcolati prima del montaggio
+  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, tipo !== 'storia' && d.racconto ? 'racconto' : d.durata, Array.isArray(d.scene) && Array.isArray(d.altre) ? d.altre.length : 0);   // il reel taglia sul battito: tempi calcolati prima del montaggio
   EVENTI = [];
   const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
   v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
@@ -544,4 +545,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { copertinaMs, scriviCopertina, GEO, formatoProva: f => { G = GEO[f]; H = G.H; TT = f === 'tiktok'; ritmo(null, 'standard', 0); }, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
+module.exports = { copertinaMs, scriviCopertina, GEO, formatoProva: f => { G = GEO[f]; H = G.H; TT = f === 'tiktok'; ritmo(null, 'racconto', 0); }, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
