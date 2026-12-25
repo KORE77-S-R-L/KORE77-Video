@@ -1,0 +1,34 @@
+/** tabella: si compila una casella alla volta. Una casella vuota e voluta solo se dichiarata in "vuota": bordo rosso tratteggiato, senza segnaposto.
+ *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota) }. tempi: uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
+'use strict';
+module.exports = {
+  tipo: 'tabella', tempi: s => s.righe.length + (s.vuota ? 1 : 0),
+  controlla(s, t, ko, w) {
+    const n = Array.isArray(s.colonne) ? s.colonne.length : 0, max = n ? Math.min(18, Math.floor(((w - 12 * (n - 1)) / n - 36) / 19.9)) : 0;   // quanti caratteri stanno in una casella a 32 px
+    if (n < 2 || n > 4 || s.colonne.some(v => typeof v !== 'string' || !v || v.length > max)) ko.push('da 2 a 4 colonne di ' + max + ' caratteri');
+    if (!Array.isArray(s.righe) || s.righe.length < 2 || s.righe.length > 5 || s.righe.some(r => !Array.isArray(r) || r.length !== n)) { ko.push('da 2 a 5 righe con una casella per colonna'); return; }
+    const v = s.vuota;
+    s.righe.forEach((r, i) => r.forEach((x, j) => { const voluta = v && v[0] === i && v[1] === j; if (voluta ? x : !x || /^[\s?.\-]+$/.test(x) || String(x).length > max) ko.push(`casella ${i + 1},${j + 1} ${voluta ? 'voluta vuota ma scritta' : 'vuota, segnaposto o oltre ' + max + ' caratteri'}`); }));
+    if (v && !(s.righe[v[0]] && v[1] > 0 && v[1] < n)) ko.push('vuota non indica una casella');
+    if (v) t('scritta', 40);
+  },
+  disegna(c, s) {
+    const { id, b, C, box, tw, to, riga, esc } = c, n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(128, (b.h - ht - hs - (hs ? 16 : 0) - g * m) / m);
+    const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), f = riga(lungo, w - 44, 44, 0.64);
+    s.colonne.forEach((q, j) => { box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); tw('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.3 }, Math.max(0.05, c.quando(m + 1 + j, -1) >= 0 ? c.quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
+    s.righe.forEach((r, i) => {
+      const t = c.quando(i, 0.5 + i * 0.6), y = b.y + ht + g + i * (h + g);
+      r.forEach((x, j) => {
+        const vu = s.vuota && s.vuota[0] === i && s.vuota[1] === j, e = `x${i}-${j}`;
+        box(e, b.x + j * (w + g), y, w, h, 'mo-c ' + (j ? 'mo-l' : 'mo-t'), `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;box-shadow:none;` + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`) + (vu ? 'background:transparent;border-style:dashed;' : ''), esc(x));
+        tw(e, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28 }, t + j * 0.22);
+      });
+    });
+    if (s.vuota) {
+      const tv = c.quando(m, 0.5 + m * 0.6 + 0.4), e = `x${s.vuota[0]}-${s.vuota[1]}`;
+      to(e, { borderColor: C.ko, borderWidth: 6, duration: 0.25 }, tv); [0.3, 0.7].forEach(q => { to(e, { scale: 1.06, duration: 0.15 }, tv + q); to(e, { scale: 1, duration: 0.2 }, tv + q + 0.15); });
+      box('z', b.x, b.y + b.h - hs, b.w, hs, 'mo mo-f mo-t', `color:${C.ko};font-size:${riga(s.scritta, b.w - 40, 50, 0.6)}px;`, esc(s.scritta));
+      tw('z', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, tv + 0.2);
+    }
+  }
+};
