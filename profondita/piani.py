@@ -4,7 +4,7 @@ Profondita: Depth Anything V2 Small (codice e pesi Apache 2.0), revisione fissa.
 netti, poi la foto si divide in due piani. Dietro: la foto intera, con lo sfondo ricostruito dove vicino a un contorno c e il primo
 piano. Davanti: solo la fascia del primo piano lungo i contorni, con un bordo morbido; oltre il bordo la sua profondita continua per
 qualche pixel trasparente, cosi il salto tra vicino e lontano non si vede mai (niente denti ne stiramenti).
-Uso: python piani.py foto.jpg cartella_uscita
+Uso: python piani.py foto.jpg cartella_uscita [soglia] [mossa della camera in JSON]
 """
 import json, sys, time
 import cv2, numpy as np, torch
@@ -16,6 +16,7 @@ LATO = 1400        # lato lungo dei piani, px
 SOGLIA = float(sys.argv[3]) if len(sys.argv) > 3 else 0.14     # salto di profondita (0-1) che conta come contorno
 BANDA = 44         # px di sfondo da ricostruire dietro il primo piano
 MARGINE = 0.06     # foto specchiata oltre i lati: la camera che si sposta non scopre mai il vuoto
+MOSSA = json.loads(sys.argv[4]) if len(sys.argv) > 4 else {'x': 0.02, 'y': -0.01, 'z': 0.11}
 FRANGIA = 3        # px di sfondo sporcati dal primo piano
 
 src, out = sys.argv[1], sys.argv[2]
@@ -105,6 +106,30 @@ usa = cv2.dilate((alfa > 0).astype(np.uint8), k(2))
 buco = ((alfa > 0) & (davanti | oltre)).astype(np.uint8)
 I = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
 col = cv2.inpaint(I, buco, 9, cv2.INPAINT_TELEA)
+# dietro il primo piano si prolunga solo lo sfondo del lato che la camera scoprira: mescolando i due lati, da dietro un montante
+# spuntava la scatola che sta dall altra parte. Verso: opposto a quello in cui il primo piano si sposta rispetto allo sfondo
+HH, WW = d.shape
+yy, xx = np.mgrid[0:HH, 0:WW].astype(np.float32)
+f = H / 2 / np.tan(np.radians(18))
+vx = -MOSSA['x'] * f + MOSSA['z'] * (xx - WW / 2)
+vy = MOSSA['y'] * f + MOSSA['z'] * (yy - HH / 2)
+nv = np.sqrt(vx * vx + vy * vy) + 1e-6
+rx, ry = -vx / nv, -vy / nv
+dentro = (buco > 0) & ~oltre
+trova = np.zeros((HH, WW), bool)
+lato = col.copy()
+for passo in range(1, 2 * BANDA + 20):
+    px = np.clip((xx + rx * passo).round().astype(int), 0, WW - 1)
+    py = np.clip((yy + ry * passo).round().astype(int), 0, HH - 1)
+    ora = dentro & ~trova & (buco[py, px] == 0)
+    if ora.any():
+        qx = np.clip((xx + rx * (passo + 2)).round().astype(int), 0, WW - 1)
+        qy = np.clip((yy + ry * (passo + 2)).round().astype(int), 0, HH - 1)
+        buono = ora & (np.abs(d[qy, qx] - lontano) < SOGLIA)            # solo se li c e davvero lo sfondo, non un altro oggetto vicino
+        lato[buono] = I[qy[buono], qx[buono]]
+        trova |= ora
+morb = cv2.GaussianBlur(lato, (0, 0), 1.6)
+col[dentro] = morb[dentro]
 m = buco > 0
 dd = np.where(m, lontano, d).astype(np.float32)
 dd[m] = np.minimum(cv2.GaussianBlur(dd, (0, 0), 5), d)[m]
