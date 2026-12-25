@@ -17,7 +17,7 @@ const vela = rgb => al => `rgba(${rgb},${al})`;
 const NOTTE = { fondo: '#0F172A', carta: '#1B2944', carta2: '#111B30', bordo: 'rgba(201,169,98,0.45)', oro: '#C9A962', pieno: '#C9A962', suPieno: '#0F172A', avorio: '#F6EEDD', testo: '#B9C4D4', ko: '#E9806F', suKo: '#0F172A', ok: '#8CC492', velaKo: vela('233,128,111'), velaTesto: vela('185,196,212'), ombra: 'rgba(0,0,0,0.35)' };
 const CHIARO = { fondo: '#F6EEDD', carta: '#FFFCF5', carta2: '#EFE4CC', bordo: 'rgba(138,106,31,0.45)', oro: '#8A6A1F', pieno: '#C9A962', suPieno: '#1F2A30', avorio: '#2E3B44', testo: '#3B4A54', ko: '#B23A2A', suKo: '#FFFFFF', ok: '#2F7345', velaKo: vela('178,58,42'), velaTesto: vela('59,74,84'), ombra: 'rgba(80,60,20,0.16)' };
 const TEMI = { notte: NOTTE, avorio: CHIARO, editoriale: CHIARO };
-const SCENE = {};
+const SCENE = Object.create(null);   // senza prototipo: un tipo come constructor non esiste
 fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'index.js').sort().forEach(f => { const m = require('./' + f); SCENE[m.tipo] = m; });
 // corpo che fa stare il testo su una riga larga w (em: larghezza media di un carattere)
 const riga = (s, w, max, em) => Math.max(32, Math.min(max, Math.floor(w / (Math.max(1, String(s || '').length) * em))));
@@ -57,7 +57,11 @@ function scena(id, s, b, a, D, tl, fermo, o) {
 function controllaScena(s) {
   const m = s && SCENE[s.tipo], ko = [];
   if (!m) return ['tipo sconosciuto'];
-  m.controlla(s, (q, max) => { if (typeof s[q] !== 'string' || !s[q] || s[q].length > max) ko.push(`${q} manca o supera ${max} caratteri`); }, ko);
+  // un errore nel controllo o nel disegno vale come dato non valido: mai un montaggio fermo
+  try {
+    m.controlla(s, (q, max) => { if (typeof s[q] !== 'string' || !s[q] || s[q].length > max) ko.push(`${q} manca o supera ${max} caratteri`); }, ko);
+    if (!ko.length) scena('prova', s, { x: 130, y: 80, w: 820, h: 560 }, 0, 4.5, [], false, {});
+  } catch (e) { ko.push('dati che la scena non riesce a disegnare'); }
   return ko;
 }
 
