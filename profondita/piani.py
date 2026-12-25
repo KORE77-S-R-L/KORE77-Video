@@ -128,13 +128,6 @@ for passo in range(1, 2 * BANDA + 20):
         buono = ora & (np.abs(d[qy, qx] - lontano) < SOGLIA)            # solo se li c e davvero lo sfondo, non un altro oggetto vicino
         lato[buono] = I[qy[buono], qx[buono]]
         trova |= ora
-# striscia sfumata appena fuori dal contorno: il colore dello sfondo pulito piu vicino, senza mescolare gli oggetti attorno
-_, et = cv2.distanceTransformWithLabels(buco, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-liberi = buco == 0
-tav = np.zeros((int(et.max()) + 1, 3), np.uint8)
-tav[et[liberi]] = I[liberi]
-orlo = (buco > 0) & oltre
-col[orlo] = tav[et[orlo]]
 morb = cv2.GaussianBlur(lato, (0, 0), 1.6)
 col[dentro] = morb[dentro]
 m = buco > 0
@@ -143,8 +136,6 @@ dd[m] = np.minimum(cv2.GaussianBlur(dd, (0, 0), 5), d)[m]
 # colore del piano davanti: quello che, sopra lo sfondo ricostruito, torna a dare esattamente la foto (a camera ferma nessun alone)
 a3 = np.maximum(alfa, 0.04)[..., None]
 F = np.where(alfa[..., None] > 0, (I.astype(np.float32) - (1 - a3) * col.astype(np.float32)) / a3, I)
-# mai un colore che attorno non esiste (puntini neri o bianchi quando il piano si sposta)
-F = np.clip(F, cv2.erode(I, k(4)).astype(np.float32) - 6, cv2.dilate(I, k(4)).astype(np.float32) + 6)
 F = np.clip(F, 0, 255).round().astype(np.uint8)
 
 cv2.imwrite(f'{out}/davanti.png', np.dstack([F, (alfa * 255).round().astype(np.uint8)]))
