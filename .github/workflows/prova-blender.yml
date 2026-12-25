@@ -39,9 +39,9 @@ jobs:
         run: |
           B="$RUNNER_TEMP/bl/blender"
           prova() { n=$1; shift; timeout 420 "$B" -b --factory-startup --python-exit-code 1 -P blender/intro.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1; echo "$n uscita $?"; grep -E "TEMPO|Error|error" "$n.log" | head -15 || true; }
-          prova cycles32 --motore cycles --campioni 32 --quadri 0,45,90,125,209
-          prova cycles96 --motore cycles --campioni 96 --quadri 45,209
-          prova eevee32 --motore eevee --campioni 32 --quadri 0,45,90,209
+          prova veloce32 --motore cycles --campioni 32 --veloce --quadri 0,45,90,125,209
+          prova veloce16 --motore cycles --campioni 16 --veloce --quadri 0,45
+          prova pulito32 --motore cycles --campioni 32 --quadri 45
           mkdir -p fuori; cp ./*.log fuori/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

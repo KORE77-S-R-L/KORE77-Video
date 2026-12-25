@@ -2,8 +2,9 @@
 Uso: blender -b --factory-startup -P blender/intro.py -- --motore eevee|cycles --campioni 32 --quadri 0,45,90 --out cartella
 I colori del logo non dipendono dalla luce scelta: luce ambiente + sole danno in piano esattamente 1, quindi le facce frontali
 rendono il colore del vettoriale (vista Standard). Nessun add-on di terzi: l'importatore SVG e quello di Blender."""
+from mathutils.geometry import interpolate_bezier
 import bpy, sys, os, re, math, time, json, tempfile
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
@@ -52,6 +53,17 @@ rif = [o for o in curve if colore(o) == 1]; assert len(rif) == 1, len(rif)
 x0, y0, x1, y1 = bb(rif[0]); K = W / (x1 - x0); bpy.data.objects.remove(rif[0])
 curve = [o for o in bpy.data.objects if o.type == 'CURVE']; assert len(curve) == 46, 'pezzi del logo: %d' % len(curve)
 
+def area(c):                                # area delle curve (contorni pari-dispari: i buchi si tolgono)
+    tot = []
+    for s in c.splines:
+        p = [q.co.xy for q in s.points] if s.type == 'POLY' else []
+        if s.type == 'BEZIER':
+            b = s.bezier_points
+            for i in range(len(b)):
+                a, d = b[i], b[(i + 1) % len(b)]
+                p += [q.xy for q in interpolate_bezier(a.co, a.handle_right, d.handle_left, d.co, 24)][:-1]
+        tot.append(abs(sum(p[i].x * p[(i + 1) % len(p)].y - p[(i + 1) % len(p)].x * p[i].y for i in range(len(p)))) / 2)
+    return 2 * max(tot) - sum(tot)
 pezzi = []
 for o in curve:
     cl = 'st0' if colore(o) == 0 else 'st1'; b = bb(o)
@@ -62,7 +74,14 @@ for o in curve:
     for s in c.splines: s.resolution_u = 24
     f = o.matrix_world.to_scale().x * K
     c.extrude = (alt / 2 - sm) / f; c.bevel_depth = sm / f; c.offset = -sm / f; c.bevel_resolution = 3   # offset: la sagoma resta quella del vettoriale
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    for ris in (24, 23, 19, 31, 17, 12):    # il riempimento di Blender a volte salta un contorno (la O): si ricampiona finche l area torna
+        for s in c.splines: s.resolution_u = ris
+        c.resolution_u = ris; bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        fronte = sum(p.area for p in me.polygons if p.normal.z > 0.999); attesa = area(c)
+        if abs(fronte / attesa - 1) < (0.25 if sm else 0.03): break
+        print('RIEMPIMENTO', gr, round(cx), ris, round(fronte / attesa, 3)); bpy.data.meshes.remove(me); me = None
+    assert me, 'riempimento fallito: %s %d' % (gr, cx)
     me.transform(o.matrix_world)
     for v in me.vertices: v.co = Vector(((v.co.x - x0) * K, (v.co.y - y0) * K, v.co.z * K + alt / 2))
     me.materials.clear(); me.materials.append(M[cl][0]); me.materials.append(M[cl][1]); me.update()
@@ -106,12 +125,14 @@ for i, (gr, cx, cy, alt, o) in enumerate(pezzi):
 cam = bpy.data.cameras.new('cam'); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.lens = 85; cam.clip_end = 9000; cam.clip_start = 5
 co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
 co.rotation_mode = 'QUATERNION'
+def assi(z):                                # camera senza rollio: la verticale della targa resta verticale
+    x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix((x, z.cross(x), z)).transposed().to_quaternion()
 def camera(t):
     k = dolce((t - 0.9) / 3.5); lar = math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
     kx = (lar - 205) / (864 - 205); mira = Vector((70 + (W / 2 - 70) * kx, H / 2, 3))
     inc = 1 - dolce(t / 4.4); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
     dist = lar * cam.lens / 36; dire = Vector((math.sin(ax), -math.sin(ay) * math.cos(ax), math.cos(ay) * math.cos(ax)))
-    return mira + dire * dist, (-dire).to_track_quat('-Z', 'Y')
+    return mira + dire * dist, assi(dire)
 for f in range(int(DUR * FPS)):
     co.location, co.rotation_quaternion = camera(f / FPS)
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f)
@@ -124,6 +145,7 @@ if MOTORE == 'cycles':
     r.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.samples = CAMP; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.02
     c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.max_bounces = 3; c.diffuse_bounces = 2; c.glossy_bounces = 2
     c.caustics_reflective = c.caustics_refractive = False; c.use_animated_seed = False
+    if '--veloce' in A: c.denoising_prefilter = 'NONE'; c.denoising_quality = 'FAST'; c.adaptive_threshold = 0.05
 else:
     r.engine = 'BLENDER_EEVEE_NEXT'; sc.eevee.taa_render_samples = CAMP; sc.eevee.use_raytracing = '--rt' in A; sc.eevee.use_shadows = True
 tempi = {}
