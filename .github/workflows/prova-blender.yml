@@ -40,7 +40,7 @@ jobs:
         run: |
           B="$RUNNER_TEMP/bl/blender"
           prova() { n=$1; shift; timeout 3300 "$B" -b --factory-startup --python-exit-code 1 -P blender/${PY:-intro}.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|RIEMP|SCAFF|RIPIANI|Error|error|line" "$n.log" | tail -70 || true; }
-          if [ "$PASSO" = scena ]; then mkdir -p fuori; python3 blender/risorse.py ris && cp ris/FONTI.md fuori/; PY=scena prova scena --risorse ris --campioni 32 --quadri 0,35,119
+          if [ "$PASSO" = scena ]; then mkdir -p fuori; python3 blender/risorse.py ris && cp ris/FONTI.md fuori/; PY=scena prova scena --risorse ris --campioni 32 --quadri 0,119; PY=scena prova scena16 --risorse ris --campioni 16 --quadri 20,21,119
           elif [ "$PASSO" = chiusura ]; then prova chiusura --motore cycles --campioni 16 --veloce --avorio --da-a 66,121
           else prova singoli --motore cycles --campioni 16 --veloce --avorio --quadri 80,90,98,120; fi
           mkdir -p fuori; cp ./*.log fuori/

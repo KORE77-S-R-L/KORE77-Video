@@ -29,15 +29,15 @@ def da_foto(nome, scala, tinta=None):
     q = n.new('ShaderNodeNormalMap'); q.inputs[0].default_value = 0.6; t.links.new(im('nor_gl', True), q.inputs[1]); t.links.new(q.outputs[0], b.inputs['Normal']); return m
 def cartone(k):                              # cartone nuovo: fibra fine, onda appena visibile, tono un po diverso da scatola a scatola
     m, t, b = mat('cartone%d' % k); n = t.nodes; co = n.new('ShaderNodeTexCoord')
-    r = n.new('ShaderNodeTexNoise'); r.inputs['Scale'].default_value = 38; r.inputs['Detail'].default_value = 9; r.inputs['Roughness'].default_value = 0.72
-    s = n.new('ShaderNodeMapping'); s.inputs['Scale'].default_value = (1, 1, 5); t.links.new(co.outputs['Object'], s.inputs[0]); t.links.new(s.outputs[0], r.inputs['Vector'])
+    r = n.new('ShaderNodeTexNoise'); r.inputs['Scale'].default_value = 120; r.inputs['Detail'].default_value = 6; r.inputs['Roughness'].default_value = 0.72
+    s = n.new('ShaderNodeMapping'); s.inputs['Scale'].default_value = (1, 1, 1.7); t.links.new(co.outputs['Object'], s.inputs[0]); t.links.new(s.outputs[0], r.inputs['Vector'])
     f = n.new('ShaderNodeValToRGB'); base = random.uniform(0.92, 1.08); e = f.color_ramp.elements
-    c0, c1 = lin('A07A50'), lin('C09B6E'); e[0].position, e[1].position = 0.3, 0.72
+    c0, c1 = lin('AE8759'), lin('BC966A'); e[0].position, e[1].position = 0.25, 0.75
     e[0].color = [min(1, x * base) for x in c0[:3]] + [1]; e[1].color = [min(1, x * base) for x in c1[:3]] + [1]
     t.links.new(r.outputs[0], f.inputs[0]); t.links.new(f.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.82; b.inputs['Specular IOR Level'].default_value = 0.25
     w = n.new('ShaderNodeTexWave'); w.bands_direction = 'X'; w.inputs['Scale'].default_value = 52; t.links.new(co.outputs['Object'], w.inputs['Vector'])
     x = n.new('ShaderNodeMath'); x.operation = 'MULTIPLY_ADD'; x.inputs[1].default_value = 0.25; t.links.new(w.outputs[1], x.inputs[0]); t.links.new(r.outputs[0], x.inputs[2])
-    p = n.new('ShaderNodeBump'); p.inputs['Strength'].default_value = 0.16; p.inputs['Distance'].default_value = 0.002; t.links.new(x.outputs[0], p.inputs['Height']); t.links.new(p.outputs[0], b.inputs['Normal']); return m
+    p = n.new('ShaderNodeBump'); p.inputs['Strength'].default_value = 0.1; p.inputs['Distance'].default_value = 0.002; t.links.new(x.outputs[0], p.inputs['Height']); t.links.new(p.outputs[0], b.inputs['Normal']); return m
 CART = [cartone(k) for k in range(6)]
 def liscio(nome, h, ruv, spec=0.4): m, t, b = mat(nome); b.inputs['Base Color'].default_value = lin(h); b.inputs['Roughness'].default_value = ruv; b.inputs['Specular IOR Level'].default_value = spec; return m
 NASTRO, FESSURA, CARTA, ORO = liscio('nastro', 'B58F5F', 0.28, 0.5), liscio('fessura', '2A1D10', 1, 0), liscio('carta', 'F4EFE4', 0.6), liscio('oro', 'C9A962', 0.45)
@@ -49,7 +49,12 @@ def etichetta(k):                            # etichetta di spedizione senza par
     x = 20
     while x < 190: s = R.choice((2, 3, 5)); rett(x, 18, s, 62, 0.04); x += s + R.choice((2, 3, 4))
     for i, l in enumerate((R.randint(110, 170), R.randint(80, 150), R.randint(100, 160))): rett(20, 164 - i * 24, l, 9, 0.3)
-    rett(222, 120, 56, 56, 0.12); rett(231, 129, 38, 38, 0.93); rett(240, 138, 20, 20, 0.12)
+    q0, q1 = 212, 112                        # codice quadrato inventato, 17 moduli: non e leggibile
+    for a in range(17):
+        for b in range(17):
+            if R.random() < 0.5: rett(q0 + a * 4, q1 + b * 4, 4, 4, 0.08)
+    for a, b in ((0, 0), (0, 10), (10, 10)):
+        rett(q0 + a * 4, q1 + b * 4, 28, 28, 0.08); rett(q0 + a * 4 + 4, q1 + b * 4 + 4, 20, 20, 0.93); rett(q0 + a * 4 + 8, q1 + b * 4 + 8, 12, 12, 0.08)
     im = bpy.data.images.new('et%d' % k, W, H); im.pixels = [v for p in px for v in (p, p, p * 0.98, 1)]; im.pack()
     m, t, b = mat('et%d' % k); i = t.nodes.new('ShaderNodeTexImage'); i.image = im; t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; return m
 ETI = [etichetta(k) for k in range(8)]
