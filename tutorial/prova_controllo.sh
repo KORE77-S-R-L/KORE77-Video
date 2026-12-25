@@ -116,4 +116,9 @@ GUASTA=tolleranza prova tolleranza 1
 grep -E "^(DIFETTO: salto nella musica|musica: salto del brano, non difetto)" $W/c.log | head -3 | sed "s/^/  tolleranza: /"
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA tolleranza: gradino nostro a 0,92 s dal brano fermato" || { echo "PROVA tolleranza: SBAGLIATA (tolleranza troppo larga, gradino coperto)"; esito=1; }
 brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"   # il brano di prima: i collaudi dopo questo script (gradini, rampa) lo usano
+# 25/12 (audit): i passi dopo leggono /tmp/pc/frasi e /tmp/pc/musica; quello che resta deve essere identico a quello atteso, rifatto da capo
+mkdir -p $W/atteso; frase $W/atteso/f-10.wav 10; frase $W/atteso/f-20.wav 20; brano $W/atteso/b.mp3 "if(gt(t,30),1.6,0.5)"
+for i in 10 20; do cmp -s $W/atteso/f-$i.wav $W/frasi/f-$i.wav || { echo "PROVA stato: stato lasciato diverso (frase $i)"; esito=1; }; done
+cmp -s <(ffmpeg -v error -i $W/atteso/b.mp3 -f s16le -) <(ffmpeg -v error -i $W/musica/$M.mp3 -f s16le -) || { echo "PROVA stato: stato lasciato diverso (brano)"; esito=1; }
+rm -rf $W/atteso; [ "$esito" = 0 ] && echo "PROVA stato: frasi e brano lasciati come li aspettano i passi dopo"
 exit $esito
