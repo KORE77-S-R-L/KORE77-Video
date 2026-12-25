@@ -13,7 +13,7 @@ from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
 MODELLO, REV = 'depth-anything/Depth-Anything-V2-Small-hf', '5426e4f0f36572d16453bbda7a8389317b1bef99'
 LATO = 1400        # lato lungo dei piani, px
-SOGLIA = float(sys.argv[3]) if len(sys.argv) > 3 else 0.09     # salto di profondita (0-1) che conta come contorno
+SOGLIA = float(sys.argv[3]) if len(sys.argv) > 3 else 0.14     # salto di profondita (0-1) che conta come contorno
 BANDA = 44         # px di sfondo da ricostruire dietro il primo piano
 MARGINE = 0.06     # foto specchiata oltre i lati: la camera che si sposta non scopre mai il vuoto
 FRANGIA = 3        # px di sfondo sporcati dal primo piano
