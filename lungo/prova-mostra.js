@@ -41,9 +41,14 @@ const prove = [
     assert.deepStrictEqual(si.ripieghi, []); assert.deepStrictEqual(si.colonna.map(x => [x.parte, x.scena]), [['apertura', 1], ['chiusura', u + 1]]);
     const fine = si.scaletta.filter(x => x.scena === u + 1).pop().a; assert.strictEqual(si.colonna[1].a, fine); assert.strictEqual(si.colonna[0].da, si.scaletta[0].da);
     const pezzo = (h, i) => h.split('<div id="m' + i + '-0" class="clip sc"')[1].split('class="clip')[0]; assert.notStrictEqual(pezzo(si.html, 0), pezzo(no.html, 0)); assert.strictEqual(pezzo(si.html, m1), pezzo(no.html, m1), 'le scene in mezzo restano intere');
-    // un immagine che non ci sta: scena intera, senza la sua parte in colonna.json
-    const lungo = Object.assign(copia(c), { colonna: true }); lungo.scene[0].mostra[0].titolo = 'Quattro prezzi per un blazer, chi decide?'; const l = monta(lungo);
-    assert.deepStrictEqual(l.colonna.map(x => x.parte), ['chiusura']); assert.strictEqual(l.ripieghi[0].tipo, 'colonna');
+    // un immagine che non ci sta: tornano intere tutte e due le parti, mai un vuoto senza volto
+    const lungo = Object.assign(copia(c), { colonna: true }); lungo.scene[0].mostra[0].titolo = 'MMMMMMMMMMMM MMMMMMMMMMM MMMMMMMMMMMM'; const l = monta(lungo);
+    assert.deepStrictEqual(l.colonna, []); assert.deepStrictEqual([l.ripieghi.length, l.ripieghi[0].tipo, l.ripieghi[0].scena], [1, 'colonna', 1]); assert.ok(/titolo troppo largo/.test(l.ripieghi[0].motivo.join()));
+    lungo.colonna = false; assert.strictEqual(l.html, monta(lungo).html, 'senza una parte il progetto e quello di sempre');
+    // il titolo piu largo del disegno scende di corpo, mai sotto 56
+    const { larghezza } = require('./larghezza.js'), F = path.join(qui, '..', 'video', 'font', 'Montserrat-ExtraBold.otf'), T = 'Quattro prezzi, nessuna fonte comune', g = Object.assign(copia(c), { colonna: true }); g.scene[0].mostra[0].titolo = T;
+    const px = Number(/id="m0-0-h"[^>]*font-size:(\d+)px/.exec(monta(g).html)[1]); assert.ok(px >= 56 && px < 68 && larghezza(T, px, F) <= 1340 && larghezza(T, px + 1, F) > 1340, 'corpo ' + px);
+    assert.strictEqual(larghezza('\u4e00', 68, F), Infinity);
   }],
   ['tabella stretta: colonne larghe quanto il testo, troppo lunga rifiutata', () => {
     const M = require('../video/scene'), s = r => ({ tipo: 'tabella', larga: true, stretta: true, colonne: ['Dato', 'Dove nasce', 'Se non tornano'], righe: r });

@@ -18,7 +18,10 @@ const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g,
 const BOX = { x: 120, y: 190, w: 1680, h: 728 };   // margini uguali, libero l ultimo 15%: li YouTube mette i sottotitoli
 // colonna del volto (25/12): solo apertura e chiusura, solo con cop.colonna === true. Il disegno finisce a 1460, il volto sta fra 1512 e 1830
 const BOX_COLONNA = Object.assign({}, BOX, { w: 1340 });
-const TITOLO_COLONNA = 36;   // a 68 px finisce prima di 1512
+const { larghezza } = require('./larghezza.js');
+const TITOLO_FONT = path.join(__dirname, '..', 'video', 'font', 'Montserrat-ExtraBold.otf');
+/** Corpo del titolo accanto alla colonna: da 68 a 56 px, quello che finisce entro il disegno (misura vera, non lettere contate); null se non ci sta. */
+const corpoTitolo = s => { for (let f = 68; f >= 56; f--) if (larghezza(s, f, TITOLO_FONT) <= BOX_COLONNA.w) return f; return null; };
 const MIN_S = 1.2;   // un immagine piu corta non si fa in tempo a leggerla
 const LETTURA = 0.7;   // quello che entra resta almeno tanto prima del cambio
 const nudo = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -108,20 +111,19 @@ function strette(s) {
     else if (x.clip) no('ripresa a tutto schermo');
     else if (q.tipo === 'confronto' && q.canali.some(v => v[0].length > 12)) no('nome di canale oltre 12 caratteri');
     else M.controllaScena(Object.assign({ larga: true }, q, { stretta: true })).forEach(no);
-    if (x.titolo && x.titolo.length > TITOLO_COLONNA) no('titolo oltre ' + TITOLO_COLONNA + ' caratteri');
+    if (x.titolo && corpoTitolo(x.titolo) == null) no('titolo troppo largo');
   });
   return ko;
 }
-/** Parti del video con la colonna libera: { i: 'apertura' | 'chiusura' }. Spento, o se una delle immagini non ci sta, la scena resta intera. */
+/** Parti del video con la colonna libera: { i: 'apertura' | 'chiusura' }. Tutte e due o nessuna: se una non ci sta restano intere entrambe, mai un vuoto senza volto. */
 function colonne(cop, mo) {
   const out = {}, u = cop.scene.length - 1;
   if (cop.colonna !== true) return out;
   [[0, 'apertura'], [u, 'chiusura']].forEach(([i, parte]) => {
-    if (!mo.ok[i] || (i === u && cop.scene[i].tipo !== 'finale')) return;
-    const ko = strette(cop.scene[i]);
+    const ko = !mo.ok[i] ? ['scena senza immagini della libreria'] : i === u && cop.scene[i].tipo !== 'finale' ? ['l ultima scena non e il finale'] : strette(cop.scene[i]);
     if (ko.length) mo.ripieghi.push({ scena: i + 1, tipo: 'colonna', motivo: ko.slice(0, 5) }); else out[i] = parte;
   });
-  return out;
+  return Object.keys(out).length === 2 ? out : {};
 }
 
 /** Disegna le immagini di una scena: aggiunge gli elementi a el, le animazioni a tl, le righe alla scaletta. */
@@ -144,7 +146,7 @@ function disegna(o) {
       }
     }
     const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true && !o.colonna, clip }, o.colonna ? { stretta: true } : null);
-    const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:68px;white-space:nowrap;${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(x.titolo)}</div>` : '';
+    const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:${o.colonna ? corpoTitolo(x.titolo) : 68}px;white-space:nowrap;${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(x.titolo)}</div>` : '';
     if (tit) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
     const prima = tl.length;
     el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5 })}</div>`);
