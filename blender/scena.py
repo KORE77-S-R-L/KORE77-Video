@@ -41,23 +41,10 @@ def cartone(k):                              # cartone nuovo: fibra fine, onda a
 CART = [cartone(k) for k in range(6)]
 def liscio(nome, h, ruv, spec=0.4): m, t, b = mat(nome); b.inputs['Base Color'].default_value = lin(h); b.inputs['Roughness'].default_value = ruv; b.inputs['Specular IOR Level'].default_value = spec; return m
 NASTRO, FESSURA, CARTA, ORO = liscio('nastro', 'B58F5F', 0.28, 0.5), liscio('fessura', '2A1D10', 1, 0), liscio('carta', 'F4EFE4', 0.6), liscio('oro', 'C9A962', 0.45)
-def etichetta(k):                            # etichetta di spedizione senza parole: righe grigie e un codice a barre inventato
-    W, H = 300, 200; R = random.Random(k); px = [0.93] * (W * H)
-    def rett(x, y, w, h, v):
-        for j in range(y, y + h):
-            for i in range(x, min(x + w, W)): px[j * W + i] = v
-    x = 20
-    while x < 190: s = R.choice((2, 3, 5)); rett(x, 18, s, 62, 0.04); x += s + R.choice((2, 3, 4))
-    for i, l in enumerate((R.randint(110, 170), R.randint(80, 150), R.randint(100, 160))): rett(20, 164 - i * 24, l, 9, 0.3)
-    q0, q1 = 212, 112                        # codice quadrato inventato, 17 moduli: non e leggibile
-    for a in range(17):
-        for b in range(17):
-            if R.random() < 0.5: rett(q0 + a * 4, q1 + b * 4, 4, 4, 0.08)
-    for a, b in ((0, 0), (0, 10), (10, 10)):
-        rett(q0 + a * 4, q1 + b * 4, 28, 28, 0.08); rett(q0 + a * 4 + 4, q1 + b * 4 + 4, 20, 20, 0.93); rett(q0 + a * 4 + 8, q1 + b * 4 + 8, 12, 12, 0.08)
-    im = bpy.data.images.new('et%d' % k, W, H); im.pixels = [v for p in px for v in (p, p, p * 0.98, 1)]; im.pack()
-    m, t, b = mat('et%d' % k); i = t.nodes.new('ShaderNodeTexImage'); i.image = im; t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; return m
-ETI = [etichetta(k) for k in range(8)]
+def etichetta(k):                            # etichette inventate (ordine, capo, taglia, quantita); i codici non si leggono: provati con un lettore
+    m, t, b = mat('et%d' % k); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'etichette', 'e%02d.png' % k))
+    t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; return m
+ETI = [etichetta(k) for k in range(16)]; random.shuffle(ETI); GIRO = [0]
 
 # ---------- oggetti ----------
 def ogg(nome, bm, m):
@@ -75,7 +62,7 @@ def pacco(x, y, z, w, d, h, gira, eti=True):
     def su(o, p): o.parent = c; o.location = p
     su(cubo('fessura', 0.0022, d * 0.985, 0.0008, FESSURA), (0, 0, h / 2)); su(cubo('nastro', 0.05, d + 0.0008, 0.0006, NASTRO), (0, 0, h / 2 + 0.0004))
     su(cubo('nastro', 0.05, 0.0006, min(0.055, h * 0.3), NASTRO), (0, -d / 2 - 0.0003, h / 2 - min(0.055, h * 0.3) / 2))
-    if eti: lw = min(0.12, w * 0.5); e = foglio('eti', lw, lw * 2 / 3, random.choice(ETI)); su(e, (random.choice((-1, 1)) * (w / 2 - lw / 2 - 0.02), -d / 2 - 0.0008, -h * 0.12)); e.rotation_euler.y = random.uniform(-0.03, 0.03)
+    if eti: lw = min(0.135, w * 0.62); GIRO[0] += 1; e = foglio('eti', lw, lw * 2 / 3, ETI[GIRO[0] % 16]); su(e, (random.choice((-1, 1)) * (w / 2 - lw / 2 - 0.02), -d / 2 - 0.0008, -h * 0.12)); e.rotation_euler.y = random.uniform(-0.03, 0.03)
 with bpy.data.libraries.load(os.path.join(RIS, 'steel_frame_shelves_01', 'steel_frame_shelves_01.blend')) as (da, a): a.objects = da.objects
 pezzi = [o for o in a.objects if o and o.type == 'MESH']; mat_inv = []
 for o in pezzi: sc.collection.objects.link(o)
@@ -118,10 +105,12 @@ piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(os.path.join(RIS, 'studio_small_08.hdr'))
 t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = 0.35
 MIRA = Vector((cx, cy - prof / 2 + 0.1, mn.z + fini[CEN] + luce_h * 0.45))
-def area(pos, mira, pot, lato, col):
-    L = bpy.data.lights.new('l', 'AREA'); L.energy = pot; L.size = lato; L.color = lin(col)[:3]; o = bpy.data.objects.new('l', L); sc.collection.objects.link(o); o.location = pos; o.rotation_euler = (mira - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
-area((cx - 1.9, cy - 2.6, mn.z + 3.1), MIRA, 135, 1.3, 'FFF1DC'); area((cx + 2.4, cy - 2.2, mn.z + 1.6), MIRA, 28, 2.2, 'DCE6F2')
+def area(pos, mira, pot, lato, col, vista=True):
+    L = bpy.data.lights.new('l', 'AREA'); L.energy = pot; L.size = lato; L.color = lin(col)[:3]; o = bpy.data.objects.new('l', L); sc.collection.objects.link(o); o.visible_camera = vista; o.location = pos; o.rotation_euler = (mira - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+area((cx - 1.9, cy - 2.6, mn.z + 3.1), MIRA, 135, 2.4, 'FFF1DC'); area((cx + 2.4, cy - 2.2, mn.z + 1.6), MIRA, 28, 2.2, 'DCE6F2')
 area((cx, cy - prof / 2 - 0.35, mn.z + fini[CEN] + luce_h + 0.75), MIRA + Vector((0, 0.08, -0.15)), 6, 0.25, 'FFE6BC')      # luce raccolta sul posto vuoto
+
+area((cx, cy - 0.02, mn.z + fini[CEN] + luce_h - 0.005), Vector((cx, cy + prof / 2 + 0.12, mn.z + fini[CEN] + 0.14)), 2.2, 0.30, 'FFEBCB', False)   # schiarisce il muro nel posto vuoto: l ombra sembrava una macchia
 
 # ---------- camera ----------
 cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.shift_y = -0.195;   # il soggetto sta tra y 250 e 950, sotto c e il titolo
@@ -135,7 +124,7 @@ for f in range(N):
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f); cam.dof.keyframe_insert('focus_distance', frame=f)
 
 # ---------- resa ----------
-r = sc.render; r.resolution_x, r.resolution_y, r.fps = 1080, 1920, FPS; r.use_motion_blur = True; r.motion_blur_shutter = 0.45; r.use_persistent_data = True
+r = sc.render; r.resolution_x, r.resolution_y, r.fps = 1080, 1920, FPS; r.use_motion_blur = True; r.motion_blur_shutter = 0.22; r.resolution_percentage = int(arg('scala', '100')); r.use_persistent_data = True
 r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.dither_intensity = 1; r.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.samples = int(arg('campioni', '48')); c.use_adaptive_sampling = True; c.adaptive_threshold = 0.03
 c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.caustics_reflective = c.caustics_refractive = False; c.use_animated_seed = False
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = float(arg('esposizione', '0'))

@@ -44,8 +44,11 @@ jobs:
       - name: Fotogrammi e tempi
         run: |
           B="$RUNNER_TEMP/bl/blender"
-          prova() { n=$1; shift; timeout 3300 "$B" -b --factory-startup --python-exit-code 1 -P blender/${PY:-intro}.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|RIEMP|SCAFF|RIPIANI|Error|error|line" "$n.log" | tail -70 || true; }
-          if [ "$PASSO" = scena ]; then mkdir -p fuori; python3 blender/risorse.py ris && cp ris/FONTI.md fuori/; PY=scena prova scena --risorse ris --campioni 16 --quadri 0,25,89
+          prova() { n=$1; shift; timeout 3300 "$B" -b --factory-startup --python-exit-code 1 -P blender/${PY:-intro}.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|SCRITTA|RIEMP|SCAFF|RIPIANI|Error|error|line" "$n.log" | tail -70 || true; }
+          if [ "$PASSO" = scena ]; then mkdir -p fuori; python3 blender/risorse.py ris && cp ris/FONTI.md fuori/
+            PY=scena prova scena --risorse ris --campioni 16 --quadri 0,25,89
+            PY=scena prova anteprima --risorse ris --campioni 10 --scala 30 --da-a 0,90
+          elif [ "$PASSO" = chiusura2 ]; then prova chiusura2 --motore cycles --campioni 16 --veloce --avorio --mov 1.487 --svelto 0.6 --da-a 66,113
           elif [ "$PASSO" = chiusura ]; then prova chiusura --motore cycles --campioni 16 --veloce --avorio --da-a 66,121
           else prova singoli --motore cycles --campioni 16 --veloce --avorio --quadri 80,90,98,120; fi
           mkdir -p fuori; cp ./*.log fuori/

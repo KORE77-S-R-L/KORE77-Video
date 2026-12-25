@@ -13,6 +13,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 FPS, DUR, T0 = 30, 6.6, 2.2            # da T0 parte il taglio breve (chiusura dei reel): fermo da T0 + 1,9 s
 W, H = 624.2, 138.7                       # viewBox del vettoriale: 1 unita Blender = 1 unita SVG
 AVORIO, NOTTE, ORO, ARDESIA = 'F6EEDD', '0F172A', 'C9A962', '3A4A54'
+MOV, SV = float(arg('mov', '1.75')), float(arg('svelto', '1'))     # durata del movimento della camera; durata delle entrate di scritta e payoff
 LUCE_AMB, SOLE_INC = 0.52, math.radians(38)
 os.makedirs(OUT, exist_ok=True)
 
@@ -120,7 +121,7 @@ s = bpy.data.objects.new('sole', L); s.rotation_euler = Vector((math.sin(SOLE_IN
 sc.collection.objects.link(s)
 
 # ---------- movimento (tempi in secondi) ----------
-def largo(t): k = dolce((t - T0) / 1.75); return math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
+def largo(t): k = dolce((t - T0) / MOV); return math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
 def destra(t): return 70 + (W / 2 - 70) * (largo(t) - 205) / 659 + largo(t) / 2
 def entra(x):                               # primo istante in cui il pezzo che finisce a x sta tutto nell inquadratura, con margine
     t = T0
@@ -130,15 +131,15 @@ def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 def posa(o, t0, t1, z0):
     for f in range(int(DUR * FPS)):
         o.location.z = z0 * (1 - dolce((f / FPS - t0) / (t1 - t0))); o.keyframe_insert('location', index=2, frame=f)
-T_S = entra(W) - 0.12
-VEL = {"s": [velato(m, T_S, T_S + 0.4) for m in M["st0"]], "p": [velato(m, T_S + 0.2, T_S + 0.55) for m in M["st0"]]}
+T_S = entra(W) - 0.12; print('SCRITTA entra', round(T_S - T0, 2), 'payoff completo', round(T_S - T0 + 0.6 * SV, 2))
+VEL = {"s": [velato(m, T_S, T_S + 0.4 * SV) for m in M["st0"]], "p": [velato(m, T_S + 0.2 * SV, T_S + 0.55 * SV) for m in M["st0"]]}
 def veste(o, g):
     for i in (0, 1): o.data.materials[i] = VEL[g][i]
 n_cuore = sorted((p for p in pezzi if p[0] == 'cuore'), key=lambda p: (p[2], p[1]))
 for i, (gr, cx, cy, alt, o) in enumerate(pezzi):
     if gr == 'cuore': posa(o, 0.2, 1.7 + 0.12 * [q[4] for q in n_cuore].index(o), 5 + 2.2 * [q[4] for q in n_cuore].index(o))   # scende sulla targa
-    elif gr == 'scritta': posa(o, T_S, T_S + 0.45, -alt + 0.15); veste(o, "s")       # intera: una lettera alla volta per un attimo si leggeva KO
-    else: posa(o, T_S + 0.2, T_S + 0.6, -alt + 0.1); veste(o, "p")
+    elif gr == 'scritta': posa(o, T_S, T_S + 0.45 * SV, -alt + 0.15); veste(o, "s")       # intera: una lettera alla volta per un attimo si leggeva KO
+    else: posa(o, T_S + 0.2 * SV, T_S + 0.6 * SV, -alt + 0.1); veste(o, "p")
 
 cam = bpy.data.cameras.new('cam'); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.lens = 85; cam.clip_end = 9000; cam.clip_start = 5
 co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
@@ -148,7 +149,7 @@ def assi(z):                                # camera senza rollio: la verticale 
 def camera(t):
     lar = largo(t)
     kx = (lar - 205) / (864 - 205); mira = Vector((70 + (W / 2 - 70) * kx, H / 2, 3))
-    inc = 1 - dolce(t / (T0 + 1.75)); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
+    inc = 1 - dolce(t / (T0 + MOV)); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
     dist = lar * cam.lens / 36; dire = Vector((math.sin(ax), -math.sin(ay) * math.cos(ax), math.cos(ay) * math.cos(ax)))
     return mira + dire * dist, assi(dire)
 for f in range(int(DUR * FPS)):
