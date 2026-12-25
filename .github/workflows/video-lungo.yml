@@ -120,6 +120,17 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      - name: Collaudo della consegna cifrata (file finto, nessuna voce)
+        run: |
+          bash -n lungo/consegna.sh
+          bash lungo/consegna.sh --prova
+          if [ -f lungo/consegna.pub ]; then mkdir -p /tmp/cf; ffmpeg -v error -y -f lavfi -i testsrc=size=640x360:rate=30:duration=2 /tmp/cf/video.mp4; bash lungo/consegna.sh /tmp/cf prova-consegna; cat prova-consegna/parti.json; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('prova-consegna/parti.json') != ''
+        with:
+          name: prova-consegna
+          path: prova-consegna
+          retention-days: 1
       - name: Prepara e montaggio dell esempio
         run: |
           node --check lungo/prepara.js; node --check lungo/montaggio.js; node --check lungo/mostra.js; node --check lungo/controllo.js
@@ -605,13 +616,23 @@ jobs:
           python3 -c "import json; c = json.load(open('lavoro/copione.json', encoding='utf-8'))['scene']; t = json.load(open('/tmp/tempi.json'))['scene']; k = [j for j, x in enumerate(c) if x['tipo'] not in ('titolo', 'capitolo', 'finale')]; cap = [j for j, x in enumerate(c) if x['tipo'] == 'capitolo']; sc = [0] + cap[:1] + k[:1] + k[len(k) // 2:len(k) // 2 + 1] + [len(c) - 1]; sc = sorted(set(sc)); print(' '.join('%.2f' % (t[j]['start'] + 0.7 * t[j]['dur']) for j in sc))" > /tmp/punti
           n=0; for p in $(cat /tmp/punti); do n=$((n + 1)); ffmpeg -v error -y -ss $p -i uscita/video.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 uscita/verifica-$n.jpg; done
           ls -la uscita/verifica-*.jpg
+          if [ -f lungo/consegna.pub ]; then bash lungo/consegna.sh uscita consegna; cat consegna/parti.json; exit 0; fi   # 25/12: cifrato, mai le parti in chiaro
           mkdir -p parti; split -b 16777216 -d -a 2 --numeric-suffixes=1 uscita/video.mp4 parti/p
           n=$(ls parti | wc -l); [ "$n" -le 10 ] || { echo "video di $n parti, oltre 10 (160 MiB)"; exit 1; }
           for i in $(seq 1 $n); do mkdir -p parti/$i; mv parti/p$(printf %02d $i) parti/$i/parte; done
           python3 -c "import json, os, hashlib; f = 'uscita/video.mp4'; h = hashlib.sha256(open(f, 'rb').read()).hexdigest(); json.dump({'n': $n, 'byte': os.path.getsize(f), 'sha256': h, 'parte_byte': 16777216}, open('uscita/parti.json', 'w'), indent=1)"
           rm -f uscita/video.mp4
           cat uscita/parti.json; ls -la uscita parti/*
+      # nome che K-Hub non cerca: si apre a mano con la chiave privata
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('lungo/consegna.pub') != ''
+        with:
+          name: consegna-cifrata
+          path: consegna
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('lungo/consegna.pub') == ''
         with:
           name: video-lungo-${{ needs.prepara.outputs.id }}
           path: uscita

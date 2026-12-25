@@ -79,6 +79,11 @@ const prove = [
     const av = L({ tipo: 'avviso', capo: 'Blazer', clienti: ['Primo cliente', 'Secondo cliente'], arriva: 'Pacco in arrivo', manca: 'Nessun pacco', messaggio: 'Ci dispiace, non disponibile' });
     [cp, or, av].forEach(s => { assert.deepStrictEqual(M.controllaScena(s), [], s.tipo); assert.ok(/>esempio</.test(dis(s).h), s.tipo + ': scritta esempio'); assert.ok(M.controllaScena(Object.assign({}, s, { esempio: false })).length, s.tipo + ' senza esempio'); });
     assert.ok(M.controllaScena(Object.assign({}, cp, { sbagliato: cp.prezzo })).length); assert.ok(M.controllaScena(Object.assign({}, cp, { quale: 3 })).length);
+    const fi = L({ tipo: 'firma', sopra: 'Prezzo sul sito', prezzi: ['189' + E, '159' + E, '119' + E], listino: ['Il suo listino', '95' + E], ordine: 'Ordine', riga: '20 blazer', firma: 'Firma', domanda: 'Conviene ancora ordinare?' });
+    assert.deepStrictEqual(M.controllaScena(fi), []); assert.ok(/>esempio</.test(dis(fi).h)); assert.ok(M.controllaScena(Object.assign({}, fi, { prezzi: ['1', '2'] })).length);
+    // attesa: la scritta arriva dopo la casella vuota; senza, come prima
+    const tb = L({ tipo: 'tabella', colonne: ['Dato', 'Chi decide'], righe: [['Prezzo', 'Vendite'], ['Cliente', '']], vuota: [1, 1], scritta: 'Nessuna regola', tempi: [0, 1, 5] });
+    assert.ok(/'#p-z'.*, 5\.2\)/.test(dis(tb).tl)); assert.ok(/'#p-z'.*, 7\.2\)/.test(dis(Object.assign({ attesa: 2.2 }, tb)).tl)); assert.ok(M.controllaScena(Object.assign({}, tb, { attesa: 9 })).length);
     // guasto: il prezzo nuovo e rosso ovunque; senza, verde come prima
     const pr = L({ tipo: 'propaga', fonte: 'Gestionale', prima: '189' + E, dopo: '18' + E, canali: ['Sito', 'Marketplace'], nota: 'Arriva ovunque' });
     assert.deepStrictEqual(M.controllaScena(pr), []); assert.ok(/#2F7345/i.test(dis(pr).tl) && !/#B23A2A/i.test(dis(pr).tl)); const g = dis(Object.assign({ guasto: true }, pr)).tl; assert.ok(/#B23A2A/i.test(g) && !/#2F7345/i.test(g));

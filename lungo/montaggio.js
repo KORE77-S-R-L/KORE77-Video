@@ -269,9 +269,10 @@ function main() {
     } else if (s.tipo === 'finale') {
       const fin = sc.start + sc.dur;
       const inv = conMostra && marchio && Array.isArray(s.invito) && s.invito.length === 2 && s.invito.every(q => typeof q === 'string' && q && q.length <= 34) ? s.invito : null;
-      h += `<img id="${id}-logo" class="ab" src="assets/logo.png" style="left:${W / 2 - 230}px;top:${inv ? 120 : 260}px;width:460px;">`;
-      if (inv) { h += inv.map((q, j) => `<div class="ab tit" id="${id}-i${j}" style="left:0;top:${380 + j * 110}px;width:${W}px;text-align:center;font-size:${j ? 84 : 72}px;text-transform:none;${j ? `color:${C.oro};` : ''}">${esc(q)}</div>`).join(''); inv.forEach((q, j) => entra(`#${id}-i${j}`, marchio + 0.2 + j * 0.8, 20)); }
-      if (inv) h += `<div class="ab tit" id="${id}-u" style="left:0;top:690px;width:${W}px;text-align:center;font-size:72px;text-transform:none;">kore77.com</div>`;
+      // con l invito il solo cuore: a questa misura la scritta sotto il logo non si legge. Sotto i 660 px niente testo: ci stanno i riquadri di YouTube
+      h += inv ? `<img id="${id}-logo" class="ab" src="assets/cuore.png" style="left:${W / 2 - 100}px;top:70px;width:200px;">` : `<img id="${id}-logo" class="ab" src="assets/logo.png" style="left:${W / 2 - 230}px;top:260px;width:460px;">`;
+      if (inv) { h += inv.map((q, j) => `<div class="ab tit" id="${id}-i${j}" style="left:0;top:${310 + j * 110}px;width:${W}px;text-align:center;font-size:${j ? 84 : 72}px;text-transform:none;${j ? `color:${C.oro};` : ''}">${esc(q)}</div>`).join(''); inv.forEach((q, j) => entra(`#${id}-i${j}`, marchio + 0.2 + j * 0.8, 20)); }
+      if (inv) h += `<div class="ab tit" id="${id}-u" style="left:0;top:560px;width:${W}px;text-align:center;font-size:72px;text-transform:none;">kore77.com</div>`;
       else if (conMostra) h += `<div class="ab tit" id="${id}-u" style="left:0;top:560px;width:${W}px;text-align:center;font-size:96px;text-transform:none;">kore77.com</div>`;   // corto, si ricorda: il link intero e nella descrizione
       else h += `<div class="chip" id="${id}-u" style="left:${W / 2 - 280}px;width:560px;top:560px;background:${C.oro};color:${C.fondo};font-size:32px;">${esc(cop.url || 'kore77.com/insights')}</div>`;
       h += `<div class="fill" id="${id}-v" style="background:#F6EEDD;opacity:0;"></div><img id="${id}-cu" class="ab" src="assets/cuore.png" style="left:${W / 2 - 150}px;top:${H / 2 - 170}px;width:300px;opacity:0;">`;

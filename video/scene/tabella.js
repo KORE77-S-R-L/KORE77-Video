@@ -1,6 +1,7 @@
 /** tabella: si compila una casella alla volta. Una casella vuota e voluta solo se dichiarata in "vuota": bordo rosso tratteggiato, senza segnaposto.
  *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota, 40 caratteri, 50 se larga), larga (solo 16:9),
  *  esempio: true (facoltativo) scrive "esempio" sotto le righe, quando i dati non vengono dal testo; riempie: [riga, colonna] (facoltativa): la tabella parte gia piena e si riempie solo quella casella, in verde; tempi: uno solo }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna.
+ *  attesa (facoltativa, con vuota): secondi in cui la casella vuota resta da sola prima della scritta.
  *  misura (solo 16:9): colonne larghe quanto il loro testo. nomi: la prima colonna si legge da subito. prima: la prima riga si compila una casella alla volta, con la sua colonna (servono i tempi delle colonne). */
 'use strict';
 const { tempi } = require('./disegni/tempi.js');
@@ -19,6 +20,7 @@ module.exports = {
     s.righe.forEach((r, i) => r.forEach((x, j) => { const voluta = v && v[0] === i && v[1] === j; if (voluta ? x : !x || /^[\s?.\-]+$/.test(x) || String(x).length > max) ko.push(`casella ${i + 1},${j + 1} ${voluta ? 'voluta vuota ma scritta' : 'vuota, segnaposto o oltre ' + max + ' caratteri'}`); }));
     if (v && !(s.righe[v[0]] && v[1] > 0 && v[1] < n)) ko.push('vuota non indica una casella');
     if (v) t('scritta', s.larga ? 50 : 40);
+    if (s.attesa != null && !(s.attesa > 0 && s.attesa <= 4)) ko.push('attesa: secondi fra la casella vuota e la scritta, fino a 4');
     if (s.stretta && lunghi(s).reduce((a, x) => a + x * CAR + SPAZIO, 12 * (n - 1)) > STRETTA) ko.push('tabella troppo larga per la colonna del volto');
     if (s.misura && lunghi(s).reduce((a, x) => a + x * CAR + SPAZIO, 12 * (n - 1)) > 1120) ko.push('tabella troppo larga');
     if (s.riempie && (v || !(s.righe[s.riempie[0]] && s.riempie[1] > 0 && s.riempie[1] < n))) ko.push('riempie non indica una casella, o c e anche vuota');
@@ -54,7 +56,7 @@ module.exports = {
       const tv = quando(m, 0.9 + m * 0.6), e = `x${s.vuota[0]}-${s.vuota[1]}`;
       to(e, { borderColor: C.ko, borderWidth: 6, duration: 0.25 }, tv); [0.3, 0.7].forEach(q => { to(e, { scale: 1.06, duration: 0.15 }, tv + q); to(e, { scale: 1, duration: 0.2 }, tv + q + 0.15); });
       const wf = fondo(c, s); box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `color:${C.ko};font-size:${riga(s.scritta, wf - 40, 50, 0.6)}px;`, esc(s.scritta));
-      tw('z', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, tv + 0.2); ev('errore', 'z');
+      tw('z', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, tv + (s.attesa || 0.2)); ev('errore', 'z');
     }
   }
 };
