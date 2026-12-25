@@ -46,6 +46,11 @@ SCATTO_MAX = 30.0
 # resta piu bassa di SCATTO_MIX_MARGINE dB. I colpi di batteria arrivano da soli a 33-43 dB (6 reel usciti, misura del 24/12) e
 # stanno uguali nel mix; gli scatti della voce trovati stavano da 21,8 a 35,3 dB sopra la musica. Stesso margine dei video lunghi.
 SCATTO_MIX_MARGINE = 6.0
+# fine della presa (25/12, audit; lungo 51696648500 rosso per 30,3 dB a 1:09.95, fine della frase 14): scatto_fine() la misura come
+# tutorial/controllo_mix.py misura la traccia della voce montata (pavimento PAVIMENTO_DB = -66). Fra le prese che passano gia tutti i
+# controlli vince prima quella con la fine sotto FINE_MAX, poi l ordine di sempre; nessun tentativo in piu. 29 e non SCATTO_MAX: il
+# livellamento delle frasi alza la voce fino a +0,5 dB contro il pavimento fisso del controllo.
+FINE_MAX, PAVIMENTO_FINE_DB = 29.0, -66.0
 
 
 SOMIGLIANZA_MIN = 0.547   # p5 delle registrazioni vere alla pari (criterio 5 del 23/12): sotto, la frase si rifa finche restano tentativi
@@ -88,8 +93,14 @@ def avviso_coda(migliore, i, nome):
 def meglio(a, b):
     """La presa a e migliore di b? Prima la lettura (voto pieno da 0,97, poi sopra SOGLIA, poi il resto), poi la somiglianza come
     soglia (sopra SOMIGLIANZA_MIN o no), poi il voto piu alto, solo a parita la piu somigliante: una presa somigliante ma impastata
-    non vince su una chiara e abbastanza somigliante (audit del 23/12)."""
+    non vince su una chiara e abbastanza somigliante (audit del 23/12). Regola della fine (25/12, audit): se a e b passano entrambe
+    tutti i controlli di oggi (voto da 0,97, somiglianza da SOMIGLIANZA_MIN, coda pulita) e hanno la fine misurata (sesto valore,
+    scatto_fine), la fine sotto FINE_MAX vince per prima; altrimenti l ordine di sempre. Una presa che non passa non vince mai per la
+    fine: le prese che passano stanno gia sopra tutte le altre nell ordine di sempre."""
     if b is None: return True
+    passa = lambda p: p[0] >= 0.97 and (p[3] is None or p[3] >= SOMIGLIANZA_MIN) and not (p[4] if len(p) > 4 else 0.0)
+    fa, fb = (a[5] if len(a) > 5 else None), (b[5] if len(b) > 5 else None)
+    if passa(a) and passa(b) and fa is not None and fb is not None and (fa < FINE_MAX) != (fb < FINE_MAX): return fa < FINE_MAX
     livello = lambda p: 2 if p[0] >= 0.97 else 1 if p[0] >= SOGLIA else 0
     if livello(a) != livello(b): return livello(a) > livello(b)
     ca, cb = (a[4] if len(a) > 4 else 0.0), (b[4] if len(b) > 4 else 0.0)   # coda pulita prima, fra le sporche la meno sporca
@@ -191,6 +202,30 @@ def scatto_bordi(f):
     if nb < 120: return None
     a = r[100:160]; b = r[100 + nb - 60:100 + nb + 3]; ia = int(np.argmax(a)); ib = int(np.argmax(b))   # +3: l ultimo blocco a meta
     return float(a[ia]), ia * 2, float(b[ib]), (60 - ib) * 2
+
+
+def scatto_fine(f, banda=None):
+    """Scatto alla fine della presa come lo misura tutorial/controllo_mix.py nella traccia della voce montata (25/12, lungo
+    51696648500: 30,3 dB a 1:09.95 alla fine della frase 14, dove scatto() non guarda perche esclude gli ultimi 60 ms). La presa con
+    0,2 s di silenzio attorno, come nel mix; a blocchi di 2 ms il picco oltre 6 kHz contro il piu forte dei blocchi da 4 a 8 ms prima
+    e dopo, con il pavimento a PAVIMENTO_FINE_DB (scatto_bordi confronta con lo zero digitale e dava 30 dB o piu in 60 prese su 104
+    dello stesso run). Con banda=(basso, alto) la stessa misura in quella banda, solo per il log (tic sentito a 4:16.686 del lungo
+    bm3, fino a 5,5 kHz). Torna (dB, ms dalla fine) negli ultimi 120 ms, fine con i 6 ms dopo; (0.0, 0) se la presa e corta."""
+    import numpy as np, soundfile as sf
+    from scipy.signal import butter, sosfilt
+    x, sr = sf.read(f, dtype='float32')
+    if x.ndim > 1: x = x.mean(axis=1)
+    z = np.zeros(int(0.2 * sr), np.float32); y = np.concatenate([z, x, z])
+    sos = butter(4, 6000, 'hp', fs=sr, output='sos') if banda is None else butter(4, list(banda), 'bp', fs=sr, output='sos')
+    w = sr // 500; h = np.abs(sosfilt(sos, y)); n = len(h) // w; nb = len(x) * 500 // sr
+    if nb < 120: return 0.0, 0
+    B = h[:n * w].reshape(n, w); P = B.max(axis=1); Q = np.sqrt((B ** 2).mean(axis=1)); pav = 10 ** (PAVIMENTO_FINE_DB / 20)
+    alto, dove = 0.0, 0
+    for j in range(100 + nb - 60, min(100 + nb + 3, n - 5)):   # come controllo_mix: niente valore sotto il pavimento
+        if P[j] <= pav: continue
+        e = 20 * np.log10(P[j] / max(Q[j - 4:j - 1].max(), Q[j + 2:j + 5].max(), pav))
+        if e > alto: alto, dove = float(e), (100 + nb - j) * 2
+    return alto, dove
 
 
 def scatti_mix(uscita, video):
@@ -466,7 +501,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
     for i, testo in enumerate(testi):
         out = f'/tmp/voce-{nome}-{i}.wav'
         if solo is not None and i != solo: clip.append(out); continue
-        migliore, sbagli, scatti, sporche = None, None, 0, 0
+        migliore, sbagli, scatti, sporche, fini = None, None, 0, 0, []
         for k in range(tentativi):
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
             if presa_vuota(w, m.sr): print(f'{nome} frase {i + 1} tentativo {k + 1}: presa vuota, scartata', flush=True); continue   # 23/12 notte: EOS forzato, prima crash
@@ -484,6 +519,9 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
             try: bo = scatto_bordi(f'/tmp/r{k}.wav')   # solo diagnosi: bordi della presa nel log, anche se poi scatta il paracadute
             except Exception: bo = None
+            try: fi = scatto_fine(f'/tmp/r{k}.wav'); fv = scatto_fine(f'/tmp/r{k}.wav', (300, 5500))   # 25/12: misura e scelta, nessun tentativo in piu
+            except Exception: fi = fv = None
+            if fi: fini.append(fi[0])
             if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
             try: cd = coda(f'/tmp/r{k}.wav', wm)   # coda rumorosa: la presa si rifa, ma da sola non toglie mai la voce (prima fase)
             except Exception as e: cd = None; print('coda non misurata,', type(e).__name__, flush=True)
@@ -496,12 +534,18 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             print(f'{nome} frase {i + 1} tentativo {k + 1}: {v:.2f} scatto {sc:.1f} dB' + (f' somiglianza {sim:.3f}' if sim is not None else '')
                   + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else '')
                   + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '')
+                  + (f' fine {fi[0]:.1f} dB a {fi[1]} ms (300-5500 Hz {fv[0]:.1f} dB a {fv[1]} ms)' if fi else '')
                   + (f' diverse: {dv}' if v < SOGLIA and (dv := diverse(testo, sentito)) else ''), flush=True)
-            if meglio((v, k, sc, sim, ec), migliore): migliore = (v, k, sc, sim, ec)
+            if meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore): migliore = (v, k, sc, sim, ec, fi[0] if fi else None)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
         if migliore is None:   # tutte le prese vuote: frase non capita, come le altre (K-Hub la elenca)
             raise Paracadute(f'frase {i + 1} di {nome} non capita (prese vuote)', [])
+        if migliore[5] is not None:   # 25/12 (audit): quanto spesso nessuna presa ha la fine bassa, prima di decidere su tentativi in piu
+            bas = sum(1 for e in fini if e < FINE_MAX)
+            print(f'{nome} frase {i + 1}: fine della presa scelta {migliore[5]:.1f} dB, prese con la fine sotto {FINE_MAX:.0f}: {bas} su {len(fini)}'
+                  + ('' if bas else f', fine alta tenuta {migliore[5]:.1f} dB'), flush=True)
         esito_f = dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {}),
+                       **({'fine': round(migliore[5], 1)} if migliore[5] is not None else {}),
                        **({'coda': migliore[4]} if migliore[4] else {}), **({'coda_rifatte': sporche - (1 if migliore[4] else 0)} if sporche - (1 if migliore[4] else 0) else {}))
         avviso_coda(migliore, i, nome)
         if nome == 'reel' and solo is None: FRASI.append(esito_f)
@@ -841,6 +885,38 @@ def prova_scatti_bordi():
     print('prova dei bordi delle prese: ok', flush=True)
 
 
+def prova_scatto_fine():
+    """scatto_fine e scelta fra le prese (25/12, lungo 51696648500, frase 14): un click a 48 ms dalla fine della presa, nel fondo dopo
+    l ultima vocale, scatto() non lo vede (esclude gli ultimi 60 ms) e scatto_fine si; la stessa presa senza click resta sotto
+    FINE_MAX. Fra due prese che passano tutti i controlli vince quella con la fine sotto FINE_MAX anche se meno somigliante; una presa
+    che non passa non vince mai per la fine, e genera non fa tentativi in piu."""
+    import numpy as np, soundfile as sf, inspect
+    sr = 24000; g = np.random.default_rng(11)
+    fondo = lambda s: (0.001 * g.standard_normal(int(s * sr))).astype(np.float32)   # -60 dBFS, come il fondo delle prese vere
+    t = np.arange(int(1.6 * sr)) / sr; env = np.minimum(1, np.minimum(t, 1.6 - t) / 0.03)
+    voc = (env * (0.3 * np.sin(2 * np.pi * 140 * t) + 0.1 * np.sin(2 * np.pi * 280 * t))).astype(np.float32)
+    x = np.concatenate([fondo(0.04), voc + fondo(1.6), fondo(0.1)])
+    sf.write('/tmp/pf0.wav', x, sr)
+    y = x.copy(); c = len(y) - int(0.048 * sr); y[c] += 0.1; y[c + 1] -= 0.1   # click a 48 ms dalla fine, nel fondo
+    sf.write('/tmp/pf1.wav', y, sr)
+    a, b, s1 = scatto_fine('/tmp/pf0.wav'), scatto_fine('/tmp/pf1.wav'), scatto('/tmp/pf1.wav')[0]
+    print(f'prova della fine delle prese: pulita {a[0]:.1f} dB a {a[1]} ms, click {b[0]:.1f} dB a {b[1]} ms, scatto() {s1:.1f} dB', flush=True)
+    assert s1 <= SCATTO_MAX, s1   # scatto() non guarda gli ultimi 60 ms: il click gli sfugge
+    assert a[0] < FINE_MAX and b[0] > SCATTO_MAX and abs(b[1] - 48) <= 4, (a, b)
+    ok_a, ok_b = (1.0, 0, 10, 0.60, 0.0, 31.0), (1.0, 1, 10, 0.55, 0.0, 20.0)
+    assert meglio(ok_b, ok_a) and not meglio(ok_a, ok_b), 'fra prese buone la fine sotto FINE_MAX non vince'
+    for no in [(0.92, 2, 10, 0.70, 0.0, 10.0), (1.0, 3, 10, 0.70, 1.2, 10.0), (1.0, 4, 10, 0.50, 0.0, 10.0)]:   # voto, coda, somiglianza
+        assert not meglio(no, ok_a) and meglio(ok_a, no), ('presa che non passa scelta per la fine', no)
+    assert meglio((1.0, 1, 10, 0.60, 0.0, 25.0), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60, 0.0, 35.0), (1.0, 0, 10, 0.55, 0.0, 31.0))
+    assert meglio((1.0, 1, 10, 0.60, 0.0, None), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55, 0.0, 20.0))
+    src = inspect.getsource(genera)
+    assert 'meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore)' in src, 'genera senza la fine nella scelta'
+    assert 'fine alta tenuta' in src and "'fine': round(migliore[5], 1)" in src, 'genera senza la fine nel log o nell esito'
+    assert src.count('m.generate(') == 1 and 'for k in range(tentativi):' in src, 'tentativi in piu per la fine'
+    assert 'if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break' in src, 'cambiata la fine dei tentativi'
+    print('prova della fine delle prese: ok', flush=True)
+
+
 def prova_scatti():
     """Pulizia dei bordi e misura dello scatto (23/12): servono numpy, scipy e librosa, quindi girano dopo le librerie della voce."""
     try:
@@ -848,6 +924,7 @@ def prova_scatti():
     except ImportError:
         print('prova degli scatti: saltata, mancano le librerie', flush=True); return
     prova_scatti_bordi()
+    prova_scatto_fine()
     sr = 24000; t = np.arange(int(1.5 * sr)) / sr
     inv = np.sin(np.pi * t / 1.5) ** 0.5   # 1,5 s di "parlato": voce a 150 Hz e un po di fruscio acuto, come le vocali vere
     parlato = (inv * (0.3 * np.sin(2 * np.pi * 150 * t) + 0.004 * np.random.default_rng(3).standard_normal(len(t)))).astype(np.float32)
