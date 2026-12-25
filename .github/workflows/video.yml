@@ -163,20 +163,34 @@ jobs:
           python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto (23/12)
 
       # somiglianza alla voce vera (23/12, voce.py prepara_somiglianza): ECAPA a revisione e sha256 fissati, speechbrain senza
-      # dipendenze nuove (non cambia le librerie della voce); se non riesce la voce va avanti senza, con la scelta delle prese di prima
+      # dipendenze nuove (non cambia le librerie della voce). Se non riesce il reel esce solo musica (25/12, audit): per questo i file
+      # stanno nella cache e il download ha 3 tentativi; lo sha256 si controlla sempre, anche su quelli della cache
+      - name: Voce, modello della somiglianza dalla cache
+        if: steps.librerie.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ecapa-0f99f2d0
+          key: ecapa-voxceleb-0f99f2d0
       - name: Voce, somiglianza
         if: steps.librerie.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           pip install -q --no-cache-dir --no-deps speechbrain==1.0.3 hyperpyyaml==1.2.2 ruamel.yaml==0.18.6 ruamel.yaml.clib==0.2.12 sentencepiece==0.2.0
-          mkdir -p /tmp/ecapa-src && cd /tmp/ecapa-src && H=https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
-          for f in hyperparams.yaml embedding_model.ckpt mean_var_norm_emb.ckpt classifier.ckpt label_encoder.txt; do curl -fsSL --retry 2 -o $f $H/$f; done
+          C=~/ecapa-0f99f2d0; mkdir -p $C && cd $C && H=https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
           echo "6f78854fa04ba59e761437b76a2575d3aba5e5016de3e9b69f0c9a5077fb1a41  hyperparams.yaml
           0575cb64845e6b9a10db9bcb74d5ac32b326b8dc90352671d345e2ee3d0126a2  embedding_model.ckpt
           cd70225b05b37be64fc5a95e24395d804231d43f74b2e1e5a513db7b69b34c33  mean_var_norm_emb.ckpt
           fd9e3634fe68bd0a427c95e354c0c677374f62b3f434e45b78599950d860d535  classifier.ckpt
-          e13c3a167bb4112685670ee896d20e2b565af16b3a4ceeaa8689fa4d22adb8b9  label_encoder.txt" | sed 's/^ *//' | sha256sum -c --quiet || { rm -rf /tmp/ecapa-src; exit 1; }
+          e13c3a167bb4112685670ee896d20e2b565af16b3a4ceeaa8689fa4d22adb8b9  label_encoder.txt" | sed 's/^ *//' > /tmp/ecapa.sha256
+          for t in 1 2 3; do
+            if sha256sum -c --quiet /tmp/ecapa.sha256; then break; fi
+            if [ $t -gt 1 ]; then sleep 20; fi
+            for f in hyperparams.yaml embedding_model.ckpt mean_var_norm_emb.ckpt classifier.ckpt label_encoder.txt; do curl -fsSL --max-time 60 -o $f $H/$f || echo "somiglianza: $f non scaricato, tentativo $t"; done
+          done
+          sha256sum -c --quiet /tmp/ecapa.sha256 || { rm -rf $C; exit 1; }   # mai in cache un file non verificato
+          cp -r $C /tmp/ecapa-src; cd /tmp/ecapa-src
           sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
           python -c "import speechbrain.inference.speaker" || { rm -rf /tmp/ecapa-src; exit 1; }
 
@@ -184,7 +198,7 @@ jobs:
       - name: Voce
         if: steps.librerie.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 35   # da 25 (25/12): fino a 6 prese per le frasi poco somiglianti, le prese in piu si fermano a 18 minuti (voce.py)
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
           TENUTO: ${{ secrets.VOCE_TENUTO_CHIAVE }}   # registrazioni vere cifrate (KV1), solo per il centro della somiglianza
