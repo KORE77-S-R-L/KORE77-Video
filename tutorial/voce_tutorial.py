@@ -6,7 +6,7 @@ cosi le parti girano in parallelo.
   python tutorial/voce_tutorial.py tutorial/copione.json PARTE PARTI /tmp/rif.flac uscita/
 Scrive uscita/f-<n>.wav (48 kHz, rifinita) e uscita/voti-<parte>.json { n: voto }. Nel log solo i voti, mai i testi.
 """
-import sys, os, json, time
+import sys, os, re, json, time
 sys.path.insert(0, 'video')
 import voce as V
 
@@ -83,8 +83,9 @@ def rileggi_musica(wm, p, testo, mix_d, f):
 class Raccolta:
     """Whisper per V.genera che tiene il testo letto in ogni tentativo, e le parole su cui cadono le prese per frasi_riparate di
     misura.json (25/12). Informazione accessoria (audit): un errore qui perde solo l elenco, con una riga nel log, mai le prese ne i voti;
-    gli errori veri di Whisper passano. Un tentativo comincia con /tmp/f.wav e i tempi delle parole; la seconda lettura dello stesso
-    file (dopo pulisci_bordi) sostituisce la prima; coda e taglio della coda leggono altri file e non contano."""
+    gli errori veri di Whisper passano. Conta la lettura che da il voto, una per tentativo: la presa finita /tmp/r<k>.wav senza i tempi
+    delle parole. Non contano la presa grezza (/tmp/f.wav, solo per i tempi), coda() sullo stesso r<k>.wav con i tempi e il taglio
+    della coda (/tmp/rt.wav)."""
     def __init__(self, wm):
         self.wm, self.prese, self.cadute, self.rotta = wm, [], {}, False
 
@@ -99,10 +100,7 @@ class Raccolta:
         self.sicuro(lambda: self.annota(a[0], k, seg)); return seg, info
 
     def annota(self, f, k, seg):
-        if f != '/tmp/f.wav': return
-        t = ' '.join(s.text for s in seg)
-        if k.get('word_timestamps') or not self.prese: self.prese.append(t)
-        else: self.prese[-1] = t
+        if re.fullmatch(r'/tmp/r\d+\.wav', str(f)) and not k.get('word_timestamps'): self.prese.append(' '.join(s.text for s in seg))
 
     def paracadute(self, n, testo):
         """Tutti i tentativi di genera sotto soglia: ognuno e una presa caduta."""
@@ -127,19 +125,23 @@ class Raccolta:
 def prova_raccolta():
     import tempfile
     from types import SimpleNamespace as N
-    t = 'Chi ha fretta, dati alla mano, sposta tutto.'; LETTE = ['tutto sbagliato', 'Chi ha fretta', 'coda', t, 'Chi ha tetta date a mano e sposta']
+    t = 'Chi ha fretta, dati alla mano, sposta tutto.'; TEMPI = {'word_timestamps': True}
+    # tre tentativi di V.genera: grezza con i tempi, finita votata, coda con i tempi; poi il taglio della coda. Il primo e buono da
+    # grezzo e cade da finito (conta), il secondo cade solo da grezzo (non conta), il terzo cade
+    LETTE = [('/tmp/f.wav', TEMPI, t), ('/tmp/r0.wav', {}, 'Chi ha fretta'), ('/tmp/r0.wav', TEMPI, 'coda'),
+             ('/tmp/f.wav', TEMPI, 'tutto sbagliato'), ('/tmp/r1.wav', {}, t), ('/tmp/r1.wav', TEMPI, 'coda'),
+             ('/tmp/f.wav', TEMPI, t), ('/tmp/r2.wav', {}, 'Chi ha tetta date a mano e sposta'), ('/tmp/r2.wav', TEMPI, 'coda'), ('/tmp/rt.wav', {}, 'taglio')]
     def giro():
         class W:
-            def __init__(self): self.i = iter(LETTE)
+            def __init__(self): self.i = iter(x for _, _, x in LETTE)
             def transcribe(self, f, **k): return (N(text=x) for x in [next(self.i)]), 'info'
         r = Raccolta(W()); out = []
-        for f, k in (('/tmp/f.wav', {'word_timestamps': True}), ('/tmp/f.wav', {}), ('/tmp/r0.wav', {'word_timestamps': True}),
-                     ('/tmp/f.wav', {'word_timestamps': True}), ('/tmp/f.wav', {'word_timestamps': True})):
+        for f, k, _ in LETTE:
             s, info = r.transcribe(f, **k); out.append((s[0].text, info))
         r.paracadute(7, t); r.presa(8, t, 'Chi ha fretta, date alla mano, sposta tutto.')
         with tempfile.TemporaryDirectory() as d: r.scrivi(d + '/c.json'); return r, out, json.load(open(d + '/c.json', encoding='utf-8'))
     r, out, c = giro()
-    assert r.prese == [LETTE[1], t, LETTE[4]] and len(c['7']) == 2 and 'dati' in c['7'][1] and c['8'] == [['dati']], (r.prese, c)
+    assert r.prese == ['Chi ha fretta', t, 'Chi ha tetta date a mano e sposta'] and len(c['7']) == 2 and 'dati' in c['7'][1] and c['8'] == [['dati']], (r.prese, c)
     vero = sys.modules.get('riparate')
     def rotto(*a): raise RuntimeError('prova')
     for finto in (None, N(parole_sbagliate=rotto)):   # import che non riesce, poi funzione che solleva: stesse letture, elenco vuoto
@@ -147,7 +149,7 @@ def prova_raccolta():
         try: r2, out2, c2 = giro()
         finally: sys.modules['riparate'] = vero
         assert out2 == out and c2 == {} and r2.rotta, (out2, c2)
-    r = Raccolta(N(transcribe=lambda *a, **k: ([N()], None))); s, _ = r.transcribe('/tmp/f.wav'); assert len(s) == 1 and r.rotta   # annotazione rotta
+    r = Raccolta(N(transcribe=lambda *a, **k: ([N()], None))); s, _ = r.transcribe('/tmp/r0.wav'); assert len(s) == 1 and r.rotta   # annotazione rotta
     r.scrivi('/cartella/che/non/esiste.json')
     try: Raccolta(N(transcribe=rotto)).transcribe('/tmp/f.wav'); raise AssertionError('errore di Whisper nascosto')
     except RuntimeError: pass
