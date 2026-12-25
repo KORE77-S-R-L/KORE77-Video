@@ -427,32 +427,20 @@ jobs:
           echo "processore: $(lscpu | grep -m1 "Model name" | sed "s/.*: *//"), flag: $(grep -m1 -o -w -E "avx512f|avx512_vnni|avx512_bf16|amx_int8" /proc/cpuinfo | sort -u | tr "\n" " ")"
           cp -r frasi /tmp/prese; python3 tutorial/audio.py lavoro/copione.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; exit 1; }
           grep -E "livella frase ($FR|$((FR - 1))|$((FR + 1))):" /tmp/a.log || echo "livella: frasi $((FR - 1))-$((FR + 1)) non toccate"
-          python3 - <<'PY'
-          import os, sys, json, subprocess
+          cat > /tmp/isa.py <<'PY'
+          import os, sys, json, subprocess, time
           sys.path.insert(0, 'tutorial'); sys.path.insert(0, 'video'); import voce as V, sotto_musica as SM
           from faster_whisper import WhisperModel
-          wm = WhisperModel('medium', device='cpu', compute_type='int8')
+          nome = sys.argv[1]; t0 = time.time(); wm = WhisperModel('medium', device='cpu', compute_type='int8')
           cop = json.load(open('lavoro/copione.json', encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
-          V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})
-          T = json.load(open('/tmp/mx/tempi.json'))['frasi']; N = int(os.environ['FR'])
-          def leggi(w, testo):
-              s_, _ = wm.transcribe(w, language='it', beam_size=5); t = ' '.join(s.text for s in s_); v = V.voto(testo, t)
-              return f'{v:.2f}' + (f' ({V.diverse(testo, t)})' if v < 1 else '')
-          def pad(src, af=''):
-              f = f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}' + (',' + af if af else '')
-              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', f, '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True); return '/tmp/r.wav'
-          def taglio(src, f):
-              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - SM.TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + SM.TAGLIO_PRIMA + SM.TAGLIO_DOPO:.3f}',
-                              '-i', src, '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True); return '/tmp/r.wav'
-          for n in (N - 1, N, N + 1):
-              i = n - 1; p0, p1 = f'/tmp/prese/f-{i}.wav', f'frasi/f-{i}.wav'
-              righe = [('presa come rileggi (job voce)', pad(p0))]
-              for g in (-6, -3, 3, 6): righe.append((f'presa {g:+d} dB', pad(p0, f'volume={g}dB')))
-              righe.append(('presa livellata (job audio)', pad(p1)))
-              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', p0, '-ar', '48000', '/tmp/p48.wav'], check=True); righe.append(('presa via 48 kHz', pad('/tmp/p48.wav')))
-              righe.append(('presa con 0,3 s di silenzio attorno', pad(p0, 'adelay=250:all=1,apad=pad_dur=0.15')))
-              righe.append(('taglio del mix, voce sola (sotto_musica)', taglio('/tmp/mx/voce-sola.wav', T[i])))
-              righe.append(('taglio del mix, con la musica', taglio('/tmp/mx/audio.wav', T[i])))
-              for nome, w in righe: print(f'frase {n} {nome}: {leggi(w, testi[i])}', flush=True)
+          V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])}); voti = {}
+          for i, testo in enumerate(testi):
+              subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f'/tmp/prese/f-{i}.wav', '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
+                              '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True)
+              s_, _ = wm.transcribe('/tmp/r.wav', language='it', beam_size=5); voti[i + 1] = round(V.voto(testo, ' '.join(x.text for x in s_)), 2)
+          print(f'isa {nome}: {len(voti)} frasi in {time.time() - t0:.0f} s, sotto 1: ' + ' '.join(f'{k}={v:.2f}' for k, v in voti.items() if v < 1), flush=True)
           PY
+          python3 /tmp/isa.py libera
+          CT2_FORCE_CPU_ISA=AVX2 python3 /tmp/isa.py AVX2
+          CT2_FORCE_CPU_ISA=AVX512 python3 /tmp/isa.py AVX512
           rm -rf frasi /tmp/prese /tmp/mx video/musica/*.mp3
