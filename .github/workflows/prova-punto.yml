@@ -73,6 +73,20 @@ jobs:
                       print(f'  {os.environ["BRANO"]} {i * W:.2f} s: banda {e[i]:.1f} dB, sulla mediana +{r[i]:.1f}, picco {pk:.1f}' + (' <- t' if i == c else ''))
               print(f'{os.path.basename(p)[:-4]}: 99,9 {np.percentile(r[ok], 99.9):.1f} dB, massimo {r[j]:.1f} dB a {j * W:.2f} s ({e[j]:.1f}), durata {k * W:.0f} s')
           print(f'tutti i brani: massimo dei colpi {max(tutti):.1f} dB')
+          # salto della musica (audit, 25/12): come controllo_mix (energia in finestre da 1024 campioni a 48 kHz, medie di 1 s, due secondi
+          # vicini) ma a ogni allineamento, solo nel tratto del giro di audio.py (da, lunghezza in battute intere fino a durata - da - 1)
+          import json
+          for p in sorted(glob.glob('/tmp/b/*.mp3')):
+              nome = os.path.basename(p)[:-4]; j = json.load(open(f'video/musica/{nome}.json'))
+              x, sr = sf.read(p, dtype='float32', always_2d=True); x = x.mean(axis=1)
+              da = float(j.get('da', 0)); bat = 4 * 60 / float(j.get('bpm', 120)); L = int((len(x) / sr - da - 1) / bat) * bat
+              y = x[int(da * sr):int((da + L) * sr)]; w = int(sr * 1024 / 48000); k = len(y) // w
+              e = (y[:k * w].reshape(k, w) ** 2).mean(axis=1); g = int(round(1.0 / (1024 / 48000)))
+              c = np.convolve(e, np.ones(g) / g, 'valid'); db = 10 * np.log10(c + 1e-12)
+              sal = np.abs(db[g:] - db[:-g]); sal[np.maximum(db[g:], db[:-g]) < -60] = 0
+              i = int(np.argmax(sal)); t = (i + g) * w / sr
+              alti = sorted({round((q + g) * w / sr + da) for q in np.where(sal > 4.5)[0]})
+              print(f'{nome}: giro da {da:.1f} s per {L:.1f} s, salto massimo {sal[i]:.2f} dB a {t + da:.2f} s del file; oltre 4,5 dB a {alti[:12]}')
           PY
           rm -rf /tmp/b
 
