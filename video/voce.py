@@ -51,6 +51,10 @@ SCATTO_MIX_MARGINE = 6.0
 # controlli vince prima quella con la fine sotto FINE_MAX, poi l ordine di sempre; nessun tentativo in piu. 29 e non SCATTO_MAX: il
 # livellamento delle frasi alza la voce fino a +0,5 dB contro il pavimento fisso del controllo.
 FINE_MAX, PAVIMENTO_FINE_DB = 29.0, -66.0
+# se nessuna presa ha la fine sotto FINE_MAX (25/12, Orchestratore e audit): sulla presa scelta si toglie la coda dopo la fine del
+# parlato piu TAGLIO_MARGINE, con TAGLIO_DISSOLVENZA; la presa tagliata vale solo se la fine scende e rilettura e somiglianza non
+# peggiorano (somiglianza: tolleranza TAGLIO_SIM, il rumore della misura ECAPA fra due letture della stessa voce)
+TAGLIO_MARGINE, TAGLIO_DISSOLVENZA, TAGLIO_SIM = 0.05, 0.01, 0.005
 
 
 SOMIGLIANZA_MIN = 0.547   # p5 delle registrazioni vere alla pari (criterio 5 del 23/12): sotto, la frase si rifa finche restano tentativi
@@ -205,27 +209,69 @@ def scatto_bordi(f):
 
 
 def scatto_fine(f, banda=None):
-    """Scatto alla fine della presa come lo misura tutorial/controllo_mix.py nella traccia della voce montata (25/12, lungo
-    51696648500: 30,3 dB a 1:09.95 alla fine della frase 14, dove scatto() non guarda perche esclude gli ultimi 60 ms). La presa con
-    0,2 s di silenzio attorno, come nel mix; a blocchi di 2 ms il picco oltre 6 kHz contro il piu forte dei blocchi da 4 a 8 ms prima
-    e dopo, con il pavimento a PAVIMENTO_FINE_DB (scatto_bordi confronta con lo zero digitale e dava 30 dB o piu in 60 prese su 104
-    dello stesso run). Con banda=(basso, alto) la stessa misura in quella banda, solo per il log (tic sentito a 4:16.686 del lungo
-    bm3, fino a 5,5 kHz). Torna (dB, ms dalla fine) negli ultimi 120 ms, fine con i 6 ms dopo; (0.0, 0) se la presa e corta."""
+    """Scatto alla fine della presa come lo misura tutorial/controllo_mix.py (scatti_blocchi) nella traccia della voce montata (25/12,
+    lungo 51696648500: 30,3 dB a 1:09.95 alla fine della frase 14, dove scatto() non guarda perche esclude gli ultimi 60 ms). Come
+    in tutorial/audio.py la presa va fra gli zeri (0,2 s prima e dopo, adelay e apad) e poi a 48 kHz; come in controllo_mix, mono,
+    due passa alto di ffmpeg a 6 kHz, s16le, blocchi di 96 campioni (2 ms), picco del blocco contro il piu forte RMS dei blocchi da
+    4 a 8 ms prima e dopo, con il pavimento a PAVIMENTO_FINE_DB, e niente valore sotto il pavimento. Il ricampionamento alza gli
+    spigoli (23,8 dB nella presa, 30,3 nel mix) e lo zero dopo la presa conta solo fino al pavimento. Con banda=(basso, alto) la
+    stessa misura in quella banda, solo per il log (tic sentito a 4:16.686 del lungo bm3, fino a 5,5 kHz). Torna (dB, ms dalla fine)
+    negli ultimi 120 ms, fine con i 6 ms dopo; (0.0, 0) se la presa e corta."""
     import numpy as np, soundfile as sf
-    from scipy.signal import butter, sosfilt
-    x, sr = sf.read(f, dtype='float32')
-    if x.ndim > 1: x = x.mean(axis=1)
-    z = np.zeros(int(0.2 * sr), np.float32); y = np.concatenate([z, x, z])
-    sos = butter(4, 6000, 'hp', fs=sr, output='sos') if banda is None else butter(4, list(banda), 'bp', fs=sr, output='sos')
-    w = sr // 500; h = np.abs(sosfilt(sos, y)); n = len(h) // w; nb = len(x) * 500 // sr
-    if nb < 120: return 0.0, 0
-    B = h[:n * w].reshape(n, w); P = B.max(axis=1); Q = np.sqrt((B ** 2).mean(axis=1)); pav = 10 ** (PAVIMENTO_FINE_DB / 20)
+    filtro = ('highpass=f=6000:poles=2,highpass=f=6000:poles=2' if banda is None else
+              f'highpass=f={banda[0]}:poles=2,highpass=f={banda[0]}:poles=2,lowpass=f={banda[1]}:poles=2,lowpass=f={banda[1]}:poles=2')
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'adelay=200:all=1,apad=pad_dur=0.2,aformat=sample_rates=48000:channel_layouts=mono,'
+                          + filtro, '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    a = np.frombuffer(raw[:len(raw) // 2 * 2], dtype='<i2').astype(np.float64)
+    w = 96; n = len(a) // w; nb = int(sf.info(f).frames * 500 // sf.info(f).samplerate)
+    if nb < 120 or n < 100 + nb + 8: return 0.0, 0
+    B = a[:n * w].reshape(n, w) / 32768; P = np.abs(B).max(axis=1); Q = np.sqrt((B ** 2).mean(axis=1)); pav = 10 ** (PAVIMENTO_FINE_DB / 20)
     alto, dove = 0.0, 0
-    for j in range(100 + nb - 60, min(100 + nb + 3, n - 5)):   # come controllo_mix: niente valore sotto il pavimento
+    for j in range(100 + nb - 60, 100 + nb + 3):
         if P[j] <= pav: continue
         e = 20 * np.log10(P[j] / max(Q[j - 4:j - 1].max(), Q[j + 2:j + 5].max(), pav))
         if e > alto: alto, dove = float(e), (100 + nb - j) * 2
     return alto, dove
+
+
+def fine_parlato(x, sr):
+    """Fine del parlato in secondi (25/12): ultimi tre tratti di 10 ms di fila sopra il piu alto fra il fondo (5o percentile) + 10 dB
+    e il massimo meno 45 dB. Una s finale (fruscio 25-35 dB sotto le vocali) resta parlato; un click da solo (un tratto) no."""
+    import numpy as np
+    w = sr // 100; n = len(x) // w
+    if n < 5: return len(x) / sr
+    e = 20 * np.log10(np.sqrt((x[:n * w].reshape(n, w).astype(np.float64) ** 2).mean(axis=1)) + 1e-9)
+    su = e > max(np.percentile(e, 5) + 10, e.max() - 45)
+    for j in range(n - 1, 1, -1):
+        if su[j] and su[j - 1] and su[j - 2]: return (j + 1) * w / sr
+    return len(x) / sr
+
+
+def taglia_coda(f, out):
+    """La presa tagliata dopo la fine del parlato + TAGLIO_MARGINE, con TAGLIO_DISSOLVENZA in fondo, in out. Torna i ms tolti (0 se
+    non c e niente da togliere: out non si scrive)."""
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(f, dtype='float32')
+    if x.ndim > 1: x = x.mean(axis=1)
+    fine = int(min(len(x), round((fine_parlato(x, sr) + TAGLIO_MARGINE) * sr)))
+    if fine >= len(x) - int(0.005 * sr): return 0
+    y = x[:fine].copy(); d = int(TAGLIO_DISSOLVENZA * sr); y[-d:] *= np.linspace(1, 0, d, dtype=np.float32)
+    sf.write(out, y, sr, subtype='PCM_16'); return round((len(x) - fine) * 1000 / sr)
+
+
+def coda_tagliata(f, fine0, v0, s0, testo, wm, out='/tmp/rt.wav'):
+    """Seconda strada della fine (25/12): solo quando nessuna presa ha la fine sotto FINE_MAX. Taglia la coda della presa scelta,
+    la rilegge con Whisper, rimisura somiglianza e scatto_fine (con gli zeri e il pavimento, come nel mix). Tiene la presa tagliata
+    solo se la fine scende e ne voto ne somiglianza peggiorano. Torna (file da usare, riga per il log o None, ms tolti, fine)."""
+    ms = taglia_coda(f, out)
+    if not ms: return f, None, 0, fine0
+    ft = scatto_fine(out)[0]
+    vt = voto(testo, ' '.join(s.text for s in wm.transcribe(out, language='it', beam_size=5)[0]))
+    st = SIM['f'](out) if SIM['f'] and s0 is not None else None
+    regge = ft < fine0 and vt >= v0 and (st is None or st >= s0 - TAGLIO_SIM)
+    riga = (f'coda tagliata di {ms} ms: fine {fine0:.1f}->{ft:.1f} dB, rilettura {v0:.2f}->{vt:.2f}'
+            + (f', somiglianza {s0:.3f}->{st:.3f}' if st is not None else '') + ('' if regge else ', tenuta la presa intera'))
+    return (out, riga, ms, ft) if regge else (f, riga, ms, fine0)
 
 
 def scatti_mix(uscita, video):
@@ -553,7 +599,14 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
         if migliore[0] < SOGLIA:
             raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
-        shutil.copyfile(f'/tmp/r{migliore[1]}.wav', out)
+        presa = f'/tmp/r{migliore[1]}.wav'
+        if migliore[5] is not None and not any(e < FINE_MAX for e in fini):   # 25/12: nessuna presa con la fine bassa, seconda strada
+            try:
+                presa, riga, ms, ft = coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)
+                if riga: print(f'{nome} frase {i + 1}: {riga}', flush=True)
+                if presa != f'/tmp/r{migliore[1]}.wav': esito_f.update(fine=round(ft, 1), taglio_ms=ms)
+            except Exception as e: presa = f'/tmp/r{migliore[1]}.wav'; print('coda non tagliata,', type(e).__name__, flush=True)
+        shutil.copyfile(presa, out)
         if nome == 'reel' and solo is not None and solo < len(FRASI): FRASI[solo].update(esito_f, tentativi=FRASI[solo].get('tentativi', 0) + k + 1)
         clip.append(out)
     return clip
@@ -890,7 +943,22 @@ def prova_scatto_fine():
     l ultima vocale, scatto() non lo vede (esclude gli ultimi 60 ms) e scatto_fine si; la stessa presa senza click resta sotto
     FINE_MAX. Fra due prese che passano tutti i controlli vince quella con la fine sotto FINE_MAX anche se meno somigliante; una presa
     che non passa non vince mai per la fine, e genera non fa tentativi in piu."""
-    import numpy as np, soundfile as sf, inspect
+    import numpy as np, soundfile as sf, inspect, types
+    ok_a, ok_b = (1.0, 0, 10, 0.60, 0.0, 31.0), (1.0, 1, 10, 0.55, 0.0, 20.0)
+    ok_a, ok_b = (1.0, 0, 10, 0.60, 0.0, 31.0), (1.0, 1, 10, 0.55, 0.0, 20.0)
+    assert meglio(ok_b, ok_a) and not meglio(ok_a, ok_b), 'fra prese buone la fine sotto FINE_MAX non vince'
+    for no in [(0.92, 2, 10, 0.70, 0.0, 10.0), (1.0, 3, 10, 0.70, 1.2, 10.0), (1.0, 4, 10, 0.50, 0.0, 10.0)]:   # voto, coda, somiglianza
+        assert not meglio(no, ok_a) and meglio(ok_a, no), ('presa che non passa scelta per la fine', no)
+    assert meglio((1.0, 1, 10, 0.60, 0.0, 25.0), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60, 0.0, 35.0), (1.0, 0, 10, 0.55, 0.0, 31.0))
+    assert meglio((1.0, 1, 10, 0.60, 0.0, None), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55, 0.0, 20.0))
+    src = inspect.getsource(genera)
+    assert 'meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore)' in src, 'genera senza la fine nella scelta'
+    assert 'fine alta tenuta' in src and "'fine': round(migliore[5], 1)" in src, 'genera senza la fine nel log o nell esito'
+    assert src.count('m.generate(') == 1 and 'for k in range(tentativi):' in src, 'tentativi in piu per la fine'
+    assert 'if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break' in src, 'cambiata la fine dei tentativi'
+    assert 'coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)' in src and 'not any(e < FINE_MAX for e in fini)' in src, 'genera senza la seconda strada'
+    assert 'shutil.copyfile(presa, out)' in src, 'genera copia la presa intera anche dopo il taglio'
+    if not shutil.which('ffmpeg'): print('prova della fine delle prese: misure saltate, manca ffmpeg', flush=True); return
     sr = 24000; g = np.random.default_rng(11)
     fondo = lambda s: (0.001 * g.standard_normal(int(s * sr))).astype(np.float32)   # -60 dBFS, come il fondo delle prese vere
     t = np.arange(int(1.6 * sr)) / sr; env = np.minimum(1, np.minimum(t, 1.6 - t) / 0.03)
@@ -903,17 +971,29 @@ def prova_scatto_fine():
     print(f'prova della fine delle prese: pulita {a[0]:.1f} dB a {a[1]} ms, click {b[0]:.1f} dB a {b[1]} ms, scatto() {s1:.1f} dB', flush=True)
     assert s1 <= SCATTO_MAX, s1   # scatto() non guarda gli ultimi 60 ms: il click gli sfugge
     assert a[0] < FINE_MAX and b[0] > SCATTO_MAX and abs(b[1] - 48) <= 4, (a, b)
-    ok_a, ok_b = (1.0, 0, 10, 0.60, 0.0, 31.0), (1.0, 1, 10, 0.55, 0.0, 20.0)
-    assert meglio(ok_b, ok_a) and not meglio(ok_a, ok_b), 'fra prese buone la fine sotto FINE_MAX non vince'
-    for no in [(0.92, 2, 10, 0.70, 0.0, 10.0), (1.0, 3, 10, 0.70, 1.2, 10.0), (1.0, 4, 10, 0.50, 0.0, 10.0)]:   # voto, coda, somiglianza
-        assert not meglio(no, ok_a) and meglio(ok_a, no), ('presa che non passa scelta per la fine', no)
-    assert meglio((1.0, 1, 10, 0.60, 0.0, 25.0), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60, 0.0, 35.0), (1.0, 0, 10, 0.55, 0.0, 31.0))
-    assert meglio((1.0, 1, 10, 0.60, 0.0, None), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55, 0.0, 20.0))
-    src = inspect.getsource(genera)
-    assert 'meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore)' in src, 'genera senza la fine nella scelta'
-    assert 'fine alta tenuta' in src and "'fine': round(migliore[5], 1)" in src, 'genera senza la fine nel log o nell esito'
-    assert src.count('m.generate(') == 1 and 'for k in range(tentativi):' in src, 'tentativi in piu per la fine'
-    assert 'if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break' in src, 'cambiata la fine dei tentativi'
+    # seconda strada: una s finale (fruscio acuto per 80 ms) e dopo 120 ms di fondo con il click a 48 ms dalla fine.
+    # Il finto Whisper sente l ultima parola solo se la s c e ancora tutta (la presa tagliata non arriva prima della fine della s)
+    testo = 'Le vendite crescono sempre di piu nei mesi.'
+    def presa_s(liv):
+        s = (liv * g.standard_normal(int(0.08 * sr))).astype(np.float32)
+        z = np.concatenate([fondo(0.04), voc + fondo(1.6), s + fondo(0.08), fondo(0.12)]); k = len(z) - int(0.048 * sr); z[k] += 0.1; z[k + 1] -= 0.1
+        return z, (0.04 + 1.6 + 0.08)
+    def finto(fine_s):
+        def trascrivi(f, **k):
+            ok = sf.info(f).duration >= fine_s - 0.005
+            return [types.SimpleNamespace(text=testo if ok else testo.rsplit(' ', 1)[0])], None
+        return types.SimpleNamespace(transcribe=trascrivi)
+    xs, fs_ = presa_s(0.02)   # s a circa -34 dBFS: parlato, resta
+    sf.write('/tmp/pt-s.wav', xs, sr); f0 = scatto_fine('/tmp/pt-s.wav')[0]
+    usa, riga, ms, ft = coda_tagliata('/tmp/pt-s.wav', f0, 1.0, None, testo, finto(fs_), out='/tmp/pt-s-t.wav')
+    print(f'prova della coda tagliata: {riga}', flush=True)
+    assert f0 >= FINE_MAX and usa == '/tmp/pt-s-t.wav' and ft < FINE_MAX and ms > 40, ('nessuna presa buona: fine alta tenuta', f0, riga)
+    assert sf.info(usa).duration >= fs_, 'tagliata la s finale'
+    xq, fq = presa_s(0.0012)   # s quasi nel fondo (-58 dBFS): il taglio la mangia e la rilettura peggiora, si tiene la presa intera
+    sf.write('/tmp/pt-q.wav', xq, sr); f1 = scatto_fine('/tmp/pt-q.wav')[0]
+    usa, riga, ms, ft = coda_tagliata('/tmp/pt-q.wav', f1, 1.0, None, testo, finto(fq), out='/tmp/pt-q-t.wav')
+    print(f'prova della coda tagliata, s finale: {riga}', flush=True)
+    assert ms > 0 and usa == '/tmp/pt-q.wav' and ft == f1 and 'tenuta la presa intera' in riga, ('s finale: passato il taglio che la mangia', riga)
     print('prova della fine delle prese: ok', flush=True)
 
 
