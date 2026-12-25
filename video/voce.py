@@ -51,7 +51,7 @@ SCATTO_MIX_MARGINE = 6.0
 # controlli vince prima quella con la fine sotto FINE_MAX, poi l ordine di sempre; nessun tentativo in piu. 29 e non SCATTO_MAX: il
 # livellamento delle frasi alza la voce fino a +0,5 dB contro il pavimento fisso del controllo.
 FINE_MAX, PAVIMENTO_FINE_DB = 29.0, -66.0
-# se nessuna presa ha la fine sotto FINE_MAX (25/12, Orchestratore e audit): sulla presa scelta si toglie la coda dopo la fine del
+# se la presa scelta ha la fine da FINE_MAX in su (25/12, Orchestratore e audit): le si toglie la coda dopo la fine del
 # parlato piu TAGLIO_MARGINE, con TAGLIO_DISSOLVENZA; la presa tagliata vale solo se la fine scende e rilettura e somiglianza non
 # peggiorano (somiglianza: tolleranza TAGLIO_SIM, il rumore della misura ECAPA fra due letture della stessa voce)
 TAGLIO_MARGINE, TAGLIO_DISSOLVENZA, TAGLIO_SIM = 0.05, 0.01, 0.005
@@ -260,7 +260,7 @@ def taglia_coda(f, out):
 
 
 def coda_tagliata(f, fine0, v0, s0, testo, wm, out='/tmp/rt.wav'):
-    """Seconda strada della fine (25/12): solo quando nessuna presa ha la fine sotto FINE_MAX. Taglia la coda della presa scelta,
+    """Seconda strada della fine (25/12): solo quando la presa scelta ha la fine da FINE_MAX in su. Taglia la coda della presa scelta,
     la rilegge con Whisper, rimisura somiglianza e scatto_fine (con gli zeri e il pavimento, come nel mix). Tiene la presa tagliata
     solo se la fine scende e ne voto ne somiglianza peggiorano. Torna (file da usare, riga per il log o None, ms tolti, fine)."""
     ms = taglia_coda(f, out)
@@ -600,7 +600,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
         if migliore[0] < SOGLIA:
             raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
         presa = f'/tmp/r{migliore[1]}.wav'
-        if migliore[5] is not None and not any(e < FINE_MAX for e in fini):   # 25/12: nessuna presa con la fine bassa, seconda strada
+        if migliore[5] is not None and migliore[5] >= FINE_MAX:   # 25/12 (audit): la presa scelta ha la fine alta, seconda strada
             try:
                 presa, riga, ms, ft = coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)
                 if riga: print(f'{nome} frase {i + 1}: {riga}', flush=True)
@@ -956,7 +956,7 @@ def prova_scatto_fine():
     assert 'fine alta tenuta' in src and "'fine': round(migliore[5], 1)" in src, 'genera senza la fine nel log o nell esito'
     assert src.count('m.generate(') == 1 and 'for k in range(tentativi):' in src, 'tentativi in piu per la fine'
     assert 'if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break' in src, 'cambiata la fine dei tentativi'
-    assert 'coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)' in src and 'not any(e < FINE_MAX for e in fini)' in src, 'genera senza la seconda strada'
+    assert 'coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)' in src and 'if migliore[5] is not None and migliore[5] >= FINE_MAX:' in src, 'genera senza la seconda strada'
     assert 'shutil.copyfile(presa, out)' in src, 'genera copia la presa intera anche dopo il taglio'
     if not shutil.which('ffmpeg'): print('prova della fine delle prese: misure saltate, manca ffmpeg', flush=True); return
     sr = 24000; g = np.random.default_rng(11)
