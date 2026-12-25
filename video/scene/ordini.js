@@ -1,17 +1,19 @@
-/** stock: l ultimo pezzo venduto due volte.
- *  { capo, disegno, taglia, pezzi, canali: [nome, nome], esito }. tempi: primo ordine, secondo ordine, esito. */
+/** ordini: l ultimo pezzo venduto due volte.
+ *  { capo, disegno, taglia, pezzi, canali: [nome, nome], esito }. tempi (facoltativo, secondi): primo ordine, secondo ordine, esito. */
 'use strict';
 const { capo, CAPI } = require('./disegni/capo.js');
+const { tempi, esempio } = require('./disegni/tempi.js');
 module.exports = {
-  tipo: 'stock', tempi: () => 3,
+  tipo: 'ordini',
   controlla(s, t, ko) {
+    esempio(s, ko);
     t('capo', 18); t('taglia', 4); t('esito', 40); if (CAPI.indexOf(s.disegno) < 0) ko.push('disegno sconosciuto');
     if (!(Number.isInteger(s.pezzi) && s.pezzi >= 1 && s.pezzi <= 9)) ko.push('pezzi da 1 a 9');
     if (!Array.isArray(s.canali) || s.canali.length !== 2 || s.canali.some(v => typeof v !== 'string' || !v || v.length > 14)) ko.push('2 canali di 14 caratteri');
   },
   disegna(c, s) {
-    const { id, b, C, box, tw, to, riga, esc, r2 } = c, he = 96, H = b.h - he - 24, cw = Math.round(b.w * 0.36), sw = (b.w - cw - 48) / 2, xc = b.x + sw + 24, px = Math.round(Math.min(cw - 60, H - 250));
-    const t0 = c.quando(0, 0.7), t1 = Math.max(t0 + 0.6, c.quando(1, 1.6)), t2 = c.quando(2, 2.6), pz = q => q + (q === 1 ? ' pezzo' : ' pezzi');
+    const { id, b, C, box, tw, to, riga, esc, r2 } = c, quando = tempi(c, s), he = 96, H = b.h - he - 24, cw = Math.round(b.w * 0.36), sw = (b.w - cw - 48) / 2, xc = b.x + sw + 24, px = Math.round(Math.min(cw - 60, H - 250));
+    const t0 = quando(0, 0.7), t1 = Math.max(t0 + 0.6, quando(1, 1.6)), t2 = quando(2, 2.6), pz = q => q + (q === 1 ? ' pezzo' : ' pezzi');
     box('c', xc, b.y, cw, H, 'mo-c', '', `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:26px;">${capo(s.disegno, px, C)}</div><div class="mo mo-t" style="left:0;width:100%;text-align:center;top:${px + 40}px;font-size:${riga(s.capo, cw - 40, 40, 0.64)}px;">${esc(s.capo)}</div>` +
       `<div class="mo" style="left:0;width:100%;text-align:center;top:${px + 92}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">taglia ${esc(s.taglia)}, esempio</div>` +
       `<div class="mo mo-t" id="${id}-pa" style="left:0;width:100%;text-align:center;bottom:22px;font-size:56px;color:${C.oro};">${pz(s.pezzi)}</div><div class="mo mo-t" id="${id}-pz" style="left:0;width:100%;text-align:center;bottom:22px;font-size:56px;color:${C.ko};opacity:0;">${pz(s.pezzi - 1)}</div>`);

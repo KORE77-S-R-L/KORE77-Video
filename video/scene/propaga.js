@@ -1,16 +1,18 @@
-/** viaggio: il prezzo cambia nella fonte e arriva ai canali; con "ferma" un canale resta al valore vecchio. Verde = aggiornato, rosso = rimasto indietro.
- *  { fonte, prima, dopo, canali: [nome] 2 o 3, ferma: indice (facoltativo), nota }. tempi: cambio, arrivo, nota. */
+/** propaga: il prezzo cambia nella fonte e arriva ai canali; con "ferma" un canale resta al valore vecchio. Verde = aggiornato, rosso = rimasto indietro.
+ *  { fonte, prima, dopo, canali: [nome] 2 o 3, ferma: indice (facoltativo), nota }. tempi (facoltativo, secondi): cambio, arrivo, nota. */
 'use strict';
+const { tempi, esempio } = require('./disegni/tempi.js');
 module.exports = {
-  tipo: 'viaggio', tempi: () => 3,
+  tipo: 'propaga',
   controlla(s, t, ko) {
+    esempio(s, ko);
     t('fonte', 14); t('prima', 7); t('dopo', 7); t('nota', 40);
     if (!Array.isArray(s.canali) || s.canali.length < 2 || s.canali.length > 3 || s.canali.some(v => typeof v !== 'string' || !v || v.length > 14)) ko.push('2 o 3 canali di 14 caratteri');
     if (s.ferma != null && !(s.canali && s.canali[s.ferma])) ko.push('ferma non indica un canale');
   },
   disegna(c, s) {
-    const { id, b, C, box, tw, to, riga, esc, r2 } = c, n = s.canali.length, hn = 84, H = b.h - hn - 24, gap = 22, h = (H - gap * (n - 1)) / n, fw = Math.round(b.w * 0.34), cw = Math.round(b.w * 0.42), x2 = b.x + b.w - cw, L = x2 - b.x - fw, ym = b.y + H / 2;
-    const t0 = c.quando(0, 0.9), t1 = Math.max(t0 + 0.7, c.quando(1, 1.6)), t2 = c.quando(2, 2.9), fp = riga('0000000', fw - 50, 84, 0.62);
+    const { id, b, C, box, tw, to, riga, esc, r2 } = c, quando = tempi(c, s), n = s.canali.length, hn = 84, H = b.h - hn - 24, gap = 22, h = (H - gap * (n - 1)) / n, fw = Math.round(b.w * 0.34), cw = Math.round(b.w * 0.42), x2 = b.x + b.w - cw, L = x2 - b.x - fw, ym = b.y + H / 2;
+    const t0 = quando(0, 0.9), t1 = Math.max(t0 + 0.7, quando(1, 1.6)), t2 = quando(2, 2.9), fp = riga('0000000', fw - 50, 84, 0.62);
     const basso = h < 150, lungo = s.canali.reduce((m, q) => (q.length > m.length ? q : m), ''), fc = riga(lungo, basso ? cw * 0.55 - 30 : cw - 60, 44, 0.64), fv = basso ? Math.min(52, riga('0000000', cw * 0.45 - 40, 52, 0.62)) : 60;   // schede basse (16:9): nome e prezzo sulla stessa riga
     const due = (k, a, z, f, al) => `<div class="mo mo-t" id="${id}-${k}a" style="${al};font-size:${f}px;">${esc(a)}</div><div class="mo mo-t" id="${id}-${k}z" style="${al};font-size:${f}px;opacity:0;">${esc(z)}</div>`;
     c.html += `<svg class="mo" style="left:${r2(b.x + fw)}px;top:${b.y}px;" width="${r2(L)}" height="${r2(H)}">` + s.canali.map((v, j) => { const y = j * (h + gap) + h / 2, q = `M0 ${r2(H / 2)} C ${r2(L / 2)} ${r2(H / 2)} ${r2(L / 2)} ${r2(y)} ${r2(L)} ${r2(y)}`; return `<path id="${id}-l${j}" d="${q}" fill="none" stroke="${C.pieno}" stroke-width="6"${s.ferma === j ? ' stroke-dasharray="4 18" stroke-linecap="round"' : ''}/>`; }).join('') + '</svg>';

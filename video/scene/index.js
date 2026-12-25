@@ -1,7 +1,7 @@
 /**
  * Libreria unica delle scene che mostrano l esempio (2026-12-25), per reel (9:16, 4:5, TikTok), schede e video lunghi (16:9). Un file per
  * tipo, solo dati: nessun testo o numero di un singolo contenuto nel codice.
- *   { tipo, controlla(s, t, ko, w), disegna(c, s) }
+ *   { tipo, controlla(s, t, ko), disegna(c, s) }
  * controlla: t(campo, max) segna in ko un testo mancante o troppo lungo; gli altri problemi con ko.push.
  * disegna: c.box aggiunge un elemento, c.tw e c.to le animazioni (secondi dall inizio della scena). c.b riquadro, c.D durata, c.k = D / 4,5
  * per i tempi, c.C colori del tema, c.riga corpo che sta su una riga (mai sotto 32 px), c.esc. Niente Math.random ne Date.
@@ -38,14 +38,12 @@ const css = tema => { const C = TEMI[tema] || NOTTE; return `
   .mo-f { display: flex; align-items: center; justify-content: center; text-align: center; }
 `; };
 
-/** Disegna la scena. fermo: solo il primo fotogramma, senza animazioni (ritorno del reel ad anello). o: { tema, scala, tempi }. */
+/** Disegna la scena. fermo: solo il primo fotogramma, senza animazioni (ritorno del reel ad anello). o: { tema, scala }. */
 function scena(id, s, b, a, D, tl, fermo, o) {
   const q = o || {}, z = Number(q.scala) > 0 ? Number(q.scala) : 1, m = SCENE[s.tipo];
   if (!m) throw new Error('tipo di scena sconosciuto: ' + s.tipo);
   const c = {
     id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, nasc: fermo ? 'opacity:0;' : '', html: '',
-    // istante dell elemento j: quello della parola detta (video lunghi, o.tempi in secondi dall inizio della scena), se no il tempo del reel
-    quando: (j, base) => { const v = q.tempi && q.tempi[j]; return Number.isFinite(v) && v >= 0 ? v : base * (D / 4.5); },
     b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
     tw: (e, da, al, t) => { if (!fermo) tl.push(`tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
     to: (e, al, t) => { if (!fermo) tl.push(`tl.to('#${id}-${e}', ${JSON.stringify(al)}, ${r2(a + t)});`); },
@@ -55,11 +53,11 @@ function scena(id, s, b, a, D, tl, fermo, o) {
   return z === 1 ? c.html : `<div style="position:absolute;left:0;top:0;transform:scale(${z});transform-origin:0 0;">${c.html}</div>`;
 }
 
-/** Problemi di una scena (vuoto se va bene). w: larghezza del riquadro in px su 1080 (di serie 820, il 4:5, il piu stretto). */
-function controllaScena(s, w) {
+/** Problemi di una scena (vuoto se va bene). */
+function controllaScena(s) {
   const m = s && SCENE[s.tipo], ko = [];
   if (!m) return ['tipo sconosciuto'];
-  m.controlla(s, (q, max) => { if (typeof s[q] !== 'string' || !s[q] || s[q].length > max) ko.push(`${q} manca o supera ${max} caratteri`); }, ko, w || 820);
+  m.controlla(s, (q, max) => { if (typeof s[q] !== 'string' || !s[q] || s[q].length > max) ko.push(`${q} manca o supera ${max} caratteri`); }, ko);
   return ko;
 }
 
