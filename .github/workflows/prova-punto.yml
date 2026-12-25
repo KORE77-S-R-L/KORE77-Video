@@ -203,7 +203,7 @@ jobs:
             python3 -c "import json,sys; c=json.load(open('lavoro/copione.json', encoding='utf-8')); c['musica']=[sys.argv[1]]; json.dump(c, open('/tmp/c.json','w'))" $m
             rm -rf /tmp/mx; python3 tutorial/audio.py /tmp/c.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; echo "$m: audio.py fallito"; continue; }
             grep -E '^audio: [0-9.]+ s|^audio: musica giu fino' /tmp/a.log | cut -c1-160; python3 /tmp/fin.py /tmp/mx $m
-            python3 tutorial/controllo_mix.py /tmp/mx > /tmp/cm.log 2>&1; echo "$m controllo_mix uscita $?"; grep -E '^musica: salto massimo [0-9.]+ dB a|^DIFETTO|salto del brano' /tmp/cm.log | sed "s/^/$m: /" | cut -c1-220
+            c=0; python3 tutorial/controllo_mix.py /tmp/mx > /tmp/cm.log 2>&1 || c=$?; echo "$m controllo_mix uscita $c"; grep -E '^musica: salto massimo [0-9.]+ dB a|^DIFETTO|salto del brano' /tmp/cm.log | sed "s/^/$m: /" | cut -c1-220
           done
           rm -rf frasi /tmp/mx video/musica/*.mp3
 
