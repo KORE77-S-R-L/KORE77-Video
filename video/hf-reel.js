@@ -79,6 +79,13 @@ function tempiReel() {
   const raf = R.RAF ? [r2(R.COP + 3 * R.PUNTO)] : [];   // la sequenza rapida ha un solo fruscio, all inizio: i tagli dopo li porta la musica
   return { dur: R.DUR, tagli: [R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO)].concat(raf, [R.C0, R.FINE]), cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
 }
+/**
+ * Secondo della copertina del reel, in millesimi (audit, 2026-12-25): K-Hub lo usa su Instagram al posto di un valore fisso. Con le scene di
+ * video/scene l apertura completa, poco prima che esca; senza, il primo punto a testi entrati (entrano in 1,6 s ed escono 0,4 s prima della
+ * fine), a meta del tempo in cui e tutto fermo: mai la copertina del carosello (decisione di Dino del 2026-12-21).
+ */
+function copertinaMs(conScene) { return Math.round(1000 * (conScene ? R.COP - 0.3 : R.COP + 1.6 + (R.PUNTO - 2) / 2)); }
+function scriviCopertina(dir, ms) { fs.writeFileSync(path.join(path.resolve(dir), 'copertina.json'), JSON.stringify({ ms })); }
 function tempiStoria() { return { dur: S.DUR, tagli: [S.FINE], cuore: battitiCuore(S.FINE, 0), titolo: TITOLO_ST }; }
 
 /** Secondi dei due doppi battiti del cuore finale: un secondo dopo l arrivo e il secondo dopo, sul battito della musica se c e. */
@@ -395,7 +402,7 @@ function reel(d, assets) {
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
   if (ritorno) anello(el, tl, ritorno, !!cop);
-  return { el, tl, dur: R.DUR, T };
+  return { el, tl, dur: R.DUR, T, mostra: !!mo };
 }
 
 /**
@@ -529,8 +536,9 @@ function main() {
   const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
   execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', path.resolve(uscita), '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });
   fs.writeFileSync(path.resolve(uscita).replace(/\.mp4$/i, '') + '.tempi.json', JSON.stringify(v.tempi));   // per video/rifinitura.js
+  if ((tipo || 'reel') === 'reel') scriviCopertina(path.dirname(path.resolve(uscita)), copertinaMs(!!v.mostra));
   console.log('ok', uscita, tipo || 'reel', d.formato || 'standard', v.dur + ' s', R.BATTITO ? 'sul battito (' + r2(60 / R.BATTITO) + ' bpm)' : '');
 }
 
 if (require.main === module) main();
-module.exports = { GEO, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
+module.exports = { copertinaMs, scriviCopertina, GEO, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
