@@ -20,7 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('./scene');
-const AU = require('./audace.js');   // prova: reel a tutto schermo
+const RA = require('./racconto/index.js');   // reel a racconto, a tutto schermo e a pezzi: solo con d.racconto
 
 const W = 1080, FPS = 30;
 let H = 1920;
@@ -253,7 +253,7 @@ function breve(s, max) {
 
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
-  if (d.stile === 'audace' && !TT && H === 1920 && AU.adatta(d.mostra)) return AU.reel(d, { R, W, H, esc, corpo, finale, T: TEMI.avorio, ANELLO, invito: profilo(d) ? 'Segui KORE77' : 'Leggi su kore77.com' });
+  if (d.racconto) return RA.reel(d, { R, W, H, X: G.sx, L: G.dx - G.sx, Y0: H < 1600 ? 64 : 250, Y1: H < 1600 ? 1286 : TT ? 1440 : 1480, scuro: TT, ev: TTM ? EVENTI : null, finale, T: TT ? TEMI.notte : TEMI.avorio, ANELLO, invito: profilo(d) ? 'Segui KORE77' : 'Leggi su kore77.com' });
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
   const mo = formato !== 'foto' && d.mostra ? d.mostra : null;
@@ -484,7 +484,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + (d.stile === 'audace' ? AU.css : '') + '.txt,.tit{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${d.racconto ? M.font(assets) + RA.css : d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
@@ -520,7 +520,8 @@ function main() {
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
     if (d.mostra) { const ko = M.controlla(d); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
-    TTM = TT && !!d.mostra && !d.scene;
+    if (d.racconto) { const ko = d.scene ? ['ci sono le foto'] : RA.controlla(d); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } }
+    TTM = TT && (!!d.mostra || !!d.racconto) && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');
   }
@@ -535,4 +536,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { GEO, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
+module.exports = { GEO, formatoProva: f => { G = GEO[f]; H = G.H; TT = f === 'tiktok'; ritmo(null, 'standard', 0); }, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };

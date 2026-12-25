@@ -15,6 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const SCENE = require('./scene');
+const RACCONTO = require('./racconto/index.js');
+// testi e dati delle scene: niente caratteri di controllo, lunghezze e profondita limitate
+const pulisciDati = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, 60) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(pulisciDati) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k]); return o; }, {}) : '';
 
 // copertine di kore77.com o foto di Pixabay copiate da K-Hub su Drive (indirizzo pubblico lh3, K-Hub - Social Foto.gs)
 const FOTO_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg|lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{20,80})$/;
@@ -281,10 +284,15 @@ async function main() {
   if (!scaletta && !dati.scene && regia.formato === 'testo' && reel) dati.formato = 'testo';
   // scene che mostrano l esempio (2026-12-25, video/scene): solo dati, testi ripuliti e controllati; se non reggono il reel resta quello di sempre
   if (!scaletta && !dati.scene && reel && d.mostra && typeof d.mostra === 'object') {
-    const pulisci = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, 60) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(pulisci) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisci(v[k]); return o; }, {}) : '';
     let m = null, ko;
-    try { m = pulisci(d.mostra); ko = SCENE.controlla({ mostra: m }); } catch (e) { ko = ['controllo delle scene non riuscito']; }
-    if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else { dati.mostra = m; if (d.stile === 'audace') dati.stile = 'audace'; }
+    try { m = pulisciDati(d.mostra); ko = SCENE.controlla({ mostra: m }); } catch (e) { ko = ['controllo delle scene non riuscito']; }
+    if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else dati.mostra = m;
+  }
+  // reel a racconto (2026-12-25, video/racconto): stesse regole, solo dati ripuliti e controllati; se non regge il reel resta quello di sempre (o le scene, se ci sono)
+  if (!scaletta && !dati.scene && reel && d.racconto && typeof d.racconto === 'object') {
+    let r = null, ko;
+    try { r = pulisciDati(d.racconto); ko = RACCONTO.controlla(Object.assign({}, dati, { racconto: r })); } catch (e) { ko = ['controllo del racconto non riuscito']; }
+    if (ko.length) { ripiego = 'racconto non valido: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'racconto', motivo: ko.join('; ') })); } else dati.racconto = r;
   }
   if (!senzaFoto) await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
   await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
@@ -297,7 +305,7 @@ async function main() {
   fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
   // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
-  const senzaVoce = !!dati.mostra && !!(d.voce && typeof d.voce === 'object');
+  const senzaVoce = (!!dati.mostra || !!dati.racconto) && !!(d.voce && typeof d.voce === 'object');
   if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
   const voce = reel && !scaletta && !senzaVoce ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));

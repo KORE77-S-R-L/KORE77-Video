@@ -1,0 +1,213 @@
+{
+ "nota": "Reel a racconto (video/racconto/index.js) per chi scrive i dati: un oggetto parte, si blocca, tre punti lo sbloccano, arriva. Ogni testo ha il suo massimo; i limiti li decide il codice e video/prova-racconto.js controlla che siano questi. Se un dato non va, il reel resta quello di sempre. SPENTO: si usa solo se i dati hanno racconto.",
+ "serve": "un articolo con un problema concreto (qualcosa che non arriva, non torna, resta fermo) e tre passi per risolverlo",
+ "evita": "momenti della squadra, notizie, opinioni senza un oggetto: li non c e niente che viaggia",
+ "regole": [
+  "i tre pezzi dei punti in qualsiasi ordine, uno per tipo",
+  "l oggetto e una cosa sola e riconoscibile, la stessa all inizio e alla fine",
+  "esempio: true su ogni pezzo con numeri, nomi o stati che non vengono dal testo",
+  "esito del blocco e esito dell arrivo si rispondono: Non arriva / Arrivato",
+  "mai nomi di clienti o fornitori veri"
+ ],
+ "testi": {
+  "titolo": {
+   "tipo": "testo",
+   "max": 72
+  },
+  "occhiello": {
+   "tipo": "testo",
+   "max": 30
+  },
+  "punti.titolo": {
+   "tipo": "testo",
+   "max": 38
+  },
+  "punti.testo": {
+   "tipo": "testo",
+   "max": 64
+  },
+  "chiusuraTitolo": {
+   "tipo": "testo",
+   "max": 40
+  },
+  "chiusuraTesto": {
+   "tipo": "testo",
+   "max": 64
+  }
+ },
+ "parti": {
+  "oggetto": {
+   "serve": "il biglietto che viaggia: un ordine, una scheda prodotto, un reso, una giacenza",
+   "campi": {
+    "nome": {
+     "tipo": "testo",
+     "max": 18
+    },
+    "valore": {
+     "tipo": "testo",
+     "max": 10
+    },
+    "stato": {
+     "tipo": "testo",
+     "max": 24
+    }
+   },
+   "esempio": {
+    "nome": "Ordine",
+    "valore": "1042",
+    "stato": "Verso il gestionale",
+    "esempio": true
+   }
+  },
+  "blocco": {
+   "serve": "l apertura: l oggetto sbatte su una parete chiusa e la camera entra nel simbolo. lucchetto: accessi, permessi, dipendenze; domanda: decisioni non prese, dati incerti; presa: collegamenti e integrazioni",
+   "campi": {
+    "simbolo": {
+     "tipo": "scelta",
+     "valori": [
+      "lucchetto",
+      "domanda",
+      "presa"
+     ]
+    },
+    "esito": {
+     "tipo": "testo",
+     "max": 20
+    }
+   },
+   "esempio": {
+    "simbolo": "lucchetto",
+    "esito": "Non arriva"
+   }
+  },
+  "arrivo": {
+   "serve": "la fine: l oggetto passa",
+   "campi": {
+    "esito": {
+     "tipo": "testo",
+     "max": 20
+    }
+   },
+   "esempio": {
+    "esito": "Arrivato"
+   }
+  }
+ },
+ "pezzi": {
+  "richieste": {
+   "serve": "da 3 a 4 cose che arrivano una sull altra: urgenze, richieste, obiettivi diversi",
+   "campi": {
+    "voci": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 4,
+     "voce": {
+      "tipo": "testo",
+      "max": 34
+     }
+    }
+   },
+   "esempio": {
+    "pezzo": "richieste",
+    "voci": [
+     "Prezzi da cambiare in blocco",
+     "Log dell'ordine da leggere",
+     "Una funzione per la campagna"
+    ]
+   }
+  },
+  "conto": {
+   "serve": "chi puo fare che cosa, con il numero grande delle voci nostre. Almeno una nostra e una no",
+   "campi": {
+    "nostro": {
+     "tipo": "testo",
+     "max": 10
+    },
+    "voci": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 4,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 13
+      },
+      {
+       "tipo": "testo",
+       "max": 10
+      }
+     ]
+    }
+   },
+   "regole": [
+    "nostro: uguale a uno dei chi"
+   ],
+   "esempio": {
+    "pezzo": "conto",
+    "nostro": "Voi",
+    "esempio": true,
+    "voci": [
+     [
+      "Prezzi",
+      "Voi"
+     ],
+     [
+      "Giacenze",
+      "Agenzia"
+     ],
+     [
+      "Log ordine",
+      "Agenzia"
+     ]
+    ]
+   }
+  },
+  "lista": {
+   "serve": "tre cose da fare che si spuntano: lo stato cambia da prima a dopo e il simbolo si apre",
+   "campi": {
+    "righe": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 3,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 11
+      },
+      {
+       "tipo": "testo",
+       "max": 18
+      },
+      {
+       "tipo": "testo",
+       "max": 18
+      }
+     ]
+    }
+   },
+   "regole": [
+    "righe: [cosa, stato prima, stato dopo], prima e dopo diversi e concordati con la cosa"
+   ],
+   "esempio": {
+    "pezzo": "lista",
+    "righe": [
+     [
+      "Accesso",
+      "Da ottenere",
+      "Ottenuto"
+     ],
+     [
+      "Competenza",
+      "Da trasferire",
+      "Trasferita"
+     ],
+     [
+      "Documento",
+      "Da scrivere",
+      "Scritto"
+     ]
+    ]
+   }
+  }
+ }
+}
