@@ -69,6 +69,10 @@ def misure(p):
     f0i, f0f = G.bordi(librosa.resample(x, orig_sr=48000, target_sr=SR))   # intonazione di inizio e fine frase, per le giunture fra frasi vicine
     return dict(click=float(r[j]), t=j * w / 48000, bordo=float(bordo), vol=float(np.percentile(bl, 90)), coda=coda(x), sec=len(x) / 48000,
                 f0i=f0i, f0f=f0f)
+# 25/12 (audit): frasi con il click per frase sopra CLICK_ASCOLTO nell elenco da ascoltare, solo elenco (nessun KO, nessuna soglia):
+# nel lungo 51741906126 erano 8 fra 30 e 36,4 dB con le registrazioni vere a 26,8; spesso sono rilasci di occlusive dopo la chiusura
+# (la 56 a 5,22 s: la doppia t di conflitto), quindi si ascoltano di proposito, non si fermano
+from ascolto import da_ascoltare_click   # soglia CLICK_ASCOLTO e asserzioni in ascolto.py
 CLICK_VERO = max(misure(f'/tmp/t{i}.wav')['click'] for i in range(len(ten)))
 L(f'click: massimo delle registrazioni vere {CLICK_VERO:.1f} dB')
 Mi = [misure(f) for f in clip]
@@ -80,6 +84,7 @@ for i in range(N):
     soglia(voti.get(i, 0) >= V.SOGLIA, f'frase {i + 1} pronuncia: Whisper {voti.get(i, 0):.2f} < 0,90')
     soglia(som[i] >= 0.48, f'frase {i + 1} somiglianza {som[i]:.3f} < 0,48')
     if som[i] < 0.547: att.append(f'frase {i + 1} meno somigliante ({som[i]:.3f})')
+    att.extend(da_ascoltare_click(i + 1, m.get('click'), m.get('t')))
     soglia(ut[i] >= max(rob) + 0.5, f'frase {i + 1} UTMOS {ut[i]:.2f} < robotico max + 0,5 ({max(rob) + 0.5:.2f})')
     soglia(np.isnan(fo) or fo <= -42, f'frase {i + 1} fondo {fo:.1f} > -42 dBFS')
     soglia(m['bordo'] <= -23, f'frase {i + 1} bordo {m["bordo"]:.1f} > -23 dBFS')
@@ -146,10 +151,13 @@ except Exception as e:   # mai un video che passa senza questa misura
     soglia(False, f'scatti del video: non misurati ({type(e).__name__})')
 L('ESITO: ' + ('PASSA' if not ko else f'NON PASSA ({len(ko)})'))
 for x in ko[:30]: L('KO: ' + x)
+# 25/12 (audit e yt-lunghi): frasi riparate nel job audio, con l esito vero sul video finito
+try: import riparate; rip = riparate.finale(mix_d, vm, 'ko')
+except Exception as e: rip = []; L(f'frasi riparate: elenco saltato ({type(e).__name__})')
 _m = json.dumps(dict(  # default=float: i numeri di numpy (float32) non sono serializzabili (errore del 23/12 dopo l ESITO)
           esito='PASSA' if not ko else 'NON PASSA', non_passa=ko, da_ascoltare=att, click_vero=round(CLICK_VERO, 1),
                somiglianza_media=round(float(np.mean(som)), 3), utmos_medio=round(float(np.mean(ut)), 2), robotico_max=round(max(rob), 2),
                fondo_traccia=round(fondo_tr, 1), bak_medio=round(bak_tr, 2), voce_sopra_musica_min=round(float(np.nanmin(sopra)), 1) if sopra else None,
-               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe), default=float)
+               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe, **({'frasi_riparate': rip} if rip else {})), default=float)
 # 23/12 sera: NaN (fondo non misurabile in una frase senza pause) non e JSON valido e K-Hub non lo legge: diventa null
 json.dump(json.loads(_m, parse_constant=lambda c: None), open('misura.json', 'w'), indent=1, allow_nan=False)

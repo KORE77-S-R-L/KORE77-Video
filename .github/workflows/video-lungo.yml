@@ -69,6 +69,17 @@ jobs:
           for f in audio.wav voce-sola.wav musica.wav; do cmp -s /tmp/pc/mix2/$f /tmp/pc/mix2b/$f || { echo "mix non deterministico: $f diverso fra due giri uguali"; exit 1; }; done
           rm -rf /tmp/pc/mix2b; echo 'prova del mix: due giri uguali, stessi campioni'
           SOTTO_MODELLO=tiny /tmp/va/bin/python tutorial/sotto_musica.py lungo/esempio.json /tmp/pc/mix2; test -z "$(cat /tmp/pc/mix2/giu.txt)"; grep -qE '^[0-9]+(,[0-9]+)*$' /tmp/pc/mix2/voce.txt; echo 'prova di sotto_musica: ok (toni sintetici: nessuna frase capita nemmeno senza musica, quindi tutte da rifare dalla voce e musica mai abbassata)'
+          # 25/12: la catena vera di frasi_riparate sul mix dell esempio (parole lette male nel mix, elenco, esito NON PASSA con il codice del job esito)
+          mkdir -p /tmp/pc/cad; cp /tmp/pc/mix2/lette.json /tmp/pc/cad/cadute-mix.json; echo '{"2": [["prova"], ["prova"]]}' > /tmp/pc/cad/cadute-r0.json
+          /tmp/va/bin/python tutorial/riparate.py '1:-:-,2:-:-' /tmp/pc/cad /tmp/pc/mix2 /tmp/pc/rip.json
+          python3 -c "import json; r = json.load(open('/tmp/pc/rip.json')); assert [x['frase'] for x in r] == [1, 2] and all(x['passata'] is False and 0 < len(x['parole']) <= 3 for x in r) and r[1]['parole'][0] == 'prova', r"
+          sed -n 's/^ *\(python3 -c "import json, os; r = dict.*\)$/\1/p' .github/workflows/video-lungo.yml > /tmp/pc/esito.sh; test "$(wc -l < /tmp/pc/esito.sh)" = 1
+          mkdir -p /tmp/pc/es/ko /tmp/pc/es/esito; cp /tmp/pc/rip.json /tmp/pc/es/ko/riparate-audio.json
+          (cd /tmp/pc/es; R='prepara=success audio=success finale=failure' bash /tmp/pc/esito.sh)
+          python3 -c "import json; d = json.load(open('/tmp/pc/es/esito/misura.json')); assert d['passo'] == 'finale' and d['frasi_riparate'] == json.load(open('/tmp/pc/rip.json')), d"
+          echo '[{"frase": 2, "parole": ["prova"], "prese": 2, "passata": true}]' > /tmp/pc/es/ko/riparate-finale.json
+          (cd /tmp/pc/es; R='prepara=success finale=failure' bash /tmp/pc/esito.sh)
+          python3 -c "import json; d = json.load(open('/tmp/pc/es/esito/misura.json')); assert d['frasi_riparate'][0]['passata'] is True, d"; echo 'prova di frasi_riparate: ok'
           # giunture (24/12): la misura unica sui toni sintetici, poi nell ambiente del job audio sulle frasi dell esempio, tutte da rifare
           # dalla voce: oltre il tetto di frasi riparate, quindi nessuna riparazione (mire vuote)
           python tutorial/giunture.py --prova
@@ -122,6 +133,9 @@ jobs:
           # sopra, librosa e scipy ci sono e la prova degli scatti cade sul torch finto); su due righe, con && bash -e non si fermava
           /usr/bin/python3 video/voce.py --prova
           /usr/bin/python3 tutorial/voce_tutorial.py --prova
+          /usr/bin/python3 tutorial/ascolto.py --prova   # elenco da ascoltare (25/12)
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # come nei job con Whisper (25/12)
+          /usr/bin/python3 tutorial/riparate.py --prova   # frasi riparate per K-Hub (25/12)
           /usr/bin/python3 tutorial/sotto_musica.py --prova   # musica giu solo dove la voce sola passa (24/12)
           node -e "const c=require('./lungo/esempio.json'); require('fs').writeFileSync('/tmp/ev.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'esempio-collaudo', prova:true, tono:'a', copione:c, media:{'1':[{tipo:'foto',url:'https://evil.example/x.jpg'}]}})}}))"
           node lungo/prepara.js /tmp/ev.json /tmp/lav
@@ -260,6 +274,7 @@ jobs:
           printf '%s' "$CHIAVE" > /tmp/chiave-voce; chmod 600 /tmp/chiave-voce; unset CHIAVE
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/chiave-voce -in video/voce/rif.flac.enc -out /tmp/rif.flac
           rm -f /tmp/chiave-voce
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           SCEGLI=1 ESPRESSIVITA='${{ needs.prepara.outputs.tono }}' python tutorial/voce_tutorial.py lavoro/copione.json ${{ matrix.parte }} 8 /tmp/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
           rm -f /tmp/rif.flac /tmp/rif.wav /tmp/f.wav /tmp/g.wav /tmp/tenuto.flac
           test -f /tmp/frasi/voti-${{ matrix.parte }}.json
@@ -322,6 +337,7 @@ jobs:
           CM: ${{ secrets.MUSICA_CHIAVE }}
           TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
         run: |
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           T0=$(date +%s)   # durata del passo nel log (audit 24/12: margine sul timeout di 110 minuti)
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/k /tmp/km /tmp/kt; unset CV CM TK
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
@@ -359,6 +375,7 @@ jobs:
           V=$(cat mix/voce.txt 2>/dev/null || true)
           python tutorial/giunture.py lavoro/copione.json frasi mix/mire.txt "$V" || { echo "giunture: non misurate (errore), nessuna riparazione"; : > mix/mire.txt; }
           M=$(cat mix/mire.txt)
+          cp mix/lette.json /tmp/frasi0/cadute-mix.json 2>/dev/null || true   # 25/12: parole lette male nel mix prima della riparazione
           if [ -n "$M" ]; then
             rm -rf /tmp/rip
             # ripara.sh in un processo a parte: un errore (chiave, campione, librerie, voce) ferma la riparazione e mai il passo
@@ -367,6 +384,7 @@ jobs:
             SOTTO="$(cat mix/sopra.txt 2>/dev/null || true)" SOTTO_MIX=/tmp/mixrif bash tutorial/ripara.sh "$M" '${{ needs.prepara.outputs.tono }}' /tmp/frasi0 /tmp/rip 2>&1 | tee /tmp/rip.log || echo "riparazione non riuscita: tenute le prese di prima"
             if [ -f /tmp/rip/voti-r0.json ]; then
               cp /tmp/rip/f-*.wav /tmp/rip/voti-r0.json /tmp/frasi0/
+              cp /tmp/rip/cadute-r0.json /tmp/frasi0/ || true   # accessorio (audit): se manca si perde solo l elenco
               rm -rf frasi mix; cp -r /tmp/frasi0 frasi   # mix nuovo dalle prese pulite (prima di livella e adeclick), mai da quelle gia livellate
               MUSICA_GIU="$G" mixa
               python tutorial/sotto_musica.py lavoro/copione.json mix || { echo "musica sotto: non misurata dopo la riparazione (errore)"; : > mix/voce.txt; }
@@ -381,7 +399,9 @@ jobs:
             echo "frasi sotto 0,90 anche senza musica: $V (da rifare dalla voce)"
             mkdir -p ko; for n in $(echo "$V" | tr , " "); do echo "frase $n: da rifare dalla voce"; done >> ko/audio.txt
           fi
-          rm -rf /tmp/frasi0 mix/giu.txt mix/voce.txt
+          # 25/12 (audit e yt-lunghi): frasi riparate e parole su cui cadevano, per misura.json; un errore qui non ferma il video
+          if [ -n "$M" ]; then mkdir -p ko; python tutorial/riparate.py "$M" /tmp/frasi0 mix ko/riparate-audio.json || echo "frasi riparate: elenco non scritto (errore)"; fi
+          rm -rf /tmp/frasi0 mix/giu.txt mix/voce.txt mix/lette.json
           echo "passo audio: $(( ($(date +%s) - T0) / 60 )) minuti su 110, prese nuove nella riparazione $(grep -cE '^frase [0-9]+ giro [0-9]+:' /tmp/rip.log 2>/dev/null || echo 0)"; rm -f /tmp/rip.log
           rm -f /tmp/cm.log
           rm -f mix/letto.wav mix/brano.wav
@@ -390,7 +410,7 @@ jobs:
           cp mix/tempi.json tempi.json
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure() || hashFiles('ko/audio.txt') != ''   # anche con il job riuscito: frasi da rifare dalla voce (24/12)
+        if: failure() || hashFiles('ko/audio.txt', 'ko/riparate-audio.json') != ''   # anche con il job riuscito: frasi da rifare dalla voce (24/12)
         with:
           name: ko-audio
           path: ko
@@ -538,6 +558,7 @@ jobs:
         timeout-minutes: 30
         run: |
           set -o pipefail
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           cp mix/voti-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
@@ -679,7 +700,7 @@ jobs:
           R: "prepara=${{ needs.prepara.result }} voce=${{ needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
         run: |
           mkdir -p esito
-          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
+          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); fr = next((json.load(open(f, encoding='utf-8')) for f in ('ko/riparate-finale.json', 'ko/riparate-audio.json') if os.path.exists(f)), []); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {}), **({'frasi_riparate': fr} if fr else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
           cat esito/misura.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

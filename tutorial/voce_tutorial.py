@@ -6,7 +6,7 @@ cosi le parti girano in parallelo.
   python tutorial/voce_tutorial.py tutorial/copione.json PARTE PARTI /tmp/rif.flac uscita/
 Scrive uscita/f-<n>.wav (48 kHz, rifinita) e uscita/voti-<parte>.json { n: voto }. Nel log solo i voti, mai i testi.
 """
-import sys, os, json, time
+import sys, os, re, json, time
 sys.path.insert(0, 'video')
 import voce as V
 
@@ -14,14 +14,22 @@ import voce as V
 # nuove fino a GIRI, tenuta la migliore; tetto per parte (GIRI_EXTRA_MAX giri oltre il primo, nessun giro in piu dopo MINUTI_EXTRA
 # minuti dall avvio: il passo Voce ha 55 minuti, il job 75)
 GIRI = 6
-VOTO_SICURO = 0.95   # voto di V.genera sotto cui la presa e al limite anche se passa 0,90 (12 e 32 di 51541037304: 0,93 e 0,91)
+# 25/12 (audit): una regola sola sul piu basso fra il voto di V.genera e la rilettura, che ora leggono la stessa presa finita: da 0,90
+# accettabile, da RV_COMODO comoda, in mezzo un solo secondo tentativo, sotto 0,90 si rifa fino a GIRI. Prima c era VOTO_SICURO = 0,95 sul
+# voto di genera, nato per la 12 e la 32 di 51541037304: 0,93 e 0,91 sulla presa grezza, 0,81 e 0,85 nella finale. Ora le coprono la
+# rilettura con la misura della finale, il secondo tentativo e la riparazione nel mix; con il voto sulla presa finita avrebbe rifatto
+# fino a 6 volte prese a 0,94 con la voce giusta (12, 36 e 56 di 51741906126, misurate da yt-lunghi)
 GIRI_EXTRA_MAX = 10
 MINUTI_EXTRA = 40
 GIRI_SOTTO = 2   # 24/12 (audit): prese nuove al massimo per una frase rifatta perche Whisper la legge male solo con la musica sotto
 # 25/12 (audit; video lungo 51727554821): 5 frasi su 59 tenute al primo giro con la rilettura della voce sola fra 0,90 e 0,92, e la 56
 # (0,91) caduta a 0,85 con la musica dopo il mix nuovo della riparazione. Sotto RV_COMODO una presa accettabile non ferma piu il giro:
-# al massimo un'altra presa, dentro puo_rifare() e i tetti di sempre, poi scelta() tiene la migliore (a parita, la rilettura piu alta)
-RV_COMODO = 0.93
+# al massimo un'altra presa, una volta sola per frase, dentro puo_rifare(); la seconda resta solo se sostituisce() la vuole
+# Da 0,93 a 0,96 (25/12, audit): lo stesso audio riceve voti diversi su runner diversi. Su 59 prese del lungo 51741906126 ne cambiano 4,
+# fino a 0,07 (1,00 -> 0,93), e la 56 passa da 0,94 a 0,88, sotto soglia; quelle a 0,97 restano 0,97. Causa cercata e NON chiusa (run
+# 51760916107, 51763447937): esclusi ordine delle letture, modello ricaricato, temperatura, numero di fili; forzare le istruzioni non
+# rende uguali i voti e float32, uguale nei runner provati, costa il doppio. Non riaprire la ricerca: il margine e qui, la soglia resta 0,90
+RV_COMODO = 0.96
 GIRI_SOLO_SM = 3   # una presa che passa tutto con somiglianza fra 0,48 e 0,56: al massimo 3 giri, fuori dal tetto dei giri in piu
 # riparazione nel job audio (24/12, audit): la presa rifatta non deve cambiare la durata della frase oltre la tolleranza, perche
 # linea del tempo del montaggio e avatar sono costruiti sulle durate; DURATE = '12:5.90,33:4.80' (secondi della presa di prima)
@@ -32,9 +40,16 @@ def durata_ok(d, prima):
     return prima is None or abs(d - prima) <= max(DURATA_MIN_S, DURATA_PCT * prima)
 
 
-def basta(tutto, sm_ok, rv, fatte):
-    """Il giro della frase si ferma: presa che passa tutto, somiglianza a posto e rilettura comoda (o gia una presa in piu fatta)."""
-    return tutto and sm_ok and (rv >= RV_COMODO or fatte >= 2)
+def basta(tutto, sm_ok, mv, fatte):
+    """Il giro della frase si ferma: presa che passa tutto, somiglianza a posto e voto comodo (o gia una presa in piu fatta). mv = il piu
+    basso fra voto di genera e rilettura."""
+    return tutto and sm_ok and (mv >= RV_COMODO or fatte >= 2)
+
+
+def sostituisce(chiave, prima, in_piu, passa, rv, rv_prima):
+    """La presa nuova prende il posto di quella tenuta. Con una presa gia accettabile (in_piu: secondo tentativo per la sola rilettura)
+    solo se passa tutti i controlli, somiglianza comoda compresa, e la rilettura e davvero piu alta: a parita resta la prima (audit)."""
+    return (passa and rv > rv_prima) if in_piu else chiave > prima
 
 
 def puo_rifare(extra, secondi):
@@ -68,6 +83,81 @@ def rileggi_musica(wm, p, testo, mix_d, f):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/rm.wav', '-ac', '1', '-ar', '16000', '/tmp/rl.wav'], check=True); os.remove('/tmp/rm.wav')
     s_, _ = wm.transcribe('/tmp/rl.wav', language='it', beam_size=5); sentito = ' '.join(s.text for s in s_); os.remove('/tmp/rl.wav')
     return V.voto(testo, sentito), sentito
+
+
+class Raccolta:
+    """Whisper per V.genera che tiene il testo letto in ogni tentativo, e le parole su cui cadono le prese per frasi_riparate di
+    misura.json (25/12). Informazione accessoria (audit): un errore qui perde solo l elenco, con una riga nel log, mai le prese ne i voti;
+    gli errori veri di Whisper passano. Conta la lettura che da il voto, una per tentativo: la presa finita /tmp/r<k>.wav senza i tempi
+    delle parole. Non contano la presa grezza (/tmp/f.wav, solo per i tempi), coda() sullo stesso r<k>.wav con i tempi e il taglio
+    della coda (/tmp/rt.wav)."""
+    def __init__(self, wm):
+        self.wm, self.prese, self.cadute, self.rotta = wm, [], {}, False
+
+    def sicuro(self, fa):
+        try: return fa()
+        except Exception as err:
+            if not self.rotta: print(f'parole delle prese cadute: non raccolte ({type(err).__name__})', flush=True)
+            self.rotta = True; self.cadute = {}
+
+    def transcribe(self, *a, **k):
+        seg, info = self.wm.transcribe(*a, **k); seg = list(seg)
+        self.sicuro(lambda: self.annota(a[0], k, seg)); return seg, info
+
+    def annota(self, f, k, seg):
+        if re.fullmatch(r'/tmp/r\d+\.wav', str(f)) and not k.get('word_timestamps'): self.prese.append(' '.join(s.text for s in seg))
+
+    def paracadute(self, n, testo):
+        """Tutti i tentativi di genera sotto soglia: ognuno e una presa caduta."""
+        def fa():
+            import riparate as R
+            self.cadute.setdefault(n, []).extend(R.parole_sbagliate(testo, t) for t in self.prese if V.voto(testo, t) < V.SOGLIA)
+        self.sicuro(fa)
+
+    def presa(self, n, testo, letta):
+        def fa():
+            import riparate as R
+            self.cadute.setdefault(n, []).append(R.parole_sbagliate(testo, letta))
+        self.sicuro(fa)
+
+    def scrivi(self, f):
+        def fa():
+            with open(f, 'w', encoding='utf-8') as o: json.dump({} if self.rotta else self.cadute, o, ensure_ascii=False)
+            if self.cadute: print(f'parole delle prese cadute: raccolte per {len(self.cadute)} frasi', flush=True)
+        self.sicuro(fa)
+
+
+def prova_raccolta():
+    import tempfile
+    from types import SimpleNamespace as N
+    t = 'Chi ha fretta, dati alla mano, sposta tutto.'; TEMPI = {'word_timestamps': True}
+    # tre tentativi di V.genera: grezza con i tempi, finita votata, coda con i tempi; poi il taglio della coda. Il primo e buono da
+    # grezzo e cade da finito (conta), il secondo cade solo da grezzo (non conta), il terzo cade
+    LETTE = [('/tmp/f.wav', TEMPI, t), ('/tmp/r0.wav', {}, 'Chi ha fretta'), ('/tmp/r0.wav', TEMPI, 'coda'),
+             ('/tmp/f.wav', TEMPI, 'tutto sbagliato'), ('/tmp/r1.wav', {}, t), ('/tmp/r1.wav', TEMPI, 'coda'),
+             ('/tmp/f.wav', TEMPI, t), ('/tmp/r2.wav', {}, 'Chi ha tetta date a mano e sposta'), ('/tmp/r2.wav', TEMPI, 'coda'), ('/tmp/rt.wav', {}, 'taglio')]
+    def giro():
+        class W:
+            def __init__(self): self.i = iter(x for _, _, x in LETTE)
+            def transcribe(self, f, **k): return (N(text=x) for x in [next(self.i)]), 'info'
+        r = Raccolta(W()); out = []
+        for f, k, _ in LETTE:
+            s, info = r.transcribe(f, **k); out.append((s[0].text, info))
+        r.paracadute(7, t); r.presa(8, t, 'Chi ha fretta, date alla mano, sposta tutto.')
+        with tempfile.TemporaryDirectory() as d: r.scrivi(d + '/c.json'); return r, out, json.load(open(d + '/c.json', encoding='utf-8'))
+    r, out, c = giro()
+    assert r.prese == ['Chi ha fretta', t, 'Chi ha tetta date a mano e sposta'] and len(c['7']) == 2 and 'dati' in c['7'][1] and c['8'] == [['dati']], (r.prese, c)
+    vero = sys.modules.get('riparate')
+    def rotto(*a): raise RuntimeError('prova')
+    for finto in (None, N(parole_sbagliate=rotto)):   # import che non riesce, poi funzione che solleva: stesse letture, elenco vuoto
+        sys.modules['riparate'] = finto
+        try: r2, out2, c2 = giro()
+        finally: sys.modules['riparate'] = vero
+        assert out2 == out and c2 == {} and r2.rotta, (out2, c2)
+    r = Raccolta(N(transcribe=lambda *a, **k: ([N()], None))); s, _ = r.transcribe('/tmp/r0.wav'); assert len(s) == 1 and r.rotta   # annotazione rotta
+    r.scrivi('/cartella/che/non/esiste.json')
+    try: Raccolta(N(transcribe=rotto)).transcribe('/tmp/f.wav'); raise AssertionError('errore di Whisper nascosto')
+    except RuntimeError: pass
 
 
 def frasi(cop):
@@ -116,6 +206,7 @@ def main(cop_f, parte, parti, rif, uscita):
     # GIRI_SOTTO prese, ognuna con tutti i controlli della voce sola, tenuta solo se passa anche con la musica sopra (rileggi_musica)
     sotto = {int(n) - 1: float(s) for n, s in (x.split(':') for x in os.environ.get('SOTTO', '').split(',') if x.strip())}
     tempi_mix = json.load(open(os.path.join(os.environ['SOTTO_MIX'], 'tempi.json')))['frasi'] if sotto else []
+    asc = Raccolta(wm)   # 25/12: parole su cui cadono le prese, per frasi_riparate di misura.json (K-Hub)
     t0, extra, giri_fatti = time.time(), 0, []
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
         migliore, cadute, fatte, primo_rv = None, 0, 0, None
@@ -128,35 +219,40 @@ def main(cop_f, parte, parti, rif, uscita):
                     print(f'frase {i + 1}: tetto dei rifacimenti della parte ({extra} giri in piu, {(time.time() - t0) / 60:.0f} minuti), tenuta la presa migliore', flush=True); break
                 if not solo_sm: extra += 1
             fatte += 1
-            try: clip = V.genera(m, wm, [tutte[i]], 'reel')
+            asc.prese = []
+            try: clip = V.genera(m, asc, [tutte[i]], 'reel')
             except V.Paracadute as err:
                 cadute += 1; print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
+                asc.paracadute(i + 1, tutte[i])
                 if cadute >= 2 and not migliore:   # la frase non si capisce: si annota e si va avanti con le altre, la parte poi si ferma
                     non_capite.append({'frase': i + 1, 'motivo': str(err.args[0]) if err.args else '', 'parole': list(err.args[1]) if len(err.args) > 1 and err.args[1] else []})
                     print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
             pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo, CM.VICINO_PIATTO)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
-            # 24/12 (video lungo 51541037304: frasi 12 e 32 tenute con 0,93 e 0,91 al giro 1, rilette dalla finale a 0,81 e 0,85): la presa
-            # vale solo con il voto di genera sicuro E la rilettura con la misura della finale sopra soglia, se no un altro giro
-            vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); capita = vg >= VOTO_SICURO and rv >= V.SOGLIA
+            # la presa vale con il voto di genera E la rilettura con la misura della finale sopra soglia (24/12), se no un altro giro
+            vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); mv = min(vg, rv); capita = mv >= V.SOGLIA
+            letta = sentito if rv < V.SOGLIA else None   # presa caduta alla rilettura (o, sotto, con la musica)
             if i in sotto:
                 rm_, sm_ = rileggi_musica(wm, clip[0], tutte[i], os.environ['SOTTO_MIX'], tempi_mix[i]); capita = capita and rm_ >= V.SOGLIA
+                if letta is None and rm_ < V.SOGLIA: letta = sm_
                 print(f'frase {i + 1} tentativo {giro + 1}: con la musica prima {sotto[i]:.2f}, dopo {rm_:.2f}; diverse: {V.diverse(tutte[i], sm_) or "nessuna"}', flush=True)
+            if letta is not None: asc.presa(i + 1, tutte[i], letta)
             eg = G.errore(G.bordi_file(clip[0]), mire[i]) if i in mire else 0.0; unita = eg <= G.MIRA_ST
             du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
                   + (f' giuntura {eg:.1f} st' if i in mire else '') + (f' durata {du:.2f} s (prima {durate[i]:.2f})' if du is not None else ''), flush=True)
-            chiave = scelta(sm, ok, capita, unita, rv, eg, tiene)
-            if not migliore or chiave > migliore['chiave']:
-                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, conta=V.conta(tutte[i], sentito))
+            chiave = scelta(sm, ok, capita, unita, mv, eg, tiene)
+            passa = ok and capita and unita and tiene and (not scegli or sm >= 0.56)
+            if not migliore or sostituisce(chiave, migliore['chiave'], primo_rv is not None, passa, mv, migliore['mv']):
+                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, mv=mv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, conta=V.conta(tutte[i], sentito))
                 V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
-            if basta(ok and capita and unita and tiene, not scegli or sm >= 0.56, rv, fatte): break
-            if ok and capita and unita and tiene and (not scegli or sm >= 0.56) and primo_rv is None: primo_rv = rv   # presa in piu per la rilettura
+            if basta(ok and capita and unita and tiene, not scegli or sm >= 0.56, mv, fatte): break
+            if ok and capita and unita and tiene and (not scegli or sm >= 0.56) and primo_rv is None: primo_rv = mv   # presa in piu per la rilettura
             if primo_rv is not None and fatte >= 2: break   # una presa in piu al massimo, anche se non passa: resta la prima
         giri_fatti.append(fatte)
         if primo_rv is not None and migliore:   # 25/12 (audit): da guardare sul prossimo lungo, se la presa in piu serve davvero
-            print(f'frase {i + 1}: rilettura {primo_rv:.2f} sotto {RV_COMODO}, ' + (f'presa in piu {migliore["rv"]:.2f}, tenuta la seconda' if fatte >= 2 and migliore['rv'] != primo_rv
+            print(f'frase {i + 1}: voto {primo_rv:.2f} (il piu basso fra genera e rilettura) sotto {RV_COMODO}, ' + (f'presa in piu {migliore["mv"]:.2f}, tenuta la seconda' if fatte >= 2 and migliore['mv'] != primo_rv
                   else ('presa in piu fatta, tenuta la prima' if fatte >= 2 else 'presa in piu non fatta (tetto), tenuta la prima')), flush=True)
         if not migliore: continue   # frase non capita, gia annotata
         if not migliore['ok']: print(f'AVVISO: frase {i + 1} con tratto piatto ({migliore["pt"]:.2f} s) o fondo sporco ({migliore["fo"]:.1f} dB) in tutte le prese, tenuta la migliore', flush=True)
@@ -172,6 +268,7 @@ def main(cop_f, parte, parti, rif, uscita):
     if non_capite:   # niente voti: la parte non passa e il file va all esito (solo numeri di frase e parole del copione, pubblico)
         json.dump(non_capite, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False)
         print('parte', parte, 'frasi non capite:', [x['frase'] for x in non_capite], flush=True); sys.exit(4)
+    asc.scrivi(os.path.join(uscita, f'cadute-{"r" if rifai else ""}{parte}.json'))
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 
@@ -220,12 +317,18 @@ def prova():
         loc = {a.arg for a in fn.args.args} | {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {a.asname or a.name.split('.')[0] for n in ast.walk(fn) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
         usati = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
         assert usati <= loc | glob, (fn.name, sorted(usati - loc - glob))
-    # 25/12 (audit): presa accettabile a 0,91 al primo giro, un'altra presa; a 0,95 ci si ferma come prima; alla seconda presa sempre
-    assert not basta(True, True, 0.91, 1) and basta(True, True, 0.95, 1) and basta(True, True, 0.91, 2) and not basta(False, True, 0.99, 1)
+    # 25/12 (audit): presa accettabile a 0,94 al primo giro, un'altra presa; a 0,97 nessuna; alla seconda presa ci si ferma sempre
+    assert not basta(True, True, 0.94, 1), 'presa a 0,94 accettata subito'
+    assert not basta(True, True, 0.91, 1) and basta(True, True, 0.97, 1) and basta(True, True, 0.94, 2) and not basta(False, True, 0.99, 1)
+    k = lambda rv, sm: scelta(sm, True, True, True, rv, 0.0)   # secondo tentativo: peggiore o pari resta la prima, anche se somiglia di piu
+    assert not sostituisce(k(0.91, 0.7), k(0.94, 0.6), True, True, 0.91, 0.94) and not sostituisce(k(0.94, 0.7), k(0.94, 0.6), True, True, 0.94, 0.94)
+    assert sostituisce(k(1.0, 0.6), k(0.94, 0.6), True, True, 1.0, 0.94) and not sostituisce(k(1.0, 0.6), k(0.94, 0.6), True, False, 1.0, 0.94)
+    assert sostituisce(k(0.94, 0.7), k(0.94, 0.6), False, True, 0.94, 0.94)   # fuori dal secondo tentativo vale scelta(), come prima
     assert not basta(True, False, 0.99, 1) and basta(True, True, RV_COMODO, 1)
     # due prese accettabili, 0,91 e 0,95: scelta() tiene la 0,95 (tutto il resto uguale)
     assert scelta(0.6, True, True, True, 0.95, 0.0) > scelta(0.6, True, True, True, 0.91, 0.0)
-    print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate; presa in piu sotto 0,93)', flush=True)
+    prova_raccolta()
+    print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate; presa in piu sotto 0,96)', flush=True)
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['--prova']:
