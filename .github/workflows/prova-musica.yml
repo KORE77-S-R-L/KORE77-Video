@@ -63,7 +63,7 @@ jobs:
           node -e '
             const fs=require("fs");
             for (const b of JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE+"/musica-propria/brani.json")))
-              fs.writeFileSync(b.nome+".json", JSON.stringify({caption:b.caption,lyrics:"[Instrumental]",bpm:b.bpm,duration:48,keyscale:b.keyscale,timesignature:"4",vocal_language:"unknown",seed:77,lm_batch_size:2,synth_model:process.env.DIT,lm_model:process.env.LM,output_format:"wav24"}));
+              fs.writeFileSync(b.nome+".json", JSON.stringify({caption:b.caption,lyrics:"[Instrumental]",bpm:b.bpm,duration:48,keyscale:b.keyscale,timesignature:"4",vocal_language:"unknown",seed:77,lm_batch_size:2,synth_model:process.env.DIT+".gguf",lm_model:process.env.LM+".gguf",output_format:"wav24"}));
           '
           for r in battito-sobrio piano-digitale house-essenziale; do
             SECONDS=0
