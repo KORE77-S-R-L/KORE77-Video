@@ -1163,6 +1163,24 @@ def prova_tenuta():
     piatta = (0.1 * g.standard_normal(sr)).astype(np.float32); gradino = piatta.copy(); gradino[int(0.7 * sr):] *= 10 ** (10 / 20)
     assert salto_musica(piatta, int(0.5 * sr), sr) < 1.5 and 8.5 < salto_musica(gradino, int(0.5 * sr), sr) < 11.5, 'salto della musica sbagliato'
     assert salto_musica(piatta, 100, sr) is None
+    prova_margine_taglio()
+
+
+def prova_margine_taglio():
+    """Margine del taglio della coda (25/12, audit): sulle prese vere tagliate senza margine la dissolvenza si sentiva sulla vocale
+    finale (frase 5, 76 ms, ascolto di yt-lunghi). Il taglio non arriva mai prima della fine del parlato + 50 ms."""
+    import numpy as np, soundfile as sf
+    sr = 48000; g = np.random.default_rng(23); tt = np.arange(int(0.3 * sr)) / sr
+    coda = (0.03 * np.exp(-tt / 0.06) * np.sin(2 * np.pi * 180 * tt)).astype(np.float32)   # vocale che si spegne
+    x = np.concatenate([(0.3 * g.standard_normal(int(0.6 * sr))).astype(np.float32), coda, np.zeros(int(0.25 * sr), np.float32)])
+    sf.write('/tmp/pm.wav', x, sr, subtype='PCM_16')
+    assert TAGLIO_MARGINE >= 0.05, ('margine del taglio sotto 50 ms: la dissolvenza si sente sulla vocale finale', TAGLIO_MARGINE)
+    ms = taglia_coda('/tmp/pm.wav', '/tmp/pm-t.wav'); y = sf.read('/tmp/pm-t.wav')[0] if ms else x
+    fp = fine_parlato(sf.read('/tmp/pm.wav', dtype='float32')[0], sr)
+    assert ms > 0 and len(y) / sr >= fp + 0.05 - 1 / sr, ('taglio prima della fine del parlato + 50 ms', fp, len(y) / sr, ms)
+    for f in ('/tmp/pm.wav', '/tmp/pm-t.wav'):
+        if os.path.exists(f): os.remove(f)
+    print(f'prova del margine del taglio: ok (fine del parlato {fp:.3f} s, taglio a {len(y) / sr:.3f} s, {ms} ms tolti)', flush=True)
     print('prova della tenuta: ok', flush=True)
 
 
