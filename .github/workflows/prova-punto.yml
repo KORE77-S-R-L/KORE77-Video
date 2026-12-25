@@ -153,6 +153,7 @@ jobs:
       - name: Mix su 4 brani e voce sopra la musica a finestre
         env:
           TP: ${{ inputs.t }}
+          FR: ${{ inputs.frase }}
         run: |
           echo "$TP" | grep -Eq '^([0-9]+(\.[0-9]+)?)?$' || { echo "t non valido"; exit 1; }
           cat > /tmp/fin.py <<'PY'
@@ -189,6 +190,10 @@ jobs:
               cb = [x for x, t in fin3 if a_ <= t and t + 0.45 <= e_ - 0.6]
               if cb: mc.append(float(np.median(cb)))
               cd += [x for x, t in fin3 if e_ - 0.6 <= t <= e_ + 0.15]
+          import os
+          if os.environ.get('FR', '').isdigit():
+              a_, e_ = fe[int(os.environ['FR']) - 1]; cb = [x for x, t in fin3 if a_ <= t and t + 0.45 <= e_]; cc = [x for x, t in fin3 if e_ - 0.6 <= t <= e_ + 0.15]
+              print(f'{sys.argv[2]}: frase {os.environ["FR"]} da {a_:.2f} a {e_:.2f} s: finestre in banda minimo {min(cb):.1f}, mediana {np.median(cb):.1f}; coda minimo {min(cc):.1f} dB')
           print(f'{sys.argv[2]}: corpo mediana per frase {np.median(mc):.2f} dB (frasi {len(mc)}), coda minimo {min(cd):.1f} dB, percentile 1 {np.percentile(cd, 1):.1f}')
           if sys.argv[2] in ('minimal-ambient-tech', 'tech'):   # profilo a 50 ms attorno ai due minimi (25/12): voce e musica nella banda
               for t0 in (262.2, 287.7):
