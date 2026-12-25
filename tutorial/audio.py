@@ -50,7 +50,7 @@ def tempi(cop, voce):
             frasi.append({'start': round(t, 3), 'dur': round(d, 3)})
             t += d + (PAUSA_DOMANDA if f.rstrip().endswith('?') else PAUSA_PUNTO if f.rstrip().endswith(('.', '!')) else PAUSA); n += 1
         t += RESPIRO
-        if s['tipo'] == 'finale': t += CODA
+        if s['tipo'] == 'finale': t += CODA + min(6.0, max(0.0, float(s.get('coda') or 0)))
         scene.append({'start': round(st, 3), 'dur': round(t - st, 3)})
     return {'dur': round(t, 3), 'scene': scene, 'frasi': frasi}
 

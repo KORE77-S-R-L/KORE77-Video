@@ -56,6 +56,21 @@ const prove = [
     assert.deepStrictEqual(M.controllaScena(s([['Prezzo', 'Gestionale', 'Vale la fonte'], ['Ordine', 'Sito', 'Vale il sito']])), []);
     assert.ok(/colonna del volto/.test(M.controllaScena(s([['Prezzo di vendit', 'Gestionale azien', 'Vale la fonte di'], ['Ordine', 'Sito', 'Vale il sito']])).join()));
   }],
+  ['critiche del 25/12: apertura gia composta, promozione in tre momenti, tabella con la prima riga, invito', () => {
+    const M = require('../video/scene'), E = ' \u20ac', L = o => Object.assign({ larga: true, esempio: true }, o), due = [['Sito', 'Automatico'], ['Marketplace', 'A mano']];
+    const b = { x: 80, y: 126, w: 1120, h: 485 }, dis = (s, o) => { const tl = []; return { h: M.scena('p', s, b, 0, 12, tl, false, Object.assign({ tema: 'avorio' }, o)), tl }; };
+    [L({ tipo: 'avvio', canali: due, pieno: '189' + E, sconto: '149' + E, fisso: ['Rivenditori', '95' + E], nota: 'non cambia' }), L({ tipo: 'scadenza', canali: due, pieno: '189' + E, sconto: '149' + E, giorno: 'Luned\u00ec', compito: 'Togliere lo sconto', assenza: 'In ferie' }), L({ tipo: 'giorni', titolo: 'Ordini', prezzo: '149' + E, giorni: [['Luned\u00ec', 2], ['Marted\u00ec', 3], ['Gioved\u00ec', 4]], scritta: 'Nove in meno' })].forEach(s => {
+      assert.deepStrictEqual(M.controllaScena(s), [], s.tipo); assert.ok(dis(s).tl.length); assert.ok(M.controllaScena(Object.assign({}, s, { esempio: false })).length, s.tipo + ' senza esempio');
+    });
+    // due prezzi ci sono dal primo fotogramma: nessuna animazione li fa entrare
+    const k = L({ tipo: 'confronto', capo: 'Blazer', disegno: 'blazer blu', canali: [['Sito', '189' + E], ['Marketplace', '159' + E], ['Rivenditori', '95' + E, 'ingrosso']], gia: 2, scritta: 'Quale vale?' }), q = dis(k, { apre: true }).tl.join('\n');
+    assert.deepStrictEqual(M.controllaScena(k), []); assert.ok(!/fromTo\('#p-p[01]'/.test(q) && /fromTo\('#p-p2'/.test(q)); assert.ok(M.controllaScena(Object.assign({}, k, { gia: 4 })).length);
+    // la prima riga si compila con le sue colonne
+    const r = L({ tipo: 'tabella', misura: true, prima: true, colonne: ['Dato', 'Dove nasce', 'Chi risponde'], righe: [['Prezzo', 'Gestionale', 'Commerciale'], ['Ordine', 'Sito', 'Vendite']], tempi: [0, 9, 9, 0, 3, 6] });
+    assert.deepStrictEqual(M.controllaScena(r), []); const x = dis(r).tl.join('\n'); assert.ok(/'#p-x0-1'.*, 3\.35\)/.test(x) && /'#p-x0-2'.*, 6\.35\)/.test(x), 'celle della prima riga');
+    assert.ok(/troppo larga/.test(M.controllaScena(Object.assign({}, r, { righe: [['Prezzo di vendita!', 'Gestionale interno', 'Commerciale estero'], ['a', 'b', 'c']] })).join()));
+    assert.ok(!/ su \d:/.test(dis(L({ tipo: 'liste', sinistra: 'A', destra: 'B', conta: false, scritta: 'Due da correggere', righe: [['x', '1', '2'], ['y', '1', '1'], ['z', '3', '4']] })).h));
+  }],
   ['segnaposto nella tabella: scartata', () => { const c = copia(cop0); c.scene[0].mostra = [{ da: [1], tempi: [[1], [2]], scena: { tipo: 'tabella', colonne: ['Dato', 'Chi decide'], righe: [['Prezzo', '?'], ['Ordine', 'Vendite']] } }]; assert.ok(/segnaposto/.test(monta(c).ripieghi[0].motivo.join())); }],
   ['clip buona: usata come ripresa', () => { const m = monta(conClip(), { '1.mp4': clip('buona.mp4', 12), '1.jpg': __filename }); assert.deepStrictEqual(m.ripieghi, []); assert.ok(/<video id="m0-1-v"/.test(m.html)); assert.strictEqual(m.scaletta[1].clip, true); }],
   ['clip rotta: si usa la foto', () => { const p = path.join(base, 'rotta.mp4'), b = fs.readFileSync(clip('buona2.mp4', 12)); fs.writeFileSync(p, b.subarray(0, Math.floor(b.length / 3))); const m = monta(conClip(), { '1.mp4': p, '1.jpg': __filename }); assert.ok(/non leggibile, usata la foto/.test(m.ripieghi[0].motivo.join()), JSON.stringify(m.ripieghi)); assert.ok(!/<video/.test(m.html) && /m0-1\.jpg/.test(m.html)); }],

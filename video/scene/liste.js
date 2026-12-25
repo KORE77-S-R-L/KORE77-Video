@@ -1,5 +1,5 @@
 /** liste: due elenchi che dovrebbero dire la stessa cosa. Riga per riga si confrontano: uguale o da correggere a mano.
- *  { esempio, sinistra, destra, righe: [[nome, a sinistra, a destra]] da 3 a 5, giusta (facoltativo): sinistra o destra, quella lista non va in rosso; scritta }. tempi (facoltativo, secondi): una riga alla volta, poi scritta.
+ *  { esempio, sinistra, destra, righe: [[nome, a sinistra, a destra]] da 3 a 5, giusta (facoltativo): sinistra o destra, quella lista non va in rosso; scritta, conta (facoltativo): false toglie "2 su 4:" davanti alla scritta }. tempi (facoltativo, secondi): una riga alla volta, poi scritta.
  *  Quante righe non tornano si conta dai dati, mai scritto a mano. */
 'use strict';
 const { tempi, esempio } = require('./disegni/tempi.js');
@@ -26,6 +26,6 @@ module.exports = {
       box('m' + j, b.x + w + 6, y + h / 2 - 32, wm - 12, 64, 'mo mo-f mo-t', `color:${col};font-size:60px;`, diverso ? '&ne;' : '='); tw('m' + j, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(1.8)' }, t); ev(diverso ? 'errore' : 'conferma', 'm' + j);
       if (diverso) ['a', 'b'].filter(q => q !== { sinistra: 'a', destra: 'b' }[s.giusta]).forEach(q => to(q + 'v' + j, { color: C.ko, duration: 0.25 }, t));
     });
-    const wf = fondo(c, s), z = `${ko} su ${n}: ${s.scritta}`; box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `border-radius:20px;background:${C.ko};color:${C.suKo};font-size:${riga(z, wf - 50, 50, 0.6)}px;`, esc(z)); tw('z', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.5)' }, quando(n, 0.6 + n * 0.5 + 0.2)); ev('errore', 'z');
+    const wf = fondo(c, s), z = s.conta === false ? s.scritta : `${ko} su ${n}: ${s.scritta}`; box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `border-radius:20px;background:${C.ko};color:${C.suKo};font-size:${riga(z, wf - 50, 50, 0.6)}px;`, esc(z)); tw('z', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.5)' }, quando(n, 0.6 + n * 0.5 + 0.2)); ev('errore', 'z');
   }
 };

@@ -43,7 +43,7 @@ const inOrdine = (s, n) => (s.tipo === 'tabella' ? (s.riempie ? 1 : (s.righe || 
 function fineImmagini(cop, T, i) {
   if (i < cop.scene.length - 1) return T.scene[i + 1].start;
   const u = T.frasi[T.frasi.length - 1], f = T.scene[i].start + T.scene[i].dur;
-  return cop.scene[i].tipo === 'finale' ? Math.max(u.start + u.dur - 0.5, f - 7) : f;
+  return cop.scene[i].tipo === 'finale' ? Math.max(u.start + u.dur - 0.5, f - (cop.scene[i].invito ? 12 : 7)) : f;
 }
 
 /** Problemi di "mostra" di una scena (vuoto se va bene). F, inizio e fine: secondi veri, se ci sono; senza si controlla solo la forma. */
@@ -148,9 +148,9 @@ function disegna(o) {
     }
     const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true && !o.colonna, clip }, o.colonna ? { stretta: true } : null);
     const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:${o.colonna ? corpoTitolo(x.titolo) : 68}px;white-space:nowrap;${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(x.titolo)}</div>` : '';
-    if (tit) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
+    if (tit && (i || k)) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
     const prima = tl.length;
-    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5 })}</div>`);
+    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5, apre: !i && !k })}</div>`);   // la prima immagine del video e gia composta nel primo fotogramma
     scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
 }

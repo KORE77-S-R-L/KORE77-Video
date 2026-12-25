@@ -1,12 +1,12 @@
 /** margine: quanto resta di una vendita, canale per canale. Le barre sono in scala: costo, commissioni e quello che resta (margine).
- *  { esempio, voci: [[canale, prezzo, costo, commissioni]] 2 o 3, numeri interi in euro, scritta }. tempi (facoltativo, secondi): una barra alla volta, poi scritta. */
+ *  { esempio, voci: [[canale, prezzo, costo, commissioni]] 2 o 3, numeri interi in euro, scritta, nota (facoltativa): al posto di "esempio, IVA esclusa", comincia con esempio }. tempi (facoltativo, secondi): una barra alla volta, poi scritta. */
 'use strict';
 const { tempi, esempio } = require('./disegni/tempi.js');
 const { largo, fondo } = require('./disegni/spazio.js');
 module.exports = {
   tipo: 'margine',
   controlla(s, t, ko) {
-    esempio(s, ko); t('scritta', 36);
+    esempio(s, ko); t('scritta', 36); if (s.nota != null) { t('nota', 34); if (!/^esempio/.test(s.nota)) ko.push('la nota comincia con esempio'); }
     if (!Array.isArray(s.voci) || s.voci.length < 2 || s.voci.length > 3) { ko.push('2 o 3 voci [canale, prezzo, costo, commissioni]'); return; }
     const mx = Math.max(...s.voci.map(v => Number(v && v[1]) || 0));
     s.voci.forEach((v, i) => {
@@ -19,7 +19,7 @@ module.exports = {
     const { ev, id, b, C, box, tw, entra, apre, riga, esc, r2 } = c, quando = tempi(c, s), n = s.voci.length, hs = 84, ht = 56, hl = 44, gap = 26, H = b.h - hs - 24 - hl - 14, h = (H - gap * (n - 1)) / n, hb = Math.min(150, h - ht), mx = Math.max(...s.voci.map(v => v[1])), W = largo(c), wn = W ? b.w : b.w - 330;
     // legenda in alto: i colori valgono per tutte le barre. In verticale la nota non ci sta accanto: va sulla riga del primo canale
     const lg = [['costo', C.velaTesto(0.35)], ['commissioni', C.ko], ['margine', C.ok]].map(v => `<span style="display:inline-flex;align-items:center;margin-right:40px;"><i style="display:inline-block;width:30px;height:30px;border-radius:8px;margin-right:12px;background:${v[1]};"></i>${v[0]}</span>`).join('');
-    box('l', b.x, b.y, b.w, hl, 'mo', `font-family:Inter,sans-serif;font-size:32px;color:${C.testo};white-space:nowrap;`, lg + `<span style="position:absolute;right:0;${W ? '' : `top:${hl + 14 + 9}px;`}">esempio, IVA esclusa</span>`); entra('l', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
+    box('l', b.x, b.y, b.w, hl, 'mo', `font-family:Inter,sans-serif;font-size:32px;color:${C.testo};white-space:nowrap;`, lg + `<span style="position:absolute;right:0;${W ? '' : `top:${hl + 14 + 9}px;`}">${esc(s.nota || 'esempio, IVA esclusa')}</span>`); entra('l', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
     s.voci.forEach((v, j) => {
       const y = b.y + hl + 14 + j * (h + gap), t = quando(j, 0.3 + j * 1.1), u = b.w / mx, m = v[1] - v[2] - v[3], w = [v[2] * u, v[3] * u, m * u], x = [0, w[0], w[0] + w[1]];
       box('n' + j, b.x, y, b.w, ht, 'mo mo-t', `font-size:${riga(v[0] + ' 000 \u20ac', wn, 44, 0.62)}px;`, `${esc(v[0])} <span style="color:${C.oro};">${v[1]} &euro;</span>`); if (!entra('n' + j, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, t)) ev('comparsa', 'n' + j);
