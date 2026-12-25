@@ -1,0 +1,100 @@
+/**
+ * Video lunghi con le scene della libreria unica (video/scene, 2026-12-25). Il copione resta quello di sempre: ogni scena puo avere in piu
+ *   mostra: [ { da: [frase, parola?], tempi: [[frase, parola?], ...], titolo?, cerchio?, clip?, scena: { tipo, ... } }, ... ]
+ * da 1 a 8 immagini una dopo l altra. frase: da 1, dentro la scena; parola: quella su cui parte il cambio (senza: inizio della frase).
+ * clip: true = dietro c e la ripresa della scena (media/<n>.mp4). cerchio: true = lascia libero il volto in basso a destra.
+ * RIPIEGHI: un immagine non valida toglie "mostra" a tutta la scena, che resta quella di sempre (voci, passi, colonne...); una clip che manca o
+ * non si legge diventa la foto media/<n>.jpg, e senza foto il fondo pieno. Il video esce comunque, i motivi vanno in ripieghi.json.
+ * Senza "mostra" in tutto il copione il progetto e identico a prima.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const M = require('../video/scene');
+const r2 = x => Math.round(x * 100) / 100;
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const BOX = { x: 120, y: 190, w: 1680, h: 728 };   // margini uguali, libero l ultimo 15%: li YouTube mette i sottotitoli
+const MIN_S = 1.2;   // un immagine piu corta non si fa in tempo a leggerla
+const nudo = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Secondo in cui la voce dice la parola: in proporzione alle lettere della frase (l audio non da i tempi delle parole). null se non c e. */
+function istante(q, frasi, F) {
+  const k = Array.isArray(q) ? q[0] : q, p = Array.isArray(q) ? q[1] : null;
+  if (!Number.isInteger(k) || k < 1 || k > frasi.length) return null;
+  const f = F ? F[k - 1] : { start: k * 10, dur: 9 };
+  if (p == null || p === '') return f.start;
+  const i = nudo(frasi[k - 1]).search(new RegExp('(^|[^a-z0-9])' + nudo(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)'));
+  return i < 0 ? null : f.start + f.dur * (i / Math.max(1, frasi[k - 1].length));
+}
+
+/** Problemi di "mostra" di una scena (vuoto se va bene). F: tempi veri delle frasi, se ci sono. */
+function problemi(s, F) {
+  const ko = [], fr = s.frasi || [], m = s.mostra;
+  if (!Array.isArray(m) || !m.length || m.length > 8) return ['servono da 1 a 8 immagini'];
+  if (!fr.length) return ['la scena non ha voce'];
+  let prima = -1;
+  m.forEach((x, i) => {
+    const n = `immagine ${i + 1}`;
+    if (!x || !x.scena) { ko.push(`${n}: senza scena`); return; }
+    M.controllaScena(Object.assign({ larga: true }, x.scena)).forEach(q => ko.push(`${n} (${x.scena.tipo}): ${q}`));
+    if (x.titolo != null && (typeof x.titolo !== 'string' || !x.titolo || x.titolo.length > 42)) ko.push(`${n}: titolo oltre 42 caratteri`);
+    const da = i ? istante(x.da, fr, F) : 0;
+    if (da == null) { ko.push(`${n}: "da" non trovato nella voce`); return; }
+    if (i && da - prima < MIN_S) ko.push(`${n}: parte prima che la precedente si legga`);
+    prima = Math.max(prima, i ? da : istante([1], fr, F));
+    let t = i ? da : 0;
+    (x.tempi || []).forEach((q, j) => { const v = istante(q, fr, F); if (v == null) ko.push(`${n}, tempo ${j + 1}: non trovato nella voce`); else if (v < t - 0.05 && j < 1) ko.push(`${n}: il primo cambio e prima della scena`); });
+    if (!Array.isArray(x.tempi) || !x.tempi.length) ko.push(`${n}: senza tempi`);
+  });
+  return ko;
+}
+
+/** Scene del copione con "mostra" utilizzabile; le altre tornano al tipo di sempre e il motivo finisce nell elenco. */
+function scegli(cop, frasiT) {
+  const ok = {}, ripieghi = []; let nf = 0;
+  cop.scene.forEach((s, i) => {
+    const n = (s.frasi || []).length, F = frasiT ? frasiT.slice(nf, nf + n) : null; nf += n;
+    if (s.mostra == null) return;
+    const ko = problemi(s, F);
+    if (ko.length) ripieghi.push({ scena: i + 1, tipo: 'scena', motivo: ko.slice(0, 5) }); else ok[i] = true;
+  });
+  return { ok, ripieghi };
+}
+
+/** Durata in secondi di una clip leggibile per intero (primo e ultimo secondo decodificati); 0 se rotta. */
+function durataClip(f) {
+  try {
+    const d = Number(String(execFileSync(process.env.FFPROBE || 'ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', f], { stdio: ['ignore', 'pipe', 'ignore'] })).trim().split('\n')[0]);
+    if (!(d > 0.5)) return 0;
+    const e = execFileSync(process.env.FFMPEG || 'ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-sseof', '-1', '-i', f, '-f', 'framemd5', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    return String(e).split('\n').filter(r => r && r[0] !== '#').length >= 10 ? d : 0;
+  } catch (e) { return 0; }
+}
+
+/** Disegna le immagini di una scena: aggiunge gli elementi a el, le animazioni a tl, le righe alla scaletta. */
+function disegna(o) {
+  const { s, i, F, sc, fine, tema, media, assets, el, tl, scaletta, ripieghi } = o, C = M.TEMI[tema], fr = s.frasi;
+  s.mostra.forEach((x, k) => {
+    const a = k ? istante(x.da, fr, F) : sc.start, b = k < s.mostra.length - 1 ? istante(s.mostra[k + 1].da, fr, F) : fine, D = b - a, id = `m${i}-${k}`, z = 2 + i * 10 + k;
+    let fondo = `<div class="fill" style="background:${C.fondo};"></div>`, clip = x.clip === true;
+    if (clip) {
+      const v = path.join(media, `${i + 1}.mp4`), g = path.join(media, `${i + 1}.jpg`), d = fs.existsSync(v) ? durataClip(v) : 0;
+      if (d >= D) {
+        fs.copyFileSync(v, path.join(assets, `${id}.mp4`));
+        el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline data-start="${r2(a)}" data-duration="${r2(D)}" data-media-start="0" data-track-index="${10 + (z % 2)}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:${z};"></video>`);
+        fondo = '';
+      } else {
+        const foto = fs.existsSync(g);
+        ripieghi.push({ scena: i + 1, tipo: 'clip', motivo: [(!fs.existsSync(v) ? 'clip assente' : d ? `clip di ${r2(d)} s per ${r2(D)} s` : 'clip non leggibile') + (foto ? ', usata la foto' : ', nessuna foto: fondo pieno')] });
+        if (foto) { fs.copyFileSync(g, path.join(assets, `${id}.jpg`)); fondo = `<img src="assets/${id}.jpg" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;">`; } else clip = false;
+      }
+    }
+    const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true, clip });
+    const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:76px;width:${BOX.w}px;font-size:68px;white-space:nowrap;">${esc(x.titolo)}</div>` : '';
+    if (tit) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
+    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, BOX, a, D, tl, false, { tema, scala: 1.5 })}</div>`);
+    scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', da: r2(a), a: r2(b), clip, ingressi: tempi.map(t => r2(a + t)), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
+  });
+}
+module.exports = { scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
