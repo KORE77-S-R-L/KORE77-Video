@@ -11,7 +11,7 @@ module.exports = {
     if (!Array.isArray(s.voci) || s.voci.length < 3 || s.voci.length > 4 || s.voci.some(v => !v || !v[0] || !v[1] || String(v[0]).length > 14 || String(v[1]).length > 10)) ko.push('3 o 4 voci [bene di 14 caratteri, chi di 10]');
   },
   disegna(c, s) {
-    const { b, D, k, C, box, tw, to, riga, esc, r2 } = c;
+    const { ev, b, D, k, C, box, tw, to, riga, esc, r2 } = c;
     const n = s.voci.length, testa = 100, piede = 112, hr = (b.h - testa - piede) / n, wp = Math.round(b.w * 0.38);
     box('t', b.x, b.y, b.w - 160, testa, 'mo mo-t', `display:flex;align-items:center;font-size:${riga(s.titolo, b.w - 180, 48, 0.62)}px;`, esc(s.titolo));
     box('ee', b.x + b.w - 160, b.y, 160, testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
@@ -32,14 +32,14 @@ module.exports = {
         tw('p' + j, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none' }, 0.05);
         to('p' + j, { x: 60, opacity: 0, duration: 0.2, ease: 'power2.in' }, u);
         box('v' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;background:${C.ok};color:${C.suKo};font-size:${riga(lc, wp - 110, 42, 0.64)}px;opacity:0;`, lucchetto(s.torna));
-        tw('v' + j, { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.3, ease: 'power3.out' }, u + 0.12);
+        tw('v' + j, { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.3, ease: 'power3.out' }, u + 0.12); ev('spostamento', 'v' + j);
         return;
       }
       to('q' + j, { opacity: 0, duration: 0.1 }, t);
-      tw('p' + j, { opacity: 0, scale: 1.18 }, { opacity: 1, scale: 1, duration: 0.24, ease: 'power3.out' }, t);
+      tw('p' + j, { opacity: 0, scale: 1.18 }, { opacity: 1, scale: 1, duration: 0.24, ease: 'power3.out' }, t); ev('comparsa', 'p' + j);
       if (!suo) to('n' + j, { color: C.testo, duration: 0.2 }, t);
     });
     box('z', b.x, b.y + b.h - piede + 14, b.w, piede - 14, 'mo mo-l', `display:flex;align-items:center;border-top:6px solid ${s.torna ? C.ok : C.ko};color:${s.torna ? C.ok : C.ko};font-size:${riga(s.esito, b.w - 20, 48, 0.62)}px;`, esc(s.esito));
-    tw('z', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, Math.min(D - 1.6, (0.95 + n * 0.42) * k));
+    tw('z', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, Math.min(D - 1.6, (0.95 + n * 0.42) * k)); ev(s.torna ? 'conferma' : 'errore', 'z');
   }
 };

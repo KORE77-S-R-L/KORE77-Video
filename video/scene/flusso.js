@@ -9,7 +9,7 @@ module.exports = {
     if (s.aDato && !(Array.isArray(s.aDato) && s.aDato.length === 2 && s.aDato.every(v => v && String(v).length <= 10))) ko.push('aDato [voce, valore] di 10 caratteri');
   },
   disegna(c, s) {
-    const { id, b, D, k, C, box, tw, to, riga, esc, r2, nasc } = c;
+    const { ev, id, b, D, k, C, box, tw, to, riga, esc, r2, nasc } = c;
     const cw = 300, ch = Math.round(b.h * 0.36), y = b.y + 10, ym = y + ch / 2, x2 = b.x + b.w - cw, l0 = b.x + cw, L = b.w - 2 * cw, dw = Math.min(176, L - 60), cx = l0 + L / 2;
     box('l1', l0, ym - 3, L / 2, 6, 'mo', `background:${C.oro};transform-origin:0 50%;`);
     box('l2', cx, ym - 3, L / 2, 6, 'mo', `background:${C.oro};transform-origin:0 50%;`);
@@ -25,16 +25,16 @@ module.exports = {
     const yq = y + ch + 100, hq = b.y + b.h - yq;
     const om = `<svg class="mo" style="left:44px;top:${r2(hq / 2 - 62)}px;" width="124" height="124" viewBox="0 0 124 124" fill="none" stroke="${C.oro}" stroke-width="5" stroke-dasharray="11 9"><circle cx="62" cy="62" r="57"/><circle cx="62" cy="48" r="19"/><path d="M27 100c5-22 19-31 35-31s30 9 35 31"/></svg>`;
     box('q', b.x, yq, b.w, hq, 'mo-c', `border-style:dashed;border-color:${C.oro};`, om + `<div class="mo mo-t" style="left:206px;top:0;width:${b.w - 240}px;height:100%;display:flex;align-items:center;font-size:${riga(s.domanda, b.w - 250, 62, 0.62)}px;">${esc(s.domanda)}</div>`);
-    tw('a', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, 0.05);
+    tw('a', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, 0.05); ev('comparsa', 'a');
     tw('b', { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, 0.15);
     tw('l1', { scaleX: 0 }, { scaleX: 1, duration: 0.25, ease: 'none' }, 0.3); tw('l2', { scaleX: 0 }, { scaleX: 1, duration: 0.25, ease: 'none' }, 0.55);
-    tw('p', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(1.6)' }, 0.4);
-    [0, 1, 2].forEach(j => { const t = 0.75 + j * 0.3; to('d' + j, { opacity: 1, duration: 0.05 }, t); to('d' + j, { x: L, duration: 0.55, ease: 'none' }, t); to('d' + j, { opacity: 0, duration: 0.05 }, t + 0.52); });
+    tw('p', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(1.6)' }, 0.4); ev('comparsa', 'p');
+    [0, 1, 2].forEach(j => { const t = 0.75 + j * 0.3; to('d' + j, { opacity: 1, duration: 0.05 }, t); ev('spostamento', 'd' + j); to('d' + j, { x: L, duration: 0.55, ease: 'none' }, t); to('d' + j, { opacity: 0, duration: 0.05 }, t + 0.52); });
     const g0 = 2.0 * k;
     to('p', { borderColor: C.ko, color: C.ko, duration: 0.15 }, g0); to('l2', { backgroundColor: C.velaKo(0.35), duration: 0.15 }, g0); to('b', { borderColor: C.ko, opacity: s.aDato ? 1 : 0.55, duration: 0.25 }, g0);
     if (s.aDato) { to('v', { opacity: 0, duration: 0.2 }, g0 + 0.1); to('v2', { opacity: 1, duration: 0.2 }, g0 + 0.3); }
-    to('x', { opacity: 1, duration: 0.15 }, g0); tw('g', { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.25 }, g0 + 0.05);
+    to('x', { opacity: 1, duration: 0.15 }, g0); tw('g', { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.25 }, g0 + 0.05); ev('errore', 'g');
     [[-7, 0], [6, 0.06], [0, 0.12]].forEach(m => to('p', { x: m[0], duration: 0.06 }, g0 + m[1]));
-    tw('q', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 2.5 * k);
+    tw('q', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 2.5 * k); ev('comparsa', 'q');
   }
 };

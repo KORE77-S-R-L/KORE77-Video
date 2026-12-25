@@ -37,6 +37,7 @@ const GEO = {
 // profilo tiktok attivo (main, tipo 'tiktok'): gancio a schermo come titolo della copertina, schede di 3 s, testi piu corti, niente
 // logo piccolo durante i punti e logo nel finale sotto il cuore. Spento per reel, reel45 e storia: per loro il progetto resta identico.
 let TT = false;
+let EVENTI = [];   // tiktok con le scene: quando ogni elemento si vede, per il suono (video/suono.js)
 let TTM = false;   // tiktok con le scene di video/scene: tempi del reel, le scene vanno lette
 let G = GEO.reel;
 const TEMI = {
@@ -276,7 +277,7 @@ function reel(d, assets) {
   } else if (mo) {
     const b = { x: SX, y: G.copTop, w: L, h: G.moCop }, y1 = G.copTop + G.moCop;
     const sotto = p => `<div class="riga" id="${p}-riga" style="left:${SX}px;top:${y1 + 42}px;width:120px;"></div><div class="occ" id="${p}-occ" style="left:${SX}px;top:${y1 + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
-    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello }) + sotto('cop');
+    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello, eventi: EVENTI }) + sotto('cop');
     ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello }) + sotto('rit');
     yT = y1 + 118;
   } else {
@@ -327,7 +328,7 @@ function reel(d, assets) {
       x += riquadroFoto(id + '-ph', conFoto, p.box, FX, G.fTop, FW, G.fH, 20);
       y0 = G.fTesto;
     } else if (ms) {
-      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello })}</div>`;
+      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello, eventi: EVENTI })}</div>`;
       y0 = G.moTop + G.moH + 44;
     } else y0 = G.pTop;
     const nPt = conFoto ? 64 : G.num;
@@ -454,8 +455,10 @@ function progetto(d, dir, tipo) {
   fs.copyFileSync(d.gsap || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
   const m = musica(d, assets);
   const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, d.durata, Array.isArray(d.scene) && Array.isArray(d.altre) ? d.altre.length : 0);   // il reel taglia sul battito: tempi calcolati prima del montaggio
+  EVENTI = [];
   const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
   v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
+  if (TTM && EVENTI.length) v.tempi.eventi = EVENTI.slice().sort((x, y) => x.t - y.t);
   const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
   const html = `<!doctype html>
 <html lang="it">

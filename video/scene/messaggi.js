@@ -8,7 +8,7 @@ module.exports = {
     if (!Array.isArray(s.messaggi) || s.messaggi.length < 3 || s.messaggi.length > 4 || s.messaggi.some(m => !m || (m[0] !== 'noi' && m[0] !== 'loro') || !m[1] || String(m[1]).length > 30)) ko.push('3 o 4 messaggi [noi o loro, testo di 30 caratteri]');
   },
   disegna(c, s) {
-    const { b, D, C, box, tw, to, riga, esc, r2, nasc } = c;
+    const { ev, b, D, C, box, tw, to, riga, esc, r2, nasc } = c;
     const n = s.messaggi.length, testa = 92, piede = 96, passo = (b.h - testa - piede - 24) / n, hm = Math.min(96, passo - 16);
     let g = `<div class="mo" style="left:0;top:0;width:100%;height:${testa}px;background:${C.carta2};"></div>` +
       `<div class="mo mo-f mo-l" style="left:32px;top:18px;width:56px;height:56px;border-radius:50%;background:${C.pieno};color:${C.suPieno};font-size:32px;">${esc(String(s.nome)[0])}</div>` +
@@ -21,8 +21,8 @@ module.exports = {
     g += `<div class="mo mo-f mo-t" id="${c.id}-e" style="left:0;bottom:0;width:100%;height:${piede}px;background:${C.ko};color:${C.suKo};font-size:${riga(s.esito, b.w - 70, 42, 0.64)}px;${nasc}">${esc(s.esito)}</div>`;
     box('w', b.x, b.y, b.w, b.h, 'mo-c', '', g);
     const fine = D * 0.62;
-    s.messaggi.forEach((m, j) => { if (j) tw('m' + j, { opacity: 0, y: 26, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'back.out(1.4)' }, (j / n) * fine); });
-    tw('e', { yPercent: 100, opacity: 1 }, { yPercent: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, fine);
+    s.messaggi.forEach((m, j) => { if (j) { tw('m' + j, { opacity: 0, y: 26, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'back.out(1.4)' }, (j / n) * fine); ev('messaggio', 'm' + j); } });
+    tw('e', { yPercent: 100, opacity: 1 }, { yPercent: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, fine); ev('errore', 'e');
     to('w', { borderColor: C.ko, duration: 0.2 }, fine);
   }
 };

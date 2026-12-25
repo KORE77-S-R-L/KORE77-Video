@@ -9,7 +9,7 @@ module.exports = {
     else if (!s.corsie.some(v => v[2] === true) || !s.corsie.some(v => !v[2])) ko.push('una corsia arriva e una no');
   },
   disegna(c, s) {
-    const { b, k, C, box, tw, to, riga, esc } = c;
+    const { ev, b, k, C, box, tw, to, riga, esc } = c;
     const testa = 84, hc = (b.h - testa) / 2, R = 34;
     box('t', b.x, b.y, b.w - 150, testa, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.evento, b.w - 170, 42, 0.62)}px;`, esc(s.evento));
     box('e', b.x + b.w - 150, b.y, 150, testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
@@ -21,9 +21,9 @@ module.exports = {
       box('p' + j, b.x, yb - R, 2 * R, 2 * R, 'mo mo-f mo-t', `border-radius:50%;box-sizing:border-box;border:8px solid ${col};background:${C.fondo};`);
       box('s' + j, b.x, yb + R + 12, b.w, 58, 'mo mo-l', `text-align:${si ? 'right' : 'left'};color:${col};font-size:${riga(v[1], b.w - 20, 44, 0.62)}px;opacity:0;`, esc(v[1]));
       const d = (si ? 1.3 : 0.5) * k, a = 0.35 * k;
-      tw('p' + j, { x: 0 }, { x: L * q, duration: d, ease: si ? 'power2.inOut' : 'power2.out' }, a);
+      tw('p' + j, { x: 0 }, { x: L * q, duration: d, ease: si ? 'power2.inOut' : 'power2.out' }, a); if (!j) ev('spostamento', 'p' + j);   // le due corsie partono insieme
       tw('f' + j, { scaleX: 0.05 }, { scaleX: si ? 1 : q + 0.03, duration: d, ease: si ? 'power2.inOut' : 'power2.out' }, a);
-      tw('s' + j, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.25 }, a + d + (si ? 0 : 0.15));
+      tw('s' + j, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.25 }, a + d + (si ? 0 : 0.15)); ev(si ? 'conferma' : 'errore', 's' + j);
       if (si) to('p' + j, { backgroundColor: col, duration: 0.15 }, a + d);
       else for (let n = 0; n < 4; n++) { to('p' + j, { scale: 1.16, duration: 0.22 }, a + d + 0.3 + n * 0.6 * k); to('p' + j, { scale: 1, duration: 0.22 }, a + d + 0.52 + n * 0.6 * k); }
     });

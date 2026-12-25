@@ -9,7 +9,7 @@ module.exports = {
     if (!Array.isArray(s.dietro) || s.dietro.length !== 3 || s.dietro.some(v => typeof v !== 'string' || !v || v.length > 13)) ko.push('dietro: 3 voci di 13 caratteri');
   },
   disegna(c, s) {
-    const { b, C, box, tw, to, riga, esc, r2 } = c, quando = tempi(c, s), he = 92, hp = 88, hl = 52, hf = b.h - he - hp - hl - 24, t0 = quando(0, 0.45), t1 = Math.max(t0 + 0.6, quando(1, 1.7)), t2 = quando(2, 2.8);
+    const { ev, b, C, box, tw, to, riga, esc, r2 } = c, quando = tempi(c, s), he = 92, hp = 88, hl = 52, hf = b.h - he - hp - hl - 24, t0 = quando(0, 0.45), t1 = Math.max(t0 + 0.6, quando(1, 1.7)), t2 = quando(2, 2.8);
     const barra = 62, g = 24, wc = (b.w - 6 - g * 4) / 3, hc = hf - barra - 6 - g * 2, fn = riga(s.prima.length > s.dopo.length ? s.prima : s.dopo, b.w - 200, 34, 0.62);
     // finestra di un negozio online: tre schede prodotto; vecchia spenta, nuova con foto piena e pulsante
     const finestra = nuova => `<div class="mo" style="left:0;top:0;width:100%;height:${barra}px;background:${nuova ? C.pieno : C.carta2};"></div>` +
@@ -20,14 +20,14 @@ module.exports = {
         `<div class="mo" style="left:12%;top:80%;width:${nuova ? 44 : 50}%;height:${nuova ? 12 : 7}%;border-radius:${nuova ? 20 : 4}px;background:${nuova ? C.pieno : C.velaTesto(0.35)};"></div></div>`).join('');
     box('v', b.x, b.y, b.w, hf, 'mo-c', 'box-sizing:border-box;', finestra(false));
     box('n', b.x, b.y, b.w, hf, 'mo-c', `box-sizing:border-box;border-color:${C.oro};clip-path:inset(0 100% 0 0);`, finestra(true));
-    tw('n', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.7, ease: 'power2.inOut' }, t0);
+    tw('n', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.7, ease: 'power2.inOut' }, t0); ev('spostamento', 'n');
     const yl = b.y + hf + 8, yp = yl + hl, wp = (b.w - 40) / 3, fp = riga(s.dietro.reduce((m, v) => (v.length > m.length ? v : m), ''), wp - 30, 38, 0.64);
     box('l', b.x, yl, b.w, hl, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.etichetta, b.w, 36, 0.62)}px;`, esc(s.etichetta));
     s.dietro.forEach((v, j) => {
       box('d' + j, b.x + j * (wp + 20), yp, wp, hp, 'mo mo-f mo-t', `box-sizing:border-box;border-radius:16px;border:3px solid ${C.bordo};background:${C.carta};font-size:${fp}px;`, esc(v));
-      to('d' + j, { borderColor: C.ko, color: C.ko, duration: 0.25 }, t1 + j * 0.22);
+      to('d' + j, { borderColor: C.ko, color: C.ko, duration: 0.25 }, t1 + j * 0.22); ev('comparsa', 'd' + j);
     });
     box('e', b.x, b.y + b.h - he, b.w, he, 'mo mo-f mo-t', `border-radius:20px;background:${C.ko};color:${C.suKo};font-size:${riga(s.esito, b.w - 60, 50, 0.6)}px;opacity:0;`, esc(s.esito));
-    tw('e', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, t2);
+    tw('e', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, t2); ev('errore', 'e');
   }
 };

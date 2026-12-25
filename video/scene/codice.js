@@ -9,7 +9,7 @@ module.exports = {
     if (!(s.allarme >= 0 && s.allarme < (s.righe || []).length)) ko.push('allarme fuori dalle righe');
   },
   disegna(c, s) {
-    const { id, b, D, k, C, box, tw, to, riga, esc, r2, nasc } = c;
+    const { ev, id, b, D, k, C, box, tw, to, riga, esc, r2, nasc } = c;
     const n = s.righe.length, testa = 74, piede = 92, passo = (b.h - testa - piede - 30) / n;
     const lungo = s.righe.reduce((m, x) => (x.length > m.length ? x : m), '');
     const fs_ = Math.min(38, riga(lungo, b.w - 80, 38, 0.602), Math.floor(passo * 0.62));
@@ -27,12 +27,12 @@ module.exports = {
     g += `<div class="mo mo-l" id="${id}-ko" style="left:40px;bottom:26px;font-size:${riga(s.ko, b.w - 80, 36, 0.62)}px;color:${C.ko};opacity:0;">${esc(s.ko)}</div>`;
     box('w', b.x, b.y, b.w, b.h, 'mo-c', '', g);
     // il codice si scrive da sinistra a destra, una riga ogni quarto di secondo
-    s.righe.forEach((x, j) => { if (j > 1) tw('r' + j, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.24, ease: 'none' }, (j - 1) * 0.24); });
+    s.righe.forEach((x, j) => { if (j > 1) tw('r' + j, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.24, ease: 'none' }, (j - 1) * 0.24), ev('battuta', 'r' + j); });
     const f = 0.1 + (n - 1) * 0.24;
-    tw('ok', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, f);
+    tw('ok', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, f); ev('conferma', 'ok');
     const g0 = Math.max(f + 1.1, D * 0.55);
     to('ok', { opacity: 0, duration: 0.15 }, g0); to('al', { opacity: 1, duration: 0.15 }, g0); to('w', { borderColor: C.ko, duration: 0.2 }, g0);
-    tw('ko', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, g0 + 0.12);
+    tw('ko', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, g0 + 0.12); ev('errore', 'ko');
     [[-9, 0], [7, 0.06], [-4, 0.12], [0, 0.18]].forEach(m => to('w', { x: m[0], duration: 0.06 }, g0 + m[1]));
   }
 };

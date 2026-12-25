@@ -17,6 +17,7 @@ const vela = rgb => al => `rgba(${rgb},${al})`;
 const NOTTE = { fondo: '#0F172A', carta: '#1B2944', carta2: '#111B30', bordo: 'rgba(201,169,98,0.45)', oro: '#C9A962', pieno: '#C9A962', suPieno: '#0F172A', avorio: '#F6EEDD', testo: '#B9C4D4', ko: '#E9806F', suKo: '#0F172A', ok: '#8CC492', velaKo: vela('233,128,111'), velaTesto: vela('185,196,212'), ombra: 'rgba(0,0,0,0.35)' };
 const CHIARO = { fondo: '#F6EEDD', carta: '#FFFCF5', carta2: '#EFE4CC', bordo: 'rgba(138,106,31,0.45)', oro: '#8A6A1F', pieno: '#C9A962', suPieno: '#1F2A30', avorio: '#2E3B44', testo: '#3B4A54', ko: '#B23A2A', suKo: '#FFFFFF', ok: '#2F7345', velaKo: vela('178,58,42'), velaTesto: vela('59,74,84'), ombra: 'rgba(80,60,20,0.16)' };
 const TEMI = { notte: NOTTE, avorio: CHIARO, editoriale: CHIARO };
+const EV = require('./disegni/eventi.js');
 const SCENE = Object.create(null);   // senza prototipo: un tipo come constructor non esiste
 fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'index.js').sort().forEach(f => { const m = require('./' + f); SCENE[m.tipo] = m; });
 // corpo che fa stare il testo su una riga larga w (em: larghezza media di un carattere)
@@ -38,18 +39,21 @@ const css = tema => { const C = TEMI[tema] || NOTTE; return `
   .mo-f { display: flex; align-items: center; justify-content: center; text-align: center; }
 `; };
 
-/** Disegna la scena. fermo: solo il primo fotogramma, senza animazioni (ritorno del reel ad anello). o: { tema, scala }. */
+/** Disegna la scena. fermo: solo il primo fotogramma, senza animazioni (ritorno del reel ad anello). o: { tema, scala, eventi }; eventi: elenco da riempire con { t, tipo } per il suono. */
 function scena(id, s, b, a, D, tl, fermo, o) {
   const q = o || {}, z = Number(q.scala) > 0 ? Number(q.scala) : 1, m = SCENE[s.tipo];
   if (!m) throw new Error('tipo di scena sconosciuto: ' + s.tipo);
+  const mosse = Object.create(null), ev = [];   // eventi per il suono: si leggono dall ultima animazione dell elemento
   const c = {
+    ev: (tipo, e) => { if (EV.TIPI.indexOf(tipo) < 0 || !mosse[e]) throw new Error('evento sbagliato: ' + tipo + ' ' + e); ev.push({ t: EV.visto(mosse[e]), tipo }); },
     id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, nasc: fermo ? 'opacity:0;' : '', html: '',
     b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
-    tw: (e, da, al, t) => { if (!fermo) tl.push(`tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
-    to: (e, al, t) => { if (!fermo) tl.push(`tl.to('#${id}-${e}', ${JSON.stringify(al)}, ${r2(a + t)});`); },
+    tw: (e, da, al, t) => { mosse[e] = { da, al, t }; if (!fermo) tl.push(`tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
+    to: (e, al, t) => { mosse[e] = { al, t }; if (!fermo) tl.push(`tl.to('#${id}-${e}', ${JSON.stringify(al)}, ${r2(a + t)});`); },
     box: (e, x, y, w, h, cls, stile, html) => { c.html += `<div id="${id}-${e}" class="${cls}" style="left:${r2(x)}px;top:${r2(y)}px;width:${r2(w)}px;height:${r2(h)}px;${stile || ''}">${html || ''}</div>`; }
   };
   m.disegna(c, s);
+  if (!fermo && Array.isArray(q.eventi)) q.eventi.push(...EV.ordina(ev, a, D));
   return z === 1 ? c.html : `<div style="position:absolute;left:0;top:0;transform:scale(${z});transform-origin:0 0;">${c.html}</div>`;
 }
 

@@ -10,7 +10,7 @@ module.exports = {
     if (!(s.ore > 0 && s.ore <= 24)) ko.push('ore da 0 a 24');
   },
   disegna(c, s) {
-    const { b, k, C, box, tw, to, riga, esc, r2 } = c;
+    const { ev, b, k, C, box, tw, to, riga, esc, r2 } = c;
     const testa = 78, hn = 150, g = 12, col = s.giorni <= 5 ? s.giorni : 7, rig = Math.ceil(s.giorni / col), yg = b.y + testa + hn + 18, w = (b.w - g * (col - 1)) / col, h = Math.min(w * 1.4, (b.y + b.h - yg - g * (rig - 1)) / rig);
     box('t', b.x, b.y, b.w - 150, testa, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.richiesta, b.w - 170, 42, 0.62)}px;`, esc(s.richiesta));
     box('e', b.x + b.w - 150, b.y, 150, testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
@@ -24,10 +24,10 @@ module.exports = {
       const x = b.x + (j % col) * (w + g), y = yg + Math.floor(j / col) * (h + g), ult = j === s.giorni - 1;
       box('g' + j, x, y, w, h, 'mo mo-f mo-t', `box-sizing:border-box;overflow:hidden;border-radius:12px;border:3px solid ${C.bordo};color:${C.testo};font-size:36px;`,
         (ult ? `<i class="mo" id="${c.id}-o" style="left:0;bottom:0;width:100%;height:${r2(Math.max(6, h * s.ore / 24))}px;background:${C.pieno};opacity:0;"></i>` : '') + `<span style="position:relative;">${j + 1}</span>`);
-      to('g' + j, ult ? { borderColor: C.oro, color: C.avorio, duration: 0.12 } : { backgroundColor: C.velaKo(0.28), borderColor: C.ko, color: C.avorio, duration: 0.12 }, t0 + j * dt);
+      to('g' + j, ult ? { borderColor: C.oro, color: C.avorio, duration: 0.12 } : { backgroundColor: C.velaKo(0.28), borderColor: C.ko, color: C.avorio, duration: 0.12 }, t0 + j * dt); ev('battuta', 'g' + j);
     }
     const f = t0 + s.giorni * dt;
     to('o', { opacity: 1, duration: 0.2 }, f);
-    tw('a', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, f - 0.7 * k);
+    tw('a', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, f - 0.7 * k); ev('comparsa', 'a');
   }
 };
