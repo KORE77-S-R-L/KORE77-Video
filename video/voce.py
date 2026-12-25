@@ -37,9 +37,11 @@ DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
 DUCK_FORTE = 'threshold=0.015:ratio=10:attack=15:release=450:makeup=1'   # abbassata della v5 (23/12): se una frase non si capisce con la musica
 # tenuta (25/12, audit; video-tutorial nei lunghi): le ultime sillabe deboli scendono sotto la soglia del DUCK e la musica risale
 # (collaudo del reel collaudo-coda-mix: voce sotto la musica negli ultimi 300 ms di parlato in 3 frasi su 5, fino a -13,6 dB). La
-# chiave del sidechain riceve anche un tono a TENUTA_DB (RMS) da inizio frase a fine frase + TENUTA_DOPO, con le pause piu brevi di
-# TENUTA_UNISCI unite; il tono sta solo nella chiave, il suono no. None: chiave di prima (solo voce).
-TENUTA_DB, TENUTA_DOPO, TENUTA_UNISCI = -14.0, 0.15, 0.6
+# chiave del sidechain riceve anche un tono a TENUTA_DB (RMS) solo sulla coda: dagli ultimi TENUTA_CODA s della frase a fine frase +
+# TENUTA_DOPO, fino all inizio della frase dopo se parte entro TENUTA_UNISCI (come tutorial/audio.py, d2b1cd2 di video-tutorial: il
+# tono su tutta la frase toccava il corpo, e nel collaudo-tenuta i bordi delle prese). Il tono sta solo nella chiave, il suono no;
+# dopo il tratto la musica risale con il release di sempre. None: chiave di prima (solo voce).
+TENUTA_DB, TENUTA_CODA, TENUTA_DOPO, TENUTA_UNISCI = -12.0, 0.4, 0.15, 0.6
 MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None, 'volume': None, 'conta': []}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
 CON_MUSICA_MIN = 0.85   # con la musica piu bassa: sotto, la frase non si capisce davvero e scatta il paracadute (regola A, 23/12)
 # scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
@@ -655,13 +657,16 @@ def posa(start, durate, dur, allunga=0.0):
 
 
 def finestre_tenuta(ini, fini):
-    """Finestre (inizio, fine) in secondi del tono della chiave: ogni frase da ini a fini + TENUTA_DOPO, unite se la pausa fra due e
-    piu corta di TENUTA_UNISCI (cosi la musica non risale fra due frasi vicine e il tono non si somma mai a se stesso)."""
-    out = []
-    for a, b in sorted(zip(ini, fini)):
-        b = b + TENUTA_DOPO
-        if out and a - out[-1][1] < TENUTA_UNISCI: out[-1] = (out[-1][0], max(out[-1][1], b))
-        else: out.append((a, b))
+    """Finestre (inizio, fine) in secondi del tono della chiave, come tenuta() di tutorial/audio.py: per ogni frase da
+    max(inizio, fine - TENUTA_CODA) a fine + TENUTA_DOPO; se la frase dopo parte entro TENUTA_UNISCI dalla fine, fino al suo inizio;
+    finestre che si toccano unite (il tono non si somma mai a se stesso)."""
+    fr = sorted(zip(ini, fini)); out = []
+    for k, (a, b) in enumerate(fr):
+        s, e = max(a, b - TENUTA_CODA), b + TENUTA_DOPO
+        if k + 1 < len(fr) and fr[k + 1][0] - b < TENUTA_UNISCI: e = max(e, fr[k + 1][0])
+        s, e = round(s, 3), round(e, 3)
+        if out and s <= out[-1][1]: out[-1] = (out[-1][0], max(out[-1][1], e))
+        else: out.append((s, e))
     return out
 
 
@@ -794,7 +799,7 @@ def sopra_musica(video, ini, clip, tempo):
             m2, v2 = (mu, vo) if td == TENUTA_DB else rami_mix(video, ini, clip, tempo, td); vf, mf = sosfilt(sos, v2), sosfilt(sos, m2)
             cd = [margine_coda(vf, mf, int(ini[j] * 48000), fini[j], 48000) for j in range(len(clip))]
             co = out if td == TENUTA_DB else sopra_frasi(v2, m2, ini, clip, tempo); sa = [salto_musica(m2, e, 48000) for e in fini]
-            print('fine delle frasi, ' + ('senza tenuta' if td is None else f'tenuta {td:.0f} dB') + (' (quella del mix)' if td == TENUTA_DB else '')
+            print('fine delle frasi, ' + ('senza tenuta' if td is None else f'tenuta sulla coda {td:.0f} dB') + (' (quella del mix)' if td == TENUTA_DB else '')
                   + ' (coda: voce sopra la musica negli ultimi 300 ms di parlato, 300-5500 Hz, minimo a 50 ms / media; corpo: voce sopra la musica'
                   ' nella frase; salto: salto massimo della musica nei 500 ms dopo la fine): '
                   + ', '.join(f'frase {j + 1} coda ' + (f'{c[0]:.1f}/{c[1]:.1f}' if c else 'corta') + f' corpo {co[j]} salto {sa[j]}'
@@ -1129,8 +1134,9 @@ def prova_tenuta():
     coda debole a -38 dBFS per 250 ms: con la tenuta la voce sta sopra la musica sulla coda di almeno 2 dB in piu che senza."""
     import numpy as np, soundfile as sf, inspect
     from scipy.signal import butter, sosfilt
-    assert finestre_tenuta([0.5, 2.0, 5.0], [1.5, 2.6, 6.0]) == [(0.5, 2.75), (5.0, 6.15)], finestre_tenuta([0.5, 2.0, 5.0], [1.5, 2.6, 6.0])
-    assert chiave_duck([1.0], [2.0], 10, None) == '[v1]anull[key];' and 'between(t,1.000,2.150)' in chiave_duck([1.0], [2.0], 10)
+    assert finestre_tenuta([0.5, 2.0, 5.0], [1.5, 2.6, 6.0]) == [(1.1, 2.0), (2.2, 2.75), (5.6, 6.15)], finestre_tenuta([0.5, 2.0, 5.0], [1.5, 2.6, 6.0])
+    assert finestre_tenuta([0.5, 1.7], [1.5, 1.9]) == [(1.1, 2.05)], finestre_tenuta([0.5, 1.7], [1.5, 1.9])   # frase corta: si toccano, unite
+    assert chiave_duck([1.0], [2.0], 10, None) == '[v1]anull[key];' and 'between(t,1.600,2.150)' in chiave_duck([1.0], [2.0], 10)
     assert "chiave_duck(ini, fini, dur + extra + 5) + '[mu][key]sidechaincompress='" in inspect.getsource(mixa), 'mixa senza la tenuta'
     assert "chiave_duck(ini, fini, dur + 5, tono_db)" in inspect.getsource(rami_mix), 'misura senza la stessa chiave del mix'
     if not shutil.which('ffmpeg'): print('prova della tenuta: misure saltate, manca ffmpeg', flush=True); return
@@ -1143,11 +1149,13 @@ def prova_tenuta():
               + chiave_duck([0.5], [1.95], 9, td) + '[mu][key]sidechaincompress=' + DUCK + '[md]')
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/pt-mu.wav', '-i', '/tmp/pt-vo.wav', '-filter_complex', fc,
                         '-map', '[md]', '-ac', '1', '/tmp/pt-md.wav', '-map', '[v2]', '-ac', '1', '/tmp/pt-v2.wav'], check=True)
-        md, v2 = sf.read('/tmp/pt-md.wav')[0], sf.read('/tmp/pt-v2.wav')[0]
-        return margine_coda(sosfilt(bp, v2), sosfilt(bp, md), int(0.5 * sr), int(2.15 * sr), sr)
-    senza, con = margine(None), margine(TENUTA_DB)
-    print(f'prova della tenuta: coda a -38 dBFS sopra la musica, senza tenuta {senza}, con tenuta a {TENUTA_DB:.0f} dB {con}', flush=True)
+        md, v2 = sf.read('/tmp/pt-md.wav')[0], sf.read('/tmp/pt-v2.wav')[0]; vb, mb = sosfilt(bp, v2), sosfilt(bp, md)
+        db = lambda x: 10 * np.log10(float(np.mean(x ** 2)) + 1e-12); a, b = int(0.6 * sr), int(1.1 * sr)   # corpo, prima della coda
+        return margine_coda(vb, mb, int(0.5 * sr), int(2.15 * sr), sr), round(db(vb[a:b]) - db(mb[a:b]), 1)
+    (senza, c0), (con, c1) = margine(None), margine(TENUTA_DB)
+    print(f'prova della tenuta: coda a -38 dBFS sopra la musica, senza tenuta {senza}, con tenuta a {TENUTA_DB:.0f} dB {con}; corpo {c0} -> {c1}', flush=True)
     assert con[0] >= senza[0] + 2, ('la tenuta non tiene giu la musica sulla coda', senza, con)
+    assert abs(c1 - c0) <= 1.0, ('la tenuta tocca il corpo della frase', c0, c1)
     piatta = (0.1 * g.standard_normal(sr)).astype(np.float32); gradino = piatta.copy(); gradino[int(0.7 * sr):] *= 10 ** (10 / 20)
     assert salto_musica(piatta, int(0.5 * sr), sr) < 1.5 and 8.5 < salto_musica(gradino, int(0.5 * sr), sr) < 11.5, 'salto della musica sbagliato'
     assert salto_musica(piatta, 100, sr) is None
