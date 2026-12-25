@@ -12,6 +12,9 @@ on:
       insieme:
         description: 'parti in parallelo del render finale'
         default: '1'
+      da_run:
+        description: 'monta: run da cui prendere i fotogrammi gia calcolati'
+        default: ''
 
 permissions:
   contents: read
@@ -28,7 +31,7 @@ env:
 
 jobs:
   resa:
-    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale'
+    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'monta'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -88,16 +91,18 @@ jobs:
         with: { name: "finale-${{ matrix.p }}", path: fuori, retention-days: 3 }
   unione:
     needs: finale
+    if: ${{ !cancelled() && (needs.finale.result == 'success' || inputs.passo == 'monta') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - env:
           GH_TOKEN: ${{ github.token }}
+          DA: ${{ inputs.da_run || github.run_id }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
           mkdir -p parti tutti pronto
-          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -p 'finale-*' -D parti
+          gh run download "$DA" -R $GITHUB_REPOSITORY -p 'finale-*' -D parti
           for p in 0 1 2 3 4 5 6 7; do cmp parti/finale-0/posizioni.json parti/finale-$p/posizioni.json; mv parti/finale-$p/q*.png tutti/; done
           node blender/monta.js tutti pronto
           ffmpeg -v error -i tutti/q%04d.png -vf 'scale=324:-1,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=pronto/diff.txt' -f null -
