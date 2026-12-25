@@ -441,9 +441,14 @@ jobs:
                   for g in range(giri):
                       s_, _ = wm.transcribe('/tmp/r.wav', language='it', beam_size=5); t = ' '.join(x.text for x in s_)
                       print(f'ripetuta frase {n} {nome} giro {g + 1}: {V.voto(testi[n - 1], t):.2f} {V.diverse(testi[n - 1], t)}', flush=True)
-          prova('int8', 3, compute_type='int8')
-          prova('int8 cpu_threads=1', 1, compute_type='int8', cpu_threads=1)
-          prova('float32', 1, compute_type='float32')
+          import time
+          for ct in ('int8', 'float32'):
+              wm = WhisperModel('medium', device='cpu', compute_type=ct); t0 = time.time(); voti = {}
+              for i, testo in enumerate(testi):
+                  subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f'/tmp/prese/f-{i}.wav', '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
+                                  '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True)
+                  s_, _ = wm.transcribe('/tmp/r.wav', language='it', beam_size=5); voti[i + 1] = V.voto(testo, ' '.join(x.text for x in s_))
+              print(f'tutte {ct}: {len(voti)} frasi in {time.time() - t0:.0f} s, sotto 1: ' + ' '.join(f'{k}={v:.2f}' for k, v in voti.items() if v < 1), flush=True); del wm
           PY
           python3 /tmp/rip.py
           rm -rf frasi /tmp/prese /tmp/mx video/musica/*.mp3
