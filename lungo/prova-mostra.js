@@ -43,6 +43,10 @@ const prove = [
     assert.deepStrictEqual(m.ripieghi, []); assert.ok(/id="m0-0-d"[^>]*opacity:0/.test(m.html) && m.html.includes("tl.to('#m0-0-h', { opacity: 0")); assert.ok(!/m0-0-d/.test(q(() => {}).html));
     assert.ok(/domanda senza titolo/.test(q(x => { x.domanda = 'Chi decide?'; delete x.titolo; }).ripieghi[0].motivo.join()));
   }],
+  ['taglio della ripresa: ingrandisce solo se il copione lo indica, valori sbagliati lasciano il progetto identico', () => {
+    const v = clip('taglio.mp4', 40), q = x => { const c = conClip(), z = c.scene[0].mostra; if (x) z[z.length - 1].taglio = x; return monta(c, { '1.mp4': v }).html; }, base0 = q();
+    assert.strictEqual(q([50, 50, 3]), base0); assert.ok(q([50, 0, 1.5]).includes('left:-480px;top:0px;width:2880px;height:1620px'));
+  }],
   ['velo sulla ripresa: solo se il copione lo indica con un colore valido, altrimenti progetto identico', () => {
     const v = clip('velo.mp4', 40), q = x => { const c = conClip(), z = c.scene[0].mostra; if (x) z[z.length - 1].velo = x; return monta(c, { '1.mp4': v }).html; }, base0 = q();
     assert.strictEqual(q('rosso'), base0); assert.ok(!base0.includes('#F9FAFE00') && q('#F9FAFE').includes('#F9FAFE00 24%'));

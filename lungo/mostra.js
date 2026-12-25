@@ -1,6 +1,6 @@
 /**
  * Video lunghi con le scene della libreria unica (video/scene, 2026-12-25). Il copione resta quello di sempre: ogni scena puo avere in piu
- *   mostra: [ { da: [frase, parola?], tempi: [[frase, parola?], ...], titolo?, domanda? (prende il posto del titolo all ultimo tempo), cerchio?, clip?, scena: { tipo, ... } }, ... ]
+ *   mostra: [ { da: [frase, parola?], tempi: [[frase, parola?], ...], titolo?, domanda? (prende il posto del titolo all ultimo tempo), cerchio?, clip?, velo?, taglio?: [x, y, volte] (il pezzo di ripresa da ingrandire, in centesimi), scena: { tipo, ... } }, ... ]
  * da 1 a 8 immagini una dopo l altra. frase: da 1, dentro la scena; parola: quella su cui parte il cambio (senza: inizio della frase).
  * clip: true = dietro c e la ripresa della scena (media/<n>.mp4). cerchio: true = lascia libero il volto in basso a destra.
  * RIPIEGHI: un immagine non valida toglie "mostra" a tutta la scena, che resta quella di sempre (voci, passi, colonne...); una clip che manca o
@@ -137,9 +137,10 @@ function disegna(o) {
     let fondo = `<div class="fill" style="background:${C.fondo};"></div>`, clip = x.clip === true;
     if (clip) {
       const v = path.join(media, `${i + 1}.mp4`), g = path.join(media, `${i + 1}.jpg`), d = fs.existsSync(v) ? durataClip(v) : 0;
+      const tg = Array.isArray(x.taglio) && x.taglio.length === 3 && x.taglio.every(Number.isFinite) && x.taglio[0] >= 0 && x.taglio[0] <= 100 && x.taglio[1] >= 0 && x.taglio[1] <= 100 && x.taglio[2] > 1 && x.taglio[2] <= 1.8 ? x.taglio : null;
       if (d >= usata + D) {
         fs.copyFileSync(v, path.join(assets, `${id}.mp4`));
-        el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline data-start="${r2(a)}" data-duration="${r2(D)}" data-media-start="${r2(usata)}" data-track-index="${10 + (z % 2)}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:${z};"></video>`);
+        el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline data-start="${r2(a)}" data-duration="${r2(D)}" data-media-start="${r2(usata)}" data-track-index="${10 + (z % 2)}" style="position:absolute;${tg ? `left:${r2(-(tg[2] - 1) * 19.2 * tg[0])}px;top:${r2(-(tg[2] - 1) * 10.8 * tg[1])}px;width:${r2(1920 * tg[2])}px;height:${r2(1080 * tg[2])}px` : 'left:0;top:0;width:1920px;height:1080px'};object-fit:cover;z-index:${z};"></video>`);
         // velo (facoltativo): il colore del bordo sinistro della ripresa, per coprire quello che spunta dietro la targa
         fondo = /^#[0-9a-f]{6}$/i.test(x.velo || '') ? `<div class="fill" style="background:linear-gradient(90deg, ${x.velo} 0, ${x.velo} 15%, ${x.velo}00 24%);"></div>` : ''; usata += D;
       } else {

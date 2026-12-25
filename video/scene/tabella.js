@@ -26,10 +26,10 @@ module.exports = {
     if (s.riempie && (v || !(s.righe[s.riempie[0]] && s.riempie[1] > 0 && s.riempie[1] < n))) ko.push('riempie non indica una casella, o c e anche vuota');
   },
   disegna(c, s) {
-    const { ev, id, b, C, box, tw, entra, apre, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, hx = s.esempio ? 46 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - hx - (hs ? 16 : 0) - g * m) / m);
+    const { ev, id, b, C, box, tw, entra, apre, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? (s.larga ? 68 : 84) : 0, alto = s.larga && s.vuota && n === 2, hx = s.esempio && !alto ? 46 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - hx - (hs ? 16 : 0) - g * m) / m);
     const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), L = s.stretta || s.misura ? lunghi(s) : null, resto = L ? (b.w - g * (n - 1) - SPAZIO * n) / L.reduce((a, x) => a + x, 0) : 0;
     const W = j => (L ? L[j] * resto + SPAZIO : w), X = j => (L ? b.x + L.slice(0, j).reduce((a, x) => a + x * resto + SPAZIO + g, 0) : b.x + j * (w + g)), f = L ? Math.max(32, Math.min(44, Math.floor(resto / 0.64))) : riga(lungo, w - 44, s.larga && h < 60 ? 36 : 44, 0.64);   // righe basse: la scritta non tocca il bordo
-    if (s.esempio) box('es', b.x, b.y + ht + m * (h + g) + 8, b.w, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');
+    if (s.esempio) box('es', b.x, alto ? b.y + 14 : b.y + ht + m * (h + g) + 8, b.w, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');
     if (s.riempie) {   // gia vista prima: niente righe che rientrano, conta solo la casella che mancava
       s.colonne.forEach((q, j) => box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));
       const casella = (x, i, j, e, stile, cl) => box(e, X(j), b.y + ht + g + i * (h + g), W(j), h, cl, `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;` + stile, esc(x));
