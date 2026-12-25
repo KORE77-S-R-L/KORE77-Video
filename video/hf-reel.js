@@ -319,6 +319,7 @@ function reel(d, assets) {
 
   // 2) i 3 punti
   const ENTRA = mo ? 0.05 : 0;   // con le scene: la nuova entra appena la vecchia e uscita, senza scritte sovrapposte e con un vuoto mai sopra 0,3 s (audit 2026-12-25)
+  const PRIMA = mo || R.RAF ? 0 : 0.1;   // senza scene la chiusura parte mentre l ultima scheda esce: niente schermo vuoto; tagli, voce e musica restano ai loro tempi (audit 2026-12-25)
   punti.forEach((p, k) => {
     const a = R.COP + k * R.PUNTO - ENTRA, b = R.COP + (k + 1) * R.PUNTO, id = 'p' + k;
     const conFoto = scene ? p.f : null, ms = mo ? mo.punti[k] : null;
@@ -347,7 +348,7 @@ function reel(d, assets) {
     if (!ms) tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
     tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + (ms ? 0.1 : 0.35))});`);
     tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + (ms ? 0.5 : TT ? 0.7 : 1.0))});`);
-    tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: ${ms ? 0.15 : 0.35}, ease: 'power2.in' }, ${r2(b - (ms ? 0.2 : 0.4))});`);
+    tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: ${ms ? 0.15 : k === 2 && PRIMA ? 0.22 : 0.35}, ease: 'power2.in' }, ${r2(b - (ms ? 0.2 : k === 2 && PRIMA ? 0.24 : 0.4))});`);
     if (ms) tl.push(`tl.fromTo('#${id}-mo', { opacity: 0 }, { opacity: 1, duration: 0.12, ease: 'none' }, ${r2(a)});`);
   });
 
@@ -361,7 +362,7 @@ function reel(d, assets) {
   });
 
   // 3) chiusura
-  const ca = r2(R.C0 - ENTRA), cb = R.FINE + 0.6;
+  const ca = r2(R.C0 - ENTRA - PRIMA), cb = R.FINE + 0.6;
   const ctPt = corpo(d.chiusuraTitolo, L, G.cTit, 48, 0.68, 4), cxPt = corpo(d.chiusuraTesto, L, 42, 30, 0.53, 3);
   let c = '';
   c += `<div class="col" style="left:${SX}px;top:${G.cTop}px;height:${G.cAlt}px;justify-content:center;width:${L}px;">` +
@@ -372,10 +373,10 @@ function reel(d, assets) {
       `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`) +
     (!TT && urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>';
   clip('s-chiusura', ca, cb, c, '', 2);
-  tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + (mo ? 0 : 0.1))});`);
-  tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + 0.7)});`);
-  tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.1)});`);
-  if (!TT && urlFinale(d)) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
+  tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + (mo || PRIMA ? 0 : 0.1))});`);
+  tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + PRIMA + 0.7)});`);
+  tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + PRIMA + 1.1)});`);
+  if (!TT && urlFinale(d)) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + PRIMA + 1.5)});`);
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
   if (ritorno) anello(el, tl, ritorno, !!cop);
