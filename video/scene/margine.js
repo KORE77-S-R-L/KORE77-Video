@@ -22,9 +22,9 @@ module.exports = {
     box('l', b.x, b.y, b.w, hl, 'mo', `font-family:Inter,sans-serif;font-size:32px;color:${C.testo};white-space:nowrap;`, lg + '<span style="position:absolute;right:0;">esempio, IVA esclusa</span>'); tw('l', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
     s.voci.forEach((v, j) => {
       const y = b.y + hl + 14 + j * (h + gap), t = quando(j, 0.3 + j * 1.1), u = b.w / mx, m = v[1] - v[2] - v[3], w = [v[2] * u, v[3] * u, m * u], x = [0, w[0], w[0] + w[1]];
-      box('n' + j, b.x, y, b.w, ht, 'mo mo-t', `font-size:${riga(v[0] + ' 000 €', b.w, 44, 0.62)}px;`, `${esc(v[0])} <span style="color:${C.oro};">${v[1]} &euro;</span>`); tw('n' + j, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, t);
+      box('n' + j, b.x, y, b.w, ht, 'mo mo-t', `font-size:${riga(v[0] + ' 000 \u20ac', b.w, 44, 0.62)}px;`, `${esc(v[0])} <span style="color:${C.oro};">${v[1]} &euro;</span>`); tw('n' + j, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, t);
       const seg = (k, col, tc, q, r) => { if (w[k] < 1) return; box(k + 's' + j, b.x + x[k], y + ht, w[k], hb, 'mo mo-f mo-t', `background:${col};color:${tc};border-radius:${r};font-size:${Math.min(60, riga(q, w[k] - 16, 60, 0.62))}px;transform-origin:0 50%;`, w[k] > 110 ? esc(q) : ''); tw(k + 's' + j, { scaleX: 0 }, { scaleX: 1, duration: 0.45, ease: 'power2.out' }, t + 0.2 + k * 0.35); };
-      seg(0, C.velaTesto(0.35), C.avorio, v[2] + ' €', '18px 0 0 18px'); seg(1, C.ko, C.suKo, v[3] + ' €', '0'); seg(2, C.ok, C.suPieno === '#0F172A' ? '#0F172A' : '#FFFFFF', m + ' €', '0 18px 18px 0');
+      seg(0, C.velaTesto(0.35), C.avorio, v[2] + ' \u20ac', '18px 0 0 18px'); seg(1, C.ko, C.suKo, v[3] + ' \u20ac', '0'); seg(2, C.ok, C.suPieno === '#0F172A' ? '#0F172A' : '#FFFFFF', m + ' \u20ac', '0 18px 18px 0');
     });
     const wf = fondo(c, s); box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `font-size:${riga(s.scritta, wf - 40, 52, 0.6)}px;`, esc(s.scritta)); tw('z', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, quando(n, 0.3 + n * 1.1));
   }
