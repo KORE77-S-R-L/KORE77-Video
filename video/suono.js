@@ -20,7 +20,7 @@ const { execFileSync, spawnSync } = require('child_process');
 const SR = 48000, TAU = 2 * Math.PI;
 const MISURE = { lufs: -18, lufsMin: -19, lufsMax: -17, lra: 4, lraMax: 9, picco: -1, stacco: 6 };   // stacco: dB dell effetto sul fondo, sopra 200 Hz (telefono)
 const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti e fondo, dal preferito
-const SOLO_NOSTRO = 0.98;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
+const SOLO_NOSTRO = 0.995;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
 const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
 const TIPI = ['errore', 'conferma', 'messaggio', 'spostamento', 'comparsa', 'battuta'];   // dal piu importante: se due cadono insieme suona il primo
 const INSIEME = 0.1, EVENTI_MAX = 80, GUASTO_OGNI = 1.2;
