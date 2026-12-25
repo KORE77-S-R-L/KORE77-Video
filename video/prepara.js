@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const SCENE = require('./scene');
 
 // copertine di kore77.com o foto di Pixabay copiate da K-Hub su Drive (indirizzo pubblico lh3, K-Hub - Social Foto.gs)
 const FOTO_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg|lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{20,80})$/;
@@ -278,6 +279,13 @@ async function main() {
   }
   // formato testo (2026-12-11): solo parole animate, video/hf-reel.js
   if (!scaletta && !dati.scene && regia.formato === 'testo' && reel) dati.formato = 'testo';
+  // scene che mostrano l esempio (2026-12-25, video/scene): solo dati, testi ripuliti e controllati; se non reggono il reel resta quello di sempre
+  if (!scaletta && !dati.scene && reel && d.mostra && typeof d.mostra === 'object') {
+    const pulisci = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, 60) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(pulisci) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisci(v[k]); return o; }, {}) : '';
+    let m = null, ko;
+    try { m = pulisci(d.mostra); ko = SCENE.controlla({ mostra: m }); } catch (e) { ko = ['controllo delle scene non riuscito']; }
+    if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else dati.mostra = m;
+  }
   if (!senzaFoto) await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
   await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
   await scarica(CUORE, path.join(lavoro, 'sorgente-cuore.png'));
@@ -288,11 +296,14 @@ async function main() {
   dati.fontTesto = font('Inter:regular');
   fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
-  const voce = reel && !scaletta ? voceDati(d) : null;
+  // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
+  const senzaVoce = !!dati.mostra && !!(d.voce && typeof d.voce === 'object');
+  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
+  const voce = reel && !scaletta && !senzaVoce ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
   // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo
   // riscrivono), cosi K-Hub avvisa Dino; prima il reel usciva solo musica senza nessun avviso
-  const vm = reel && !scaletta && !voce ? voceMotivo(d) : '';
+  const vm = reel && !scaletta && !voce && !senzaVoce ? voceMotivo(d) : '';
   if (vm) fs.writeFileSync('voce.json', JSON.stringify({ esito: 'paracadute', motivo: vm }));
   // collaudo della voce (2026-12-22, audit-dicembre): id collaudo-<...> esce come artefatto collaudo-<...>, mai storia-<id>, cosi il
   // recupero orario di K-Hub non lo prende; collaudo.guasto ('modello' o 'chiave') simula il guasto e mostra il paracadute vero
@@ -311,6 +322,13 @@ function prova() {
   assert.strictEqual(voceDati({ voce: { testi: cinque.slice(0, 4).concat([lunga]) } }), null);
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 3) } }), 'frasi della voce non valide (3 invece di 5)');
   assert.ok(!/parola/.test(voceMotivo({ voce: { testi: [lunga, lunga, lunga, lunga, lunga] } })), 'nel motivo mai i testi');
+  // scene (2026-12-25): tipi inesistenti, anche i nomi degli oggetti di JavaScript, e dati rotti si scartano senza errori
+  const buona = { tipo: 'corsa', evento: 'Urgenza', corsie: [['Team interno', 'Online', true], ['Fornitore', 'In attesa', false]] }, rotta = c => ({ mostra: { copertina: c, punti: [buona, buona, buona] } });
+  assert.deepStrictEqual(SCENE.controlla(rotta(buona)), []);
+  ['constructor', 'toString', '__proto__', 'inventato', '', null].forEach(t => assert.ok(SCENE.controlla(rotta({ tipo: t })).length, 'tipo da scartare: ' + t));
+  SCENE.TIPI.forEach(t => assert.ok(SCENE.controlla(rotta({ tipo: t })).length, 'scena vuota da scartare: ' + t));
+  [null, 'testo', 7, []].forEach(x => assert.ok(SCENE.controlla(rotta(x)).length));
+  [undefined, null, {}, { mostra: 1 }, { mostra: { copertina: buona, punti: [buona] } }].forEach(x => assert.ok(SCENE.controlla(x).length));
   console.log('prepara.js: prova ok');
 }
 if (require.main === module) { if (process.argv[2] === '--prova') prova(); else main().catch(e => errore(e.message)); }
