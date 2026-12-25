@@ -114,6 +114,12 @@ jobs:
               print(f'{cosa} {j * W:.3f} s: mix +{sopra[j]:.1f} dB ({tr["audio.wav"][0][j]:.1f}), musica +{mu[j]:.1f} ({tr["musica.wav"][0][j]:.1f}), '
                     f'voce {tr["voce-sola.wav"][0][j]:.1f} dB (picco {vp[j]:.1f}), {nel_brano(j)}')
           for j in np.argsort(np.where(zitta, sopra, -99))[::-1][:10]: riga(j, 'pausa')
+          # il punto t anche nel brano (audit): stesso punto del giro se la musica parte da 0 come nel video di prova
+          j0 = int(t0 / W)
+          if 0 <= j0 < m: riga(j0, f'punto (zitta {bool(zitta[j0])})')
+          if br is not None:
+              k0 = int(np.argmax(br[1])); print(f'brano da solo: impulso piu forte +{br[1][k0]:.1f} dB ({br[0][k0]:.1f}) a {k0 * W:.3f} s del giro, '
+                                               f'periodo del giro {cu[0] if cu else 0:.3f} s')
           if os.environ.get('FR'):
               q = int(os.environ['FR']); F = T['frasi']
               a = F[q - 2]['start'] + F[q - 2]['dur'] if q >= 2 else 0; b = F[q]['start'] if q < len(F) else m * W
