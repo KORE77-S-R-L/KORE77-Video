@@ -138,10 +138,11 @@ jobs:
           CV: ${{ secrets.VOCE_CHIAVE }}
           CM: ${{ secrets.MUSICA_CHIAVE }}
           TUTTI: ${{ inputs.tutti }}
+          BRANO: ${{ inputs.brano }}
         run: |
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; chmod 600 /tmp/k /tmp/km; unset CV CM
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
-          L4="minimal-ambient-tech ambient-house tech digital-technology-upbeat"; [ "$TUTTI" = si ] && L4=$(ls video/musica/*.mp3.enc | xargs -n1 basename | sed 's/\.mp3\.enc$//'); echo "$L4" > /tmp/lista
+          L4="minimal-ambient-tech ambient-house tech digital-technology-upbeat"; [ "$TUTTI" = si ] && L4=$(ls video/musica/*.mp3.enc | xargs -n1 basename | sed 's/\.mp3\.enc$//'); if [ -n "$BRANO" ]; then echo "$BRANO" | grep -Eq '^[a-z-]+$' || { echo "brano non valido"; exit 1; }; L4=$BRANO; fi; echo "$L4" > /tmp/lista
           for m in $L4; do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/k /tmp/km voce-*.enc; ls frasi | wc -l
@@ -150,7 +151,10 @@ jobs:
           python-version: '3.11'
       - run: pip install -q --no-cache-dir numpy==1.26.4 soundfile==0.12.1 scipy==1.13.1
       - name: Mix su 4 brani e voce sopra la musica a finestre
+        env:
+          TP: ${{ inputs.t }}
         run: |
+          echo "$TP" | grep -Eq '^([0-9]+(\.[0-9]+)?)?$' || { echo "t non valido"; exit 1; }
           cat > /tmp/fin.py <<'PY'
           import sys, numpy as np, soundfile as sf
           d = sys.argv[1]; xv, sr = sf.read(f'{d}/voce-sola.wav', dtype='float32', always_2d=True); xm, _ = sf.read(f'{d}/musica.wav', dtype='float32', always_2d=True)
@@ -212,6 +216,17 @@ jobs:
             rm -rf /tmp/mx; python3 tutorial/audio.py /tmp/c.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; echo "$m: audio.py fallito"; continue; }
             grep -E '^audio: [0-9.]+ s|^audio: musica giu fino' /tmp/a.log | cut -c1-160; python3 /tmp/fin.py /tmp/mx $m
             c=0; python3 tutorial/controllo_mix.py /tmp/mx > /tmp/cm.log 2>&1 || c=$?; echo "$m controllo_mix uscita $c"; grep -E '^musica: salto massimo [0-9.]+ dB a|^DIFETTO|salto del brano|^voce: scatto piu forte' /tmp/cm.log | sed "s/^/$m: /" | cut -c1-220
+            if [ -n "$TP" ]; then python3 - /tmp/mx "$TP" <<'PY'
+          import sys, json, numpy as np, soundfile as sf
+          d, t = sys.argv[1], float(sys.argv[2]); T = json.load(open(d + '/tempi.json')); cu = T['cuciture']
+          l, sr = sf.read(d + '/letto.wav', dtype='float64', always_2d=True); b, _ = sf.read(d + '/brano.wav', dtype='float64', always_2d=True)
+          l, b = l.mean(axis=1), b.mean(axis=1); p = t - (cu[0] * sum(1 for c in cu if c <= t) if cu else 0)
+          e = lambda x, a: 10 * np.log10(np.mean(x[int(a * sr):int((a + 1) * sr)] ** 2) + 1e-12)
+          print(f'punto {t} s: cuciture {cu}, nel giro a {p:.2f} s (brano lungo {len(b) / sr:.2f} s)')
+          for k in range(-4, 4):
+              print(f'  secondo {t + k:.2f}: letto {e(l, t + k):.1f} dB, brano a {p + k:.2f} {e(b, p + k):.1f} dB')
+          PY
+            fi
             python3 tutorial/scatti_mix.py /tmp/mx /tmp/mx/audio.wav > /tmp/sx.log 2>&1 || true; grep -E '^scatti del|^impulsi nelle pause|^DIFETTO' /tmp/sx.log | sed "s/^/$m: /" | cut -c1-220
           done
           rm -rf frasi /tmp/mx video/musica/*.mp3
