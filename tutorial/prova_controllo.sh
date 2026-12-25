@@ -23,7 +23,9 @@ rm -f $W/b2.mp3; echo "PROVA brano: due giri uguali, stesso brano"
 echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
 prova() {   # nome, atteso (0 passa, 1 si ferma), origine attesa del salto massimo della musica (facoltativa: brano, cucitura, rampa)
-  rm -rf $W/mix; python3 tutorial/audio.py "$C" $W/frasi $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
+  # 25/12 (audit): audio.py livella le frasi nel posto (rumore: frase 12 +5 dB, poi frase 11 +3,5 nelle prove dopo). Lavora su una copia,
+  # cosi ogni prova parte dalle frasi sintetiche e i passi dopo questo script le trovano come sono state fatte
+  rm -rf $W/mix $W/fu; cp -r $W/frasi $W/fu; python3 tutorial/audio.py "$C" $W/fu $W/musica $W/mix > $W/a.log 2>&1 || { cat $W/a.log; echo "PROVA $1: audio.py fallito"; esito=1; return; }
   grep "^audio: frase" $W/a.log | sed "s/^/  $1: /"
   [ -n "${GUASTA:-}" ] && guasta
   python3 tutorial/controllo_mix.py $W/mix > $W/c.log 2>&1; r=$?
@@ -117,8 +119,8 @@ grep -E "^(DIFETTO: salto nella musica|musica: salto del brano, non difetto)" $W
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA tolleranza: gradino nostro a 0,92 s dal brano fermato" || { echo "PROVA tolleranza: SBAGLIATA (tolleranza troppo larga, gradino coperto)"; esito=1; }
 brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"   # il brano di prima: i collaudi dopo questo script (gradini, rampa) lo usano
 # 25/12 (audit): i passi dopo leggono /tmp/pc/frasi e /tmp/pc/musica; quello che resta deve essere identico a quello atteso, rifatto da capo
-mkdir -p $W/atteso; frase $W/atteso/f-10.wav 10; frase $W/atteso/f-20.wav 20; brano $W/atteso/b.mp3 "if(gt(t,30),1.6,0.5)"
-for i in 10 20; do cmp -s $W/atteso/f-$i.wav $W/frasi/f-$i.wav || { echo "PROVA stato: stato lasciato diverso (frase $i)"; esito=1; }; done
+mkdir -p $W/atteso; for i in $(seq 0 $((N - 1))); do frase $W/atteso/f-$i.wav $i; done; brano $W/atteso/b.mp3 "if(gt(t,30),1.6,0.5)"
+for i in $(seq 0 $((N - 1))); do cmp -s $W/atteso/f-$i.wav $W/frasi/f-$i.wav || { echo "PROVA stato: stato lasciato diverso (frase $i)"; esito=1; }; done
 cmp -s <(ffmpeg -v error -i $W/atteso/b.mp3 -f s16le -) <(ffmpeg -v error -i $W/musica/$M.mp3 -f s16le -) || { echo "PROVA stato: stato lasciato diverso (brano)"; esito=1; }
-rm -rf $W/atteso; [ "$esito" = 0 ] && echo "PROVA stato: frasi e brano lasciati come li aspettano i passi dopo"
+rm -rf $W/atteso $W/fu; [ "$esito" = 0 ] && echo "PROVA stato: frasi e brano lasciati come li aspettano i passi dopo"
 exit $esito
