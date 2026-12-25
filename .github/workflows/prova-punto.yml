@@ -1,0 +1,81 @@
+name: Prova di un punto del mix (temporanea)
+# 25/12 (yt-lunghi, ascolto del video lungo): impulso fino a 5,5 kHz nella pausa della frase 47. Da quale traccia nasce: voce, musica,
+# letto o mix. Solo numeri nel log, nessun artefatto, i file decifrati restano nel runner e si cancellano alla fine.
+on:
+  push:   # solo per registrare il workflow; il lavoro parte a mano
+    branches: [prova-punto]
+    paths: ['.github/workflows/prova-punto.yml']
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "run con l artefatto cifrato del mix, solo il numero"
+        required: true
+      nome:
+        description: "nome dell artefatto: mix (video lungo) o base (prova avatar)"
+        default: "mix"
+      t:
+        description: "secondo da guardare (es. 256.686)"
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  punto:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Ingressi solo numerici
+        env:
+          RUN: ${{ inputs.run }}
+          NOME: ${{ inputs.nome }}
+          T: ${{ inputs.t }}
+        run: |
+          echo "$RUN" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
+          echo "$NOME" | grep -Eq '^(mix|base)$' || { echo "nome non valido"; exit 1; }
+          echo "$T" | grep -Eq '^[0-9]+(\.[0-9]+)?$' || { echo "t non valido"; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.nome }}
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Decifra il mix (senza librerie)
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/k && chmod 600 /tmp/k; unset CV
+          mkdir -p /tmp/mix && openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C /tmp/mix -xf -
+          rm -f /tmp/k ./*.enc; ls /tmp/mix | grep -E '\.(wav|json)$' | tr '\n' ' '; echo
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - run: pip install -q --no-cache-dir numpy==1.26.4 soundfile==0.12.1 scipy==1.13.1
+      - name: Il punto, traccia per traccia
+        env:
+          T: ${{ inputs.t }}
+        run: |
+          python3 - <<'PY'
+          import os, json, numpy as np, soundfile as sf
+          from scipy.signal import butter, sosfilt
+          d = '/tmp/mix'; t0 = float(os.environ['T']); W = 0.010; R = 0.6
+          T = json.load(open(f'{d}/tempi.json')); X = T['musica'][0]['incrocio'] if T.get('musica') else 0
+          fr = [(i + 1, f['start'], f['start'] + f['dur']) for i, f in enumerate(T['frasi'])]
+          vic = [f'frase {i} {a:.3f}-{b:.3f}' for i, a, b in fr if a - 2 <= t0 <= b + 2]
+          cu = min([abs(t0 - c) for c in T.get('cuciture', [])] or [float('inf')])
+          print(f'punto {t0:.3f} s: {"; ".join(vic) or "nessuna frase entro 2 s"}; cucitura piu vicina a {cu:.2f} s (incrocio {X:.2f} s)')
+          for nome in ('audio.wav', 'voce-sola.wav', 'musica.wav', 'letto.wav'):
+              p = f'{d}/{nome}'
+              if not os.path.exists(p): print(f'{nome}: assente'); continue
+              x, sr = sf.read(p, dtype='float32', always_2d=True); x = x.mean(axis=1)
+              a, b = int((t0 - R) * sr), int((t0 + R) * sr); seg = x[max(0, a):b]
+              lo = sosfilt(butter(4, [300, 5500], 'bp', fs=sr, output='sos'), seg)
+              n = int(W * sr); k = len(seg) // n
+              pk = 20 * np.log10(np.abs(seg[:k * n]).reshape(k, n).max(axis=1) + 1e-9)
+              bd = 20 * np.log10(np.sqrt((lo[:k * n].reshape(k, n) ** 2).mean(axis=1)) + 1e-9)
+              med = float(np.median(bd)); j = int(np.argmax(bd)); tj = (max(0, a) + j * n) / sr
+              c = int((t0 - max(0, a) / sr) / W); c = min(max(c, 0), k - 1)
+              print(f'{nome}: nel punto banda 300-5500 {bd[c]:.1f} dB (picco {pk[c]:.1f}), mediana +-{R} s {med:.1f} dB; '
+                    f'blocco piu forte {bd[j]:.1f} dB a {tj:.3f} s (+{bd[j] - med:.1f} sulla mediana, picco {pk[j]:.1f})')
+          PY
+          rm -rf /tmp/mix
