@@ -965,7 +965,20 @@ def controlla_principale(video, tempi, clip, uscita, r):
         except Exception as e: print('volume: non misurato,', type(e).__name__, flush=True)
 
 
-def monta(lavori, clip, mixa_f=None, dopo=None):
+def controlla_secondario(video, tempi, clip, uscita, r):
+    """Rilettura con la musica sotto anche per il 4:5 di LinkedIn (25/12, audit): mixa() ricalcola per ogni formato inizi, tempo, musica
+    e picco, quindi si misura il file che esce, con la stessa funzione e le stesse soglie del 9:16. Una frase che non si capisce:
+    Paracadute, monta() lascia questo formato solo musica con il motivo. Abbassata, conti e voti del 9:16 tornano com erano."""
+    R, duck, conta0 = [r], MIX['duck'], list(MIX.get('conta') or [])
+
+    def rimixa(): R[0] = mixa(video, tempi, clip, uscita)
+    try:
+        v, abb = con_musica(lambda: capisce(uscita, R[0][0], clip, R[0][1]), rimixa, scrivi=lambda x: None)
+        print(f'{video}: rilettura con la musica sotto ' + ' '.join(f'{x:.2f}' for x in v) + (', musica piu bassa' if abb == 'forte' else ''), flush=True)
+    finally: MIX['duck'], MIX['conta'] = duck, conta0
+
+
+def monta(lavori, clip, mixa_f=None, dopo=None, dopo_altri=None):
     """Stessa voce su piu formati (23/12): il primo (reel.mp4 se c e) e il principale, se non riesce paracadute per tutti; gli altri
     (4:5 di LinkedIn) a parte: se uno non riesce resta solo musica, il motivo va in voce.json (senza_voce) e il 9:16 tiene la voce."""
     mixa_f = mixa_f or mixa; fatti, senza = [], {}
@@ -975,7 +988,10 @@ def monta(lavori, clip, mixa_f=None, dopo=None):
             r = mixa_f(video, tempi, clip, uscita)
             if dopo: dopo(video, tempi, clip, uscita, r)
             fatti.append(uscita); continue
-        try: mixa_f(video, tempi, clip, uscita); fatti.append(uscita)
+        try:
+            r = mixa_f(video, tempi, clip, uscita)
+            if dopo_altri: dopo_altri(video, tempi, clip, uscita, r)
+            fatti.append(uscita)
         except Exception as e:
             if os.path.exists(uscita): os.remove(uscita)
             senza[video] = str(e) if isinstance(e, Paracadute) else 'montaggio della voce non riuscito'
@@ -1029,7 +1045,7 @@ def main(voce_f, rif, lora=None):
     clip = genera(m, wm, v['testi'], 'reel')
     MIX['duck'] = DUCK; MIX['abbassata'] = None; MIX['volume'] = None
     FASE[0] = 'montaggio della voce non riuscito'
-    f2, senza = monta([l for l in lavori if l[2] == 'testi'], clip, dopo=controlla_principale); fatti += f2
+    f2, senza = monta([l for l in lavori if l[2] == 'testi'], clip, dopo=controlla_principale, dopo_altri=controlla_secondario); fatti += f2
     # poi TikTok, a parte: se una sua frase non passa il controllo resta solo musica, gli altri reel tengono la voce
     for video, tempi, chiave in lavori:
         if chiave == 'testiTt':   # TikTok (spento) usa le sue frasi, rilette anche loro con la musica sotto (23/12, punto 9 del piano)
@@ -1503,6 +1519,23 @@ def prova():
     fatti, senza = monta(lav, [], finto('reel-45.mp4'))
     assert fatti == ['reel-voce.mp4'] and list(senza) == ['reel-45.mp4'] and not os.path.exists('reel-45-voce.mp4'), (fatti, senza)
     assert monta(lav, [], finto('nessuno')) == (['reel-voce.mp4', 'reel-45-voce.mp4'], {})
+    # 25/12 (audit): il 4:5 si rilegge da solo. Frase coperta solo li = 4:5 solo musica con il motivo e 9:16 con la voce; se si capisce nulla cambia
+    vero, prima = {k: globals()[k] for k in ('capisce', 'mixa')}, (MIX['duck'], MIX['conta']); letti = []
+    try:
+        for caso, voti45, atteso in (('coperta', [1.0, 0.7], (['reel-voce.mp4'], {'reel-45.mp4': 'frase 2 non si capisce con la musica sotto'})),
+                                     ('capita', [1.0, 0.95], (['reel-voce.mp4', 'reel-45-voce.mp4'], {}))):
+            letti.clear(); MIX['duck'], MIX['conta'] = DUCK, [(0, 0, 0, False)] * 2
+
+            def capisce_finto(uscita, ini, clip, tempo):
+                letti.append(uscita); MIX['conta'] = [(0, 0, 0, False), (0, 1, 0, False) if voti45[1] < SOGLIA else (0, 0, 0, False)]; return list(voti45)
+            mf = lambda *a: finto('nessuno')(*a) or ([0.0, 1.0], 1.0)
+            globals()['capisce'], globals()['mixa'] = capisce_finto, mf
+            assert monta(lav, [], mf, dopo_altri=controlla_secondario) == atteso, caso
+            assert letti and set(letti) == {'reel-45-voce.mp4'}, ('si rilegge solo il 4:5', caso, letti)
+            assert MIX['duck'] == DUCK and MIX['conta'] == [(0, 0, 0, False)] * 2, ('abbassata e conti del 9:16 toccati', caso)
+    finally:
+        globals().update(vero); MIX['duck'], MIX['conta'] = prima
+    print('prova della rilettura del 4:5: ok', flush=True)
     try: monta(lav, [], finto('reel.mp4')); assert False
     except Paracadute: pass
     for x in os.listdir('.'): os.remove(x)
