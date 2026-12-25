@@ -51,6 +51,9 @@ SCATTO_MAX = 30.0
 # resta piu bassa di SCATTO_MIX_MARGINE dB. I colpi di batteria arrivano da soli a 33-43 dB (6 reel usciti, misura del 24/12) e
 # stanno uguali nel mix; gli scatti della voce trovati stavano da 21,8 a 35,3 dB sopra la musica. Stesso margine dei video lunghi.
 SCATTO_MIX_MARGINE = 6.0
+# solo diagnosi della tenuta (25/12, audit): pavimento del riferimento di tutorial/scatti_mix.py e bordi morbidi del ramo bordi-morbidi-3
+FONDO_DIAGNOSI_DB = -60.0
+BORDO_SOGLIA, BORDO_FONDO, BORDO_IN, BORDO_OUT = -60.0, 6.0, 0.005, 0.03
 # fine della presa (25/12, audit; lungo 51696648500 rosso per 30,3 dB a 1:09.95, fine della frase 14): scatto_fine() la misura come
 # tutorial/controllo_mix.py misura la traccia della voce montata (pavimento PAVIMENTO_DB = -66). Fra le prese che passano gia tutti i
 # controlli vince prima quella con la fine sotto FINE_MAX, poi l ordine di sempre; nessun tentativo in piu. 29 e non SCATTO_MAX: il
@@ -191,7 +194,7 @@ def scatto(f):
     return float(r[j]), j * w / sr
 
 
-def curva_scatto(x, sr):
+def curva_scatto(x, sr, fondo=0.0):
     """r di scatto() per ogni blocco di 2 ms (stessa formula senza il ciclo, come tutorial/scatti_mix.py): -inf nei primi e negli
     ultimi 30 blocchi, vuota sotto i 70 blocchi."""
     import numpy as np
@@ -202,7 +205,7 @@ def curva_scatto(x, sr):
     if n < 70: return r
     P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1)) + 1e-6
     j = np.arange(30, n - 30)
-    lato = np.max(np.stack([Q[j - 4], Q[j - 3], Q[j - 2], Q[j + 2], Q[j + 3], Q[j + 4]]), axis=0)
+    lato = np.maximum(np.max(np.stack([Q[j - 4], Q[j - 3], Q[j - 2], Q[j + 2], Q[j + 3], Q[j + 4]]), axis=0), fondo)   # fondo 0: come prima
     r[30:n - 30] = 20 * np.log10(np.maximum(P[30:n - 30], 1e-12) / lato); return r
 
 
@@ -285,7 +288,7 @@ def coda_tagliata(f, fine0, v0, s0, testo, wm, out='/tmp/rt.wav'):
     return (out, riga, ms, ft) if regge else (f, riga, ms, fine0)
 
 
-def scatti_mix(uscita, video):
+def scatti_mix(uscita, video, fondo=0.0):
     """Scatti della voce nel reel finito (24/12, B2 dell audit): la misura di scatto() su tutto l audio, bordi delle frasi compresi,
     contro lo stesso reel con la sola musica. Il reel con la voce del 23/12 (profilo-7440767504899153921) aveva uno scatto di 32,7 dB
     a fine frase (musica 8,7), dove la misura della presa non guarda (primi e ultimi 60 ms); il collaudo del 24/12 notte ne aveva
@@ -295,7 +298,7 @@ def scatti_mix(uscita, video):
     r = []
     for k, f in enumerate((uscita, video)):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'pcm_f32le', f'/tmp/smx{k}.wav'], check=True)
-        r.append(curva_scatto(sf.read(f'/tmp/smx{k}.wav', dtype='float32')[0], 48000)); os.remove(f'/tmp/smx{k}.wav')
+        r.append(curva_scatto(sf.read(f'/tmp/smx{k}.wav', dtype='float32')[0], 48000, fondo)); os.remove(f'/tmp/smx{k}.wav')
     v, m = r; out, ultimo = [], -1.0
     for j in np.nonzero(v > SCATTO_MAX)[0]:
         a, b = max(0, j - 3), min(len(m), j + 4)
@@ -699,8 +702,79 @@ def mixa(video, tempi, clip, uscita):
         if v2['picco'] > -1.0: raise Paracadute(f'picco di {video} oltre -1 dBTP anche dopo la seconda passata')
         if abs(v2['lufs'] + 14) > 0.5: raise Paracadute(f'volume di {video} a {v2["lufs"]:.1f} LUFS dopo la seconda passata del picco')
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
+    if video == 'reel.mp4' and not MIX.get('diagnosi'):   # 25/12 (audit), solo nel log, una volta per run
+        MIX['diagnosi'] = True
+        try: diagnosi_scatti(video, ini, clip, tempo)
+        except Exception as e: print('diagnosi degli scatti: non riuscita,', type(e).__name__, flush=True)
     scatti_mix_ko(video, uscita, ini, clip, tempo)   # 24/12: anche ai bordi delle frasi e dopo il loudnorm del mix
     return ini, tempo
+
+
+def bordi_morbidi(f):
+    # copiata dal ramo bordi-morbidi-3 (a711b8d) solo per diagnosi_scatti (25/12)
+    """Bordi morbidi della presa rifinita, sul file (24/12 sera). Suono = 5 blocchi di 2 ms di fila sopra BORDO_SOGLIA o BORDO_FONDO dB sopra il fondo della presa (5 percento dei blocchi), se piu alto.
+    Prima del primo suono zero, poi rampa a coseno da zero sull attacco per BORDO_IN; sull ultimo suono rampa
+    a coseno di BORDO_OUT che arriva a zero dove il suono finisce, poi zero. Il resto della presa resta identico. Il silenzio tenuto
+    dal taglio (40 ms) diventa zero vero: li stavano gli scatti a 24 e 40 ms dai bordi. False se la presa non ha suono."""
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(f, dtype='float32'); m = x.mean(axis=1) if x.ndim > 1 else x
+    w = sr // 500; n = len(m) // w
+    if n < 10: return False
+    db = 10 * np.log10((m[:n * w].reshape(n, w) ** 2).mean(axis=1) + 1e-12); vivi = db[db > -100]
+    s = (db > max(BORDO_SOGLIA, (float(np.percentile(vivi, 5)) if len(vivi) else -100.0) + BORDO_FONDO)).astype(int)
+    on = np.nonzero(np.convolve(s, np.ones(5, int), 'valid') == 5)[0]   # suono: 10 ms di fila sopra la soglia, un colpo isolato no
+    if not len(on): return False
+    a, b = int(on[0]) * w, int(on[-1] + 5) * w; g = np.ones(len(m), np.float32)
+    a1 = min(len(m), a + int(BORDO_IN * sr))
+    g[:a] = 0; g[a:a1] = 0.5 - 0.5 * np.cos(np.pi * np.arange(a1 - a) / max(1, a1 - a))   # da zero proprio sull attacco: un attacco netto non lascia gradino
+    b0 = max(a1, b - int(BORDO_OUT * sr))
+    g[b0:b] = 0.5 + 0.5 * np.cos(np.pi * np.arange(1, b - b0 + 1) / max(1, b - b0)); g[b:] = 0
+    sf.write(f, x * (g[:, None] if x.ndim > 1 else g), sr, subtype=sf.info(f).subtype)
+    return True
+
+
+
+def mix_prova(video, ini, clip, tempo, tono_db, out):
+    """Il mix di mixa() (stessa catena e loudnorm, senza AAC e senza scheda allungata) con la chiave tono_db, in un wav: per la diagnosi."""
+    n = len(clip); dur = durata(video); fini = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
+    fc = (''.join(f'[{j + 1}]' + (f'atempo={tempo},' if tempo != 1.0 else '') + f'adelay={round(ini[j] * 1000)}:all=1[s{j}];' for j in range(n))
+          + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
+          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];' + chiave_duck(ini, fini, dur + 5, tono_db)
+          + '[mu][key]sidechaincompress=' + MIX['duck'] + '[md];[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video] + sum([['-i', f] for f in clip], []) + ['-filter_complex', fc, '-map', '[out]',
+                    '-t', str(dur), '-ar', '48000', '-c:a', 'pcm_f32le', out], check=True)
+
+
+def diagnosi_scatti(video, ini, clip, tempo):
+    """Solo diagnosi (25/12, audit): il collaudo-tenuta e finito in paracadute con 4 scatti a 40 ms dai bordi delle prese. A) falso
+    allarme: con la tenuta la musica oltre 6 kHz va quasi a zero e il riferimento senza pavimento gonfia i valori; B) scatti veri dei
+    bordi che la musica copriva. Sulle stesse prese: mix senza tenuta, con tenuta, con tenuta e bordi morbidi, con i bordi senza
+    tenuta; per ognuno gli scatti senza e con il pavimento FONDO_DIAGNOSI_DB e i numeri della fine delle frasi. Torna {nome: (n senza,
+    max senza, n con, max con)}. Non decide nulla."""
+    import shutil as sh
+    from scipy.signal import butter, sosfilt
+    fondo = 10 ** (FONDO_DIAGNOSI_DB / 20); cb = []
+    for j, f in enumerate(clip):
+        g = f'/tmp/dg-b{j}.wav'; sh.copyfile(f, g); bordi_morbidi(g); cb.append(g)
+    fini = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
+    fr = lambda s: next((j + 1 for j in range(len(clip)) if ini[j] - 0.1 <= s <= fini[j] + 0.1), 0)
+    pt = lambda sm: ' '.join(f'{s:.3f}s/f{fr(s)}/{db:.1f}(mu {mu:.1f})' for s, db, mu in sm[:8]) or '-'
+    sos = butter(4, [300, 5500], 'bp', fs=48000, output='sos'); out = {}
+    for nome, td, cl in (('senza tenuta', None, clip), (f'tenuta {TENUTA_DB:.0f}', TENUTA_DB, clip),
+                         (f'tenuta {TENUTA_DB:.0f} e bordi morbidi', TENUTA_DB, cb), ('bordi morbidi senza tenuta', None, cb)):
+        mix_prova(video, ini, cl, tempo, td, '/tmp/dg-mix.wav')
+        s0, s1 = scatti_mix('/tmp/dg-mix.wav', video), scatti_mix('/tmp/dg-mix.wav', video, fondo)
+        mx = lambda s: max((x[1] for x in s), default=0.0)
+        out[nome] = (len(s0), mx(s0), len(s1), mx(s1))
+        mu, vo = rami_mix(video, ini, cl, tempo, td); vf, mf = sosfilt(sos, vo), sosfilt(sos, mu); co = sopra_frasi(vo, mu, ini, cl, tempo)
+        cd = [margine_coda(vf, mf, int(ini[j] * 48000), int(fini[j] * 48000), 48000) for j in range(len(cl))]
+        sa = [salto_musica(mu, int(fini[j] * 48000), 48000) for j in range(len(cl))]
+        print(f'diagnosi degli scatti, {nome}: senza pavimento {len(s0)} (max {mx(s0):.1f}) {pt(s0)}; con pavimento {FONDO_DIAGNOSI_DB:.0f} '
+              f'{len(s1)} (max {mx(s1):.1f}) {pt(s1)}; fine delle frasi '
+              + ', '.join(f'f{j + 1} coda ' + (f'{c[0]:.1f}/{c[1]:.1f}' if c else 'corta') + f' corpo {co[j]} salto {sa[j]}' for j, c in enumerate(cd)), flush=True)
+    for x in ['/tmp/dg-mix.wav'] + cb:
+        if os.path.exists(x): os.remove(x)
+    return out
 
 
 def ritocco(picco):
@@ -1142,6 +1216,29 @@ def prova_tenuta():
     piatta = (0.1 * g.standard_normal(sr)).astype(np.float32); gradino = piatta.copy(); gradino[int(0.7 * sr):] *= 10 ** (10 / 20)
     assert salto_musica(piatta, int(0.5 * sr), sr) < 1.5 and 8.5 < salto_musica(gradino, int(0.5 * sr), sr) < 11.5, 'salto della musica sbagliato'
     assert salto_musica(piatta, 100, sr) is None
+    prova_diagnosi_scatti()
+
+
+def prova_diagnosi_scatti():
+    """Diagnosi degli scatti (25/12): curva_scatto con fondo 0 identica a prima; su un reel finto con un click a -40 dBFS oltre 6 kHz
+    in una pausa della voce e musica muta sopra 6 kHz, senza pavimento il click e enorme, con il pavimento -60 resta misurato ma
+    piu basso; diagnosi_scatti gira sulle quattro varianti senza errori."""
+    import numpy as np, soundfile as sf
+    g = np.random.default_rng(9); x = (0.05 * g.standard_normal(48000)).astype(np.float32)
+    assert np.array_equal(curva_scatto(x, 48000), curva_scatto(x, 48000, 0.0))
+    z = np.zeros(48000, np.float32); z[24000] = 0.01
+    a, b = float(np.max(curva_scatto(z, 48000))), float(np.max(curva_scatto(z, 48000, 10 ** (FONDO_DIAGNOSI_DB / 20))))
+    assert a > b + 20 and b > 0, ('pavimento della diagnosi', a, b)
+    if not shutil.which('ffmpeg'): print('prova della diagnosi degli scatti: ffmpeg mancante, saltata la parte del mix', flush=True); return
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=12:r=10', '-f', 'lavfi', '-i', 'anoisesrc=d=12:a=0.05:c=brown',
+                    '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '/tmp/pd-reel.mp4'], check=True)
+    clip = []
+    for j in range(5):
+        y = np.concatenate([np.zeros(4800, np.float32), (0.1 * g.standard_normal(43200)).astype(np.float32), np.zeros(4800, np.float32)])
+        sf.write(f'/tmp/pd-c{j}.wav', y, 48000); clip.append(f'/tmp/pd-c{j}.wav')
+    r = diagnosi_scatti('/tmp/pd-reel.mp4', [0.4, 2.2, 4.2, 6.2, 8.2], clip, 1.0)
+    assert len(r) == 4 and all(v[2] <= v[0] for v in r.values()), r   # il pavimento non aggiunge scatti
+    print('prova della diagnosi degli scatti: ok', r, flush=True)
     print('prova della tenuta: ok', flush=True)
 
 
