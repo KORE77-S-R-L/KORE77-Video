@@ -131,7 +131,7 @@ jobs:
           python3 tutorial/ko_sicuro.py --prova   # righe KO senza frasi del copione (24/12, audit)
           # 23/12 notte: presa vuota e nomi di except, senza librerie: Python di sistema (24/12: con il Python 3.11 del collaudo della voce
           # sopra, librosa e scipy ci sono e la prova degli scatti cade sul torch finto); su due righe, con && bash -e non si fermava
-          /usr/bin/python3 video/voce.py --prova
+          echo finto > /tmp/tenuto.flac; /usr/bin/python3 video/voce.py --prova; test -s /tmp/tenuto.flac || { echo 'la prova di voce.py cancella il campione tenuto'; exit 1; }; rm -f /tmp/tenuto.flac   # 25/12
           /usr/bin/python3 tutorial/voce_tutorial.py --prova
           /usr/bin/python3 tutorial/ascolto.py --prova   # elenco da ascoltare (25/12)
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # come nei job con Whisper (25/12)
@@ -272,6 +272,7 @@ jobs:
           python tutorial/voce_tutorial.py --prova
           bash tutorial/installa_voce.sh   # 24/12: le stesse librerie della riparazione nel job audio
           python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto, come nei reel (24/12)
+          test -s /tmp/tenuto.flac || { echo 'campione tenuto sparito prima della voce'; exit 1; }   # 25/12: fermo qui, non dopo la prima frase
       - name: Voce
         timeout-minutes: 55
         env:
