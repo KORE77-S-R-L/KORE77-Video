@@ -42,6 +42,11 @@ CON_MUSICA_MIN = 0.85   # con la musica piu bassa: sotto, la frase non si capisc
 # Margini: 11 dB sopra il vero, 3,6 dB sopra le sintetiche pulite. Limite noto: uno scatto debole (click a +-0,1, circa -34 dBFS)
 # a meta di una vocale puo passare (colti 6 su 16); quelli in pausa si colgono quasi tutti (5 su 6).
 SCATTO_MAX = 30.0
+# scatti del reel finito (25/12, audit, come tutorial/scatti_mix.py e tutorial/controllo_mix.py dei lunghi): riferimento dei blocchi
+# vicini mai sotto FONDO_SCATTI_DB oltre 6 kHz (senza, contro lo zero prima dell attacco o sotto un intro muto ogni attacco valeva
+# 31-46 dB: collaudo-tenuta del 25/12, 4 falsi scatti, paracadute anche con la chiave di main); dove una frase attacca dopo un
+# silenzio (fine della frase prima oltre 110 ms prima) controllo leggero da 10 ms prima a 60 ms dopo l inizio, soglia ATTACCO_SCATTO.
+FONDO_SCATTI_DB, ATTACCO_SCATTO, ATTACCO_PRIMA, ATTACCO_DOPO, ATTACCO_SILENZIO = -60.0, 40.0, 0.01, 0.06, 0.11
 # scatti nel reel finito (24/12, B2 dell audit): uno scatto conta se supera SCATTO_MAX e la sola musica, nello stesso punto (+-6 ms),
 # resta piu bassa di SCATTO_MIX_MARGINE dB. I colpi di batteria arrivano da soli a 33-43 dB (6 reel usciti, misura del 24/12) e
 # stanno uguali nel mix; gli scatti della voce trovati stavano da 21,8 a 35,3 dB sopra la musica. Stesso margine dei video lunghi.
@@ -186,7 +191,7 @@ def scatto(f):
     return float(r[j]), j * w / sr
 
 
-def curva_scatto(x, sr):
+def curva_scatto(x, sr, fondo=0.0):
     """r di scatto() per ogni blocco di 2 ms (stessa formula senza il ciclo, come tutorial/scatti_mix.py): -inf nei primi e negli
     ultimi 30 blocchi, vuota sotto i 70 blocchi."""
     import numpy as np
@@ -197,7 +202,7 @@ def curva_scatto(x, sr):
     if n < 70: return r
     P = h[:n * w].reshape(n, w).max(axis=1); Q = np.sqrt((h[:n * w].reshape(n, w) ** 2).mean(axis=1)) + 1e-6
     j = np.arange(30, n - 30)
-    lato = np.max(np.stack([Q[j - 4], Q[j - 3], Q[j - 2], Q[j + 2], Q[j + 3], Q[j + 4]]), axis=0)
+    lato = np.maximum(np.max(np.stack([Q[j - 4], Q[j - 3], Q[j - 2], Q[j + 2], Q[j + 3], Q[j + 4]]), axis=0), fondo)   # fondo 0: scatto() identico
     r[30:n - 30] = 20 * np.log10(np.maximum(P[30:n - 30], 1e-12) / lato); return r
 
 
@@ -280,7 +285,7 @@ def coda_tagliata(f, fine0, v0, s0, testo, wm, out='/tmp/rt.wav'):
     return (out, riga, ms, ft) if regge else (f, riga, ms, fine0)
 
 
-def scatti_mix(uscita, video):
+def scatti_mix(uscita, video, attacchi=(), fondo=None):
     """Scatti della voce nel reel finito (24/12, B2 dell audit): la misura di scatto() su tutto l audio, bordi delle frasi compresi,
     contro lo stesso reel con la sola musica. Il reel con la voce del 23/12 (profilo-7440767504899153921) aveva uno scatto di 32,7 dB
     a fine frase (musica 8,7), dove la misura della presa non guarda (primi e ultimi 60 ms); il collaudo del 24/12 notte ne aveva
@@ -290,9 +295,12 @@ def scatti_mix(uscita, video):
     r = []
     for k, f in enumerate((uscita, video)):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'pcm_f32le', f'/tmp/smx{k}.wav'], check=True)
-        r.append(curva_scatto(sf.read(f'/tmp/smx{k}.wav', dtype='float32')[0], 48000)); os.remove(f'/tmp/smx{k}.wav')
+        r.append(curva_scatto(sf.read(f'/tmp/smx{k}.wav', dtype='float32')[0], 48000, 10 ** (FONDO_SCATTI_DB / 20) if fondo is None else fondo))
+        os.remove(f'/tmp/smx{k}.wav')
     v, m = r; out, ultimo = [], -1.0
-    for j in np.nonzero(v > SCATTO_MAX)[0]:
+    soglia = np.full(len(v), SCATTO_MAX)   # 25/12: negli attacchi dopo un silenzio (secondi, da scatti_mix_ko) soglia ATTACCO_SCATTO
+    for a, b in attacchi: soglia[max(0, int(a / 0.002)):max(0, int(b / 0.002) + 1)] = ATTACCO_SCATTO
+    for j in np.nonzero(v > soglia)[0]:
         a, b = max(0, j - 3), min(len(m), j + 4)
         mu = float(m[a:b].max()) if a < b else float('-inf')   # oltre la fine della sola musica (scheda allungata): nessun colpo
         if v[j] - mu > SCATTO_MIX_MARGINE and j * 0.002 - ultimo > 0.05:
@@ -303,10 +311,11 @@ def scatti_mix(uscita, video):
 def scatti_mix_ko(video, uscita, ini, clip, tempo):
     """Paracadute se il reel finito ha uno scatto della voce (24/12). Nel log tempo, frase e valore della presa da sola nello stesso
     punto: alto = scatto gia nella presa (bordi), basso = nato nel mix. Misura non riuscita: paracadute (meglio il reel solo musica)."""
-    try: sm = scatti_mix(uscita, video)
+    fine = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
+    att = [(ini[j] - ATTACCO_PRIMA, ini[j] + ATTACCO_DOPO) for j in range(len(clip)) if j == 0 or fine[j - 1] <= ini[j] - ATTACCO_SILENZIO]
+    try: sm = scatti_mix(uscita, video, att)
     except Exception as e: raise Paracadute(f'scatti di {video} non misurati ({type(e).__name__})')
     if not sm: return
-    fine = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
     for t, db, mu in sm[:5]:
         fr = next((j for j in range(len(clip)) if ini[j] - 0.1 <= t <= fine[j] + 0.1), None); pr = ''
         if fr is not None:
@@ -1047,6 +1056,37 @@ def prova_scatti():
     prova_scatti_mix(np, sf, parlato, click, sr)
 
 
+def prova_attacchi_mix(np, sf):
+    """Pavimento e attacchi nel controllo del reel finito (25/12, audit; prove come tutorial/scatti_mix.py). Intro della musica muta,
+    presa che parte dallo zero digitale con 2 ms di fiato (circa -40 dBFS oltre 6 kHz) e poi un seno, come le prese vere:
+    1) nessun paracadute; 2) senza pavimento lo stesso attacco supera SCATTO_MAX (la prova prova qualcosa); 3) un click vero del mix
+    20 ms dopo l attacco, dentro la finestra leggera: preso; 4) lo stesso attacco a meta frase (fine della frase prima a 50 ms, niente
+    finestra leggera): con il pavimento resta sotto SCATTO_MAX o viene preso, mai ignorato per la finestra."""
+    s2 = 48000; n = int(3 * s2); g = np.random.default_rng(17)
+    mus = np.zeros(n, np.float32); mus[int(1.5 * s2):] = (0.05 * np.sin(2 * np.pi * 110 * np.arange(n - int(1.5 * s2)) / s2)).astype(np.float32)
+    a = int(0.4 * s2); dur = int(0.6 * s2); tt = np.arange(dur) / s2
+    from scipy.signal import butter, sosfilt
+    fiato = sosfilt(butter(4, 4000, 'hp', fs=s2, output='sos'), g.standard_normal(int(0.002 * s2))) * 0.02
+    voce = (0.3 * np.sin(2 * np.pi * 220 * tt) * np.clip(tt / 0.005, 0, 1)).astype(np.float32); voce[:len(fiato)] += fiato.astype(np.float32)
+    mix = mus.copy(); mix[a:a + dur] += voce
+    sf.write('/tmp/sat-mu.wav', mus, s2, subtype='FLOAT'); sf.write('/tmp/sat-0.wav', mix, s2, subtype='FLOAT'); sf.write('/tmp/sat-c.wav', voce, s2, subtype='FLOAT')
+    senza = float(np.max(curva_scatto(mix, s2)[int(0.39 / 0.002):int(0.46 / 0.002)]))
+    con = float(np.max(curva_scatto(mix, s2, 10 ** (FONDO_SCATTI_DB / 20))[int(0.39 / 0.002):int(0.46 / 0.002)]))
+    assert senza > SCATTO_MAX, ('2) l attacco senza pavimento non supera la soglia: la prova non prova niente', senza)
+    scatti_mix_ko('/tmp/sat-mu.wav', '/tmp/sat-0.wav', [0.4], ['/tmp/sat-c.wav'], 1.0)   # 1) nessun paracadute
+    clic = np.zeros(96, np.float32); clic[0], clic[1] = 0.25, -0.25
+    m2 = mix.copy(); c = a + int(0.02 * s2); m2[c:c + 96] += clic; sf.write('/tmp/sat-1.wav', m2, s2, subtype='FLOAT')
+    s = scatti_mix('/tmp/sat-1.wav', '/tmp/sat-mu.wav', [(0.39, 0.46)])
+    assert any(abs(x[0] - c / s2) < 0.006 for x in s), ('3) click del mix sull attacco non preso', s)
+    try: scatti_mix_ko('/tmp/sat-mu.wav', '/tmp/sat-1.wav', [0.4], ['/tmp/sat-c.wav'], 1.0); assert False, '3) click sull attacco senza paracadute'
+    except Paracadute: pass
+    s4 = scatti_mix('/tmp/sat-0.wav', '/tmp/sat-mu.wav')   # 4) nessuna finestra: vale SCATTO_MAX con il pavimento
+    assert all(x[1] > SCATTO_MAX for x in s4), s4
+    for f in ('/tmp/sat-mu.wav', '/tmp/sat-0.wav', '/tmp/sat-1.wav', '/tmp/sat-c.wav'): os.remove(f)
+    print(f'prova degli attacchi del mix: ok (attacco dopo lo zero {senza:.1f} dB senza pavimento, {con:.1f} con; click sull attacco preso; '
+          f'senza finestra {len(s4)} punti)', flush=True)
+
+
 def prova_scatti_mix(np, sf, parlato, click, sr):
     """Scatti nel reel finito (24/12): colpi di batteria ogni 0,5 s gia oltre SCATTO_MAX nella sola musica e voce pulita sopra: nessuno
     scatto; un click di 2 ms nella voce, dentro la frase o sull ultima sillaba (dove la presa non e misurata): colto al tempo giusto."""
@@ -1076,6 +1116,7 @@ def prova_scatti_mix(np, sf, parlato, click, sr):
     except Paracadute as e: assert 'scatto della voce' in str(e), e
     import inspect; assert 'scatti_mix_ko(video, uscita, ini, clip, tempo)' in inspect.getsource(mixa), 'mixa senza il controllo degli scatti'
     for f in ('/tmp/scm-mu.wav', '/tmp/scm-0.wav', '/tmp/scm-1.wav', '/tmp/scm-2.wav', '/tmp/scm-c.wav'): os.remove(f)
+    prova_attacchi_mix(np, sf)
     print(f'prova degli scatti del mix: ok (colpi della musica {colpi:.1f} dB, voce pulita senza scatti)', flush=True)
 
 
