@@ -692,6 +692,21 @@ def volume(f):
     return {'lufs': float(re.search(r'I:\s+(-?[\d.]+) LUFS', r).group(1)), 'picco': float(re.search(r'Peak:\s+(-?[\d.]+) dBFS', r).group(1))}
 
 
+def margine_coda(vo, mu, a, b, sr, ultimi=0.3, passo=0.05):
+    """Voce sopra la musica abbassata alla fine del parlato di una frase (25/12, audit; video-tutorial nei lunghi: le ultime sillabe
+    deboli scendono sotto la soglia del sidechain e la musica risale, voce e musica alla pari per circa 250 ms). vo e mu gia filtrati
+    nella banda che si vuole (300-5500 Hz), a e b inizio e fine della frase in campioni. Fine del parlato con fine_parlato; sugli
+    ultimi 300 ms, a finestre da 50 ms, dB di voce sopra la musica. Torna (minimo, media) in dB, None se il parlato e piu corto."""
+    import numpy as np
+    b = min(b, len(vo), len(mu))
+    if b - a < int(ultimi * sr): return None
+    e = a + int(fine_parlato(vo[a:b], sr) * sr); s = e - int(ultimi * sr); w = int(passo * sr)
+    if s < a: return None
+    db = lambda x: 10 * np.log10(float(np.mean(x.astype(np.float64) ** 2)) + 1e-12)
+    fin = [db(vo[k:k + w]) - db(mu[k:k + w]) for k in range(s, e - w + 1, w)]
+    return (round(min(fin), 1), round(db(vo[s:e]) - db(mu[s:e]), 1)) if fin else None
+
+
 def sopra_musica(video, ini, clip, tempo):
     """dB di voce sopra la musica abbassata, frase per frase (23/12, stessa misura del montaggio di prova): i due rami del mix prima
     del volume finale (che li alza insieme), blocchi da 100 ms dove la voce e sopra -40 dBFS. Soglia d attenzione 10 dB (audit)."""
@@ -709,6 +724,13 @@ def sopra_musica(video, ini, clip, tempo):
             pv = float(np.mean(vo[k:k + 4800] ** 2))
             if 10 * np.log10(pv + 1e-12) > -40: vb.append(pv); mb.append(float(np.mean(mu[k:k + 4800] ** 2)))
         out.append(round(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12)), 1) if vb else None)
+    try:   # 25/12 (audit): fine delle frasi, solo nel log, mai un errore che tocca il reel
+        from scipy.signal import butter, sosfilt
+        sos = butter(4, [300, 5500], 'bp', fs=48000, output='sos'); vf, mf = sosfilt(sos, vo), sosfilt(sos, mu)
+        cd = [margine_coda(vf, mf, int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000), 48000) for j, f in enumerate(clip)]
+        print('voce sopra la musica alla fine delle frasi (ultimi 300 ms di parlato, 300-5500 Hz, minimo a 50 ms / media): '
+              + ', '.join(f'frase {j + 1} ' + (f'{c[0]:.1f}/{c[1]:.1f} dB' if c else 'corta') for j, c in enumerate(cd)), flush=True)
+    except Exception as e: print('voce sopra la musica alla fine delle frasi: non misurata,', type(e).__name__, flush=True)
     for x in ('/tmp/sm-mu.wav', '/tmp/sm-vo.wav'): os.remove(x)
     return out
 
@@ -1016,6 +1038,23 @@ def prova_scatto_fine():
     print('prova della fine delle prese: ok', flush=True)
 
 
+def prova_margine_coda():
+    """margine_coda (25/12): una frase con il corpo a -10 dB, le ultime sillabe deboli a -38 dB per 250 ms e poi silenzio, sopra una
+    musica a -25 dB: sulla coda la voce sta sotto la musica, sul corpo sopra. La finestra segue la fine del parlato, non della presa."""
+    import numpy as np
+    sr = 48000; g = np.random.default_rng(13); n = lambda s, db: (10 ** (db / 20) * g.standard_normal(int(s * sr))).astype(np.float32)
+    vo = np.concatenate([n(1.0, -10), n(0.25, -38), np.zeros(int(0.2 * sr), np.float32)]); mu = n(len(vo) / sr, -25)
+    c = margine_coda(vo, mu, 0, len(vo), sr)
+    corpo = margine_coda(np.concatenate([n(1.0, -10), np.zeros(int(0.2 * sr), np.float32)]), mu[:int(1.2 * sr)], 0, int(1.2 * sr), sr)
+    print(f'prova della fine delle frasi sotto la musica: coda {c}, senza coda debole {corpo}', flush=True)
+    assert corpo is not None and corpo[0] > 10, corpo   # stessa frase senza la coda debole: voce sopra
+    assert c is not None and c[0] < -10 and c[1] < corpo[1] - 5, (c, corpo)   # ultime sillabe 13 dB sotto la musica: il difetto si vede
+    assert margine_coda(vo[:int(0.2 * sr)], mu, 0, int(0.2 * sr), sr) is None   # frase piu corta di 300 ms
+    import inspect
+    assert 'margine_coda(vf, mf,' in inspect.getsource(sopra_musica), 'sopra_musica senza la fine delle frasi'
+    print('prova della fine delle frasi sotto la musica: ok', flush=True)
+
+
 def prova_scatti():
     """Pulizia dei bordi e misura dello scatto (23/12): servono numpy, scipy e librosa, quindi girano dopo le librerie della voce."""
     try:
@@ -1024,6 +1063,7 @@ def prova_scatti():
         print('prova degli scatti: saltata, mancano le librerie', flush=True); return
     prova_scatti_bordi()
     prova_scatto_fine()
+    prova_margine_coda()
     sr = 24000; t = np.arange(int(1.5 * sr)) / sr
     inv = np.sin(np.pi * t / 1.5) ** 0.5   # 1,5 s di "parlato": voce a 150 Hz e un po di fruscio acuto, come le vocali vere
     parlato = (inv * (0.3 * np.sin(2 * np.pi * 150 * t) + 0.004 * np.random.default_rng(3).standard_normal(len(t)))).astype(np.float32)
