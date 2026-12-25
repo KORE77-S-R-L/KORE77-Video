@@ -25,6 +25,7 @@ Usa solo ffmpeg e il Python di sistema. Nel log solo tempi e numeri.
 import sys, os, json, subprocess
 
 FIN = 1024 / 48000          # una finestra di analisi del mix (21 ms)
+ALLINEA = 2                 # finestre di tolleranza nel confronto del salto con il brano da solo (25/12)
 FIN_V = 512 / 16000         # una finestra della voce (32 ms)
 RUMORE_S, RUMORE_PIATTO = 0.30, 0.30
 PICCO_DB = 12.0             # solo per lo scarto stampato del mix e per le cuciture (sotto)
@@ -205,10 +206,15 @@ def main(d):
         except Exception as e_:
             print(f'musica: brano da solo non misurabile ({type(e_).__name__})', flush=True); eb = None
         def nel_brano(t):   # salto del brano da solo fra i due secondi attorno a t, allo stesso punto del giro (None se non misurabile)
+            # 25/12: il piu alto fra gli allineamenti a +-ALLINEA finestre (+-43 ms). Il letto e il brano hanno le finestre da 1024
+            # campioni spostate fino a mezza finestra: un colpo proprio sul confine fra i due secondi cadeva da parti diverse
+            # (inspirational a 4:50.47: letto 6,58, brano allo stesso punto 4,94, allo stesso secondo pieno -32,6/-26,0 in tutti e due)
             if not eb: return None
-            p = t - (cu[0] * sum(1 for c in cu if c <= t) if cu else 0); j = int(round(p / FIN))
-            u, v = eb[max(0, j - g):max(0, j)], eb[max(0, j):max(0, j + g)]
-            return abs(10 * math.log10(sum(v) / len(v) + 1e-12) - 10 * math.log10(sum(u) / len(u) + 1e-12)) if u and v else None
+            p = t - (cu[0] * sum(1 for c in cu if c <= t) if cu else 0); out = None
+            for j in range(int(round(p / FIN)) - ALLINEA, int(round(p / FIN)) + ALLINEA + 1):
+                u, v = eb[max(0, j - g):max(0, j)], eb[max(0, j):max(0, j + g)]
+                if u and v: out = max(out or 0.0, abs(10 * math.log10(sum(v) / len(v) + 1e-12) - 10 * math.log10(sum(u) / len(u) + 1e-12)))
+            return out
         for i in range(1, len(db)):
             t = i * g * FIN
             if t < 2 or t > T['dur'] - 6 or max(db[i], db[i - 1]) < -60: continue

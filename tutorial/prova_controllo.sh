@@ -47,12 +47,19 @@ if tipo == 'buco':
     for i in range(int((c + 0.5) * sr) * ch, int((c + 0.8) * sr) * ch): a[i] = 0
 if tipo == 'gradino':   # 25/12: 5 s a -12 dB nel letto 20 s prima della prima cucitura, dove il brano da solo non ha salti
     for i in range(int((c - 20) * sr) * ch, int((c - 15) * sr) * ch): a[i] = int(a[i] / 4)
+if tipo == 'vicino':   # 25/12 (audit): nostro gradino di 10 dB che finisce 200 ms prima del gradino vero del brano (a 28 s del primo giro,
+    # 30 s del file meno da 2): il letto scende di 10 dB in 3 s (rampa, sotto la soglia), resta giu e risale di colpo a 27,8 s. La
+    # tolleranza di +-2 finestre (43 ms) sul confronto con il brano non deve coprirlo
+    tb = 28.0
+    for k in range(int((tb - 4.2) * sr), int((tb - 0.2) * sr)):
+        gn = 10 ** (-0.5 * min(1.0, (k / sr - (tb - 4.2)) / 3.0))
+        for q in range(ch): a[k * ch + q] = int(a[k * ch + q] * gn)
 if tipo == 'senza_brano':   # 25/12: il brano da solo non si puo misurare, il salto del brano torna difetto
     import os; os.remove(d + '/brano.wav')
 if tipo == 'click':
     for i in range(int((c + 1.2) * sr) * ch, int((c + 1.201) * sr) * ch): a[i] = 29490
 w = wave.open(d + '/letto.wav', 'wb'); w.setparams(p); w.writeframes(a.tobytes()); w.close()
-print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'gradino a {c - 20:.2f}-{c - 15:.2f} s' if tipo == 'gradino' else 'brano.wav tolto' if tipo == 'senza_brano' else f'click a {c + 1.2:.2f} s'))
+print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'gradino a {c - 20:.2f}-{c - 15:.2f} s' if tipo == 'gradino' else 'nostro gradino di 10 dB finito a 27,80 s, 200 ms prima di quello del brano' if tipo == 'vicino' else 'brano.wav tolto' if tipo == 'senza_brano' else f'click a {c + 1.2:.2f} s'))
 PY
 }
 prova pulito 0
@@ -91,6 +98,8 @@ brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"
 # gradino nel brano stesso (25/12, audit): non e un difetto, il log lo dice; senza il brano da solo da misurare torna difetto
 prova salto 0 brano
 grep -q '^musica: salto del brano, non difetto: ' $W/c.log && echo "PROVA salto: salto del brano non difetto" || { echo "PROVA salto: SBAGLIATA (manca la riga del salto del brano)"; esito=1; }
+GUASTA=vicino prova vicino 1
+grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA vicino: nostro gradino vicino al salto del brano fermato" || { echo "PROVA vicino: SBAGLIATA (gradino nostro coperto dal salto del brano)"; esito=1; }
 GUASTA=senza_brano prova senza_brano 1
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA senza_brano: salto fermato senza il brano da solo" || { echo "PROVA senza_brano: SBAGLIATA (salto passato senza misura del brano)"; esito=1; }
 exit $esito
