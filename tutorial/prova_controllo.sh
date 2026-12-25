@@ -54,12 +54,20 @@ if tipo == 'vicino':   # 25/12 (audit): nostro gradino di 10 dB che finisce 200 
     for k in range(int((tb - 4.2) * sr), int((tb - 0.2) * sr)):
         gn = 10 ** (-0.5 * min(1.0, (k / sr - (tb - 4.2)) / 3.0))
         for q in range(ch): a[k * ch + q] = int(a[k * ch + q] * gn)
+if tipo == 'tolleranza':   # 25/12 (audit): misura la larghezza della tolleranza. Brano con il gradino di 10 dB a 28,40 s (30,4 del file);
+    # nostro gradino di 5,3 dB sul confine delle finestre del letto a 27,48 s (28 x 46 x 1024 campioni), 0,92 s prima, dove il brano allo
+    # stesso punto sale di circa 2 dB (+-43 ms: circa 3). Con +-2 finestre il salto (circa 7,3) resta DIFETTO; con +-20 (430 ms) la
+    # tolleranza arriva vicino al gradino del brano (circa 7,5) e lo copre: il rosso deve cadere qui. Prima del confine il letto scende in 3 s
+    L, X = 28 * 46 * 1024 / sr, 5.3
+    for k in range(int((L - 4.5) * sr), int(L * sr)):
+        gn = 10 ** (-X / 20 * min(1.0, (k / sr - (L - 4.5)) / 3.0))
+        for q in range(ch): a[k * ch + q] = int(a[k * ch + q] * gn)
 if tipo == 'senza_brano':   # 25/12: il brano da solo non si puo misurare, il salto del brano torna difetto
     import os; os.remove(d + '/brano.wav')
 if tipo == 'click':
     for i in range(int((c + 1.2) * sr) * ch, int((c + 1.201) * sr) * ch): a[i] = 29490
 w = wave.open(d + '/letto.wav', 'wb'); w.setparams(p); w.writeframes(a.tobytes()); w.close()
-print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'gradino a {c - 20:.2f}-{c - 15:.2f} s' if tipo == 'gradino' else 'nostro gradino di 10 dB finito a 27,80 s, 200 ms prima di quello del brano' if tipo == 'vicino' else 'brano.wav tolto' if tipo == 'senza_brano' else f'click a {c + 1.2:.2f} s'))
+print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'gradino a {c - 20:.2f}-{c - 15:.2f} s' if tipo == 'gradino' else 'nostro gradino di 10 dB finito a 27,80 s, 200 ms prima di quello del brano' if tipo == 'vicino' else 'nostro gradino di 5,3 dB a 27,48 s, 0,92 s prima di quello del brano' if tipo == 'tolleranza' else 'brano.wav tolto' if tipo == 'senza_brano' else f'click a {c + 1.2:.2f} s'))
 PY
 }
 prova pulito 0
@@ -102,4 +110,9 @@ GUASTA=vicino prova vicino 1
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA vicino: nostro gradino vicino al salto del brano fermato" || { echo "PROVA vicino: SBAGLIATA (gradino nostro coperto dal salto del brano)"; esito=1; }
 GUASTA=senza_brano prova senza_brano 1
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA senza_brano: salto fermato senza il brano da solo" || { echo "PROVA senza_brano: SBAGLIATA (salto passato senza misura del brano)"; esito=1; }
+# 25/12 (audit): la tolleranza sull allineamento deve restare stretta; con il gradino del brano a 28,40 s un nostro gradino 0,92 s prima resta difetto
+brano $W/musica/$M.mp3 "if(gt(t,30.4),1.6,0.5)"
+GUASTA=tolleranza prova tolleranza 1
+grep -E "^(DIFETTO: salto nella musica|musica: salto del brano, non difetto)" $W/c.log | head -3 | sed "s/^/  tolleranza: /"
+grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA tolleranza: gradino nostro a 0,92 s dal brano fermato" || { echo "PROVA tolleranza: SBAGLIATA (tolleranza troppo larga, gradino coperto)"; esito=1; }
 exit $esito
