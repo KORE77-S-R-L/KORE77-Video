@@ -17,7 +17,7 @@ const { execFileSync } = require('child_process');
 const SCENE = require('./scene');
 const RACCONTO = require('./racconto/index.js');
 // testi e dati delle scene: niente caratteri di controllo, lunghezze e profondita limitate
-const pulisciDati = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, 60) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(pulisciDati) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k]); return o; }, {}) : '';
+const pulisciDati = (v, max = 60) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, max) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(x => pulisciDati(x, max)) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k], max); return o; }, {}) : '';
 
 // copertine di kore77.com o foto di Pixabay copiate da K-Hub su Drive (indirizzo pubblico lh3, K-Hub - Social Foto.gs)
 const FOTO_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg|lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{20,80})$/;
@@ -253,8 +253,16 @@ async function main() {
   const lavoro = path.resolve('lavoro');
   fs.mkdirSync(lavoro, { recursive: true });
   // regia: video del sito (scaletta fissa del repo o scelta di Claude dal catalogo) o racconto per immagini
-  const regia = d.regia && typeof d.regia === 'object' ? d.regia : {};
   let scaletta = scalettaFissa(id), ripiego = '';
+  // reel a racconto (2026-12-25, video/racconto): si controlla prima, perche se regge la regia non serve e se non regge il reel resta quello di
+  // sempre, con la sua regia e la sua voce. I suoi testi stanno in racconto.testi: titolo e punti del carosello restano per la storia
+  let racconto = null, koRacconto = [];
+  if (!scaletta && reel && d.racconto && typeof d.racconto === 'object') {
+    try { racconto = pulisciDati(d.racconto); if (d.racconto.testi) racconto.testi = pulisciDati(d.racconto.testi, 200);   // titolo e testi arrivano a 72: mai tagliati, se sono lunghi li boccia il controllo
+      koRacconto = RACCONTO.controlla(RACCONTO.conTesti(Object.assign({}, dati, { racconto }))); } catch (e) { koRacconto = ['controllo del racconto non riuscito']; }
+    if (koRacconto.length) racconto = null;
+  }
+  const regia = !racconto && d.regia && typeof d.regia === 'object' ? d.regia : {};
   if (!scaletta && regia.formato === 'sito') { scaletta = scalettaRegia(id, regia, dati); if (!scaletta) ripiego = 'regia del sito incompleta: formato standard'; }
   if (!scaletta && regia.formato === 'cliente') { scaletta = scalettaCliente(id, regia, dati); if (!scaletta) ripiego = 'regia del sito cliente incompleta: formato standard'; }
   if (scaletta) fs.writeFileSync(path.join(lavoro, 'scaletta.json'), JSON.stringify(scaletta, null, 2));
@@ -283,17 +291,13 @@ async function main() {
   // formato testo (2026-12-11): solo parole animate, video/hf-reel.js
   if (!scaletta && !dati.scene && regia.formato === 'testo' && reel) dati.formato = 'testo';
   // scene che mostrano l esempio (2026-12-25, video/scene): solo dati, testi ripuliti e controllati; se non reggono il reel resta quello di sempre
-  if (!scaletta && !dati.scene && reel && d.mostra && typeof d.mostra === 'object') {
+  if (!scaletta && !dati.scene && !racconto && reel && d.mostra && typeof d.mostra === 'object') {
     let m = null, ko;
     try { m = pulisciDati(d.mostra); ko = SCENE.controlla({ mostra: m }); } catch (e) { ko = ['controllo delle scene non riuscito']; }
     if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else dati.mostra = m;
   }
-  // reel a racconto (2026-12-25, video/racconto): stesse regole, solo dati ripuliti e controllati; se non regge il reel resta quello di sempre (o le scene, se ci sono)
-  if (!scaletta && !dati.scene && reel && d.racconto && typeof d.racconto === 'object') {
-    let r = null, ko;
-    try { r = pulisciDati(d.racconto); ko = RACCONTO.controlla(Object.assign({}, dati, { racconto: r })); } catch (e) { ko = ['controllo del racconto non riuscito']; }
-    if (ko.length) { ripiego = 'racconto non valido: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'racconto', motivo: ko.join('; ') })); } else dati.racconto = r;
-  }
+  if (racconto) dati.racconto = racconto;
+  else if (koRacconto.length) { ripiego = 'racconto non valido: ' + koRacconto.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'racconto', motivo: koRacconto.join('; ') })); }
   if (!senzaFoto) await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
   await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
   await scarica(CUORE, path.join(lavoro, 'sorgente-cuore.png'));
@@ -306,7 +310,7 @@ async function main() {
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
   // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
   const senzaVoce = (!!dati.mostra || !!dati.racconto) && !!(d.voce && typeof d.voce === 'object');
-  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
+  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.racconto ? 'racconto' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
   const voce = reel && !scaletta && !senzaVoce ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
   // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo

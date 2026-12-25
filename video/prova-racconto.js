@@ -60,6 +60,21 @@ let n = 0, ko = 0; const esito = (ok, s) => { n++; if (!ok) ko++; if (!ok || pro
     const r = fatti[0]; esito(RA.troppoSimile(r, [r]).length >= 5, 'due reel uguali si vedono'); esito(JSON.stringify(RA.scegliStile(r, fatti)) === JSON.stringify(RA.scegliStile(r, fatti)), 'stessi dati, stesso stile'); }
   esito(RA.controlla(null).length && RA.controlla({}).length && RA.controlla({ racconto: 'x' }).length, 'rifiuta: vuoto');
 })();
+// 1b) testi del racconto a parte (audit 2026-12-25): la storia resta identica, un racconto scartato lascia il reel di sempre con la sua regia e la sua voce
+(() => {
+  const { spawnSync } = require('child_process'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prepara-')), finto = path.join(tmp, 'finto.js');
+  fs.writeFileSync(finto, "globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new Uint8Array(2000).buffer});const c=require('child_process');c.execFileSync=(x,a)=>'/f/'+a[2].split(':')[0]+'.otf';");
+  const foto = 'https://www.kore77.com/images/blog/covers/prova-og.jpg', scene = [1, 2, 3].map(i => ({ immagine: 'https://www.kore77.com/images/blog/' + i + '-' + i + '.webp', titolo: 'Scena ' + i, testo: 'Testo' }));
+  const base = { id: 'prova-racconto', foto, titolo: 'Titolo del carosello', occhiello: 'Occhiello', sottotitolo: 'Sottotitolo', modello: 'notte', movimento: 1, punti: [1, 2, 3].map(i => ({ titolo: 'Punto ' + i, testo: 'Testo ' + i })), chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo', regia: { formato: 'foto', scene }, voce: { testi: ['Uno.', 'Due.', 'Tre.', 'Quattro.', 'Cinque.'], canali: [] } };
+  const fai = d => { const dir = fs.mkdtempSync(path.join(tmp, 'g-')), r = spawnSync(process.execPath, ['-r', finto, path.join(__dirname, 'prepara.js')], { cwd: dir, encoding: 'utf8', env: Object.assign({}, process.env, { INPUT: JSON.stringify(d), PAYLOAD: '', GITHUB_ACTIONS: '', GITHUB_OUTPUT: '' }) });
+    const leggi = f => fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8').split(JSON.stringify(dir).slice(1, -1)).join('') : ''; if (r.status) console.log(r.stderr || r.stdout); return { dati: leggi('lavoro/dati.json'), voce: leggi('lavoro/voce.json'), regia: leggi('regia.json') }; };
+  const x = dati(false, [0, 1, 2], RA.SIMBOLI[0]), testi = { titolo: 'T'.repeat(30) + ' ' + 't'.repeat(41), occhiello: x.occhiello, punti: x.punti, chiusuraTitolo: x.chiusuraTitolo, chiusuraTesto: 'Una chiusura lunga proprio quanto il limite, sessantaquattro qui' };
+  const prima = fai(base), buono = fai(Object.assign({}, base, { racconto: Object.assign({}, x.racconto, { testi }) })), rotto = fai(Object.assign({}, base, { racconto: Object.assign({}, x.racconto, { testi: Object.assign({}, testi, { titolo: 't'.repeat(73) }) }) }));
+  esito(prima.dati && rotto.dati === prima.dati && rotto.voce === prima.voce && /"racconto"/.test(rotto.regia) && !prima.regia, 'racconto scartato: dati e voce del reel di sempre identici');
+  const B = JSON.parse(buono.dati || '{}'), P = JSON.parse(prima.dati || '{}'); esito(B.titolo === P.titolo && JSON.stringify(B.punti) === JSON.stringify(P.punti) && !B.scene && !buono.voce && B.racconto.testi.titolo === testi.titolo && B.racconto.testi.chiusuraTesto === testi.chiusuraTesto, 'racconto buono: testi del carosello intatti, quelli del racconto interi');
+  esito(JSON.stringify(RA.conTesti(B).punti) === JSON.stringify(x.punti) && RA.conTesti(P).titolo === P.titolo && !RA.controlla(RA.conTesti(B)).length, 'il reel legge i testi del racconto');
+  fs.rmSync(tmp, { recursive: true, force: true });
+})();
 if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.exit(ko ? 1 : 0); }
 
 // 2) pagine vere

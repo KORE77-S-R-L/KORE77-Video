@@ -521,6 +521,7 @@ function main() {
   // reel45: lo stesso reel in 4:5 per LinkedIn
   if (tipo === 'reel45') { G = GEO.reel45; H = G.H; }
   if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; d.modello = 'notte'; }   // solo quando il workflow lo chiede (dati con tiktok). Sempre scuro (2026-12-25): la descrizione di TikTok e bianca, sul chiaro non si legge
+  if (tipo === 'storia') delete d.racconto;   // il racconto e solo del reel: la storia resta quella del carosello, identica
   if ((tipo || 'reel') === 'reel' || tipo === 'reel45' || tipo === 'tiktok') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
     // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
@@ -528,7 +529,7 @@ function main() {
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
     if (d.mostra) { const ko = M.controlla(d); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
-    if (d.racconto) { const ko = d.scene ? ['ci sono le foto'] : RA.controlla(d); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } }
+    if (d.racconto) { const x = RA.conTesti(d), ko = d.scene ? ['ci sono le foto'] : RA.controlla(x); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } else Object.assign(d, x); }
     TTM = TT && (!!d.mostra || !!d.racconto) && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');

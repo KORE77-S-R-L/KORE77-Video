@@ -57,6 +57,7 @@ const ZOOM = 0.62;   // secondi in cui la camera entra nel simbolo
 function copertinaMs(R) { return Math.round((R.COP - ZOOM - 0.12) * 1000); }
 
 function reel(d, o) {
+  if (d.racconto.continuo) return continuo(d, o);
   const { R, W, H, finale, T, ANELLO, invito, ev } = o, scuro = !!o.scuro, rc = d.racconto, el = [], tl = [], X = o.X, L = o.L, Y0 = o.Y0, Y1 = o.Y1, basso = H < 1600, p = R.BATTITO || 0.5, C0 = R.C0;
   const ora = i => r2(R.COP + i * R.PUNTO), sim = rc.blocco.simbolo;
   const ft = (s, da, al, t) => tl.push(`tl.fromTo('${s}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(t)});`);
@@ -229,4 +230,17 @@ function reel(d, o) {
   return { el, tl, dur: R.DUR, T };
 }
 
-module.exports = { copertinaMs, reel, controlla, css, PEZZI, SIMBOLI, SCELTE, STILE0, somiglianza, troppoSimile, scegliStile };
+const TESTI = ['titolo', 'occhiello', 'punti', 'chiusuraTitolo', 'chiusuraTesto'];
+/**
+ * Dati con i testi del racconto (racconto.testi) al posto di quelli del carosello, che restano intatti per la storia e per il reel di sempre se il
+ * racconto si scarta. Senza racconto.testi i dati sono gli stessi.
+ */
+function conTesti(d) {
+  const x = d && d.racconto && d.racconto.testi, o = Object.assign({}, d);
+  if (x && typeof x === 'object') TESTI.forEach(k => { if (x[k] !== undefined) o[k] = x[k]; });
+  return o;
+}
+
+const continuo = require('./continuo.js')({ esc, misura, simbolo });
+
+module.exports = { conTesti, copertinaMs, reel, controlla, css, PEZZI, SIMBOLI, SCELTE, STILE0, somiglianza, troppoSimile, scegliStile };
