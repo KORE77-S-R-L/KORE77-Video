@@ -73,6 +73,10 @@ for _ in range(2):
     peso = cv2.GaussianBlur(cv2.dilate(corti.astype(np.uint8), k(12)).astype(np.float32), (0, 0), 4)
     d = (d * (1 - peso) + cv2.GaussianBlur(d, (0, 0), 9) * peso).astype(np.float32)
 print('RICUCITI', int(corti.sum()))
+# oggetti lisci: contorni senza onde e profondita uniforme lungo un montante o una trave, i salti veri restano
+d = cv2.medianBlur((d * 255).round().astype(np.uint8), 13).astype(np.float32) / 255
+for _ in range(2):
+    d = cv2.bilateralFilter(d, 31, 0.05, 11)
 
 mg = round(LATO * MARGINE)
 rgb0 = rgb
@@ -82,31 +86,34 @@ gri = cv2.copyMakeBorder(gri, mg, mg, mg, mg, cv2.BORDER_REFLECT_101)
 
 lontano = cv2.erode(d, k(BANDA))
 davanti = (d - lontano) > SOGLIA                                        # primo piano entro BANDA da un contorno
-frangia = (cv2.dilate(d, k(FRANGIA)) - d) > SOGLIA                      # sfondo sporcato dal primo piano
-buco = cv2.dilate((davanti | frangia).astype(np.uint8), k(1))
 
-# davanti: profondita del primo piano prolungata di EST px oltre il contorno, tutta trasparente li e sul salto che segue
-EST = 6
+# davanti: profondita del primo piano prolungata di EST px oltre il contorno; l opacita scende da 1 a 0 nei primi 4 px, il salto e oltre
+EST = 8
 d1 = cv2.dilate(d, k(EST))
 oltre = (d1 - d) > SOGLIA
 d1 = np.where(oltre, d1, d).astype(np.float32)
 largo = cv2.dilate(davanti.astype(np.uint8), k(12)) > 0                 # sempre 12 px oltre il buco: li i due piani coincidono, nessuna fessura
-pieno = (largo & ~oltre).astype(np.float32)
-# bordo morbido che segue la foto (rametti, manici), solo entro 4 px dal contorno
-vicino = cv2.dilate(oltre.astype(np.uint8), k(4)) > 0
-morbido = np.clip((guidato(gri, pieno, 4, 4e-4) - 0.15) / 0.7, 0, 1)
-alfa = np.where(vicino, 0.5 * morbido + 0.5 * cv2.GaussianBlur(pieno, (0, 0), 1.1), pieno)
+alfa = (largo & ~oltre).astype(np.float32)
+for r, a in ((4, 0.12), (3, 0.35), (2, 0.62), (1, 0.86)):
+    alfa[oltre & ((cv2.dilate(d, k(r)) - d) > SOGLIA)] = a
 salto = (cv2.dilate(d1, k(2)) - cv2.erode(d1, k(2))) > SOGLIA
 alfa[salto] = 0
-alfa = np.where(salto, 0, cv2.GaussianBlur(alfa.astype(np.float32), (0, 0), 0.6))
-usa = cv2.dilate((alfa > 0.02).astype(np.uint8), k(2))
-# dietro: colore e profondita dello sfondo portati sotto il primo piano
-col = cv2.inpaint(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), buco, 9, cv2.INPAINT_TELEA)
+alfa = np.where(salto, 0, cv2.GaussianBlur(alfa, (0, 0), 0.7))
+alfa[alfa < 0.04] = 0
+usa = cv2.dilate((alfa > 0).astype(np.uint8), k(2))
+# dietro: si ricostruisce solo dove il piano davanti copre, altrove resta la foto
+buco = ((alfa > 0) & (davanti | oltre)).astype(np.uint8)
+I = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+col = cv2.inpaint(I, buco, 9, cv2.INPAINT_TELEA)
 m = buco > 0
 dd = np.where(m, lontano, d).astype(np.float32)
 dd[m] = np.minimum(cv2.GaussianBlur(dd, (0, 0), 5), d)[m]
+# colore del piano davanti: quello che, sopra lo sfondo ricostruito, torna a dare esattamente la foto (a camera ferma nessun alone)
+a3 = np.maximum(alfa, 0.04)[..., None]
+F = np.where(alfa[..., None] > 0, (I.astype(np.float32) - (1 - a3) * col.astype(np.float32)) / a3, I)
+F = np.clip(F, 0, 255).round().astype(np.uint8)
 
-cv2.imwrite(f'{out}/davanti.png', np.dstack([cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), (alfa * 255).round().astype(np.uint8)]))
+cv2.imwrite(f'{out}/davanti.png', np.dstack([F, (alfa * 255).round().astype(np.uint8)]))
 cv2.imwrite(f'{out}/dietro.png', col)
 cv2.imwrite(f'{out}/foto.png', cv2.cvtColor(rgb0, cv2.COLOR_RGB2BGR))
 cv2.imwrite(f'{out}/profondita.png', (d * 255).astype(np.uint8))
