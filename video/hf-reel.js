@@ -463,7 +463,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
