@@ -1,5 +1,6 @@
 /** accesso: di chi sono gli accessi. Le voci partono con un punto di domanda e poi mostrano in mano a chi sono.
  *  { titolo, voci: [[bene, chi]] da 3 a 4, nostro: nome che conta come proprio, esito,
+ *    altri: 'grigio' (facoltativo): chi non e nostro si vede in grigio e non in rosso, quando non e lui il problema,
  *    torna: nome (facoltativo) } con torna le chiavi si vedono subito in mano a chi sono e passano una alla volta a quel nome */
 'use strict';
 module.exports = {
@@ -8,6 +9,7 @@ module.exports = {
     t('titolo', 24); t('esito', 32);
     if (s.torna !== undefined) t('torna', 10);
     if (s.nostro !== undefined) t('nostro', 10);
+    if (s.altri !== undefined && s.altri !== 'grigio') ko.push('altri: solo grigio');
     if (!Array.isArray(s.voci) || s.voci.length < 3 || s.voci.length > 4 || s.voci.some(v => !v || !v[0] || !v[1] || String(v[0]).length > 14 || String(v[1]).length > 10)) ko.push('3 o 4 voci [bene di 14 caratteri, chi di 10]');
   },
   disegna(c, s) {
@@ -23,7 +25,7 @@ module.exports = {
       box('r' + j, b.x, y, b.w, 3, 'mo', `background:${C.bordo};`);
       box('n' + j, b.x, y + 3, b.w - wp, hr - 3, 'mo mo-t', `display:flex;align-items:center;font-size:${fv}px;`, esc(v[0]));
       box('q' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;border:3px dashed ${C.bordo};box-sizing:border-box;color:${C.testo};font-size:44px;`, '?');
-      box('p' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;background:${suo ? C.ok : C.ko};color:${C.suKo};font-size:${riga(lc, wp - 110, 42, 0.64)}px;opacity:0;`,
+      box('p' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;background:${suo ? C.ok : s.altri === 'grigio' ? (C.suKo === '#FFFFFF' ? '#56657D' : '#B9C4D4') : C.ko};color:${C.suKo};font-size:${riga(lc, wp - 110, 42, 0.64)}px;opacity:0;`,
         `<svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="${C.suKo}" stroke-width="5" style="margin-right:16px;flex:none;"><rect x="3" y="17" width="28" height="20" rx="4" fill="${C.suKo}"/><path d="M9 17v-6a8 8 0 0 1 16 0v6"/></svg><span>${esc(v[1])}</span>`);
       if (s.torna) {
         // le chiavi tornano: il nome di prima scivola via, quello nuovo entra al suo posto
