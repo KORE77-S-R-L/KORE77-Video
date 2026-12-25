@@ -6,7 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 RIS, OUT = os.path.abspath(arg('risorse', 'ris')), os.path.abspath(arg('out', 'fuori'))
-FPS, DUR, FERMA = 30, float(arg('durata', '4')), float(arg('ferma', '2.3'))      # la camera si ferma a FERMA secondi
+FPS, DUR, FERMA = 30, float(arg('durata', '3')), float(arg('ferma', '2.3'))      # la camera si ferma a FERMA secondi
 random.seed(77); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def lin(h):
@@ -109,8 +109,8 @@ for k in range(-2, 3):
             pacco(x + w / 2, y, mn.z + z, w - 0.014, d, h, random.uniform(-0.025, 0.025))
             if h < lim * 0.45 and random.random() < 0.55: pacco(x + w / 2, y + 0.01, mn.z + z + h, w * 0.8, d * 0.9, min(0.13, lim - h), random.uniform(-0.05, 0.05), False)
             x += w
-targa = cubo('targa', 0.15, 0.003, 0.046, CARTA, 0.001); targa.location = (cx, cy - prof / 2 - 0.006, mn.z + fini[CEN] - 0.022)
-filo = cubo('filo', 0.156, 0.002, 0.052, ORO, 0.0006); filo.location = targa.location + Vector((0, 0.002, 0))
+targa = cubo('targa', 0.21, 0.003, 0.054, CARTA, 0.001); targa.location = (cx, cy - prof / 2 - 0.006, mn.z + fini[CEN] - 0.022)
+filo = cubo('filo', 0.216, 0.002, 0.060, ORO, 0.0006); filo.location = targa.location + Vector((0, 0.002, 0))
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m)
 piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z), (0, 0, 0)); piano('muro', 14, 6, da_foto('white_plaster_02', 0.5, 'E9DFCB'), (cx, cy + prof / 2 + 0.12, mn.z + 3), (math.pi / 2, 0, 0))
 
@@ -124,13 +124,14 @@ area((cx - 1.9, cy - 2.6, mn.z + 3.1), MIRA, 135, 1.3, 'FFF1DC'); area((cx + 2.4
 area((cx, cy - prof / 2 - 0.35, mn.z + fini[CEN] + luce_h + 0.75), MIRA + Vector((0, 0.08, -0.15)), 6, 0.25, 'FFE6BC')      # luce raccolta sul posto vuoto
 
 # ---------- camera ----------
-cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
+cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.shift_y = -0.195;   # il soggetto sta tra y 250 e 950, sotto c e il titolo
+cam.clip_start = 0.05; co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
 cam.dof.use_dof = True; cam.dof.aperture_fstop = 4.0; co.rotation_mode = 'QUATERNION'
 def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 N = round(DUR * FPS)
 for f in range(N):
-    k = dolce((f / FPS + 0.5) / (FERMA + 0.5)); m = MIRA + Vector((-0.62 * (1 - k), 0, 0.10 * (1 - k)))
-    co.location = MIRA + Vector((-1.02 * (1 - k), -2.45 * (1 - k) - 1.72 * k, 0.24 * (1 - k) + 0.10 * k)); co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (m - co.location).length
+    k = dolce((f / FPS + 0.5) / (FERMA + 0.5)); m = MIRA + Vector((-0.17 * (1 - k), 0, 0.03 * (1 - k)))   # il posto vuoto si vede gia dal primo fotogramma
+    co.location = MIRA + Vector((-0.62 * (1 - k), -2.62 * (1 - k) - 2.0 * k, 0.22 * (1 - k) + 0.10 * k)); co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (m - co.location).length
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f); cam.dof.keyframe_insert('focus_distance', frame=f)
 
 # ---------- resa ----------
@@ -141,7 +142,7 @@ sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium H
 sc.frame_set(N - 1); bpy.context.view_layer.update()
 def px(p): v = world_to_camera_view(sc, co, Vector(p)); return [round(v.x * 1080), round((1 - v.y) * 1920)]
 z0, y0 = mn.z + fini[CEN], cy - prof / 2
-json.dump({'vuoto': [px((cx - VUOTO / 2, y0, z0 + luce_h)), px((cx + VUOTO / 2, y0, z0))], 'targa': [px(targa.location + Vector((-0.075, 0, 0.023))), px(targa.location + Vector((0.075, 0, -0.023)))], 'ferma': round(FERMA * FPS)}, open(os.path.join(OUT, 'posizioni.json'), 'w'))
+json.dump({'vuoto': [px((cx - VUOTO / 2, y0, z0 + luce_h)), px((cx + VUOTO / 2, y0, z0))], 'targa': [px(targa.location + Vector((-0.105, 0, 0.027))), px(targa.location + Vector((0.105, 0, -0.027)))], 'ferma': round(FERMA * FPS)}, open(os.path.join(OUT, 'posizioni.json'), 'w'))
 tempi = {}
 for f in (list(range(*[int(x) for x in arg('da-a', '').split(',')])) if '--da-a' in A else [min(N - 1, int(x)) for x in arg('quadri', '0').split(',')]):
     s = time.time(); sc.frame_set(f); r.filepath = os.path.join(OUT, 'q%04d.png' % f); bpy.ops.render.render(write_still=True); tempi[f] = round(time.time() - s, 2); print('TEMPO scena', f, tempi[f], flush=True)
