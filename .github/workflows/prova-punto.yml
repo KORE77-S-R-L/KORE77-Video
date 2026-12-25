@@ -427,20 +427,23 @@ jobs:
           echo "processore: $(lscpu | grep -m1 "Model name" | sed "s/.*: *//"), flag: $(grep -m1 -o -w -E "avx512f|avx512_vnni|avx512_bf16|amx_int8" /proc/cpuinfo | sort -u | tr "\n" " ")"
           cp -r frasi /tmp/prese; python3 tutorial/audio.py lavoro/copione.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; exit 1; }
           grep -E "livella frase ($FR|$((FR - 1))|$((FR + 1))):" /tmp/a.log || echo "livella: frasi $((FR - 1))-$((FR + 1)) non toccate"
-          cat > /tmp/isa.py <<'PY'
-          import os, sys, json, subprocess, time
+          cat > /tmp/rip.py <<'PY'
+          import os, sys, json, subprocess
           sys.path.insert(0, 'tutorial'); sys.path.insert(0, 'video'); import voce as V, sotto_musica as SM
           from faster_whisper import WhisperModel
-          nome = sys.argv[1]; t0 = time.time(); wm = WhisperModel('medium', device='cpu', compute_type='int8')
           cop = json.load(open('lavoro/copione.json', encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
-          V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])}); voti = {}
-          for i, testo in enumerate(testi):
-              subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f'/tmp/prese/f-{i}.wav', '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
-                              '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True)
-              s_, _ = wm.transcribe('/tmp/r.wav', language='it', beam_size=5); voti[i + 1] = round(V.voto(testo, ' '.join(x.text for x in s_)), 2)
-          print(f'isa {nome}: {len(voti)} frasi in {time.time() - t0:.0f} s, sotto 1: ' + ' '.join(f'{k}={v:.2f}' for k, v in voti.items() if v < 1), flush=True)
+          V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])}); N = int(os.environ['FR'])
+          def prova(nome, giri, **k):
+              wm = WhisperModel('medium', device='cpu', **k)
+              for n in (N, N - 1):
+                  subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f'/tmp/prese/f-{n - 1}.wav', '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
+                                  '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True)
+                  for g in range(giri):
+                      s_, _ = wm.transcribe('/tmp/r.wav', language='it', beam_size=5); t = ' '.join(x.text for x in s_)
+                      print(f'ripetuta frase {n} {nome} giro {g + 1}: {V.voto(testi[n - 1], t):.2f} {V.diverse(testi[n - 1], t)}', flush=True)
+          prova('int8', 3, compute_type='int8')
+          prova('int8 cpu_threads=1', 1, compute_type='int8', cpu_threads=1)
+          prova('float32', 1, compute_type='float32')
           PY
-          python3 /tmp/isa.py libera
-          CT2_FORCE_CPU_ISA=AVX2 python3 /tmp/isa.py AVX2
-          CT2_FORCE_CPU_ISA=AVX512 python3 /tmp/isa.py AVX512
+          python3 /tmp/rip.py
           rm -rf frasi /tmp/prese /tmp/mx video/musica/*.mp3
