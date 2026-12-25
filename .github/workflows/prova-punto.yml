@@ -370,3 +370,88 @@ jobs:
               for j in np.argsort(np.where(fuori & zitta, sopra, -99))[::-1][:3]: riga(j, f'pausa della frase {q}')
           PY
           rm -rf /tmp/mix
+  rilettura:
+    # 25/12 (audit, lungo 51741906126): la stessa presa della frase N riletta 0,94 nel job della voce e 0,88 nel mix voce sola. Whisper
+    # medium (come rileggi e sotto_musica) sulla presa con varianti piccole: livello, ricampionamento, silenzio attorno, taglio del mix.
+    if: github.event_name == 'workflow_dispatch' && inputs.run != '' && inputs.rimix == 'ril' && inputs.frase != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Ingressi solo numerici
+        env:
+          RUN: ${{ inputs.run }}
+          FR: ${{ inputs.frase }}
+        run: |
+          echo "$RUN" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
+          echo "$FR" | grep -Eq '^[0-9]+$' || { echo "frase non valida"; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lavoro
+          path: lavoro
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: voce-*
+          merge-multiple: true
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Decifra prese e brano del copione (senza librerie)
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+          CM: ${{ secrets.MUSICA_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; chmod 600 /tmp/k /tmp/km; unset CV CM
+          mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          m=$(python3 -c "import json; print(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica'][0])"); echo "$m" | grep -Eq '^[a-z0-9-]+$' || exit 1
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3
+          rm -f /tmp/k /tmp/km voce-*.enc; ls frasi | wc -l
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - run: pip install -q --no-cache-dir numpy==1.26.4 soundfile==0.12.1 scipy==1.13.1 -r tutorial/dipendenze-audio.txt
+      - name: Rilettura della presa con varianti piccole
+        env:
+          FR: ${{ inputs.frase }}
+        run: |
+          cp -r frasi /tmp/prese; python3 tutorial/audio.py lavoro/copione.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; exit 1; }
+          grep -E "livella frase ($FR|$((FR - 1))|$((FR + 1))):" /tmp/a.log || echo "livella: frasi $((FR - 1))-$((FR + 1)) non toccate"
+          python3 - <<'PY'
+          import os, sys, json, subprocess
+          sys.path.insert(0, 'tutorial'); sys.path.insert(0, 'video'); import voce as V, sotto_musica as SM
+          from faster_whisper import WhisperModel
+          wm = WhisperModel('medium', device='cpu', compute_type='int8')
+          cop = json.load(open('lavoro/copione.json', encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
+          V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})
+          T = json.load(open('/tmp/mx/tempi.json'))['frasi']; N = int(os.environ['FR'])
+          def leggi(w, testo):
+              s_, _ = wm.transcribe(w, language='it', beam_size=5); t = ' '.join(s.text for s in s_); v = V.voto(testo, t)
+              return f'{v:.2f}' + (f' ({V.diverse(testo, t)})' if v < 1 else '')
+          def pad(src, af=''):
+              f = f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}' + (',' + af if af else '')
+              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', f, '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True); return '/tmp/r.wav'
+          def taglio(src, f):
+              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - SM.TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + SM.TAGLIO_PRIMA + SM.TAGLIO_DOPO:.3f}',
+                              '-i', src, '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True); return '/tmp/r.wav'
+          for n in (N - 1, N, N + 1):
+              i = n - 1; p0, p1 = f'/tmp/prese/f-{i}.wav', f'frasi/f-{i}.wav'
+              righe = [('presa come rileggi (job voce)', pad(p0))]
+              for g in (-6, -3, 3, 6): righe.append((f'presa {g:+d} dB', pad(p0, f'volume={g}dB')))
+              righe.append(('presa livellata (job audio)', pad(p1)))
+              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', p0, '-ar', '48000', '/tmp/p48.wav'], check=True); righe.append(('presa via 48 kHz', pad('/tmp/p48.wav')))
+              righe.append(('presa con 0,3 s di silenzio attorno', pad(p0, 'adelay=250:all=1,apad=pad_dur=0.15')))
+              righe.append(('taglio del mix, voce sola (sotto_musica)', taglio('/tmp/mx/voce-sola.wav', T[i])))
+              righe.append(('taglio del mix, con la musica', taglio('/tmp/mx/audio.wav', T[i])))
+              for nome, w in righe: print(f'frase {n} {nome}: {leggi(w, testi[i])}', flush=True)
+          PY
+          rm -rf frasi /tmp/prese /tmp/mx video/musica/*.mp3
