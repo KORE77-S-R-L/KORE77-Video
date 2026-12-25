@@ -118,6 +118,14 @@ GUASTA=tolleranza prova tolleranza 1
 grep -E "^(DIFETTO: salto nella musica|musica: salto del brano, non difetto)" $W/c.log | head -3 | sed "s/^/  tolleranza: /"
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA tolleranza: gradino nostro a 0,92 s dal brano fermato" || { echo "PROVA tolleranza: SBAGLIATA (tolleranza troppo larga, gradino coperto)"; esito=1; }
 brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"   # il brano di prima: i collaudi dopo questo script (gradini, rampa) lo usano
+# 25/12 (Orchestratore): audio.py due volte sulla stessa cartella deve dare la stessa voce, anche con una frase al tetto di livella
+# (frase 6 abbassata di 12 dB: sale di LIVELLA_MAX, e un secondo giro la alzerebbe ancora)
+rm -rf $W/fd; cp -r $W/frasi $W/fd; ffmpeg -v error -y -i $W/frasi/f-5.wav -af volume=-12dB $W/fd/f-5.wav
+for k in 1 2; do rm -rf $W/md$k; python3 tutorial/audio.py "$C" $W/fd $W/musica $W/md$k > $W/d$k.log 2>&1 || { tail -3 $W/d$k.log; echo "PROVA doppio: audio.py fallito"; esito=1; }; done
+grep -h "livella" $W/d1.log $W/d2.log | head -4 | sed "s/^/  doppio: /"
+echo "  doppio: voce-sola del primo giro $(md5sum $W/md1/voce-sola.wav | cut -c1-12)"
+cmp -s $W/md1/voce-sola.wav $W/md2/voce-sola.wav && echo "PROVA doppio: due giri sulla stessa cartella, stessa voce" || { echo "PROVA doppio: SBAGLIATA (secondo giro diverso dal primo)"; esito=1; }
+rm -rf $W/fd $W/md1 $W/md2
 # 25/12 (audit): i passi dopo leggono /tmp/pc/frasi e /tmp/pc/musica; quello che resta deve essere identico a quello atteso, rifatto da capo
 mkdir -p $W/atteso; for i in $(seq 0 $((N - 1))); do frase $W/atteso/f-$i.wav $i; done; brano $W/atteso/b.mp3 "if(gt(t,30),1.6,0.5)"
 for i in $(seq 0 $((N - 1))); do cmp -s $W/atteso/f-$i.wav $W/frasi/f-$i.wav || { echo "PROVA stato: stato lasciato diverso (frase $i)"; esito=1; }; done

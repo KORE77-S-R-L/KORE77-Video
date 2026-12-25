@@ -126,7 +126,30 @@ def livello(f):
     return b[min(len(b) - 1, int(0.9 * (len(b) - 1) + 0.5))], 20 * math.log10(picco + 1e-9)
 
 
+SEGNO_LIVELLA = '.livellate.json'   # 25/12 (Orchestratore): impronte delle prese gia livellate, cosi un secondo giro non le alza di nuovo
+
+
+def impronte(cop, voce):
+    import hashlib
+    n = sum(len(s.get('frasi', [])) for s in cop['scene'])
+    return {f'f-{i}.wav': hashlib.sha256(open(os.path.join(voce, f'f-{i}.wav'), 'rb').read()).hexdigest() for i in range(n)}
+
+
 def livella(cop, voce):
+    """Idempotente (25/12): se le prese sono esattamente quelle gia livellate (impronte nel segno), nessun guadagno in piu. Se una presa
+    e cambiata (presa nuova copiata sopra), si livella come sempre: mai una presa nuova lasciata senza livello."""
+    sg = os.path.join(voce, SEGNO_LIVELLA)
+    if os.path.exists(sg):
+        try: uguali = json.load(open(sg)) == impronte(cop, voce)
+        except Exception: uguali = False
+        if uguali: return ['prese gia livellate (segno con le stesse impronte), nessun guadagno in piu']
+        print('audio: livella: segno presente ma prese cambiate, livellate di nuovo', flush=True)
+    righe = livella_prese(cop, voce)
+    json.dump(impronte(cop, voce), open(sg, 'w'))
+    return righe
+
+
+def livella_prese(cop, voce):
     righe, n = [], 0
     for s in cop['scene']:
         idx = list(range(n, n + len(s.get('frasi', [])))); n += len(idx)
