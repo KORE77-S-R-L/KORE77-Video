@@ -194,6 +194,19 @@ jobs:
           if br is not None:
               k0 = int(np.argmax(br[1])); print(f'brano da solo: impulso piu forte +{br[1][k0]:.1f} dB ({br[0][k0]:.1f}) a {k0 * W:.3f} s del giro, '
                                                f'periodo del giro {cu[0] if cu else 0:.3f} s')
+          # voce sopra la musica a finestre (Orchestratore, 25/12): 450 ms con passo 50 ms, solo dove la voce parla (RMS > -40 dBFS a
+          # blocchi da 100 ms come misura_tutorial), voce-sola contro musica.wav (gia abbassata dal sidechain)
+          xv, sr = sf.read(f'{d}/voce-sola.wav', dtype='float32', always_2d=True); xm, _ = sf.read(f'{d}/musica.wav', dtype='float32', always_2d=True)
+          xv, xm = xv.mean(axis=1), xm.mean(axis=1); h = int(0.05 * sr); nb = min(len(xv), len(xm)) // h
+          ev, em = (xv[:nb * h].reshape(nb, h) ** 2).mean(axis=1), (xm[:nb * h].reshape(nb, h) ** 2).mean(axis=1)
+          parla = 10 * np.log10(np.convolve(ev, np.ones(2) / 2, 'same') + 1e-12) > -40; fin = []
+          for q in range(0, nb - 9):
+              sel = parla[q:q + 9]
+              if sel.sum() >= 5: fin.append((10 * np.log10(ev[q:q + 9][sel].mean() / (em[q:q + 9][sel].mean() + 1e-12)), q * 0.05))
+          if fin:
+              vs = np.array([x for x, _ in fin]); peggio = sorted(fin)[:6]
+              print(f'voce sopra la musica a finestre di 450 ms: {len(fin)} finestre, minimo {vs.min():.1f} dB, percentile 1 {np.percentile(vs, 1):.1f}, 5 {np.percentile(vs, 5):.1f}, mediana {np.median(vs):.1f}')
+              print('finestre peggiori: ' + ', '.join(f'{x:.1f} dB a {t:.2f} s' for x, t in peggio))
           if os.environ.get('FR'):
               q = int(os.environ['FR']); F = T['frasi']
               a = F[q - 2]['start'] + F[q - 2]['dur'] if q >= 2 else 0; b = F[q]['start'] if q < len(F) else m * W
