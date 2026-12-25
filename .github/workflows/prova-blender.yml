@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: prova-blender
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   PASSO: ${{ inputs.passo }}
@@ -24,7 +24,7 @@ env:
 
 jobs:
   resa:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -46,8 +46,8 @@ jobs:
           B="$RUNNER_TEMP/bl/blender"
           prova() { n=$1; shift; timeout 3300 "$B" -b --factory-startup --python-exit-code 1 -P blender/${PY:-intro}.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|SCRITTA|RIEMP|SCAFF|RIPIANI|Error|error|line" "$n.log" | tail -70 || true; }
           if [ "$PASSO" = scena ]; then mkdir -p fuori; python3 blender/risorse.py ris && cp ris/FONTI.md fuori/
-            PY=scena prova scena --risorse ris --campioni 16 --quadri 0,25,89
-            PY=scena prova anteprima --risorse ris --campioni 10 --scala 30 --da-a 0,90
+            PY=scena prova scena --risorse ris --campioni 16 --quadri 0,45,171
+            PY=scena prova anteprima --risorse ris --campioni 10 --scala 30 --da-a 0,172
           elif [ "$PASSO" = chiusura2 ]; then prova chiusura2 --motore cycles --campioni 16 --veloce --avorio --mov 1.487 --svelto 0.6 --da-a 66,113
           elif [ "$PASSO" = chiusura ]; then prova chiusura --motore cycles --campioni 16 --veloce --avorio --da-a 66,121
           else prova singoli --motore cycles --campioni 16 --veloce --avorio --quadri 80,90,98,120; fi
@@ -58,3 +58,25 @@ jobs:
           name: blender-misura
           path: fuori
           retention-days: 2
+  # render finale della scena: 8 parti da 22 fotogrammi (l'ultima piu corta), stessa versione di Blender; l'unione controlla che ci siano tutti
+  finale:
+    if: github.event_name == 'workflow_dispatch' && inputs.passo == 'finale'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { p: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: b.tar.xz, key: "blender-${{ env.SHA }}" }
+      - run: |
+          F="release/Blender4.5/blender-$VER-linux-x64.tar.xz"
+          [ -f b.tar.xz ] || curl -fsSL --retry 3 -o b.tar.xz "https://download.blender.org/$F" || curl -fsSL --retry 3 -o b.tar.xz "https://mirrors.dotsrc.org/blender/$F"
+          echo "$SHA  b.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bl" && tar -xf b.tar.xz -C "$RUNNER_TEMP/bl" --strip-components=1
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgl1-mesa-dri > /dev/null
+          python3 blender/risorse.py ris
+          DA=$(( ${{ matrix.p }} * 22 )); A=$(( DA + 22 > 172 ? 172 : DA + 22 ))
+          "$RUNNER_TEMP/bl/blender" -b --factory-startup --python-exit-code 1 -P blender/scena.py -- --risorse ris --campioni 24 --out fuori --da-a $DA,$A | grep -E "TEMPO|Error|RIPIANI"
+          [ "$(ls fuori/q*.png | wc -l)" = $(( A - DA )) ]
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "finale-${{ matrix.p }}", path: fuori, retention-days: 3 }
