@@ -7,6 +7,7 @@ module.exports = {
   controlla(s, t, ko) {
     t('titolo', 24); t('esito', 32);
     if (s.torna !== undefined) t('torna', 10);
+    if (s.nostro !== undefined) t('nostro', 10);
     if (!Array.isArray(s.voci) || s.voci.length < 3 || s.voci.length > 4 || s.voci.some(v => !v || !v[0] || !v[1] || String(v[0]).length > 14 || String(v[1]).length > 10)) ko.push('3 o 4 voci [bene di 14 caratteri, chi di 10]');
   },
   disegna(c, s) {
