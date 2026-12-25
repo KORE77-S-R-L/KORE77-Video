@@ -891,6 +891,9 @@ def controlla_principale(video, tempi, clip, uscita, r):
     """Dopo il montaggio del formato principale: rilettura con la musica sotto (decide l abbassata anche per gli altri formati), poi
     voce sopra la musica e volume del 9:16, solo informazione (23/12)."""
     FASE[0] = 'controllo della voce con la musica non riuscito'
+    if video == 'reel.mp4':   # 25/12 (audit): la fine delle frasi con e senza tenuta esce anche se dopo la musica sotto va in paracadute
+        try: print('fine delle frasi sul primo mix, prima del controllo con la musica sotto:', flush=True); sopra_musica(video, r[0], clip, r[1])
+        except Exception as e: print('fine delle frasi sul primo mix: non misurata,', type(e).__name__, flush=True)
     R = [r]   # la ripresa cambia la durata della frase: inizi e tempo si rileggono dall ultimo mix
 
     def rimixa(): R[0] = mixa(video, tempi, clip, uscita)
@@ -1125,6 +1128,7 @@ def prova_margine_coda():
     assert margine_coda(vo[:int(0.2 * sr)], mu, 0, int(0.2 * sr), sr) is None   # frase piu corta di 300 ms
     import inspect
     assert 'margine_coda(vf, mf,' in inspect.getsource(sopra_musica), 'sopra_musica senza la fine delle frasi'
+    src = inspect.getsource(controlla_principale); assert src.index('sopra_musica(video, r[0], clip, r[1])') < src.index('con_musica('), 'fine delle frasi dopo il controllo con la musica'
     print('prova della fine delle frasi sotto la musica: ok', flush=True)
     prova_tenuta()
 
