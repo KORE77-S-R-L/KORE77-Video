@@ -6,7 +6,7 @@ QUI=$(cd "$(dirname "$0")" && pwd); mkdir -p fuori
 COLORE='eq=contrast=1.04:saturation=0.93,colorbalance=rs=-0.035:gs=-0.01:bs=0.045:rm=0.025:gm=0.008:bm=-0.025'   # come video/hf-reel.js
 FONT=$QUI/../video/font/Montserrat-Bold.otf
 X264=(-c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -movflags +faststart)
-jq -c '.[]' "$QUI/foto.json" | while read -r F; do
+jq -c '.[]' "$1" | while read -r F; do
   n=$(jq -r .nome <<< "$F"); D=/tmp/d/$n; O=/tmp/o/$n; mkdir -p "$D" "$O"
   echo "=== $n"
   curl -fsSL --retry 3 -A 'Mozilla/5.0' -o "$D/orig" "$(jq -r .url <<< "$F")"
@@ -19,6 +19,8 @@ jq -c '.[]' "$QUI/foto.json" | while read -r F; do
   lato "fuori/$n-oggi.mp4" "fuori/$n-nuova.mp4" 'Zoom di oggi' 'Con profondita' "fuori/$n-confronto.mp4"
   if (( RANDOM % 2 )); then lato "fuori/$n-oggi.mp4" "fuori/$n-nuova.mp4" A B "fuori/$n-cieco.mp4"; echo "$n: A oggi, B nuova" >> fuori/chiave.txt
   else lato "fuori/$n-nuova.mp4" "fuori/$n-oggi.mp4" A B "fuori/$n-cieco.mp4"; echo "$n: A nuova, B oggi" >> fuori/chiave.txt; fi
+  # foto, piani e mappe restano sulla macchina: con la licenza Pixabay una foto da sola non si distribuisce
+  [ "$(jq -r '.fogli // false' <<< "$F")" = true ] || continue
   N=$(ls "$O/nuova" | wc -l); mkdir -p "fuori/$n"
   for i in 0 $((N/2)) $((N-1)); do k=$(printf %04d "$i"); cp "$O/nuova/$k.png" "fuori/$n/nuova-$k.png"; done
   cp "$D/profondita.png" "$D/dietro.png" "$D/foto.png" "fuori/$n/"

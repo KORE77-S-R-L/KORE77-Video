@@ -4,6 +4,11 @@ name: Prova di profondita (temporanea)
 on:
   push:
     branches: [prova-profondita]
+  workflow_dispatch:
+    inputs:
+      foto:
+        description: 'Elenco JSON come profondita/foto.json; gli indirizzi restano nascosti nei log'
+        required: true
 
 permissions:
   contents: read
@@ -32,10 +37,15 @@ jobs:
           command -v ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
           nproc
       - name: Profondita, camera e confronto
-        run: bash profondita/prova.sh
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            jq -r '.inputs.foto | fromjson | .[].url' "$GITHUB_EVENT_PATH" | while read -r u; do echo "::add-mask::$u"; done
+            jq '.inputs.foto | fromjson' "$GITHUB_EVENT_PATH" > /tmp/foto.json
+          else cp profondita/foto.json /tmp/foto.json; fi
+          bash profondita/prova.sh /tmp/foto.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: profondita
           path: fuori
-          retention-days: 2
+          retention-days: 1

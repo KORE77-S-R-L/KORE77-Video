@@ -6,28 +6,29 @@ const q = new URLSearchParams(location.search), W = +q.get('w'), H = +q.get('h')
 const js = await (await fetch('/dati/piani.json')).json();
 const bin = async n => new Float32Array(await (await fetch('/dati/' + n)).arrayBuffer());
 const tex = async n => { const t = await new T.TextureLoader().loadAsync('/dati/' + n); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.premultiplyAlpha = false; return t; };
-const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+const r = new T.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
 r.setSize(W, H); document.body.append(r.domElement);
 const FOV = 36, A = W / H, TAN = Math.tan(FOV * Math.PI / 360), VICINO = 1, LONTANO = 2.6;
 const z = d => 1 / (1 / LONTANO + d * (1 / VICINO - 1 / LONTANO));
 // un vertice ogni due pixel; ogni punto sta sul raggio della camera di partenza: da li la foto e identica all originale
-function piano(D, mappa, arretra) {
-  const P = 2, nx = Math.ceil(js.w / P) + 1, ny = Math.ceil(js.h / P) + 1, pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx = new Uint32Array((nx - 1) * (ny - 1) * 6);
+const LW = js.w + 2 * js.mg, LH = js.h + 2 * js.mg;
+function piano(D, mappa, arretra, usa) {
+  const P = 2, nx = Math.floor((LW - 1) / P) + 1, ny = Math.floor((LH - 1) / P) + 1, pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx = [];
   for (let j = 0, i = 0; j < ny; j++) for (let x = 0; x < nx; x++, i++) {
-    const px = Math.min(js.w - 1, x * P), py = Math.min(js.h - 1, j * P), u = Math.min(1, x * P / js.w), v = Math.min(1, j * P / js.h), zz = z(D[py * js.w + px]) * arretra;
-    pos.set([(u * 2 - 1) * TAN * A * zz, (1 - v * 2) * TAN * zz, -zz], i * 3); uv.set([u, 1 - v], i * 2);
+    const px = x * P, py = j * P, u = (px + 0.5 - js.mg) / js.w, v = (py + 0.5 - js.mg) / js.h, zz = z(D[py * LW + px]) * arretra;
+    pos.set([(u * 2 - 1) * TAN * A * zz, (1 - v * 2) * TAN * zz, -zz], i * 3); uv.set([(px + 0.5) / LW, 1 - (py + 0.5) / LH], i * 2);
   }
-  for (let j = 0, k = 0; j < ny - 1; j++) for (let x = 0; x < nx - 1; x++) { const a = j * nx + x; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], k); k += 6; }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1));
-  const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: mappa, transparent: true, alphaTest: 0.02, side: T.DoubleSide })); m.frustumCulled = false; return m;
+  const si = (x, y) => !usa || usa[y * P * LW + x * P];
+  for (let j = 0; j < ny - 1; j++) for (let x = 0; x < nx - 1; x++) if (si(x, j) || si(x + 1, j) || si(x, j + 1) || si(x + 1, j + 1)) { const a = j * nx + x; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(new Uint32Array(idx), 1));
+  const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: mappa, transparent: !!usa, alphaTest: usa ? 0.02 : 0, side: T.DoubleSide })); m.frustumCulled = false; return m;
 }
-const D1 = await bin('d1.bin'), D0 = await bin('d0.bin');
-const nuova = new T.Scene(), dietro = piano(D0, await tex('dietro.png'), 1.002), davanti = piano(D1, await tex('davanti.png'), 1);
+const usa = new Uint8Array(await (await fetch('/dati/usa.bin')).arrayBuffer());
+const nuova = new T.Scene(), dietro = piano(await bin('d0.bin'), await tex('dietro.png'), 1.002), davanti = piano(await bin('d1.bin'), await tex('davanti.png'), 1, usa);
 dietro.renderOrder = 0; davanti.renderOrder = 1; nuova.add(dietro, davanti);
 // oggi: la foto piatta con lo stesso avvicinamento del reel (da 1 a 1,04, lineare)
 const oggi = new T.Scene(), piatta = new T.Mesh(new T.PlaneGeometry(2 * TAN * A, 2 * TAN), new T.MeshBasicMaterial({ map: await tex('foto.png') })); piatta.position.z = -1; oggi.add(piatta);
-const cam = new T.PerspectiveCamera(FOV, A, 0.05, 20);
-const ord = Float32Array.from(D1).sort(), perno = z(ord[ord.length >> 1]);   // la camera gira attorno alla profondita di mezzo
+const cam = new T.PerspectiveCamera(FOV, A, 0.05, 20), perno = z(js.perno);   // la camera gira attorno alla profondita di mezzo
 window.fotogramma = (tipo, t, mossa) => {
   cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); piatta.scale.setScalar(1);
   if (tipo === 'oggi') { piatta.scale.setScalar(1 + 0.04 * t); r.render(oggi, cam); }

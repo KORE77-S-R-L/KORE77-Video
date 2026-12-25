@@ -1,8 +1,9 @@
 """Da una foto a due piani con profondita (prova del 2026-12-25).
 
 Profondita: Depth Anything V2 Small (codice e pesi Apache 2.0), revisione fissa. Il modello lascia i contorni morbidi: si rendono
-netti, poi la foto si divide in due piani. Davanti: la foto intera, trasparente sulla frangia dei contorni. Dietro: vicino ai
-contorni il primo piano e tolto e lo sfondo ricostruito, cosi quando la camera si sposta non si vedono buchi ne stiramenti.
+netti, poi la foto si divide in due piani. Dietro: la foto intera, con lo sfondo ricostruito dove vicino a un contorno c e il primo
+piano. Davanti: solo la fascia del primo piano lungo i contorni, con un bordo morbido; oltre il bordo la sua profondita continua per
+qualche pixel trasparente, cosi il salto tra vicino e lontano non si vede mai (niente denti ne stiramenti).
 Uso: python piani.py foto.jpg cartella_uscita
 """
 import json, sys, time
@@ -13,7 +14,8 @@ from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 MODELLO, REV = 'depth-anything/Depth-Anything-V2-Small-hf', '5426e4f0f36572d16453bbda7a8389317b1bef99'
 LATO = 1400        # lato lungo dei piani, px
 SOGLIA = 0.055     # salto di profondita (0-1) che conta come contorno
-BANDA = 34         # px di sfondo da ricostruire dietro il primo piano
+BANDA = 44         # px di sfondo da ricostruire dietro il primo piano
+MARGINE = 0.06     # foto specchiata oltre i lati: la camera che si sposta non scopre mai il vuoto
 FRANGIA = 3        # px di sfondo sporcati dal primo piano
 
 src, out = sys.argv[1], sys.argv[2]
@@ -57,28 +59,44 @@ for n in (6, 4, 3):    # contorni netti: ogni pixel vicino a un salto va con il 
     d = np.where(hi - lo > SOGLIA, np.where(hi - d < d - lo, hi, lo), d)
 d = cv2.medianBlur(d.astype(np.float32), 5)
 
+mg = round(LATO * MARGINE)
+rgb0 = rgb
+rgb = cv2.copyMakeBorder(rgb, mg, mg, mg, mg, cv2.BORDER_REFLECT_101)
+d = cv2.copyMakeBorder(d, mg, mg, mg, mg, cv2.BORDER_REFLECT_101)
+gri = cv2.copyMakeBorder(gri, mg, mg, mg, mg, cv2.BORDER_REFLECT_101)
+
 lontano = cv2.erode(d, k(BANDA))
 davanti = (d - lontano) > SOGLIA                                        # primo piano entro BANDA da un contorno
-frangia = (cv2.dilate(d, k(FRANGIA)) - d) > SOGLIA                      # sfondo sporcato
-buco = cv2.dilate((davanti | frangia).astype(np.uint8), k(2))
+frangia = (cv2.dilate(d, k(FRANGIA)) - d) > SOGLIA                      # sfondo sporcato dal primo piano
+buco = cv2.dilate((davanti | frangia).astype(np.uint8), k(1))
 
-# davanti: trasparente sulla frangia, con un bordo morbido di poco piu di un pixel
-alfa = cv2.GaussianBlur(1 - frangia.astype(np.float32), (0, 0), 1.0)
-alfa = np.clip((alfa - 0.35) / 0.65, 0, 1)
-# dietro: colore e profondita dello sfondo portati sotto il primo piano, dal bordo verso l interno
-col = cv2.inpaint(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), buco, 7, cv2.INPAINT_TELEA)
-dd = d.copy()
+# davanti: profondita del primo piano prolungata di EST px oltre il contorno, tutta trasparente li e sul salto che segue
+EST = 6
+d1 = cv2.dilate(d, k(EST))
+oltre = (d1 - d) > SOGLIA
+d1 = np.where(oltre, d1, d).astype(np.float32)
+largo = (d - cv2.erode(d, k(BANDA + 10))) > SOGLIA                      # un po oltre il buco: li i due piani coincidono
+pieno = (largo & ~oltre).astype(np.float32)
+# bordo morbido che segue la foto (rametti, manici), solo entro 4 px dal contorno
+vicino = cv2.dilate(oltre.astype(np.uint8), k(4)) > 0
+morbido = np.clip((guidato(gri, pieno, 4, 4e-4) - 0.15) / 0.7, 0, 1)
+alfa = np.where(vicino, 0.5 * morbido + 0.5 * cv2.GaussianBlur(pieno, (0, 0), 1.1), pieno)
+salto = (cv2.dilate(d1, k(2)) - cv2.erode(d1, k(2))) > SOGLIA
+alfa[salto] = 0
+alfa = np.where(salto, 0, cv2.GaussianBlur(alfa.astype(np.float32), (0, 0), 0.6))
+usa = cv2.dilate((alfa > 0.02).astype(np.uint8), k(2))
+# dietro: colore e profondita dello sfondo portati sotto il primo piano
+col = cv2.inpaint(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), buco, 9, cv2.INPAINT_TELEA)
 m = buco > 0
-dd[m] = lontano[m]
-liscia = cv2.GaussianBlur(dd, (0, 0), 6)
-dd[m] = np.minimum(liscia, d)[m]
-serve = cv2.dilate(buco, k(3))
+dd = np.where(m, lontano, d).astype(np.float32)
+dd[m] = np.minimum(cv2.GaussianBlur(dd, (0, 0), 5), d)[m]
 
 cv2.imwrite(f'{out}/davanti.png', np.dstack([cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), (alfa * 255).round().astype(np.uint8)]))
-cv2.imwrite(f'{out}/dietro.png', np.dstack([col, serve * 255]))
-cv2.imwrite(f'{out}/foto.png', cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+cv2.imwrite(f'{out}/dietro.png', col)
+cv2.imwrite(f'{out}/foto.png', cv2.cvtColor(rgb0, cv2.COLOR_RGB2BGR))
 cv2.imwrite(f'{out}/profondita.png', (d * 255).astype(np.uint8))
-d.astype('<f4').tofile(f'{out}/d1.bin')
+d1.astype('<f4').tofile(f'{out}/d1.bin')
 dd.astype('<f4').tofile(f'{out}/d0.bin')
-json.dump({'w': W, 'h': H, 'contorni': round(float(m.mean()), 4), 'secondi': round(time.time() - t0, 1)}, open(f'{out}/piani.json', 'w'))
+usa.astype(np.uint8).tofile(f'{out}/usa.bin')
+json.dump({'w': W, 'h': H, 'mg': mg, 'perno': round(float(np.median(d)), 4), 'contorni': round(float(m.mean()), 4), 'secondi': round(time.time() - t0, 1)}, open(f'{out}/piani.json', 'w'))
 print('PIANI', open(f'{out}/piani.json').read())
