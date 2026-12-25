@@ -160,6 +160,10 @@ jobs:
           v3 = np.array([x for x, _ in fin3])
           print(f'{sys.argv[2]} (banda 300-5500): {len(fin3)} finestre, minimo {v3.min():.1f} dB, percentile 1 {np.percentile(v3, 1):.1f}, 5 {np.percentile(v3, 5):.1f}, mediana {np.median(v3):.1f}; '
                 'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in sorted(fin3)[:5]))
+          if sys.argv[2] in ('minimal-ambient-tech', 'tech'):   # profilo a 50 ms attorno ai due minimi (25/12): voce e musica nella banda
+              for t0 in (262.2, 287.7):
+                  q0 = int(t0 / 0.05); print(f'{sys.argv[2]} profilo da {t0} s (voce/musica in banda dB, P = parlato): ' + ' '.join(
+                      f'{10 * np.log10(bv[q] + 1e-12):.0f}/{10 * np.log10(bm[q] + 1e-12):.0f}{"P" if parla[q] else ""}' for q in range(q0, q0 + 20)))
           fb = np.array([10 * np.log10(em[q:q + 9].mean() + 1e-12) - 10 * np.log10(bm[q:q + 9].mean() + 1e-12) for _, q in [(0, int(t / 0.05)) for _, t in sorted(fin)[:3]]])
           print(f'{sys.argv[2]}: nelle 3 finestre peggiori a tutta banda la musica ha {", ".join(f"{x:.1f}" for x in fb)} dB fuori dalla banda della voce')
           print(f'{sys.argv[2]}: {len(fin)} finestre di 450 ms, minimo {vs.min():.1f} dB, percentile 1 {np.percentile(vs, 1):.1f}, 5 {np.percentile(vs, 5):.1f}, mediana {np.median(vs):.1f}; '
