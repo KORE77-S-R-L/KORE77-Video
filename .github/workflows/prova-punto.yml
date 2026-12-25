@@ -223,6 +223,15 @@ jobs:
           l, b = l.mean(axis=1), b.mean(axis=1); p = t - (cu[0] * sum(1 for c in cu if c <= t) if cu else 0)
           e = lambda x, a: 10 * np.log10(np.mean(x[int(a * sr):int((a + 1) * sr)] ** 2) + 1e-12)
           print(f'punto {t} s: cuciture {cu}, nel giro a {p:.2f} s (brano lungo {len(b) / sr:.2f} s)')
+          sys.path.insert(0, 'tutorial'); import math; from controllo_mix import stats, FIN
+          g = int(1.0 / FIN); L_ = stats(d + '/letto.wav', spettro=False); B_ = stats(d + '/brano.wav', spettro=False)
+          dbl = [10 * math.log10(sum(10 ** (r.get('RMS_level', -120) / 10) for r in L_[i:i + g]) / g + 1e-12) for i in range(0, len(L_) - g, g)]
+          eb = [10 ** (r.get('RMS_level', -120) / 10) for r in B_]; print(f'frame letto {len(L_)}, brano {len(B_)}, FIN {FIN:.6f}, g {g}')
+          for i in range(int(t / (g * FIN)) - 2, int(t / (g * FIN)) + 3):
+              tt = i * g * FIN; pp = tt - (cu[0] * sum(1 for c in cu if c <= tt)); j = int(round(pp / FIN))
+              u, v = eb[max(0, j - g):max(0, j)], eb[max(0, j):max(0, j + g)]
+              sb = abs(10 * math.log10(sum(v) / len(v) + 1e-12) - 10 * math.log10(sum(u) / len(u) + 1e-12)) if u and v else None
+              print(f'  i {i} t {tt:.3f}: letto {dbl[i - 1]:.2f} -> {dbl[i]:.2f} salto {abs(dbl[i] - dbl[i - 1]):.2f}; brano j {j} (p {pp:.3f}) salto {sb}')
           for k in range(-4, 4):
               print(f'  secondo {t + k:.2f}: letto {e(l, t + k):.1f} dB, brano a {p + k:.2f} {e(b, p + k):.1f} dB')
           PY
