@@ -428,27 +428,35 @@ jobs:
           cp -r frasi /tmp/prese; python3 tutorial/audio.py lavoro/copione.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; exit 1; }
           grep -E "livella frase ($FR|$((FR - 1))|$((FR + 1))):" /tmp/a.log || echo "livella: frasi $((FR - 1))-$((FR + 1)) non toccate"
           cat > /tmp/rip.py <<'PY'
-          import os, sys, json, subprocess
+          import os, sys, json, subprocess, hashlib
           sys.path.insert(0, 'tutorial'); sys.path.insert(0, 'video'); import voce as V, sotto_musica as SM
-          from faster_whisper import WhisperModel
+          import ctranslate2, faster_whisper, numpy
+          from faster_whisper import WhisperModel, decode_audio
+          print('versioni:', ctranslate2.__version__, faster_whisper.__version__, numpy.__version__, flush=True)
           cop = json.load(open('lavoro/copione.json', encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
           V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])}); N = int(os.environ['FR'])
-          def prova(nome, giri, **k):
-              wm = WhisperModel('medium', device='cpu', **k)
-              for n in (N, N - 1):
-                  subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f'/tmp/prese/f-{n - 1}.wav', '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
-                                  '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True)
-                  for g in range(giri):
-                      s_, _ = wm.transcribe('/tmp/r.wav', language='it', beam_size=5); t = ' '.join(x.text for x in s_)
-                      print(f'ripetuta frase {n} {nome} giro {g + 1}: {V.voto(testi[n - 1], t):.2f} {V.diverse(testi[n - 1], t)}', flush=True)
-          import time
-          for ct in ('int8', 'float32'):
-              wm = WhisperModel('medium', device='cpu', compute_type=ct); t0 = time.time(); voti = {}
-              for i, testo in enumerate(testi):
-                  subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f'/tmp/prese/f-{i}.wav', '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
-                                  '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True)
-                  s_, _ = wm.transcribe('/tmp/r.wav', language='it', beam_size=5); voti[i + 1] = V.voto(testo, ' '.join(x.text for x in s_))
-              print(f'tutte {ct}: {len(voti)} frasi in {time.time() - t0:.0f} s, sotto 1: ' + ' '.join(f'{k}={v:.2f}' for k, v in voti.items() if v < 1), flush=True); del wm
+          Y = []
+          for i in range(len(testi)):
+              subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f'/tmp/prese/f-{i}.wav', '-af', f'adelay={round(SM.TAGLIO_PRIMA * 1000)}:all=1,apad=pad_dur={SM.TAGLIO_DOPO}',
+                              '-ac', '1', '-ar', '16000', '/tmp/r.wav'], check=True)
+              Y.append(decode_audio('/tmp/r.wav', sampling_rate=16000))
+          H = [hashlib.sha256(y.tobytes()).hexdigest()[:12] for y in Y]
+          print('sha di tutte:', hashlib.sha256(''.join(H).encode()).hexdigest()[:16], ' '.join(f'{n}={H[n - 1]}' for n in (12, 36, 44, 55, N)), flush=True)
+          def leggi(wm, n, nome, **k):
+              seg = list(wm.transcribe(Y[n - 1], language='it', beam_size=5, **k)[0]); t = ' '.join(x.text for x in seg)
+              print(f'lettura frase {n} {nome}: {V.voto(testi[n - 1], t):.2f} [{V.diverse(testi[n - 1], t)}] ' + ' '.join(f'temp={x.temperature} logprob={x.avg_logprob:.4f} compr={x.compression_ratio:.2f}' for x in seg), flush=True)
+          nuovo = lambda ct='int8': WhisperModel('medium', device='cpu', compute_type=ct)
+          wm = nuovo(); leggi(wm, N, 'prima, modello nuovo'); leggi(wm, 55, 'in mezzo'); leggi(wm, N, 'dopo la 55')
+          for n in range(1, len(testi) + 1):
+              if n in (12, 36, 44): leggi(wm, n, 'in fila')
+              elif n != N: list(wm.transcribe(Y[n - 1], language='it', beam_size=5)[0])
+          leggi(wm, N, 'dopo tutte'); leggi(wm, N, 'dopo tutte, temperature=0', temperature=0); del wm
+          for g in (1, 2):
+              wm = nuovo(); leggi(wm, N, f'altro modello nuovo {g}')
+              for n in (12, 36, 44): leggi(wm, n, f'altro modello nuovo {g}')
+              leggi(wm, N, f'altro modello nuovo {g}, senza testo prima', condition_on_previous_text=False); del wm
+          wm = nuovo('float32')
+          for n in (12, 36, 44, N): leggi(wm, n, 'float32')
           PY
           python3 /tmp/rip.py
           rm -rf frasi /tmp/prese /tmp/mx video/musica/*.mp3
