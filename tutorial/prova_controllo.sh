@@ -115,4 +115,5 @@ brano $W/musica/$M.mp3 "if(gt(t,30.4),1.6,0.5)"
 GUASTA=tolleranza prova tolleranza 1
 grep -E "^(DIFETTO: salto nella musica|musica: salto del brano, non difetto)" $W/c.log | head -3 | sed "s/^/  tolleranza: /"
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA tolleranza: gradino nostro a 0,92 s dal brano fermato" || { echo "PROVA tolleranza: SBAGLIATA (tolleranza troppo larga, gradino coperto)"; esito=1; }
+brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"   # il brano di prima: i collaudi dopo questo script (gradini, rampa) lo usano
 exit $esito
