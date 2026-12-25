@@ -1,0 +1,71 @@
+/**
+ * Libreria unica delle scene che mostrano l esempio (2026-12-25), per reel (9:16, 4:5, TikTok), schede e video lunghi (16:9). Un file per
+ * tipo, solo dati: nessun testo o numero di un singolo contenuto nel codice.
+ *   { tipo, controlla(s, t, ko), disegna(c, s) }
+ * controlla: t(campo, max) segna in ko un testo mancante o troppo lungo; gli altri problemi con ko.push.
+ * disegna: c.box aggiunge un elemento, c.tw e c.to le animazioni (secondi dall inizio della scena). c.b riquadro, c.D durata, c.k = D / 4,5
+ * per i tempi, c.C colori del tema, c.riga corpo che sta su una riga (mai sotto 32 px), c.esc. Niente Math.random ne Date.
+ * scala: la scena si disegna per 1080 px di larghezza e si ingrandisce (1,5 su 1920: minimo 48 px).
+ * Prezzi, capi e giacenze inventati: sempre con la scritta "esempio" a schermo. Mai nomi di clienti.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const r2 = x => Math.round(x * 100) / 100;
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const vela = rgb => al => `rgba(${rgb},${al})`;
+const NOTTE = { fondo: '#0F172A', carta: '#1B2944', carta2: '#111B30', bordo: 'rgba(201,169,98,0.45)', oro: '#C9A962', pieno: '#C9A962', suPieno: '#0F172A', avorio: '#F6EEDD', testo: '#B9C4D4', ko: '#E9806F', suKo: '#0F172A', ok: '#8CC492', velaKo: vela('233,128,111'), velaTesto: vela('185,196,212'), ombra: 'rgba(0,0,0,0.35)' };
+const CHIARO = { fondo: '#F6EEDD', carta: '#FFFCF5', carta2: '#EFE4CC', bordo: 'rgba(138,106,31,0.45)', oro: '#8A6A1F', pieno: '#C9A962', suPieno: '#1F2A30', avorio: '#2E3B44', testo: '#3B4A54', ko: '#B23A2A', suKo: '#FFFFFF', ok: '#2F7345', velaKo: vela('178,58,42'), velaTesto: vela('59,74,84'), ombra: 'rgba(80,60,20,0.16)' };
+const TEMI = { notte: NOTTE, avorio: CHIARO, editoriale: CHIARO };
+const SCENE = {};
+fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'index.js').sort().forEach(f => { const m = require('./' + f); SCENE[m.tipo] = m; });
+// corpo che fa stare il testo su una riga larga w (em: larghezza media di un carattere)
+const riga = (s, w, max, em) => Math.max(32, Math.min(max, Math.floor(w / (Math.max(1, String(s || '').length) * em))));
+
+function font(assets) {
+  const dir = path.join(__dirname, '..', 'font');
+  const f = [['Montserrat', 700, 'Montserrat-Bold.otf'], ['Montserrat', 800, 'Montserrat-ExtraBold.otf'], ['Inter', 400, 'Inter-Regular.otf'], ['Inter', 700, 'Inter-Bold.otf'], ['JetBrains Mono', 500, 'JetBrainsMono-Medium.woff2']];
+  f.forEach(x => fs.copyFileSync(path.join(dir, x[2]), path.join(assets, x[2])));
+  return f.map(x => `@font-face { font-family: '${x[0]}'; font-weight: ${x[1]}; src: url(assets/${x[2]}); }`).join('\n');
+}
+
+const css = tema => { const C = TEMI[tema] || NOTTE; return `
+  .mo { position: absolute; }
+  .mo-c { position: absolute; background: ${C.carta}; border: 3px solid ${C.bordo}; border-radius: 22px; box-shadow: 0 20px 50px ${C.ombra}; overflow: hidden; }
+  .mo-t { font-family: Montserrat, sans-serif; font-weight: 800; color: ${C.avorio}; line-height: 1.1; }
+  .mo-l { font-family: Montserrat, sans-serif; font-weight: 700; color: ${C.oro}; line-height: 1.15; }
+  .mo-m { font-family: 'JetBrains Mono', monospace; font-weight: 500; color: ${C.avorio}; white-space: pre; line-height: 1.4; }
+  .mo-f { display: flex; align-items: center; justify-content: center; text-align: center; }
+`; };
+
+/** Disegna la scena. fermo: solo il primo fotogramma, senza animazioni (ritorno del reel ad anello). o: { tema, scala }. */
+function scena(id, s, b, a, D, tl, fermo, o) {
+  const q = o || {}, z = Number(q.scala) > 0 ? Number(q.scala) : 1, m = SCENE[s.tipo];
+  if (!m) throw new Error('tipo di scena sconosciuto: ' + s.tipo);
+  const c = {
+    id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, nasc: fermo ? 'opacity:0;' : '', html: '',
+    b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
+    tw: (e, da, al, t) => { if (!fermo) tl.push(`tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
+    to: (e, al, t) => { if (!fermo) tl.push(`tl.to('#${id}-${e}', ${JSON.stringify(al)}, ${r2(a + t)});`); },
+    box: (e, x, y, w, h, cls, stile, html) => { c.html += `<div id="${id}-${e}" class="${cls}" style="left:${r2(x)}px;top:${r2(y)}px;width:${r2(w)}px;height:${r2(h)}px;${stile || ''}">${html || ''}</div>`; }
+  };
+  m.disegna(c, s);
+  return z === 1 ? c.html : `<div style="position:absolute;left:0;top:0;transform:scale(${z});transform-origin:0 0;">${c.html}</div>`;
+}
+
+/** Problemi di una scena (vuoto se va bene). */
+function controllaScena(s) {
+  const m = s && SCENE[s.tipo], ko = [];
+  if (!m) return ['tipo sconosciuto'];
+  m.controlla(s, (q, max) => { if (typeof s[q] !== 'string' || !s[q] || s[q].length > max) ko.push(`${q} manca o supera ${max} caratteri`); }, ko);
+  return ko;
+}
+
+/** Problemi dei dati di un reel (vuoto se vanno bene): con un problema il reel resta quello di sempre. */
+function controlla(d) {
+  const m = d && d.mostra;
+  if (!m || !m.copertina || !Array.isArray(m.punti) || m.punti.length !== 3) return ['servono copertina e 3 punti'];
+  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s).map(x => 'scena ' + i + ': ' + x)), []);
+}
+
+module.exports = { scena, css, font, controlla, controllaScena, TIPI: Object.keys(SCENE), TEMI };

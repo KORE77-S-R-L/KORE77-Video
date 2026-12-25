@@ -9,7 +9,7 @@
  *   fotoBox: [x1, y1, x2, y2] (0-1) riquadro del soggetto della foto di copertina, che resta sempre intero (facoltativo)
  *   formato: 'standard' (3 punti con la foto di copertina), 'foto' (3 scene ognuna con la sua foto) o 'testo' (solo parole animate)
  *   scene: per 'foto', 3 scene { file, box, titolo, testo }
- *   mostra: { copertina, punti: [3] } scene che mostrano l esempio al posto di foto e numeri (video/mostra.js, prova del 2026-12-25)
+ *   mostra: { copertina, punti: [3] } scene che mostrano l esempio al posto di foto e numeri (video/scene, prova del 2026-12-25)
  *   altre: per 'foto', da 2 a 5 foto in piu (momento della squadra, 2026-12-20): sequenza rapida a tempo di musica dopo le 3 scene
  * Inquadratura: la foto si vede intera dentro il riquadro, oppure ritagliata solo fuori dal riquadro del soggetto; lo spazio che
  * resta lo riempie la stessa foto sfocata e scurita (come le copertine del sito, scripts/blog-covers.mjs). Movimento: un solo
@@ -19,7 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const M = require('./mostra.js');
+const M = require('./scene');
 
 const W = 1080, FPS = 30;
 let H = 1920;
@@ -37,7 +37,7 @@ const GEO = {
 // profilo tiktok attivo (main, tipo 'tiktok'): gancio a schermo come titolo della copertina, schede di 3 s, testi piu corti, niente
 // logo piccolo durante i punti e logo nel finale sotto il cuore. Spento per reel, reel45 e storia: per loro il progetto resta identico.
 let TT = false;
-let TTM = false;   // tiktok con le scene di mostra.js: tempi del reel (le scene vanno lette), un solo logo nel finale, KORE77.COM come testo
+let TTM = false;   // tiktok con le scene di video/scene: tempi del reel (le scene vanno lette), un solo logo nel finale, KORE77.COM come testo
 let G = GEO.reel;
 const TEMI = {
   notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
@@ -276,8 +276,8 @@ function reel(d, assets) {
   } else if (mo) {
     const b = { x: SX, y: G.copTop, w: L, h: G.moCop }, y1 = G.copTop + G.moCop;
     const sotto = p => `<div class="riga" id="${p}-riga" style="left:${SX}px;top:${y1 + 42}px;width:120px;"></div><div class="occ" id="${p}-occ" style="left:${SX}px;top:${y1 + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
-    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl) + sotto('cop');
-    ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true) + sotto('rit');
+    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello }) + sotto('cop');
+    ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello }) + sotto('rit');
     yT = y1 + 118;
   } else {
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
@@ -326,7 +326,7 @@ function reel(d, assets) {
       x += riquadroFoto(id + '-ph', conFoto, p.box, FX, G.fTop, FW, G.fH, 20);
       y0 = G.fTesto;
     } else if (ms) {
-      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, R.PUNTO, tl)}</div>`;
+      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, R.PUNTO, tl, false, { tema: d.modello })}</div>`;
       y0 = G.moTop + G.moH + 44;
     } else y0 = G.pTop;
     const nPt = conFoto ? 64 : G.num;
@@ -461,7 +461,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css() + '.txt{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
