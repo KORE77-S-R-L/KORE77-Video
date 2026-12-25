@@ -1,6 +1,8 @@
 // monta.js cartella posizioni.json uscita : scritte sopra la scena (occhiello, titolo, "esempio", velo scuro). Due copie: titolo gia pieno al fotogramma 0 e copia con i tempi della copertina piatta.
 const {execFileSync:x}=require('child_process'),fs=require('fs');const [dir,out]=process.argv.slice(2),F='video/font/';
 const n=fs.readdirSync(dir).filter(f=>/^q\d{4}\.png$/.test(f)).length;if(n!==172)throw 'fotogrammi '+n;for(let i=0;i<n;i++)if(!fs.statSync(`${dir}/q${String(i).padStart(4,'0')}.png`).size)throw 'vuoto '+i;
+// fotogramma 68: il bordo del cartellino spunta per pochi pixel nella fessura fra i pacchi di sopra; quel punto si prende dal fotogramma 67
+x('ffmpeg',['-v','error','-y','-i',dir+'/q0068.png','-i',dir+'/q0067.png','-filter_complex','[1]crop=20:22:317:144[p];[0][p]overlay=317:144','-frames:v','1','-update','1','q68.png']);fs.copyFileSync('q68.png',dir+'/q0068.png');
 ['UN ORDINE NON ARRIVA','AL GESTIONALE: CHI PUÒ','INTERVENIRE DA VOI?'].forEach((t,i)=>fs.writeFileSync(`t${i}.txt`,t));fs.writeFileSync('e.txt','esempio');
 const W=1080,H=1920,b=Buffer.alloc(W*H*4);for(let y=0;y<H;y++){const u=Math.max(0,Math.min(1,(y-900)/170)),k=u*u*(3-2*u);for(let i=0;i<W;i++){const o=(y*W+i)*4;b[o]=12;b[o+1]=14;b[o+2]=22;b[o+3]=Math.round(255*.74*k)}}fs.writeFileSync('g.raw',b);
 x('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1080x1920','-i','g.raw','-frames:v','1','g.png']);
