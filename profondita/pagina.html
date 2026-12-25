@@ -33,7 +33,8 @@ window.fotogramma = (tipo, t, mossa) => {
   cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); piatta.scale.setScalar(1);
   if (tipo === 'oggi') { piatta.scale.setScalar(1 + 0.04 * t); r.render(oggi, cam); }
   else {
-    const e = 0.7 * t + 0.3 * (0.5 - Math.cos(Math.PI * t) / 2);   // quasi costante: niente partenza e arrivo da fermo
+    const e = mossa.ritmo === 'subito' ? 0.6 * (1 - (1 - t) * (1 - t)) + 0.4 * t   // parte subito e rallenta senza fermarsi (critica del regista, 2026-12-25)
+      : 0.7 * t + 0.3 * (0.5 - Math.cos(Math.PI * t) / 2);   // quasi costante: niente partenza e arrivo da fermo
     // il giro parte al centro (foto originale), l avvicinamento copre i margini
     cam.position.set(mossa.x * e, mossa.y * e, -mossa.z * e);
     cam.lookAt(0, 0, -perno); r.render(nuova, cam);
