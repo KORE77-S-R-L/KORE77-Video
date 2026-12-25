@@ -166,6 +166,7 @@ jobs:
     outputs:
       id: ${{ steps.dati.outputs.id }}
       tono: ${{ steps.dati.outputs.tono }}
+      frasi_da: ${{ steps.dati.outputs.frasi_da }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -233,7 +234,7 @@ jobs:
 
   voce:
     needs: prepara
-    if: github.event_name == 'workflow_dispatch'   # 24/12, audit: mai su push o PR (segreti e voce), anche se prepara non gira
+    if: github.event_name == 'workflow_dispatch' && needs.prepara.outputs.frasi_da == ''   # frasi_da (25/12): prese gia pronte in un altro run, la voce non si rifa. 24/12, audit: mai su push o PR (segreti e voce), anche se prepara non gira
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -311,7 +312,11 @@ jobs:
 
   audio:
     needs: [prepara, voce]   # prepara: il tono della voce per la riparazione (24/12)
-    if: github.event_name == 'workflow_dispatch'
+    # voce saltata solo con frasi_da (25/12): senza !cancelled() un lavoro saltato farebbe saltare anche i seguenti
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && (needs.voce.result == 'success' || (needs.voce.result == 'skipped' && needs.prepara.outputs.frasi_da != '')) }}
+    permissions:
+      contents: read
+      actions: read   # le prese di un altro run di questo repository (frasi_da)
     runs-on: ubuntu-24.04
     timeout-minutes: 110   # 24/12: gradini della musica (fino a 3 mix e misure in piu); piu Whisper sulle frasi con la musica sotto, una o due volte; riparazione di al massimo 4 frasi (librerie della voce, prese, un mix nuovo)
     steps:
@@ -328,9 +333,17 @@ jobs:
           name: lavoro
           path: lavoro
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.frasi_da == ''
         with:
           pattern: voce-*
           merge-multiple: true
+      # 25/12: rimontaggio con le prese gia controllate (stessi file voce-<n>.enc, cifrati), se una frase sola va rifatta; misure uguali
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.frasi_da != ''
+        with:
+          name: frasi-pronte
+          run-id: ${{ needs.prepara.outputs.frasi_da }}
+          github-token: ${{ github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.11'
@@ -434,7 +447,7 @@ jobs:
 
   montaggio:
     needs: audio
-    if: github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.audio.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -493,7 +506,7 @@ jobs:
 
   finale:
     needs: [prepara, montaggio]
-    if: github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && needs.montaggio.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -706,7 +719,7 @@ jobs:
           merge-multiple: true
       - name: Esito NON PASSA
         env:
-          R: "prepara=${{ needs.prepara.result }} voce=${{ needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
+          R: "prepara=${{ needs.prepara.result }} voce=${{ needs.prepara.outputs.frasi_da != '' && needs.voce.result == 'skipped' && 'success' || needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
         run: |
           mkdir -p esito
           python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); fr = next((json.load(open(f, encoding='utf-8')) for f in ('ko/riparate-finale.json', 'ko/riparate-audio.json') if os.path.exists(f)), []); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {}), **({'frasi_riparate': fr} if fr else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
