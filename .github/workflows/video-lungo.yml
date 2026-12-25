@@ -141,7 +141,7 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/prog
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
-          node lungo/controllo.js --prova
+          node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
 

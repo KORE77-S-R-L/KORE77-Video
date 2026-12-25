@@ -69,7 +69,7 @@ function durataClip(f) {
     const d = Number(String(execFileSync(process.env.FFPROBE || 'ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', f], { stdio: ['ignore', 'pipe', 'ignore'] })).trim().split('\n')[0]);
     if (!(d > 0.5)) return 0;
     const e = execFileSync(process.env.FFMPEG || 'ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-sseof', '-1', '-i', f, '-f', 'framemd5', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
-    return String(e).split('\n').filter(r => r && r[0] !== '#').length >= 10 ? d : 0;
+    return new Set(String(e).split('\n').filter(r => r && r[0] !== '#').map(r => r.split(',').pop().trim())).size >= 10 ? d : 0;   // fotogrammi diversi fra loro: un fermo immagine o un colore pieno non e una ripresa
   } catch (e) { return 0; }
 }
 
@@ -77,7 +77,9 @@ function durataClip(f) {
 const parole = v => (Array.isArray(v) ? v.reduce((q, y) => q.concat(parole(y)), []) : v && typeof v === 'object' ? Object.keys(v).filter(k => k !== 'tipo' && k !== 'disegno').reduce((q, k) => q.concat(parole(v[k])), []) : typeof v === 'string' && v ? [v] : []);
 
 /** Secondi in cui qualcosa si muove davvero, letti dalle animazioni scritte e non dai tempi dichiarati. */
-const ingressi = (righe, a, b) => [...new Set(righe.map(q => { const m = String(q).match(/,\s*([\d.]+)\s*\);?\s*$/); return m ? Number(m[1]) : NaN; }).filter(t => t >= a - 0.01 && t < b))].sort((x, y) => x - y);
+// contano solo le animazioni che si vedono come un cambio: qualcosa entra, esce, cambia testo o colore, una barra si riempie. Zoom, spostamenti e aloni no.
+const CAMBIO = /\b(opacity|color|borderColor|backgroundColor|textDecorationColor|scaleX|scaleY|width|height|strokeDashoffset)"?\s*:/;
+const ingressi = (righe, a, b) => [...new Set(righe.filter(q => !/glow|alone/.test(q) && CAMBIO.test(String(q).replace(/borderWidth/g, ''))).map(q => { const m = String(q).match(/,\s*([\d.]+)\s*\);?\s*$/); return m ? Number(m[1]) : NaN; }).filter(t => t >= a - 0.01 && t < b))].sort((x, y) => x - y);
 
 /** Disegna le immagini di una scena: aggiunge gli elementi a el, le animazioni a tl, le righe alla scaletta. */
 function disegna(o) {
@@ -116,4 +118,4 @@ function miniatura(cop) {
     s.canali.map((v, j) => `<div class="mo" style="left:${posti[j][0]}px;top:${posti[j][1]}px;width:230px;height:128px;box-sizing:border-box;border-radius:18px;background:${j % 3 ? C.pieno : C.ko};transform:rotate(${posti[j][2]}deg);"><div class="mo mo-t" style="left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:66px;color:${j % 3 ? C.suPieno : C.suKo};">${esc(v[1])}</div></div>`).join('') +
     '<img src="assets/logo.png" style="position:absolute;left:56px;top:610px;width:230px;">';
 }
-module.exports = { miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
+module.exports = { ingressi, miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };

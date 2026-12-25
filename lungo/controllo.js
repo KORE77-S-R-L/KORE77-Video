@@ -30,15 +30,23 @@ function controlla(S, rip, dur) {
   if (m.quotaFerma > QUOTA_FERMA) ko.push(`ferma per il ${Math.round(m.quotaFerma * 100)}% del tempo`);
   if (m.comeLaVoce > UGUALI_MAX) ko.push(`scritte uguali alla voce in ${uguali} immagini su ${S.length}: ${comeVoce.join(', ')}`);
   if (m.coperto != null && m.coperto < 0.8) ko.push(`immagini solo per il ${Math.round(m.coperto * 100)}% del video`);
+  const fondo = S.filter(x => x.tipo === 'frase' && !x.clip), tetto = dur ? Math.max(1, Math.round(dur / 75)) : null;   // 4 in 5 minuti
+  m.frasiSuFondo = fondo.length;
+  if (tetto != null && fondo.length > tetto) ko.push(`${fondo.length} frasi su fondo pieno, massimo ${tetto}: ${fondo.map(nome).join(', ')}`);
+  S.forEach((x, i) => { if (i && x.tipo === 'frase' && S[i - 1].tipo === 'frase' && !x.clip && !S[i - 1].clip) ko.push(`${nome(x)}: due frasi su fondo pieno di fila`); });
+  (rip || []).filter(r => r.tipo === 'clip').forEach(r => ko.push(`scena ${r.scena}: ripresa mancante (${r.motivo[0]})`));   // la resa regge, ma il video non esce
   (rip || []).filter(r => r.tipo === 'scena').forEach(r => ko.push(`scena ${r.scena}: tornata alla scheda di sempre (${r.motivo[0]})`));
-  return { ko, misure: m, avvisi: (rip || []).filter(r => r.tipo === 'clip').map(r => `scena ${r.scena}: ${r.motivo[0]}`) };
+  return { ko, misure: m };
 }
 module.exports = { controlla };
 
 if (require.main === module) {
   if (process.argv[2] === '--prova') {
-    const T = ['confronto', 'liste', 'margine', 'frase'], buona = () => Array.from({ length: 12 }, (_, i) => ({ scena: 1 + Math.floor(i / 4), immagine: 1 + i % 4, tipo: T[i % 4], titolo: 'Titolo numero ' + i, testi: ['Voce ' + i], da: i * 10, a: i * 10 + 10, ingressi: [i * 10 + 1, i * 10 + 4, i * 10 + 7], voce: ['La frase parla di tutt altro argomento'] }));
+    const T = ['confronto', 'liste', 'margine', 'tabella'], buona = () => Array.from({ length: 12 }, (_, i) => ({ scena: 1 + Math.floor(i / 4), immagine: 1 + i % 4, tipo: T[i % 4], titolo: 'Titolo numero ' + i, testi: ['Voce ' + i], da: i * 10, a: i * 10 + 10, ingressi: [i * 10 + 1, i * 10 + 4, i * 10 + 7], voce: ['La frase parla di tutt altro argomento'] }));
     const con = f => { const S = buona(); f(S); return S; };
+    // dalle righe vere di animazione: zoom, spostamento e alone di sfondo non sono cambi, un colore si
+    const { ingressi } = require('./mostra.js'), zoom = ingressi(["tl.fromTo('#m1-v', {\"scale\":1}, {\"scale\":1.08,\"duration\":9}, 22);", "tl.to('#m1-glow', {\"opacity\":0.4,\"duration\":2}, 25);", "tl.to('#m1-x', {\"x\":20,\"duration\":2}, 26);"], 20, 30);
+    if (zoom.length || ingressi(["tl.to('#a', {\"color\":\"red\",\"duration\":0.2}, 24);"], 20, 30).length !== 1) { console.log('KO  lettura dei movimenti'); process.exit(1); }
     const prove = [
       ['scaletta buona', buona(), [], null],
       ['segnaposto', con(S => { S[3].testi = ['?']; }), [], /segnaposto/],
@@ -50,6 +58,10 @@ if (require.main === module) {
       ['scritte uguali alla voce', con(S => S.forEach((x, i) => { if (i % 2) { x.voce = ['Il prezzo cambia sul marketplace quando finisce']; x.titolo = 'Il prezzo cambia sul marketplace ' + i; } })), [], /uguali alla voce/],
       ['voce senza immagine', con(S => { S[1].da += 2; S[1].ingressi[0] += 2; }), [], /senza immagine/],
       ['scena tornata alla scheda di sempre', buona(), [{ scena: 5, tipo: 'scena', motivo: ['capo manca'] }], /tornata alla scheda/],
+      ['ripresa mancante', buona(), [{ scena: 7, tipo: 'clip', motivo: ['clip assente'] }], /ripresa mancante/],
+      ['troppe frasi su fondo pieno', con(S => [1, 5, 9].forEach(i => { S[i].tipo = 'frase'; S[i].scena = 10 + i; })), [], /frasi su fondo pieno, massimo/],
+      ['due frasi di fila in capitoli diversi', con(S => { S[3].tipo = S[4].tipo = 'frase'; }), [], /due frasi su fondo pieno di fila/],
+      ['solo zoom e alone nelle animazioni', con(S => { S[2].ingressi = zoom; }), [], /ferma 10\.0 s/],
       ['video del 24/12: nessuna immagine', [], [], /una scheda sola/]
     ];
     let ko = 0; prove.forEach(([n, S, r, atteso]) => { const e = controlla(S, r, 120).ko, ok = atteso ? e.some(x => atteso.test(x)) : !e.length; if (!ok) ko++; console.log((ok ? 'ok  ' : 'KO  ') + n + (ok ? '' : ': ' + JSON.stringify(e))); });

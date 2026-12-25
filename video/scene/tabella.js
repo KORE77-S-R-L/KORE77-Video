@@ -1,5 +1,6 @@
 /** tabella: si compila una casella alla volta. Una casella vuota e voluta solo se dichiarata in "vuota": bordo rosso tratteggiato, senza segnaposto.
- *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota), larga (solo 16:9) }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
+ *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota, 40 caratteri, 50 se larga), larga (solo 16:9),
+ *  riempie: [riga, colonna] (facoltativa): la tabella parte gia piena e si riempie solo quella casella, in verde; tempi: uno solo }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
 'use strict';
 const { tempi } = require('./disegni/tempi.js');
 const { fondo } = require('./disegni/spazio.js');
@@ -13,11 +14,20 @@ module.exports = {
     const v = s.vuota;
     s.righe.forEach((r, i) => r.forEach((x, j) => { const voluta = v && v[0] === i && v[1] === j; if (voluta ? x : !x || /^[\s?.\-]+$/.test(x) || String(x).length > max) ko.push(`casella ${i + 1},${j + 1} ${voluta ? 'voluta vuota ma scritta' : 'vuota, segnaposto o oltre ' + max + ' caratteri'}`); }));
     if (v && !(s.righe[v[0]] && v[1] > 0 && v[1] < n)) ko.push('vuota non indica una casella');
-    if (v) t('scritta', 40);
+    if (v) t('scritta', s.larga ? 50 : 40);
+    if (s.riempie && (v || !(s.righe[s.riempie[0]] && s.riempie[1] > 0 && s.riempie[1] < n))) ko.push('riempie non indica una casella, o c e anche vuota');
   },
   disegna(c, s) {
     const { id, b, C, box, tw, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - (hs ? 16 : 0) - g * m) / m);
     const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), f = riga(lungo, w - 44, 44, 0.64);
+    if (s.riempie) {   // gia vista prima: niente righe che rientrano, conta solo la casella che mancava
+      s.colonne.forEach((q, j) => box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));
+      const casella = (x, i, j, e, stile, cl) => box(e, b.x + j * (w + g), b.y + ht + g + i * (h + g), w, h, cl, `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;` + stile, esc(x));
+      s.righe.forEach((r, i) => r.forEach((x, j) => { if (s.riempie[0] !== i || s.riempie[1] !== j) casella(x, i, j, `x${i}-${j}`, 'box-shadow:none;' + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`), 'mo-c ' + (j ? 'mo-l' : 'mo-t')); }));
+      const [i, j] = s.riempie, t = quando(0, 1); casella('', i, j, 'vv', `border:6px dashed ${C.ko};`, 'mo'); casella(s.righe[i][j], i, j, 'vp', `box-shadow:none;border:6px solid ${C.ok};color:${C.ok};`, 'mo-c mo-l');
+      tw('vp', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.6)' }, t);
+      return;
+    }
     s.colonne.forEach((q, j) => { box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); tw('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.3 }, Math.max(0.05, quando(m + 1 + j, -1) >= 0 ? quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
     s.righe.forEach((r, i) => {
       const t = quando(i, 0.5 + i * 0.6), y = b.y + ht + g + i * (h + g);

@@ -19,7 +19,7 @@ module.exports = {
     const { id, b, C, box, tw, riga, esc, r2 } = c, quando = tempi(c, s), n = s.voci.length, hs = 84, ht = 56, hl = 44, gap = 26, H = b.h - hs - 24 - hl - 14, h = (H - gap * (n - 1)) / n, hb = Math.min(150, h - ht), mx = Math.max(...s.voci.map(v => v[1]));
     // legenda in alto: i colori valgono per tutte le barre
     const lg = [['costo', C.velaTesto(0.35)], ['commissioni', C.ko], ['margine', C.ok]].map(v => `<span style="display:inline-flex;align-items:center;margin-right:40px;"><i style="display:inline-block;width:30px;height:30px;border-radius:8px;margin-right:12px;background:${v[1]};"></i>${v[0]}</span>`).join('');
-    box('l', b.x, b.y, b.w, hl, 'mo', `font-family:Inter,sans-serif;font-size:32px;color:${C.testo};white-space:nowrap;`, lg + '<span style="position:absolute;right:0;">esempio</span>'); tw('l', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
+    box('l', b.x, b.y, b.w, hl, 'mo', `font-family:Inter,sans-serif;font-size:32px;color:${C.testo};white-space:nowrap;`, lg + '<span style="position:absolute;right:0;">esempio, IVA esclusa</span>'); tw('l', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
     s.voci.forEach((v, j) => {
       const y = b.y + hl + 14 + j * (h + gap), t = quando(j, 0.3 + j * 1.1), u = b.w / mx, m = v[1] - v[2] - v[3], w = [v[2] * u, v[3] * u, m * u], x = [0, w[0], w[0] + w[1]];
       box('n' + j, b.x, y, b.w, ht, 'mo mo-t', `font-size:${riga(v[0] + ' 000 €', b.w, 44, 0.62)}px;`, `${esc(v[0])} <span style="color:${C.oro};">${v[1]} &euro;</span>`); tw('n' + j, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, t);
