@@ -4,6 +4,9 @@
 'use strict';
 const { tempi } = require('./disegni/tempi.js');
 const { fondo } = require('./disegni/spazio.js');
+// stretta (16:9 con la colonna del volto, larga 893 a scala 1): colonne larghe quanto il loro testo piu lungo, cosi il carattere non scende sotto 32
+const STRETTA = 893, CAR = 19.9, SPAZIO = 44;
+const lunghi = s => s.colonne.map((q, j) => s.righe.reduce((m, r) => Math.max(m, String(r[j] || '').length), String(q).length));
 module.exports = {
   tipo: 'tabella',
   controlla(s, t, ko) {
@@ -15,29 +18,31 @@ module.exports = {
     s.righe.forEach((r, i) => r.forEach((x, j) => { const voluta = v && v[0] === i && v[1] === j; if (voluta ? x : !x || /^[\s?.\-]+$/.test(x) || String(x).length > max) ko.push(`casella ${i + 1},${j + 1} ${voluta ? 'voluta vuota ma scritta' : 'vuota, segnaposto o oltre ' + max + ' caratteri'}`); }));
     if (v && !(s.righe[v[0]] && v[1] > 0 && v[1] < n)) ko.push('vuota non indica una casella');
     if (v) t('scritta', s.larga ? 50 : 40);
+    if (s.stretta && lunghi(s).reduce((a, x) => a + x * CAR + SPAZIO, 12 * (n - 1)) > STRETTA) ko.push('tabella troppo larga per la colonna del volto');
     if (s.riempie && (v || !(s.righe[s.riempie[0]] && s.riempie[1] > 0 && s.riempie[1] < n))) ko.push('riempie non indica una casella, o c e anche vuota');
   },
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, apre, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, hx = s.esempio ? 46 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - hx - (hs ? 16 : 0) - g * m) / m);
-    const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), f = riga(lungo, w - 44, 44, 0.64);
+    const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), L = s.stretta ? lunghi(s) : null, resto = L ? (b.w - g * (n - 1) - SPAZIO * n) / L.reduce((a, x) => a + x, 0) : 0;
+    const W = j => (L ? L[j] * resto + SPAZIO : w), X = j => (L ? b.x + L.slice(0, j).reduce((a, x) => a + x * resto + SPAZIO + g, 0) : b.x + j * (w + g)), f = L ? Math.max(32, Math.min(44, Math.floor(resto / 0.64))) : riga(lungo, w - 44, 44, 0.64);
     if (s.esempio) box('es', b.x, b.y + ht + m * (h + g) + 8, b.w, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');
     if (s.riempie) {   // gia vista prima: niente righe che rientrano, conta solo la casella che mancava
-      s.colonne.forEach((q, j) => box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));
-      const casella = (x, i, j, e, stile, cl) => box(e, b.x + j * (w + g), b.y + ht + g + i * (h + g), w, h, cl, `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;` + stile, esc(x));
+      s.colonne.forEach((q, j) => box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));
+      const casella = (x, i, j, e, stile, cl) => box(e, X(j), b.y + ht + g + i * (h + g), W(j), h, cl, `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;` + stile, esc(x));
       s.righe.forEach((r, i) => r.forEach((x, j) => { if (s.riempie[0] !== i || s.riempie[1] !== j) casella(x, i, j, `x${i}-${j}`, 'box-shadow:none;' + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`), 'mo-c ' + (j ? 'mo-l' : 'mo-t')); }));
       const [i, j] = s.riempie, t = quando(0, 1); casella('', i, j, 'vv', `border:6px dashed ${C.ko};`, 'mo'); casella(s.righe[i][j], i, j, 'vp', `box-shadow:none;border:6px solid ${C.ok};color:${C.ok};`, 'mo-c mo-l');
       tw('vp', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.6)' }, t); ev('conferma', 'vp');
       return;
     }
     const reel = !Array.isArray(s.tempi);   // nei reel intestazioni, griglia e prima riga arrivano subito: niente fondo vuoto dopo il cambio di scena
-    s.colonne.forEach((q, j) => { box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); entra('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: reel ? 0.2 : 0.3 }, reel ? j * 0.04 : Math.max(0.05, quando(m + 1 + j, -1) >= 0 ? quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
+    s.colonne.forEach((q, j) => { box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); entra('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: reel ? 0.2 : 0.3 }, reel ? j * 0.04 : Math.max(0.05, quando(m + 1 + j, -1) >= 0 ? quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
     s.righe.forEach((r, i) => {
       const t = quando(i, 0.2 + i * 0.65), y = b.y + ht + g + i * (h + g);
       const suona = apre ? r.findIndex((x, j) => j > 0 && !(s.vuota && s.vuota[0] === i && s.vuota[1] === j)) : 0;
       r.forEach((x, j) => {
         const vu = s.vuota && s.vuota[0] === i && s.vuota[1] === j, e = `x${i}-${j}`;
-        if (!vu) { box('v' + e, b.x + j * (w + g), y, w, h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); entra('v' + e, { opacity: 0 }, { opacity: 0.6, duration: reel ? 0.2 : 0.3 }, reel ? i * 0.04 : 0.15 + i * 0.06); }   // la griglia si vede subito, le parole arrivano
-        box(e, b.x + j * (w + g), y, w, h, 'mo-c ' + (j ? 'mo-l' : 'mo-t'), `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;box-shadow:none;` + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`) + (vu ? 'background:transparent;border-style:dashed;' : ''), esc(x));
+        if (!vu) { box('v' + e, X(j), y, W(j), h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); entra('v' + e, { opacity: 0 }, { opacity: 0.6, duration: reel ? 0.2 : 0.3 }, reel ? i * 0.04 : 0.15 + i * 0.06); }   // la griglia si vede subito, le parole arrivano
+        box(e, X(j), y, W(j), h, 'mo-c ' + (j ? 'mo-l' : 'mo-t'), `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;box-shadow:none;` + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`) + (vu ? 'background:transparent;border-style:dashed;' : ''), esc(x));
         (j && !vu ? tw : entra)(e, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28 }, t + j * 0.22); if (j === suona) ev('comparsa', e);   // un suono per riga
       });
     });

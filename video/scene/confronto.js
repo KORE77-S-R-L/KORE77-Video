@@ -14,7 +14,7 @@ module.exports = {
     if (s.giusto != null && !(s.canali && s.canali[s.giusto])) ko.push('giusto non indica un canale');
   },
   disegna(c, s) {
-    const { ev, b, C, box, tw, entra, to, riga, esc, r2, nasc } = c, quando = tempi(c, s), n = s.canali.length, gap = 20, cw = Math.round(b.w * 0.34), x = b.x + cw + 24, w = b.w - cw - 24, h = (b.h - gap * (n - 1)) / n;
+    const { ev, b, C, box, tw, entra, to, riga, esc, r2, nasc } = c, quando = tempi(c, s), n = s.canali.length, gap = 20, cw = Math.round(b.w * (s.stretta ? 0.36 : 0.34)), x = b.x + cw + 24, w = b.w - cw - 24, h = (b.h - gap * (n - 1)) / n;
     const px = Math.round(Math.min(cw - 50, b.h - 190)), lungo = s.canali.reduce((m, v) => (v[0].length > m.length ? v[0] : m), ''), fn = riga(lungo, w * 0.5 - 30, 46, 0.64), fp = Math.min(76, Math.round(h * 0.62), riga('0000000', w * 0.42, 76, 0.62));
     box('capo', b.x, b.y, cw, b.h, 'mo-c', nasc, `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:${r2((b.h - 130 - px) / 2)}px;">${capo(s.disegno, px, C)}</div>` +
       `<div class="mo mo-t" style="left:0;width:100%;text-align:center;bottom:72px;font-size:${riga(s.capo, cw - 40, 42, 0.64)}px;">${esc(s.capo)}</div><div class="mo" style="left:0;width:100%;text-align:center;bottom:24px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>`);

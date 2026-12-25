@@ -16,7 +16,7 @@ function monta(cop, media) {
   fs.writeFileSync(path.join(d, 'copione.json'), JSON.stringify(cop)); fs.writeFileSync(path.join(d, 'tempi.json'), JSON.stringify({ dur: t + 2, scene, frasi }));
   execFileSync('node', [path.join(qui, 'montaggio.js'), path.join(d, 'copione.json'), path.join(d, 'tempi.json'), path.join(d, 'prog')], { stdio: ['ignore', 'ignore', 'inherit'] });
   const l = f => { const p = path.join(d, 'prog', f); return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null; };
-  return { html: fs.readFileSync(path.join(d, 'prog', 'index.html'), 'utf8'), ripieghi: l('ripieghi.json'), scaletta: l('scaletta.json') };
+  return { html: fs.readFileSync(path.join(d, 'prog', 'index.html'), 'utf8'), ripieghi: l('ripieghi.json'), scaletta: l('scaletta.json'), colonna: l('colonna.json') };
 }
 const parola = (f, k) => f.replace(/[.,:;?!]/g, '').split(' ')[k], prima = cop0.scene[0].frasi;
 const mostra = () => [
@@ -34,6 +34,27 @@ const prove = [
   ].map(([n, f, r]) => [n + ': torna il tipo di sempre', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); f(c.scene[0].mostra); const m = monta(c); assert.ok(m.ripieghi.length === 1 && r.test(m.ripieghi[0].motivo.join()), JSON.stringify(m.ripieghi)); assert.ok(/id="s0"/.test(m.html)); }]),
   ['finale: le immagini finiscono quando entra il marchio, non a fine video', () => { const c = copia(cop0), u = c.scene[c.scene.length - 1], n = u.frasi.length; u.mostra = [{ da: [1], tempi: [[1]], scena: { tipo: 'frase', testo: 'Chi decide' } }]; const T = { scene: c.scene.map((x, i) => ({ start: i * 20, dur: 20 })), frasi: [] }; c.scene.forEach((x, i) => (x.frasi || []).forEach((y, k) => T.frasi.push({ start: i * 20 + k, dur: 0.9 }))); const { fineImmagini, scegli } = require('./mostra.js'), z = c.scene.length - 1, f = fineImmagini(c, T, z); assert.strictEqual(f, z * 20 + 13); T.frasi[T.frasi.length - 1].start = z * 20 + 17; assert.ok(fineImmagini(c, T, z) > z * 20 + 17); u.mostra[0].tempi = [[n]]; T.frasi[T.frasi.length - 1].dur = 0.6; assert.ok(/finita/.test(scegli(c, T).ripieghi[0].motivo.join())); }],
   ['due riprese nella stessa scena: la seconda parte dove finisce la prima', () => { const c = conClip(); c.scene[0].mostra[0] = { da: [1], clip: true, tempi: [[1]], scena: { tipo: 'frase', testo: 'Quattro prezzi' } }; const m = monta(c, { '1.mp4': clip('lunga.mp4', 40), '1.jpg': __filename }), q = [...m.html.matchAll(/data-duration="([\d.]+)" data-media-start="([\d.]+)"/g)].map(x => [+x[1], +x[2]]); assert.ok(q.length === 2 && q[0][1] === 0 && Math.abs(q[1][1] - q[0][0]) < 0.02, JSON.stringify(q)); }],
+  ['colonna del volto: spenta e identica a oggi, accesa solo in apertura e chiusura con i secondi esatti, mai sul marchio', () => {
+    const c = copia(cop0), u = c.scene.length - 1, q = () => [{ da: [1], tempi: [[1]], scena: { tipo: 'frase', testo: 'Chi decide' } }], m1 = c.scene.findIndex((s, i) => i && i < u && s.frasi && s.frasi.length);
+    c.scene[0].mostra = mostra(); c.scene[u].mostra = q(); c.scene[m1].mostra = q();
+    const no = monta(c), falso = monta(Object.assign(copia(c), { colonna: 'true' })), si = monta(Object.assign(copia(c), { colonna: true })); assert.ok(no.colonna === null && falso.html === no.html);
+    assert.deepStrictEqual(si.ripieghi, []); assert.deepStrictEqual(si.colonna.map(x => [x.parte, x.scena]), [['apertura', 1], ['chiusura', u + 1]]);
+    const fine = si.scaletta.filter(x => x.scena === u + 1).pop().a; assert.strictEqual(si.colonna[1].a, fine); assert.strictEqual(si.colonna[0].da, si.scaletta[0].da);
+    const pezzo = (h, i) => h.split('<div id="m' + i + '-0" class="clip sc"')[1].split('class="clip')[0]; assert.notStrictEqual(pezzo(si.html, 0), pezzo(no.html, 0)); assert.strictEqual(pezzo(si.html, m1), pezzo(no.html, m1), 'le scene in mezzo restano intere');
+    // un immagine che non ci sta: tornano intere tutte e due le parti, mai un vuoto senza volto
+    const lungo = Object.assign(copia(c), { colonna: true }); lungo.scene[0].mostra[0].titolo = 'MMMMMMMMMMMM MMMMMMMMMMM MMMMMMMMMMMM'; const l = monta(lungo);
+    assert.deepStrictEqual(l.colonna, []); assert.deepStrictEqual([l.ripieghi.length, l.ripieghi[0].tipo, l.ripieghi[0].scena], [1, 'colonna', 1]); assert.ok(/titolo troppo largo/.test(l.ripieghi[0].motivo.join()));
+    lungo.colonna = false; assert.strictEqual(l.html, monta(lungo).html, 'senza una parte il progetto e quello di sempre');
+    // il titolo piu largo del disegno scende di corpo, mai sotto 56
+    const { larghezza } = require('./larghezza.js'), F = path.join(qui, '..', 'video', 'font', 'Montserrat-ExtraBold.otf'), T = 'Quattro prezzi, nessuna fonte comune', g = Object.assign(copia(c), { colonna: true }); g.scene[0].mostra[0].titolo = T;
+    const px = Number(/id="m0-0-h"[^>]*font-size:(\d+)px/.exec(monta(g).html)[1]); assert.ok(px >= 56 && px < 68 && larghezza(T, px, F) <= 1340 && larghezza(T, px + 1, F) > 1340, 'corpo ' + px);
+    assert.strictEqual(larghezza('\u4e00', 68, F), Infinity);
+  }],
+  ['tabella stretta: colonne larghe quanto il testo, troppo lunga rifiutata', () => {
+    const M = require('../video/scene'), s = r => ({ tipo: 'tabella', larga: true, stretta: true, colonne: ['Dato', 'Dove nasce', 'Se non tornano'], righe: r });
+    assert.deepStrictEqual(M.controllaScena(s([['Prezzo', 'Gestionale', 'Vale la fonte'], ['Ordine', 'Sito', 'Vale il sito']])), []);
+    assert.ok(/colonna del volto/.test(M.controllaScena(s([['Prezzo di vendit', 'Gestionale azien', 'Vale la fonte di'], ['Ordine', 'Sito', 'Vale il sito']])).join()));
+  }],
   ['segnaposto nella tabella: scartata', () => { const c = copia(cop0); c.scene[0].mostra = [{ da: [1], tempi: [[1], [2]], scena: { tipo: 'tabella', colonne: ['Dato', 'Chi decide'], righe: [['Prezzo', '?'], ['Ordine', 'Vendite']] } }]; assert.ok(/segnaposto/.test(monta(c).ripieghi[0].motivo.join())); }],
   ['clip buona: usata come ripresa', () => { const m = monta(conClip(), { '1.mp4': clip('buona.mp4', 12), '1.jpg': __filename }); assert.deepStrictEqual(m.ripieghi, []); assert.ok(/<video id="m0-1-v"/.test(m.html)); assert.strictEqual(m.scaletta[1].clip, true); }],
   ['clip rotta: si usa la foto', () => { const p = path.join(base, 'rotta.mp4'), b = fs.readFileSync(clip('buona2.mp4', 12)); fs.writeFileSync(p, b.subarray(0, Math.floor(b.length / 3))); const m = monta(conClip(), { '1.mp4': p, '1.jpg': __filename }); assert.ok(/non leggibile, usata la foto/.test(m.ripieghi[0].motivo.join()), JSON.stringify(m.ripieghi)); assert.ok(!/<video/.test(m.html) && /m0-1\.jpg/.test(m.html)); }],
