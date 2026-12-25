@@ -1,0 +1,238 @@
+{
+ "nota": "Tipi di scena per chi li sceglie (regia di K-Hub): a cosa servono, quando evitarli, campi con i limiti, altre regole ed esempio valido. I limiti li decide il codice dei tipi: il test di K-Hub scene-reel prova ogni soglia.",
+ "comuni": ["mai il campo tempi","numeri solo se nel testo dell articolo, con la loro unita; altrimenti esempio: true dove il tipo lo prevede"],
+ "tipi": {
+  "accesso": {
+   "serve": "chi ha in mano accessi, codice o competenze",
+   "evita": "se il testo non parla di dipendenza da qualcuno",
+   "campi": {
+    "titolo": {"tipo":"testo","max":24},
+    "voci": {"tipo":"elenco","min":3,"max":4,"voce":[{"tipo":"testo","max":14},{"tipo":"testo","max":10}]},
+    "nostro": {"tipo":"testo","max":10,"facoltativo":true},
+    "torna": {"tipo":"testo","max":10,"facoltativo":true},
+    "esito": {"tipo":"testo","max":32}
+   },
+   "regole": ["nostro: il nome che conta come proprio, uguale a uno dei \"chi\"","torna: le chiavi passano a questo nome","voci: [bene, chi]"],
+   "esempio": {"tipo":"accesso","titolo":"Chi ha le chiavi","voci":[["Codice","Agenzia"],["Accessi","Agenzia"],["Dati","Voi"]],"nostro":"Voi","esito":"Senza di loro non si lavora"}
+  },
+  "attesa": {
+   "serve": "poco lavoro e molta attesa, sul calendario",
+   "evita": "se i tempi non sono nel testo e non reggono come esempio",
+   "campi": {
+    "richiesta": {"tipo":"testo","max":28},
+    "lavoro": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":14}},
+    "attesa": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":14}},
+    "giorni": {"tipo":"intero","min":5,"max":21},
+    "ore": {"tipo":"numero","oltre":0,"max":24}
+   },
+   "regole": ["lavoro e attesa: [quanto, cosa]","giorni uguali all attesa scritta, ore uguali al lavoro scritto"],
+   "esempio": {"tipo":"attesa","richiesta":"Una modifica al catalogo","lavoro":["2 ore","di sviluppo"],"attesa":["2 settimane","di attesa"],"giorni":14,"ore":2}
+  },
+  "codice": {
+   "serve": "codice scritto in fretta o da un assistente che nasconde un problema",
+   "evita": "per temi senza sviluppo; il codice deve essere plausibile per chi programma",
+   "campi": {
+    "file": {"tipo":"testo","max":24},
+    "righe": {"tipo":"elenco","min":3,"max":6,"voce":{"tipo":"testo","max":38,"facoltativo":true}},
+    "allarme": {"tipo":"indice","di":"righe"},
+    "ok": {"tipo":"testo","max":38},
+    "ko": {"tipo":"testo","max":38}
+   },
+   "regole": ["allarme: la riga con il problema, contando da 0","il codice deve reggere davanti a chi programma"],
+   "esempio": {"tipo":"codice","file":"checkout.js","righe":["function paga(carrello) {","  addebita(carrello.totale);","  creaOrdine(carrello);","}"],"allarme":1,"ok":"Funziona nella prova","ko":"Doppio clic, doppio addebito"}
+  },
+  "confronto": {
+   "serve": "lo stesso prodotto con prezzi diversi nei canali",
+   "evita": "se il tema non sono i prezzi",
+   "campi": {
+    "esempio": {"tipo":"vero"},
+    "capo": {"tipo":"testo","max":18},
+    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "canali": {"tipo":"elenco","min":2,"max":4,"voce":[{"tipo":"testo","max":14},{"tipo":"testo","max":7}]},
+    "giusto": {"tipo":"indice","di":"canali","facoltativo":true}
+   },
+   "regole": ["canali: [nome, prezzo]","giusto: canale di riferimento, contando da 0"],
+   "esempio": {"tipo":"confronto","esempio":true,"capo":"Blazer blu notte","disegno":"blazer blu","canali":[["Sito","189 €"],["Marketplace","159 €"]],"giusto":0}
+  },
+  "corsa": {
+   "serve": "la stessa urgenza gestita da due strade, una arriva e una no",
+   "evita": "per confronti senza un tempo o un arrivo",
+   "campi": {
+    "evento": {"tipo":"testo","max":28},
+    "corsie": {"tipo":"elenco","min":2,"max":2,"voce":[{"tipo":"testo","max":22},{"tipo":"testo","max":22},{"tipo":"scelta","valori":[true,false]}]}
+   },
+   "regole": ["corsie: [chi, esito, arriva]; una arriva e una no"],
+   "esempio": {"tipo":"corsa","evento":"Urgenza del venerdì","corsie":[["Team interno","Online",true],["Solo fornitore","In attesa",false]]}
+  },
+  "errore": {
+   "serve": "un modo di fare che sembra giusto e quello che serve davvero",
+   "evita": "se il testo non dice cosa fare al suo posto",
+   "campi": {
+    "sbagliato": {"tipo":"testo","max":44},
+    "giusto": {"tipo":"testo","max":44},
+    "nota": {"tipo":"testo","max":44,"facoltativo":true}
+   },
+   "regole": [],
+   "esempio": {"tipo":"errore","sbagliato":"Una copia per ogni programma","giusto":"Un originale valido per tutti","nota":"Si corregge una volta sola"}
+  },
+  "facciata": {
+   "serve": "la parte visibile cambia, il lavoro dietro resta uguale",
+   "evita": "se il testo non parla di sito, piattaforma o interfaccia",
+   "campi": {
+    "prima": {"tipo":"testo","max":22},
+    "dopo": {"tipo":"testo","max":22},
+    "dietro": {"tipo":"elenco","min":3,"max":3,"voce":{"tipo":"testo","max":13}},
+    "etichetta": {"tipo":"testo","max":30},
+    "esito": {"tipo":"testo","max":34}
+   },
+   "regole": ["dietro: tre cose che non cambiano"],
+   "esempio": {"tipo":"facciata","prima":"Vecchia piattaforma","dopo":"Nuova piattaforma","dietro":["Approvazioni","Eccezioni","Fogli Excel"],"etichetta":"Dietro, come prima","esito":"Cambia solo l'interfaccia"}
+  },
+  "flusso": {
+   "serve": "un dato che si ferma tra due sistemi",
+   "evita": "se non ci sono due sistemi che si parlano",
+   "campi": {
+    "da": {"tipo":"testo","max":12},
+    "daDato": {"tipo":"testo","max":14,"facoltativo":true},
+    "ponte": {"tipo":"testo","max":5},
+    "a": {"tipo":"testo","max":12},
+    "aDato": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":10},"facoltativo":true},
+    "guasto": {"tipo":"testo","max":16},
+    "domanda": {"tipo":"testo","max":26}
+   },
+   "regole": ["aDato: [voce, valore]"],
+   "esempio": {"tipo":"flusso","da":"Sito","daDato":"Ordine 1042","ponte":"API","a":"Magazzino","aDato":["Giacenza","0"],"guasto":"Non risponde","domanda":"Chi se ne accorge?"}
+  },
+  "frase": {
+   "serve": "poche parole grandi, solo nei video lunghi",
+   "evita": "nei reel: il titolo dice gia le stesse cose",
+   "campi": {
+    "testo": {"tipo":"testo","max":40},
+    "sotto": {"tipo":"testo","max":40,"facoltativo":true}
+   },
+   "regole": ["clip: true sopra una ripresa"],
+   "esempio": {"tipo":"frase","testo":"Dove nasce il dato?","sotto":"Da scrivere prima di tutto"},
+   "reel": false
+  },
+  "liste": {
+   "serve": "due elenchi che dovrebbero coincidere e non coincidono",
+   "evita": "con meno di 3 voci o senza valori da confrontare",
+   "campi": {
+    "esempio": {"tipo":"vero"},
+    "sinistra": {"tipo":"testo","max":13},
+    "destra": {"tipo":"testo","max":13},
+    "righe": {"tipo":"elenco","min":3,"max":5,"voce":[{"tipo":"testo","max":9},{"tipo":"testo","max":6},{"tipo":"testo","max":6}]},
+    "giusta": {"tipo":"scelta","valori":["sinistra","destra"],"facoltativo":true},
+    "scritta": {"tipo":"testo","max":26}
+   },
+   "regole": ["righe: [nome, a sinistra, a destra], almeno una diversa","giusta: la lista che non va in rosso","la scritta segue il conto delle righe diverse, che fa il codice"],
+   "esempio": {"tipo":"liste","esempio":true,"sinistra":"Sito","destra":"Gestionale","righe":[["Blazer","189 €","175 €"],["Camicia","79 €","79 €"],["Gonna","95 €","89 €"]],"scritta":"da correggere a mano"}
+  },
+  "margine": {
+   "serve": "quanto resta di una vendita, canale per canale",
+   "evita": "se costi e commissioni non sono nel testo o non reggono come esempio",
+   "campi": {
+    "esempio": {"tipo":"vero"},
+    "voci": {"tipo":"elenco","min":2,"max":3,"voce":[{"tipo":"testo","max":14},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":0,"max":999}]},
+    "scritta": {"tipo":"testo","max":36}
+   },
+   "regole": ["voci: [canale, prezzo, costo, commissioni] in euro","margine di ogni voce: almeno il 18% del prezzo piu alto"],
+   "esempio": {"tipo":"margine","esempio":true,"voci":[["Sito",189,70,0],["Marketplace",159,70,32]],"scritta":"Sul marketplace resta la metà"}
+  },
+  "messaggi": {
+   "serve": "una conversazione di lavoro che mostra il problema",
+   "evita": "per offrire servizi o far parlare un cliente vero",
+   "campi": {
+    "nome": {"tipo":"testo","max":20},
+    "messaggi": {"tipo":"elenco","min":3,"max":4,"voce":[{"tipo":"scelta","valori":["noi","loro"]},{"tipo":"testo","max":30}]},
+    "esito": {"tipo":"testo","max":34}
+   },
+   "regole": ["messaggi: [noi o loro, testo]","nome generico, mai un cliente o un fornitore vero"],
+   "esempio": {"tipo":"messaggi","nome":"Agenzia","messaggi":[["noi","Una modifica al catalogo"],["noi","È urgente, oggi si può?"],["loro","Vi mandiamo un preventivo"]],"esito":"Due settimane dopo: ancora fermi"}
+  },
+  "ordini": {
+   "serve": "lo stesso ultimo pezzo venduto due volte",
+   "evita": "se il tema non sono giacenze o ordini",
+   "campi": {
+    "esempio": {"tipo":"vero"},
+    "capo": {"tipo":"testo","max":18},
+    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "taglia": {"tipo":"testo","max":4},
+    "pezzi": {"tipo":"intero","min":1,"max":9},
+    "canali": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":14}},
+    "esito": {"tipo":"testo","max":40}
+   },
+   "regole": [],
+   "esempio": {"tipo":"ordini","esempio":true,"capo":"Blazer blu notte","disegno":"blazer blu","taglia":"48","pezzi":1,"canali":["Sito","Marketplace"],"esito":"Un cliente riceve le scuse"}
+  },
+  "passi": {
+   "serve": "un ordine sbagliato delle cose: prima il dopo",
+   "evita": "se i passi non hanno un ordine",
+   "campi": {
+    "voci": {"tipo":"elenco","min":2,"max":3,"voce":[{"tipo":"testo","max":6},{"tipo":"testo","max":11}]},
+    "detto": {"tipo":"testo","max":22},
+    "conclusione": {"tipo":"testo","max":28}
+   },
+   "regole": ["voci: [quando, nome]"],
+   "esempio": {"tipo":"passi","voci":[["Prima","Strumento"],["Poi","Strategia"]],"detto":"Lo sistemiamo dopo","conclusione":"Il dopo non arriva"}
+  },
+  "promo": {
+   "serve": "uno sconto che resta acceso in un canale",
+   "evita": "se il testo non parla di sconti o saldi",
+   "campi": {
+    "esempio": {"tipo":"vero"},
+    "capo": {"tipo":"testo","max":18},
+    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "canali": {"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":14}},
+    "pieno": {"tipo":"testo","max":7},
+    "sconto": {"tipo":"testo","max":7},
+    "giorno": {"tipo":"testo","max":12},
+    "accesa": {"tipo":"indice","di":"canali"},
+    "scritta": {"tipo":"testo","max":24},
+    "fisso": {"tipo":"coppia","voce":[{"tipo":"testo","max":14},{"tipo":"testo","max":7}],"facoltativo":true,"elencoMax":{"canali":3}}
+   },
+   "regole": ["accesa: canale rimasto in sconto, contando da 0","fisso: [nome, prezzo] di un canale che non cambia"],
+   "esempio": {"tipo":"promo","esempio":true,"capo":"Blazer blu notte","disegno":"blazer blu","canali":["Sito","Marketplace"],"pieno":"189 €","sconto":"159 €","giorno":"Lunedì","accesa":1,"scritta":"Ancora in promozione"}
+  },
+  "propaga": {
+   "serve": "un prezzo cambiato in un posto che arriva, o non arriva, agli altri",
+   "evita": "se non c e una fonte unica da mostrare",
+   "campi": {
+    "esempio": {"tipo":"vero"},
+    "fonte": {"tipo":"testo","max":14},
+    "prima": {"tipo":"testo","max":7},
+    "dopo": {"tipo":"testo","max":7},
+    "canali": {"tipo":"elenco","min":2,"max":3,"voce":{"tipo":"testo","max":14}},
+    "ferma": {"tipo":"indice","di":"canali","facoltativo":true},
+    "nota": {"tipo":"testo","max":40}
+   },
+   "regole": ["canali: nome, oppure [nome, prezzo di prima]","ferma: canale che non riceve il cambio, contando da 0"],
+   "esempio": {"tipo":"propaga","esempio":true,"fonte":"Gestionale","prima":"175 €","dopo":"189 €","canali":["Sito","Marketplace"],"ferma":1,"nota":"Il marketplace resta indietro"}
+  },
+  "strati": {
+   "serve": "qualcosa costruito sopra basi che mancano",
+   "evita": "se il testo non parla di fondamenta",
+   "campi": {
+    "cima": {"tipo":"testo","max":10},
+    "sotto": {"tipo":"elenco","min":1,"max":2,"voce":{"tipo":"testo","max":24}},
+    "sola": {"tipo":"testo","max":32}
+   },
+   "regole": ["sotto: dal basso in alto"],
+   "esempio": {"tipo":"strati","cima":"AI","sotto":["Dati","Integrazioni"],"sola":"Senza basi non regge"}
+  },
+  "tabella": {
+   "serve": "chi decide o dove sta ogni cosa, con la casella che manca",
+   "evita": "con piu di 5 righe o frasi lunghe",
+   "campi": {
+    "colonne": {"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}},
+    "righe": {"tipo":"elenco","min":2,"max":5,"voce":{"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}}},
+    "vuota": {"tipo":"casella","facoltativo":true},
+    "scritta": {"tipo":"testo","max":40,"facoltativo":true,"con":"vuota"},
+    "esempio": {"tipo":"vero","facoltativo":true}
+   },
+   "regole": ["una casella per colonna in ogni riga, mai segnaposto","caratteri per casella: 18 con 2 colonne, 11 con 3, 8 con 4","vuota: [riga, colonna] da lasciare vuota, contando da 0, mai la prima colonna; vuole scritta","esempio: true quando i dati non vengono dal testo","larga, riempie e scritta da 50 solo nei video lunghi"],
+   "esempio": {"tipo":"tabella","colonne":["Decisione","Chi decide"],"righe":[["Prezzi","Commerciale"],["Catalogo","Prodotto"],["Go-live",""]],"vuota":[2,1],"scritta":"Qui il progetto si ferma","esempio":true},
+   "perColonne": {"2":18,"3":11,"4":8}
+  }
+ }
+}

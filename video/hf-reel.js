@@ -91,7 +91,7 @@ const S = { FINE: 9.6, DUR: 13 };
 
 const r2 = x => Math.round(x * 100) / 100;
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const profilo = d => /^profilo-/.test(String((d && d.id) || ''));
+const profilo = d => /^(collaudo-)?profilo-/.test(String((d && d.id) || ''));
 // Indirizzo sotto il pulsante del finale: per i post del profilo nessuno (decisione di Dino del 2026-12-21: SEGUI KORE77 e basta, niente dominio)
 const urlFinale = d => profilo(d) ? '' : 'KORE77.COM/INSIGHTS';
 
@@ -463,7 +463,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
