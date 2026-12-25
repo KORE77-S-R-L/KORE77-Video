@@ -1228,7 +1228,7 @@ def prova():
     # scatti nello stato (23/12): in voce.json solo se misurati, con un decimale (in una cartella a parte: il voce.json del workflow resta)
     import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
     esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json'))
-    SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'x'})
+    SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'prova (autotest)'})
     assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
     SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
     # con la musica sotto (23/12): passa, passa con la musica piu bassa, paracadute
