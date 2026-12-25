@@ -16,7 +16,7 @@ jq -c '.[]' "$1" | while read -r F; do
   node "$QUI/resa.js" "$D" "$O" 936 "$(jq -r .secondi <<< "$F")" "$(jq -c .mossa <<< "$F")"
   for t in oggi nuova; do ffmpeg -nostdin -y -v error -framerate 30 -i "$O/$t/%04d.png" -vf "scale=936:-2:flags=lanczos,format=yuv420p" "${X264[@]}" "fuori/$n-$t.mp4"; done
   lato() { ffmpeg -nostdin -y -v error -i "$1" -i "$2" -filter_complex "[0]pad=iw+24:ih:0:0:0x0F172A[a];[a][1]hstack,pad=iw+48:ih+120:24:96:0x0F172A,drawtext=fontfile=$FONT:text='$3':fontsize=34:fontcolor=0xC9A962:x=24+468-tw/2:y=32,drawtext=fontfile=$FONT:text='$4':fontsize=34:fontcolor=0xC9A962:x=24+960+468-tw/2:y=32" "${X264[@]}" "$5"; }
-  lato "fuori/$n-oggi.mp4" "fuori/$n-nuova.mp4" 'Zoom di oggi' 'Con profondita' "fuori/$n-confronto.mp4"
+  lato "fuori/$n-oggi.mp4" "fuori/$n-nuova.mp4" 'Zoom di oggi' 'Con profondità' "fuori/$n-confronto.mp4"
   if (( RANDOM % 2 )); then lato "fuori/$n-oggi.mp4" "fuori/$n-nuova.mp4" A B "fuori/$n-cieco.mp4"; echo "$n: A oggi, B nuova" >> fuori/chiave.txt
   else lato "fuori/$n-nuova.mp4" "fuori/$n-oggi.mp4" A B "fuori/$n-cieco.mp4"; echo "$n: A nuova, B oggi" >> fuori/chiave.txt; fi
   # foto, piani e mappe restano sulla macchina: con la licenza Pixabay una foto da sola non si distribuisce

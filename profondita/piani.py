@@ -66,6 +66,13 @@ for segno in (1, -1):
     n, et, st, _ = cv2.connectedComponentsWithStats((segno * (d - largo) > SOGLIA / 2).astype(np.uint8))
     via = np.isin(et, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] < 700])
     d[via] = largo[via]
+# strappi corti (un contorno che nasce e muore in mezzo a una trave): si ricuciono, la profondita li passa in modo graduale
+for _ in range(2):
+    n, et, st, _c = cv2.connectedComponentsWithStats(((cv2.dilate(d, k(FRANGIA)) - d) > SOGLIA).astype(np.uint8), connectivity=8)
+    corti = np.isin(et, [i for i in range(1, n) if max(st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT]) < 60])
+    peso = cv2.GaussianBlur(cv2.dilate(corti.astype(np.uint8), k(12)).astype(np.float32), (0, 0), 4)
+    d = (d * (1 - peso) + cv2.GaussianBlur(d, (0, 0), 9) * peso).astype(np.float32)
+print('RICUCITI', int(corti.sum()))
 
 mg = round(LATO * MARGINE)
 rgb0 = rgb
