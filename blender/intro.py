@@ -34,6 +34,11 @@ def bordo(nome, hexc, metallo, ruv):      # fianchi e smussi: satinati, prendono
     m = bpy.data.materials.new(nome); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = lin(hexc); b.inputs['Metallic'].default_value = metallo; b.inputs['Roughness'].default_value = ruv; return m
 M = {'st0': (opaco('oro', ORO), bordo('oro_b', ORO, 1, 0.35)), 'st1': (opaco('ardesia', ARDESIA), bordo('ardesia_b', ARDESIA, 0.3, 0.4))}
+def velato(m, t0, t1):                      # copia del materiale che entra in dissolvenza tra t0 e t1
+    m = m.copy(); t = m.node_tree; n = t.nodes; u = next(x for x in n if x.type == "OUTPUT_MATERIAL"); da = u.inputs[0].links[0].from_socket
+    x = n.new("ShaderNodeMixShader"); t.links.new(n.new("ShaderNodeBsdfTransparent").outputs[0], x.inputs[1]); t.links.new(da, x.inputs[2]); t.links.new(x.outputs[0], u.inputs[0])
+    for q in range(int(DUR * FPS)): x.inputs[0].default_value = dolce((q / FPS - t0) / (t1 - t0)); x.inputs[0].keyframe_insert("default_value", frame=q)
+    return m
 M_AV, M_NT = opaco('avorio', AVORIO), opaco('notte', NOTTE)
 
 # ---------- logo dal vettoriale ----------
@@ -125,11 +130,15 @@ def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 def posa(o, t0, t1, z0):
     for f in range(int(DUR * FPS)):
         o.location.z = z0 * (1 - dolce((f / FPS - t0) / (t1 - t0))); o.keyframe_insert('location', index=2, frame=f)
+T_S = entra(W) - 0.12
+VEL = {"s": [velato(m, T_S, T_S + 0.4) for m in M["st0"]], "p": [velato(m, T_S + 0.2, T_S + 0.55) for m in M["st0"]]}
+def veste(o, g):
+    for i in (0, 1): o.data.materials[i] = VEL[g][i]
 n_cuore = sorted((p for p in pezzi if p[0] == 'cuore'), key=lambda p: (p[2], p[1]))
 for i, (gr, cx, cy, alt, o) in enumerate(pezzi):
     if gr == 'cuore': posa(o, 0.2, 1.7 + 0.12 * [q[4] for q in n_cuore].index(o), 5 + 2.2 * [q[4] for q in n_cuore].index(o))   # scende sulla targa
-    elif gr == 'scritta': t = entra(W) - 0.08 + 0.1 * (cx - 166) / 458; posa(o, t, t + 0.4, -alt - 0.6)      # tutte insieme: una alla volta per un attimo si leggeva KO                                  # sale dalla targa
-    else: t = entra(W) + 0.18; posa(o, t, t + 0.35, -alt - 0.4)
+    elif gr == 'scritta': posa(o, T_S, T_S + 0.45, -alt + 0.15); veste(o, "s")       # intera: una lettera alla volta per un attimo si leggeva KO
+    else: posa(o, T_S + 0.2, T_S + 0.6, -alt + 0.1); veste(o, "p")
 
 cam = bpy.data.cameras.new('cam'); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.lens = 85; cam.clip_end = 9000; cam.clip_start = 5
 co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
