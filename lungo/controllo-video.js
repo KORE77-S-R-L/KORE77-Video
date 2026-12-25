@@ -3,6 +3,8 @@
  * Due campioni al secondo in grigio 320x180. "Ferma" = fra un campione e il dopo cambia meno di FERMO_PX dei punti, oppure il cambio si spiega
  * con un piccolo zoom o spostamento di tutta l immagine: la foto che si allarga piano non e un movimento.
  * Taratura del 25/12: il video bocciato (una scheda ferma per capitolo) ha fino a 24 s fermi e il 36% del tempo oltre i 6 s; la scena nuova 4 s e 0%.
+ * Limiti noti (audit, 25/12): una ripresa che si muove conta come movimento anche se non cambia nulla di quello che si legge (per quelle vale
+ * il limite di controllo.js sulla scaletta); il contrasto e in grigio su tutto il quadro, quindi rosso su oro puo passare (lo vede il quadro per scena).
  */
 'use strict';
 const { spawnSync } = require('child_process');
