@@ -35,6 +35,11 @@ RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudno
 # sulla prova v5, misurata: abbassamento mediano da 22,6 a 19,6 dB)
 DUCK = 'threshold=0.022:ratio=10:attack=15:release=450:makeup=1'
 DUCK_FORTE = 'threshold=0.015:ratio=10:attack=15:release=450:makeup=1'   # abbassata della v5 (23/12): se una frase non si capisce con la musica
+# tenuta (25/12, audit; video-tutorial nei lunghi): le ultime sillabe deboli scendono sotto la soglia del DUCK e la musica risale
+# (collaudo del reel collaudo-coda-mix: voce sotto la musica negli ultimi 300 ms di parlato in 3 frasi su 5, fino a -13,6 dB). La
+# chiave del sidechain riceve anche un tono a TENUTA_DB (RMS) da inizio frase a fine frase + TENUTA_DOPO, con le pause piu brevi di
+# TENUTA_UNISCI unite; il tono sta solo nella chiave, il suono no. None: chiave di prima (solo voce).
+TENUTA_DB, TENUTA_DOPO, TENUTA_UNISCI = -14.0, 0.15, 0.6
 MIX = {'duck': DUCK, 'wm': None, 'testi': [], 'abbassata': None, 'volume': None, 'conta': []}   # abbassata del reel in corso, Whisper e testi per il controllo con la musica
 CON_MUSICA_MIN = 0.85   # con la musica piu bassa: sotto, la frase non si capisce davvero e scatta il paracadute (regola A, 23/12)
 # scatto (seconda definizione, vedi scatto()): oltre, la presa si rifa. Taratura del 23/12: 20 frasi vere di Dino max 19,0 dB
@@ -640,6 +645,27 @@ def posa(start, durate, dur, allunga=0.0):
     return None
 
 
+def finestre_tenuta(ini, fini):
+    """Finestre (inizio, fine) in secondi del tono della chiave: ogni frase da ini a fini + TENUTA_DOPO, unite se la pausa fra due e
+    piu corta di TENUTA_UNISCI (cosi la musica non risale fra due frasi vicine e il tono non si somma mai a se stesso)."""
+    out = []
+    for a, b in sorted(zip(ini, fini)):
+        b = b + TENUTA_DOPO
+        if out and a - out[-1][1] < TENUTA_UNISCI: out[-1] = (out[-1][0], max(out[-1][1], b))
+        else: out.append((a, b))
+    return out
+
+
+def chiave_duck(ini, fini, durata_s, tono_db=TENUTA_DB):
+    """Pezzo di filter_complex che da [v1] (la voce) fa [key], la chiave del sidechain: con tono_db None la sola voce come prima,
+    altrimenti voce piu un tono a 1 kHz di tono_db RMS nelle finestre_tenuta (aevalsrc lungo durata_s, piu del video)."""
+    if tono_db is None: return '[v1]anull[key];'
+    amp = 10 ** (tono_db / 20) * 2 ** 0.5
+    w = '+'.join(f'between(t,{a:.3f},{b:.3f})' for a, b in finestre_tenuta(ini, fini)) or '0'
+    return (f"aevalsrc='{amp:.5f}*sin(2*PI*1000*t)*({w})':s=48000:d={durata_s:.2f},aformat=sample_rates=48000:channel_layouts=stereo[tk];"
+            '[v1][tk]amix=inputs=2:normalize=0:duration=longest[key];')
+
+
 def mixa(video, tempi, clip, uscita):
     start = inizi(tempi)
     if not start: raise Paracadute('tempi delle scene mancanti per ' + video)
@@ -654,9 +680,10 @@ def mixa(video, tempi, clip, uscita):
     if extra:   # scheda finale allungata: ultimo fotogramma fermo, musica che continua nel silenzio
         d += f'[0:v]tpad=stop_mode=clone:stop_duration={extra}[vv];'
         vid = ['-map', '[vv]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p']
+    fini = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
     fc = (d + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
           '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo' + (f',apad=pad_dur={extra}' if extra else '') + '[mu];'
-          '[mu][v1]sidechaincompress=' + MIX['duck'] + '[md];'
+          + chiave_duck(ini, fini, dur + extra + 5) + '[mu][key]sidechaincompress=' + MIX['duck'] + '[md];'
           '[md][v2]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]')   # picco -2 (23/12): con -1,5 l AAC arrivava a -0,9
     cmd = lambda fc: ['ffmpeg', '-v', 'error', '-y'] + ing + ['-filter_complex', fc] + (vid or ['-map', '0:v', '-c:v', 'copy']) + ['-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', uscita]
     subprocess.run(cmd(fc), check=True)
@@ -707,17 +734,28 @@ def margine_coda(vo, mu, a, b, sr, ultimi=0.3, passo=0.05):
     return (round(float(min(fin)), 1), round(float(db(vo[s:e]) - db(mu[s:e])), 1)) if fin else None
 
 
-def sopra_musica(video, ini, clip, tempo):
-    """dB di voce sopra la musica abbassata, frase per frase (23/12, stessa misura del montaggio di prova): i due rami del mix prima
-    del volume finale (che li alza insieme), blocchi da 100 ms dove la voce e sopra -40 dBFS. Soglia d attenzione 10 dB (audit)."""
-    import numpy as np, soundfile as sf
-    n = len(clip); dur = str(durata(video))
+def rami_mix(video, ini, clip, tempo, tono_db=TENUTA_DB):
+    """I due rami del mix del reel prima del volume finale: (musica abbassata, voce) mono a 48 kHz, con la stessa chiave di mixa()
+    (tono_db come in chiave_duck)."""
+    import soundfile as sf
+    n = len(clip); dur = durata(video); fini = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
     fc = (''.join(f'[{j + 1}]' + (f'atempo={tempo},' if tempo != 1.0 else '') + f'adelay={round(ini[j] * 1000)}:all=1[s{j}];' for j in range(n))
           + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
-          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];[mu][v1]sidechaincompress=' + MIX['duck'] + '[md]')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video] + sum([['-i', f] for f in clip], []) + ['-filter_complex', fc, '-map', '[md]', '-t', dur,
-                    '-ac', '1', '-ar', '48000', '/tmp/sm-mu.wav', '-map', '[v2]', '-t', dur, '-ac', '1', '-ar', '48000', '/tmp/sm-vo.wav'], check=True)
-    mu, vo = sf.read('/tmp/sm-mu.wav', dtype='float32')[0], sf.read('/tmp/sm-vo.wav', dtype='float32')[0]; out = []
+          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];' + chiave_duck(ini, fini, dur + 5, tono_db)
+          + '[mu][key]sidechaincompress=' + MIX['duck'] + '[md]')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video] + sum([['-i', f] for f in clip], []) + ['-filter_complex', fc, '-map', '[md]', '-t', str(dur),
+                    '-ac', '1', '-ar', '48000', '/tmp/sm-mu.wav', '-map', '[v2]', '-t', str(dur), '-ac', '1', '-ar', '48000', '/tmp/sm-vo.wav'], check=True)
+    mu, vo = sf.read('/tmp/sm-mu.wav', dtype='float32')[0], sf.read('/tmp/sm-vo.wav', dtype='float32')[0]
+    for x in ('/tmp/sm-mu.wav', '/tmp/sm-vo.wav'): os.remove(x)
+    return mu, vo
+
+
+def sopra_musica(video, ini, clip, tempo):
+    """dB di voce sopra la musica abbassata, frase per frase (23/12, stessa misura del montaggio di prova): i due rami del mix prima
+    del volume finale (che li alza insieme), blocchi da 100 ms dove la voce e sopra -40 dBFS. Soglia d attenzione 10 dB (audit).
+    25/12: nel log anche la fine delle frasi (margine_coda), sulle stesse prese senza tenuta, a -20 dB e con la tenuta del mix."""
+    import numpy as np
+    mu, vo = rami_mix(video, ini, clip, tempo); out = []
     for j, f in enumerate(clip):
         a, b = int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000); vb, mb = [], []
         for k in range(a, min(b, len(vo), len(mu)) - 4799, 4800):
@@ -726,12 +764,14 @@ def sopra_musica(video, ini, clip, tempo):
         out.append(round(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12)), 1) if vb else None)
     try:   # 25/12 (audit): fine delle frasi, solo nel log, mai un errore che tocca il reel
         from scipy.signal import butter, sosfilt
-        sos = butter(4, [300, 5500], 'bp', fs=48000, output='sos'); vf, mf = sosfilt(sos, vo), sosfilt(sos, mu)
-        cd = [margine_coda(vf, mf, int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000), 48000) for j, f in enumerate(clip)]
-        print('voce sopra la musica alla fine delle frasi (ultimi 300 ms di parlato, 300-5500 Hz, minimo a 50 ms / media): '
-              + ', '.join(f'frase {j + 1} ' + (f'{c[0]:.1f}/{c[1]:.1f} dB' if c else 'corta') for j, c in enumerate(cd)), flush=True)
+        sos = butter(4, [300, 5500], 'bp', fs=48000, output='sos')
+        for td in [None, -20.0] + ([TENUTA_DB] if TENUTA_DB not in (None, -20.0) else []):
+            m2, v2 = (mu, vo) if td == TENUTA_DB else rami_mix(video, ini, clip, tempo, td); vf, mf = sosfilt(sos, v2), sosfilt(sos, m2)
+            cd = [margine_coda(vf, mf, int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000), 48000) for j, f in enumerate(clip)]
+            print('voce sopra la musica alla fine delle frasi (ultimi 300 ms di parlato, 300-5500 Hz, minimo a 50 ms / media), '
+                  + ('senza tenuta' if td is None else f'tenuta {td:.0f} dB') + ('' if td != TENUTA_DB else ' (quella del mix)') + ': '
+                  + ', '.join(f'frase {j + 1} ' + (f'{c[0]:.1f}/{c[1]:.1f} dB' if c else 'corta') for j, c in enumerate(cd)), flush=True)
     except Exception as e: print('voce sopra la musica alla fine delle frasi: non misurata,', type(e).__name__, flush=True)
-    for x in ('/tmp/sm-mu.wav', '/tmp/sm-vo.wav'): os.remove(x)
     return out
 
 
@@ -1053,6 +1093,34 @@ def prova_margine_coda():
     import inspect
     assert 'margine_coda(vf, mf,' in inspect.getsource(sopra_musica), 'sopra_musica senza la fine delle frasi'
     print('prova della fine delle frasi sotto la musica: ok', flush=True)
+    prova_tenuta()
+
+
+def prova_tenuta():
+    """Tenuta del sidechain (25/12): finestre unite e chiave di mixa(); poi la stessa catena di mixa() su voce e musica finte, con una
+    coda debole a -38 dBFS per 250 ms: con la tenuta la voce sta sopra la musica sulla coda di almeno 2 dB in piu che senza."""
+    import numpy as np, soundfile as sf, inspect
+    from scipy.signal import butter, sosfilt
+    assert finestre_tenuta([0.5, 2.0, 5.0], [1.5, 2.6, 6.0]) == [(0.5, 2.75), (5.0, 6.15)], finestre_tenuta([0.5, 2.0, 5.0], [1.5, 2.6, 6.0])
+    assert chiave_duck([1.0], [2.0], 10, None) == '[v1]anull[key];' and 'between(t,1.000,2.150)' in chiave_duck([1.0], [2.0], 10)
+    assert "chiave_duck(ini, fini, dur + extra + 5) + '[mu][key]sidechaincompress='" in inspect.getsource(mixa), 'mixa senza la tenuta'
+    assert "chiave_duck(ini, fini, dur + 5, tono_db)" in inspect.getsource(rami_mix), 'misura senza la stessa chiave del mix'
+    if not shutil.which('ffmpeg'): print('prova della tenuta: misure saltate, manca ffmpeg', flush=True); return
+    sr = 48000; g = np.random.default_rng(21); bp = butter(4, [300, 5500], 'bp', fs=sr, output='sos')
+    rum = lambda s, db: (10 ** (db / 20) * sosfilt(butter(4, [100, 8000], 'bp', fs=sr, output='sos'), g.standard_normal(int(s * sr))) / 0.6).astype(np.float32)
+    sf.write('/tmp/pt-mu.wav', rum(4.0, -22), sr)
+    vo = np.concatenate([np.zeros(int(0.5 * sr), np.float32), rum(1.2, -12), rum(0.25, -38), np.zeros(int(2.05 * sr), np.float32)]); sf.write('/tmp/pt-vo.wav', vo, sr)
+    def margine(td):
+        fc = ('[1]aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4[v];[v]asplit[v1][v2];[0]aformat=sample_rates=48000:channel_layouts=stereo[mu];'
+              + chiave_duck([0.5], [1.95], 9, td) + '[mu][key]sidechaincompress=' + DUCK + '[md]')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/pt-mu.wav', '-i', '/tmp/pt-vo.wav', '-filter_complex', fc,
+                        '-map', '[md]', '-ac', '1', '/tmp/pt-md.wav', '-map', '[v2]', '-ac', '1', '/tmp/pt-v2.wav'], check=True)
+        md, v2 = sf.read('/tmp/pt-md.wav')[0], sf.read('/tmp/pt-v2.wav')[0]
+        return margine_coda(sosfilt(bp, v2), sosfilt(bp, md), int(0.5 * sr), int(2.15 * sr), sr)
+    senza, con = margine(None), margine(TENUTA_DB)
+    print(f'prova della tenuta: coda a -38 dBFS sopra la musica, senza tenuta {senza}, con tenuta a {TENUTA_DB:.0f} dB {con}', flush=True)
+    assert con[0] >= senza[0] + 2, ('la tenuta non tiene giu la musica sulla coda', senza, con)
+    print('prova della tenuta: ok', flush=True)
 
 
 def prova_scatti():
