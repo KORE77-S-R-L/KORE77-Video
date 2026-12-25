@@ -136,20 +136,23 @@ def impronte(cop, voce):
 
 
 def livella(cop, voce):
-    """Idempotente (25/12): se le prese sono esattamente quelle gia livellate (impronte nel segno), nessun guadagno in piu. Se una presa
-    e cambiata (presa nuova copiata sopra), si livella come sempre: mai una presa nuova lasciata senza livello."""
-    sg = os.path.join(voce, SEGNO_LIVELLA)
+    """Idempotente (25/12): con il segno, solo le prese con l impronta cambiata o nuova (presa copiata sopra) ricevono il guadagno, con
+    la mediana della scena misurata sulle prese di adesso; le altre restano intatte, mai un secondo guadagno (audit). Segno illeggibile:
+    tutte le prese come prima volta."""
+    sg = os.path.join(voce, SEGNO_LIVELLA); solo = None
     if os.path.exists(sg):
-        try: uguali = json.load(open(sg)) == impronte(cop, voce)
-        except Exception: uguali = False
-        if uguali: return ['prese gia livellate (segno con le stesse impronte), nessun guadagno in piu']
-        print('audio: livella: segno presente ma prese cambiate, livellate di nuovo', flush=True)
-    righe = livella_prese(cop, voce)
+        try: vecchie = json.load(open(sg))
+        except Exception: vecchie = {}; print('audio: livella: segno illeggibile, tutte le prese livellate', flush=True)
+        if vecchie:
+            ora = impronte(cop, voce); solo = {int(k[2:-4]) for k, v in ora.items() if vecchie.get(k) != v}
+            if not solo: return ['prese gia livellate (segno con le stesse impronte), nessun guadagno in piu']
+            print(f'audio: livella: segno presente, livellate solo le prese cambiate {sorted(i + 1 for i in solo)}', flush=True)
+    righe = livella_prese(cop, voce, solo)
     json.dump(impronte(cop, voce), open(sg, 'w'))
     return righe
 
 
-def livella_prese(cop, voce):
+def livella_prese(cop, voce, solo=None):
     righe, n = [], 0
     for s in cop['scene']:
         idx = list(range(n, n + len(s.get('frasi', [])))); n += len(idx)
@@ -161,7 +164,7 @@ def livella_prese(cop, voce):
         med = min([med] + [L_[i][0] + su[i] + LIVELLA_DB for i in idx if L_[i][0] < med - LIVELLA_DB])
         for i in idx:
             v, pk = L_[i]; d = v - med
-            if abs(d) <= LIVELLA_DB: continue
+            if abs(d) <= LIVELLA_DB or (solo is not None and i not in solo): continue
             g = -(d - LIVELLA_DB) if d > 0 else (-d - LIVELLA_DB)
             g = max(-LIVELLA_MAX, min(LIVELLA_MAX, g, -1.0 - pk))
             if abs(g) < 0.1: continue
