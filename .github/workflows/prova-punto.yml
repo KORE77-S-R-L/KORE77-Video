@@ -150,6 +150,18 @@ jobs:
               sel = parla[q:q + 9]
               if sel.sum() >= 5: fin.append((10 * np.log10(ev[q:q + 9][sel].mean() / (em[q:q + 9][sel].mean() + 1e-12)), q * 0.05))
           vs = np.array([x for x, _ in fin]); peggio = sorted(fin)[:5]
+          # variante in banda (25/12): voce e musica filtrate 300-5500 Hz (i bassi della musica non coprono le parole), parlato come sopra
+          from scipy.signal import butter, sosfilt
+          bp = butter(4, [300, 5500], 'bp', fs=sr, output='sos'); fv, fm = sosfilt(bp, xv.astype(np.float64)), sosfilt(bp, xm.astype(np.float64))
+          bv, bm = (fv[:nb * h].reshape(nb, h) ** 2).mean(axis=1), (fm[:nb * h].reshape(nb, h) ** 2).mean(axis=1); fin3 = []
+          for q in range(0, nb - 9):
+              sel = parla[q:q + 9]
+              if sel.sum() >= 5: fin3.append((10 * np.log10(bv[q:q + 9][sel].mean() / (bm[q:q + 9][sel].mean() + 1e-12)), q * 0.05))
+          v3 = np.array([x for x, _ in fin3])
+          print(f'{sys.argv[2]} (banda 300-5500): {len(fin3)} finestre, minimo {v3.min():.1f} dB, percentile 1 {np.percentile(v3, 1):.1f}, 5 {np.percentile(v3, 5):.1f}, mediana {np.median(v3):.1f}; '
+                'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in sorted(fin3)[:5]))
+          fb = np.array([10 * np.log10(em[q:q + 9].mean() + 1e-12) - 10 * np.log10(bm[q:q + 9].mean() + 1e-12) for _, q in [(0, int(t / 0.05)) for _, t in sorted(fin)[:3]]])
+          print(f'{sys.argv[2]}: nelle 3 finestre peggiori a tutta banda la musica ha {", ".join(f"{x:.1f}" for x in fb)} dB fuori dalla banda della voce')
           print(f'{sys.argv[2]}: {len(fin)} finestre di 450 ms, minimo {vs.min():.1f} dB, percentile 1 {np.percentile(vs, 1):.1f}, 5 {np.percentile(vs, 5):.1f}, mediana {np.median(vs):.1f}; '
                 'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in peggio))
           # variante (25/12): solo i blocchi delle parole, cioe la voce entro 12 dB dalla mediana del parlato dei 3 s attorno (le code
