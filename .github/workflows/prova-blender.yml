@@ -38,7 +38,7 @@ jobs:
       - name: Fotogrammi e tempi
         run: |
           B="$RUNNER_TEMP/bl/blender"
-          prova() { n=$1; shift; timeout 420 "$B" -b --factory-startup --python-exit-code 1 -P blender/intro.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1; echo "$n uscita $?"; grep -E "TEMPO|Error|error" "$n.log" | head -15 || true; }
+          prova() { n=$1; shift; timeout 420 "$B" -b --factory-startup --python-exit-code 1 -P blender/intro.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|RIEMP|Error|error" "$n.log" | head -15 || true; }
           prova veloce32 --motore cycles --campioni 32 --veloce --quadri 0,45,90,125,209
           prova veloce16 --motore cycles --campioni 16 --veloce --quadri 0,45
           prova pulito32 --motore cycles --campioni 32 --quadri 45

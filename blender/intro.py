@@ -66,6 +66,7 @@ def area(c):                                # area delle curve (contorni pari-di
     return 2 * max(tot) - sum(tot)
 pezzi = []
 for o in curve:
+    if area(o.data) <= 0: bpy.data.objects.remove(o); continue             # il vettoriale ha due tracciati vuoti (un punto solo)
     cl = 'st0' if colore(o) == 0 else 'st1'; b = bb(o)
     cx, cy = ((b[0] + b[2]) / 2 - x0) * K, H - ((b[1] + b[3]) / 2 - y0) * K       # in coordinate SVG
     gr = 'cuore' if cx < 140 else ('scritta' if cy < 95 else 'payoff')
