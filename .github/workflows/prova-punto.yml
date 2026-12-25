@@ -424,6 +424,7 @@ jobs:
         env:
           FR: ${{ inputs.frase }}
         run: |
+          echo "processore: $(lscpu | grep -m1 "Model name" | sed "s/.*: *//"), flag: $(grep -m1 -o -w -E "avx512f|avx512_vnni|avx512_bf16|amx_int8" /proc/cpuinfo | sort -u | tr "\n" " ")"
           cp -r frasi /tmp/prese; python3 tutorial/audio.py lavoro/copione.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; exit 1; }
           grep -E "livella frase ($FR|$((FR - 1))|$((FR + 1))):" /tmp/a.log || echo "livella: frasi $((FR - 1))-$((FR + 1)) non toccate"
           python3 - <<'PY'
