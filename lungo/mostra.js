@@ -16,6 +16,9 @@ const { capo } = require('../video/scene/disegni/capo.js');
 const r2 = x => Math.round(x * 100) / 100;
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const BOX = { x: 120, y: 190, w: 1680, h: 728 };   // margini uguali, libero l ultimo 15%: li YouTube mette i sottotitoli
+// colonna del volto (25/12): solo apertura e chiusura, solo con cop.colonna === true. Il disegno finisce a 1460, il volto sta fra 1512 e 1830
+const BOX_COLONNA = Object.assign({}, BOX, { w: 1340 });
+const TITOLO_COLONNA = 36;   // a 68 px finisce prima di 1512
 const MIN_S = 1.2;   // un immagine piu corta non si fa in tempo a leggerla
 const LETTURA = 0.7;   // quello che entra resta almeno tanto prima del cambio
 const nudo = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -96,9 +99,34 @@ const parole = v => (Array.isArray(v) ? v.reduce((q, y) => q.concat(parole(y)), 
 const CAMBIO = /\b(opacity|color|borderColor|backgroundColor|textDecorationColor|scaleX|scaleY|width|height|strokeDashoffset)"?\s*:/;
 const ingressi = (righe, a, b) => [...new Set(righe.filter(q => !/glow|alone/.test(q) && CAMBIO.test(String(q).replace(/borderWidth/g, ''))).map(q => { const m = String(q).match(/,\s*([\d.]+)\s*\);?\s*$/); return m ? Number(m[1]) : NaN; }).filter(t => t >= a - 0.01 && t < b))].sort((x, y) => x - y);
 
+/** Perche una scena non sta accanto alla colonna del volto (vuoto se ci sta). Tipi mai provati a questa larghezza: no. */
+function strette(s) {
+  const ko = [];
+  s.mostra.forEach((x, i) => {
+    const q = x.scena, no = m => ko.push(`immagine ${i + 1} (${q.tipo}): ${m}`);
+    if (['confronto', 'frase', 'errore', 'tabella'].indexOf(q.tipo) < 0) no('tipo non previsto con la colonna del volto');
+    else if (x.clip) no('ripresa a tutto schermo');
+    else if (q.tipo === 'confronto' && q.canali.some(v => v[0].length > 12)) no('nome di canale oltre 12 caratteri');
+    else M.controllaScena(Object.assign({ larga: true }, q, { stretta: true })).forEach(no);
+    if (x.titolo && x.titolo.length > TITOLO_COLONNA) no('titolo oltre ' + TITOLO_COLONNA + ' caratteri');
+  });
+  return ko;
+}
+/** Parti del video con la colonna libera: { i: 'apertura' | 'chiusura' }. Spento, o se una delle immagini non ci sta, la scena resta intera. */
+function colonne(cop, mo) {
+  const out = {}, u = cop.scene.length - 1;
+  if (cop.colonna !== true) return out;
+  [[0, 'apertura'], [u, 'chiusura']].forEach(([i, parte]) => {
+    if (!mo.ok[i] || (i === u && cop.scene[i].tipo !== 'finale')) return;
+    const ko = strette(cop.scene[i]);
+    if (ko.length) mo.ripieghi.push({ scena: i + 1, tipo: 'colonna', motivo: ko.slice(0, 5) }); else out[i] = parte;
+  });
+  return out;
+}
+
 /** Disegna le immagini di una scena: aggiunge gli elementi a el, le animazioni a tl, le righe alla scaletta. */
 function disegna(o) {
-  const { s, i, F, sc, fine, tema, media, assets, el, tl, scaletta, ripieghi } = o, C = M.TEMI[tema], fr = s.frasi;
+  const { s, i, F, sc, fine, tema, media, assets, el, tl, scaletta, ripieghi } = o, C = M.TEMI[tema], fr = s.frasi, B = o.colonna ? BOX_COLONNA : BOX;
   let usata = 0;   // secondi di ripresa gia mostrati: due immagini della stessa scena non rivedono lo stesso pezzo
   s.mostra.forEach((x, k) => {
     const a = k ? istante(x.da, fr, F) : sc.start, b = k < s.mostra.length - 1 ? istante(s.mostra[k + 1].da, fr, F) : fine, D = b - a, id = `m${i}-${k}`, z = 2 + i * 10 + k;
@@ -115,11 +143,11 @@ function disegna(o) {
         if (foto) { fs.copyFileSync(g, path.join(assets, `${id}.jpg`)); fondo = `<img src="assets/${id}.jpg" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;">`; } else clip = false;
       }
     }
-    const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true, clip });
+    const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true && !o.colonna, clip }, o.colonna ? { stretta: true } : null);
     const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:68px;white-space:nowrap;${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(x.titolo)}</div>` : '';
     if (tit) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
     const prima = tl.length;
-    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, BOX, a, D, tl, false, { tema, scala: 1.5 })}</div>`);
+    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5 })}</div>`);
     scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
 }
@@ -134,4 +162,4 @@ function miniatura(cop) {
     s.canali.map((v, j) => `<div class="mo" style="left:${posti[j][0]}px;top:${posti[j][1]}px;width:230px;height:128px;box-sizing:border-box;border-radius:18px;background:${j % 3 ? C.pieno : C.ko};transform:rotate(${posti[j][2]}deg);"><div class="mo mo-t" style="left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:66px;color:${j % 3 ? C.suPieno : C.suKo};">${esc(v[1])}</div></div>`).join('') +
     '<img src="assets/logo.png" style="position:absolute;left:56px;top:610px;width:230px;">';
 }
-module.exports = { fineImmagini, ingressi, miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
+module.exports = { colonne, fineImmagini, ingressi, miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
