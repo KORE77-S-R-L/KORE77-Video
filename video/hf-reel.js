@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('./scene');
+const AU = require('./audace.js');   // prova: reel a tutto schermo
 
 const W = 1080, FPS = 30;
 let H = 1920;
@@ -252,6 +253,7 @@ function breve(s, max) {
 
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
+  if (d.stile === 'audace' && !TT && H === 1920 && AU.adatta(d.mostra)) return AU.reel(d, { R, W, H, esc, corpo, finale, T: TEMI.avorio, ANELLO, invito: profilo(d) ? 'Segui KORE77' : 'Leggi su kore77.com' });
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
   const mo = formato !== 'foto' && d.mostra ? d.mostra : null;
@@ -482,7 +484,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + (d.stile === 'audace' ? AU.css : '') + '.txt,.tit{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
