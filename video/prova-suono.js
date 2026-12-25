@@ -58,6 +58,7 @@ if (spawnSync('ffmpeg', ['-version']).status === 0) prove['file vero: immagine i
     // il controllo del file finito: il nostro suono passa, con sotto il 25% di altro audio no
     execFileSync('ffmpeg', ['-v', 'error', '-i', f('u.mp4'), '-i', f('v.mp4'), '-filter_complex', '[1:a]volume=0.25[m];[0:a][m]amix=inputs=2:normalize=0[a]', '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', f('sporco.mp4')]);
     assert.ok(S.uguaglianza(f('u.mp4'), f('u.mp4')) > 0.999); const sp = S.uguaglianza(f('u.mp4'), f('sporco.mp4')); assert.ok(sp < S.SOLO_NOSTRO, 'sporco ' + sp);
+    execFileSync('ffmpeg', ['-v', 'error', '-i', f('u.mp4'), '-af', 'apad=pad_dur=0.5', '-vn', f('lungo.wav')]); assert.strictEqual(S.uguaglianza(f('u.mp4'), f('lungo.wav')), 0, 'coda in piu');
     fs.writeFileSync(f('u.mp4'), 'vecchio'); assert.strictEqual(gira('v.mp4', 'manca.json', 'u.mp4').status, 1); assert.ok(!fs.existsSync(f('u.mp4')), 'il file di prima non resta');
     fs.writeFileSync(f('t2.json'), JSON.stringify(Object.assign({}, T0, { dur: 19 }))); assert.strictEqual(gira('v.mp4', 't2.json', 'u.mp4').status, 1); assert.ok(!fs.existsSync(f('u.mp4')));
     assert.strictEqual(gira('v.mp4', 't.json', 'v.mp4').status, 2, 'mai sopra il video di partenza'); assert.ok(fs.existsSync(f('v.mp4')));

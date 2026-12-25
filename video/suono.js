@@ -188,6 +188,7 @@ const immagine = file => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ma
 /** Quanto l audio di due file coincide (1 = lo stesso): se nel file finito resta musica o altro, scende. */
 function uguaglianza(a, b) {
   const [x, y] = [a, b].map(f => { const z = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], { maxBuffer: 1e8 }); return new Float32Array(z.buffer.slice(z.byteOffset, z.byteOffset + (z.length >> 2) * 4)); });
+  if (Math.abs(x.length - y.length) > 1600) return 0;   // oltre 0,1 s di differenza: la coda in piu non si vedrebbe nel confronto
   let xy = 0, xx = 0, yy = 0; for (let i = 0; i < Math.min(x.length, y.length); i++) { xy += x[i] * y[i]; xx += x[i] * x[i]; yy += y[i] * y[i]; }
   return xx && yy ? xy / Math.sqrt(xx * yy) : 0;
 }
