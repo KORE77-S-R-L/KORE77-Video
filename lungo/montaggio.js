@@ -270,7 +270,7 @@ function main() {
       const fin = sc.start + sc.dur;
       const inv = conMostra && marchio && Array.isArray(s.invito) && s.invito.length === 2 && s.invito.every(q => typeof q === 'string' && q && q.length <= 34) ? s.invito : null;
       // con l invito il solo cuore: a questa misura la scritta sotto il logo non si legge. Sotto i 660 px niente testo: ci stanno i riquadri di YouTube
-      h += inv ? `<img id="${id}-logo" class="ab" src="assets/cuore.png" style="left:${W / 2 - 100}px;top:56px;width:170px;">` : `<img id="${id}-logo" class="ab" src="assets/logo.png" style="left:${W / 2 - 230}px;top:260px;width:460px;">`;
+      h += inv ? `<img id="${id}-logo" class="ab" src="assets/cuore.png" style="left:${W / 2 - 85}px;top:56px;width:170px;">` : `<img id="${id}-logo" class="ab" src="assets/logo.png" style="left:${W / 2 - 230}px;top:260px;width:460px;">`;
       if (inv) { h += inv.map((q, j) => `<div class="ab tit" id="${id}-i${j}" style="left:0;top:${250 + j * 100}px;width:${W}px;text-align:center;font-size:${j ? 84 : 72}px;text-transform:none;${j ? `color:${C.oro};` : ''}">${esc(q)}</div>`).join(''); inv.forEach((q, j) => entra(`#${id}-i${j}`, marchio + 0.2 + j * 0.8, 20)); }
       if (inv) h += `<div class="ab tit" id="${id}-u" style="left:0;top:470px;width:${W}px;text-align:center;font-size:64px;text-transform:none;">kore77.com<br>hello@kore77.com</div>`;
       else if (conMostra) h += `<div class="ab tit" id="${id}-u" style="left:0;top:560px;width:${W}px;text-align:center;font-size:96px;text-transform:none;">kore77.com</div>`;   // corto, si ricorda: il link intero e nella descrizione

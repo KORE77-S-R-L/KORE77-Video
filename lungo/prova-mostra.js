@@ -47,6 +47,12 @@ const prove = [
     const v = clip('taglio.mp4', 40), q = x => { const c = conClip(), z = c.scene[0].mostra; if (x) z[z.length - 1].taglio = x; return monta(c, { '1.mp4': v }).html; }, base0 = q();
     assert.strictEqual(q([50, 50, 3]), base0); assert.ok(q([50, 0, 1.5]).includes('left:-480px;top:0px;width:2880px;height:1620px'));
   }],
+  ['difetti di disegno: scritte delle copie mai insieme, numeri fuori dalle barre che crescono, bordo anche alla casella vuota, cuore al centro', () => {
+    const q = s => { const c = copia(cop0); c.scene[0].mostra = [{ da: [1], titolo: 'Prova', tempi: [[1], [2], [3], [4]], scena: s }]; const m = monta(c); assert.deepStrictEqual(m.ripieghi, []); return m.html; }, E = ' \u20ac';
+    const a = q({ tipo: 'copie', esempio: true, prima: 'Una copia ovunque', giusto: 'Un originale', prezzo: '189' + E, sbagliato: '159' + E, quale: 1, nomi: ['Sito', 'Marketplace', 'Gestionale'] }); assert.ok(/tl\.to\('#m0-0s-at'/.test(a));
+    const b = q({ tipo: 'margine', esempio: true, voci: [['Sito', 189, 70, 0], ['Marketplace', 159, 70, 32]], scritta: '32 vanno in commissioni' }); assert.ok(/id="m0-0s-0s0"[^>]*><\/div>/.test(b) && /id="m0-0s-0q0"[^>]*>70/.test(b));
+    const t = q({ tipo: 'tabella', esempio: true, colonne: ['Dato', 'Chi decide'], righe: [['Giacenza', 'Il conteggio'], ['Prezzo', '']], vuota: [1, 1], scritta: 'Chi decide?' }); assert.ok(t.includes('id="m0-0s-vx1-1"'));
+  }],
   ['velo sulla ripresa: solo se il copione lo indica con un colore valido, altrimenti progetto identico', () => {
     const v = clip('velo.mp4', 40), q = x => { const c = conClip(), z = c.scene[0].mostra; if (x) z[z.length - 1].velo = x; return monta(c, { '1.mp4': v }).html; }, base0 = q();
     assert.strictEqual(q('rosso'), base0); assert.ok(!base0.includes('#F9FAFE00') && q('#F9FAFE').includes('#F9FAFE00 24%'));

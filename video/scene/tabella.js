@@ -45,7 +45,7 @@ module.exports = {
       const suona = apre ? r.findIndex((x, j) => j > 0 && !(s.vuota && s.vuota[0] === i && s.vuota[1] === j)) : 0;
       r.forEach((x, j) => {
         const vu = s.vuota && s.vuota[0] === i && s.vuota[1] === j, e = `x${i}-${j}`;
-        if (!vu) { box('v' + e, X(j), y, W(j), h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); entra('v' + e, { opacity: 0 }, { opacity: 0.6, duration: reel ? 0.2 : 0.3 }, reel ? i * 0.04 : 0.15 + i * 0.06); }   // la griglia si vede subito, le parole arrivano
+        { box('v' + e, X(j), y, W(j), h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); entra('v' + e, { opacity: 0 }, { opacity: 0.6, duration: reel ? 0.2 : 0.3 }, reel ? i * 0.04 : 0.15 + i * 0.06); if (vu) to('v' + e, { opacity: 0, duration: 0.2 }, t + j * 0.22); }   // la griglia si vede subito, le parole arrivano
         box(e, X(j), y, W(j), h, 'mo-c ' + (j ? 'mo-l' : 'mo-t'), `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;box-shadow:none;` + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`) + (vu ? 'background:transparent;border-style:dashed;' : ''), esc(x));
         if (s.nomi && !j) { tw(e, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.1 + i * 0.05); if (suona === 0) ev('comparsa', e); return; }
         if (s.prima && !i && j) { const tp = Math.max(t, quando(m + 1 + j, -1)); tw(e, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28 }, tp + 0.35); ev('comparsa', e); return; }
