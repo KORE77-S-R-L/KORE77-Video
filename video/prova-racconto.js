@@ -69,14 +69,20 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
               l.push({ s: w.currentNode.data.trim(), c, px: parseFloat(getComputedStyle(e).fontSize), e }); }
             const log = document.querySelector('.ra-logo'); if (!cop && log) l.push({ s: 'LOGO', c: log.getBoundingClientRect(), px: 99, e: log });
             const sim = [...document.querySelectorAll('.u-sim')].map(q => q.getBoundingClientRect())[0]; if (cop && l.some(a => a.c.bottom > sim.top && a.c.top < sim.bottom && a.c.right > sim.left)) m.push('il titolo tocca il simbolo');
-            // il simbolo della lista, anche aperto, non copre le scritte
-            [...document.querySelectorAll('svg[class$="-sim"] *')].filter(q => !q.closest('.u-sim,.rit-sim') && q.getBoundingClientRect().width && +getComputedStyle(q).opacity > 0.5 && getComputedStyle(q).visibility !== 'hidden').forEach(q => { const z = q.getBoundingClientRect(); let o = 1, e = q; while (e && e !== document.body) { o *= +getComputedStyle(e).opacity; e = e.parentElement; } if (o < 0.5) return;
-              const a = l.find(a => a.c.bottom > z.top - 4 && a.c.top < z.bottom && a.c.right > z.left && a.c.left < z.right); if (a) m.push('il simbolo copre: ' + a.s); });
             if (l.length < 4) m.push('quasi vuoto');
             l.forEach((a, i) => { if (a.px < MINIMO) m.push('piccolo ' + a.px + ': ' + a.s); if (a.c.left < X - 24 || a.c.right > Z1 + 24 || a.c.top < (cop ? Math.min(Y0, 60) : Y0) - 16 || a.c.bottom > Y1 + 24) m.push('fuori zona: ' + a.s + ' ' + [a.c.left, a.c.top, a.c.right, a.c.bottom].map(Math.round));
               const s = a.e.closest('[style*="border-radius"]'); if (s && s !== a.e) { const q = s.getBoundingClientRect(); if (a.c.right > q.right - 6 || a.c.left < q.left + 6 || a.c.top < q.top - 6 || a.c.bottom > q.bottom + 6) m.push('esce dal riquadro: ' + a.s); }
               l.slice(i + 1).forEach(z => { const x = Math.min(a.c.right, z.c.right) - Math.max(a.c.left, z.c.left), y = Math.min(a.c.bottom, z.c.bottom) - Math.max(a.c.top, z.c.top); if (x > 4 && y > 4) m.push('sovrapposti: ' + a.s + ' / ' + z.s + ' ' + Math.round(y)); }); });
             return m; }, X, Z1, Y0, Y1, MINIMO, !logo)).forEach(x => male.push(nome + ' ' + x)); }
+        // il simbolo della lista non copre mai le scritte mentre si apre: tutto il movimento, con lo spessore del tratto
+        const il = casi[id].pezzi.indexOf('lista'), k = 'p' + il, coperte = new Set(); let visti = 0;
+        for (let t = R.COP + il * R.PUNTO + 0.9; formato !== 'reel45' && t < R.COP + (il + 1) * R.PUNTO - 0.2; t += 1 / 15) { await vai(t);
+          const q = await p.evaluate(k => { const s = document.querySelector('.' + k + '-w .' + k + '-sim'); if (!s) return null; const f = s.getScreenCTM().a, m = [];
+            const pezzi = [...s.querySelectorAll('*')].filter(e => e.getBBox && !e.querySelector('*') && +getComputedStyle(e).opacity > 0.3).map(e => { const c = e.getBoundingClientRect(), z = (parseFloat(e.getAttribute('stroke-width')) || 0) / 2 * f; return { l: c.left - z, r: c.right + z, t: c.top - z, b: c.bottom + z }; });
+            document.querySelectorAll('.' + k + '-w .ra-m').forEach(e => { const tx = [...e.childNodes].find(x => x.nodeType === 3); if (!tx || +getComputedStyle(e).opacity < 0.3) return; const r = document.createRange(); r.selectNodeContents(tx); const c = r.getBoundingClientRect(), h = parseFloat(getComputedStyle(e).fontSize);
+              if (pezzi.some(z => c.right > z.l && c.left < z.r && c.bottom - h * 0.2 > z.t && c.top + h * 0.24 < z.b)) m.push(tx.data); }); return m; }, k);
+          if (q) { visti++; q.forEach(x => coperte.add(x)); } }
+        if (formato !== 'reel45' && !visti) male.push('simbolo della lista non trovato'); coperte.forEach(x => male.push('il simbolo copre: ' + x));
         await vai(0); const a = await p.screenshot({ encoding: 'base64' }); await vai(R.DUR - 1 / 30); const z = await p.screenshot({ encoding: 'base64' });
         const diversi = await p.evaluate(async (a, z) => { const px = async u => { const i = new Image(); i.src = 'data:image/png;base64,' + u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
           const A = await px(a), B = await px(z); let k = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 10) k++; return k; }, a, z);
