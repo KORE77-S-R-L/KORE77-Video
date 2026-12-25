@@ -415,8 +415,8 @@ def voce_re(a):
 # virgola prima del "no" o "sì" che chiude una frase di contrasto (25/12: "a gennaio no." usciva "gennaio 9"). Solo nel testo letto da
 # Chatterbox: pron serve solo a generare, sottotitoli, schermo e rilettura tengono il testo scritto. Non tocca il no che fa parte della
 # frase ("la risposta è no", "abbiamo scelto di no", "diciamo no") ne i gruppi di una parola sola ("quella no", "Spesso no").
-NO_LEGATO = set('''è era sarà sia fosse di che un il del al e ed o né non più meno anche ancora già perché se come forse magari proprio certo sempre
- dico dici dice diciamo dite dicono dire detto diceva rispondo risponde rispondiamo rispondono rispondere risposto'''.split())
+NO_LEGATO = set('''è era sarà sia fosse di che un il del al e ed o né non più meno anche ancora già perché se come forse magari proprio certo sempre invece ora
+ dico dici dice diciamo dite dicono dire direi detto diceva rispondo risponde rispondiamo rispondono rispondere risposto'''.split())
 NO_FINALE = re.compile(r"([^\s,;:.!?…]+\s+)([^\s,;:.!?…]+)(\s+(?:no|sì)(?=[.!…]|\s*$))", re.I)
 
 
@@ -1610,7 +1610,7 @@ def prova():
         assert pron(t.format('')) == t.format(',') and pron(t.format(',')) == t.format(','), t   # testi veri del registro: una virgola, mai due
     for t in ('Rispondiamo sempre, anche quando la risposta è no.', 'Il sistema saprebbe farlo da solo, ma abbiamo scelto di no.', 'Diciamo più no che sì', 'Quando diciamo no',
               'La competenza per farla funzionare davvero, quella no.', 'Spesso no', 'Budget sì, risposte no', "Spieghiamo perché rispondiamo sempre, anche quando la risposta è no.",
-              'Il sistema saprebbe pubblicare il listino da solo, ma abbiamo scelto di no.', 'Il listino cambia ogni giorno, no?', 'Il listino cambia ogni giorno no?', 'La risposta è sì.', 'Hanno detto sì.', 'A Natale no, a gennaio.', 'Un ordine no lo so.', 'Il listino di novembre.'):
+              'Il sistema saprebbe pubblicare il listino da solo, ma abbiamo scelto di no.', 'Il listino cambia ogni giorno, no?', 'Il listino cambia ogni giorno no?', 'La risposta è sì.', 'Hanno detto sì.', 'Il prezzo cambia, il tempo invece no.', 'Il listino resta uguale, per ora no.', 'Dopo le feste direi no.', 'A Natale no, a gennaio.', 'Un ordine no lo so.', 'Il listino di novembre.'):
         assert pron(t) == t, t   # il no che fa parte della frase resta attaccato
     assert pron('Ai rivenditori arriva tutto') == 'Ai rivenditori arriva tutto'   # Ai a inizio frase resta la preposizione
     assert presa_vuota([], 24000) and presa_vuota([0.0] * 100, 24000) and not presa_vuota([0.0] * 24000, 24000)   # presa vuota scartata, non crash
