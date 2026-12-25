@@ -82,7 +82,8 @@ def main(cop_f, mix_d):
     wm = WhisperModel(os.environ.get('SOTTO_MODELLO', 'medium'), device='cpu', compute_type='int8')   # tiny solo nel collaudo dell esempio
     cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
     V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
-    T = json.load(open(os.path.join(mix_d, 'tempi.json'))); vm, vs = {}, {}
+    T = json.load(open(os.path.join(mix_d, 'tempi.json'))); vm, vs, lette = {}, {}, {}
+    import riparate as R
 
     def leggi(f, sorgente):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + TAGLIO_PRIMA + TAGLIO_DOPO:.3f}', '-i', os.path.join(mix_d, sorgente),
@@ -92,6 +93,7 @@ def main(cop_f, mix_d):
     for j, f in enumerate(T['frasi']):
         s = leggi(f, 'audio.wav'); vm[j + 1] = V.voto(testi[j], s)
         if vm[j + 1] < SOGLIA:
+            lette[j + 1] = [R.parole_sbagliate(testi[j], s)]
             s2 = leggi(f, 'voce-sola.wav'); vs[j + 1] = V.voto(testi[j], s2)
             # 24/12 (audit): solo le parole lette diverse (diverse() di voce.py), mai la trascrizione intera
             print(f'musica sotto: frase {j + 1} riletta a {vm[j + 1]:.2f}, voce sola {vs[j + 1]:.2f}; diverse con la musica: {V.diverse(testi[j], s) or "nessuna"}'
@@ -105,6 +107,7 @@ def main(cop_f, mix_d):
     giu, voce = scegli(vm, vs, sp)
     print(f'musica sotto: min {min(vm.values()):.2f}, sotto {SOGLIA:.2f}: {len(giu) + len(voce)}; musica piu bassa: {",".join(map(str, giu)) or "nessuna"}; '
           f'da rifare dalla voce (sotto anche senza musica o con la voce gia {MARGINE_SOPRA:.0f} dB sopra): {",".join(map(str, voce)) or "nessuna"}', flush=True)
+    json.dump(lette, open(os.path.join(mix_d, 'lette.json'), 'w', encoding='utf-8'), ensure_ascii=False)   # 25/12: per frasi_riparate (riparate.py)
     open(os.path.join(mix_d, 'giu.txt'), 'w').write(','.join(map(str, giu)))
     open(os.path.join(mix_d, 'voce.txt'), 'w').write(','.join(map(str, voce)))
     # frasi da rifare con la voce sola a posto (voce gia oltre MARGINE_SOPRA): la riparazione tiene una presa nuova solo se passa con la

@@ -151,10 +151,12 @@ except Exception as e:   # mai un video che passa senza questa misura
     soglia(False, f'scatti del video: non misurati ({type(e).__name__})')
 L('ESITO: ' + ('PASSA' if not ko else f'NON PASSA ({len(ko)})'))
 for x in ko[:30]: L('KO: ' + x)
+# 25/12 (audit e yt-lunghi): frasi riparate nel job audio, con l esito vero sul video finito
+import riparate; rip = riparate.finale(mix_d, vm, 'ko')
 _m = json.dumps(dict(  # default=float: i numeri di numpy (float32) non sono serializzabili (errore del 23/12 dopo l ESITO)
           esito='PASSA' if not ko else 'NON PASSA', non_passa=ko, da_ascoltare=att, click_vero=round(CLICK_VERO, 1),
                somiglianza_media=round(float(np.mean(som)), 3), utmos_medio=round(float(np.mean(ut)), 2), robotico_max=round(max(rob), 2),
                fondo_traccia=round(fondo_tr, 1), bak_medio=round(bak_tr, 2), voce_sopra_musica_min=round(float(np.nanmin(sopra)), 1) if sopra else None,
-               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe), default=float)
+               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe, **({'frasi_riparate': rip} if rip else {})), default=float)
 # 23/12 sera: NaN (fondo non misurabile in una frase senza pause) non e JSON valido e K-Hub non lo legge: diventa null
 json.dump(json.loads(_m, parse_constant=lambda c: None), open('misura.json', 'w'), indent=1, allow_nan=False)

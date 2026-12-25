@@ -116,6 +116,8 @@ def main(cop_f, parte, parti, rif, uscita):
     # GIRI_SOTTO prese, ognuna con tutti i controlli della voce sola, tenuta solo se passa anche con la musica sopra (rileggi_musica)
     sotto = {int(n) - 1: float(s) for n, s in (x.split(':') for x in os.environ.get('SOTTO', '').split(',') if x.strip())}
     tempi_mix = json.load(open(os.path.join(os.environ['SOTTO_MIX'], 'tempi.json')))['frasi'] if sotto else []
+    import riparate as R   # 25/12: parole su cui cadono le prese, per frasi_riparate di misura.json (K-Hub)
+    asc, cadute_p = R.Ascolto(wm), {}
     t0, extra, giri_fatti = time.time(), 0, []
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
         migliore, cadute, fatte, primo_rv = None, 0, 0, None
@@ -128,9 +130,11 @@ def main(cop_f, parte, parti, rif, uscita):
                     print(f'frase {i + 1}: tetto dei rifacimenti della parte ({extra} giri in piu, {(time.time() - t0) / 60:.0f} minuti), tenuta la presa migliore', flush=True); break
                 if not solo_sm: extra += 1
             fatte += 1
-            try: clip = V.genera(m, wm, [tutte[i]], 'reel')
+            asc.prese = []
+            try: clip = V.genera(m, asc, [tutte[i]], 'reel')
             except V.Paracadute as err:
                 cadute += 1; print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
+                cadute_p.setdefault(i + 1, []).extend(asc.cadute(tutte[i]))
                 if cadute >= 2 and not migliore:   # la frase non si capisce: si annota e si va avanti con le altre, la parte poi si ferma
                     non_capite.append({'frase': i + 1, 'motivo': str(err.args[0]) if err.args else '', 'parole': list(err.args[1]) if len(err.args) > 1 and err.args[1] else []})
                     print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
@@ -140,9 +144,12 @@ def main(cop_f, parte, parti, rif, uscita):
             # 24/12 (video lungo 51541037304: frasi 12 e 32 tenute con 0,93 e 0,91 al giro 1, rilette dalla finale a 0,81 e 0,85): la presa
             # vale solo con il voto di genera sicuro E la rilettura con la misura della finale sopra soglia, se no un altro giro
             vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); capita = vg >= VOTO_SICURO and rv >= V.SOGLIA
+            letta = sentito if rv < V.SOGLIA else None   # presa caduta alla rilettura (o, sotto, con la musica)
             if i in sotto:
                 rm_, sm_ = rileggi_musica(wm, clip[0], tutte[i], os.environ['SOTTO_MIX'], tempi_mix[i]); capita = capita and rm_ >= V.SOGLIA
+                if letta is None and rm_ < V.SOGLIA: letta = sm_
                 print(f'frase {i + 1} tentativo {giro + 1}: con la musica prima {sotto[i]:.2f}, dopo {rm_:.2f}; diverse: {V.diverse(tutte[i], sm_) or "nessuna"}', flush=True)
+            if letta is not None: cadute_p.setdefault(i + 1, []).append(R.parole_sbagliate(tutte[i], letta))
             eg = G.errore(G.bordi_file(clip[0]), mire[i]) if i in mire else 0.0; unita = eg <= G.MIRA_ST
             du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
@@ -172,6 +179,7 @@ def main(cop_f, parte, parti, rif, uscita):
     if non_capite:   # niente voti: la parte non passa e il file va all esito (solo numeri di frase e parole del copione, pubblico)
         json.dump(non_capite, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False)
         print('parte', parte, 'frasi non capite:', [x['frase'] for x in non_capite], flush=True); sys.exit(4)
+    json.dump(cadute_p, open(os.path.join(uscita, f'cadute-{"r" if rifai else ""}{parte}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 
