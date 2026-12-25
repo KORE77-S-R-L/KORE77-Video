@@ -24,7 +24,7 @@ const riga = (s, w, max, em) => Math.max(32, Math.min(max, Math.floor(w / (Math.
 
 function font(assets) {
   const dir = path.join(__dirname, '..', 'font');
-  const f = [['Montserrat', 700, 'Montserrat-Bold.otf'], ['Montserrat', 800, 'Montserrat-ExtraBold.otf'], ['Inter', 400, 'Inter-Regular.otf'], ['Inter', 700, 'Inter-Bold.otf'], ['JetBrains Mono', 500, 'JetBrainsMono-Medium.woff2']];
+  const f = [['Montserrat', 700, 'Montserrat-Bold.otf'], ['Montserrat', 800, 'Montserrat-ExtraBold.otf'], ['Inter', 400, 'Inter-Regular.otf'], ['Inter', 700, 'Inter-Bold.otf'], ['JetBrains Mono', 500, 'JetBrainsMono-Medium.woff2']].filter(x => fs.existsSync(path.join(dir, x[2])));   // un carattere che manca nella cartella resta quello installato
   f.forEach(x => fs.copyFileSync(path.join(dir, x[2]), path.join(assets, x[2])));
   return f.map(x => `@font-face { font-family: '${x[0]}'; font-weight: ${x[1]}; src: url(assets/${x[2]}); }`).join('\n');
 }

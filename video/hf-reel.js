@@ -367,7 +367,7 @@ function reel(d, assets) {
     `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;">${parole(d.chiusuraTitolo)}</div>` +
     `<div class="txt" id="c-x" style="width:${L}px;font-size:${cxPt}px;margin-top:30px;">${esc(d.chiusuraTesto)}</div>` +
     // TikTok: sullo schermo non si tocca nulla, quindi niente pulsante, solo la scritta
-    (TT ? `<div class="url" id="c-b" style="margin-top:56px;font-size:44px;">${profilo(d) ? 'SEGUI KORE77' : 'KORE77.COM'}</div>` :
+    (TT ? `<div class="url" id="c-b" style="margin-top:56px;font-size:44px;">${profilo(d) ? 'SEGUI KORE77' : urlFinale(d).split('/')[0]}</div>` :
       `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`) +
     (!TT && urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>';
   clip('s-chiusura', ca, cb, c, '', 2);
