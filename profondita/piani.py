@@ -13,7 +13,7 @@ from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
 MODELLO, REV = 'depth-anything/Depth-Anything-V2-Small-hf', '5426e4f0f36572d16453bbda7a8389317b1bef99'
 LATO = 1400        # lato lungo dei piani, px
-SOGLIA = 0.055     # salto di profondita (0-1) che conta come contorno
+SOGLIA = float(sys.argv[3]) if len(sys.argv) > 3 else 0.09     # salto di profondita (0-1) che conta come contorno
 BANDA = 44         # px di sfondo da ricostruire dietro il primo piano
 MARGINE = 0.06     # foto specchiata oltre i lati: la camera che si sposta non scopre mai il vuoto
 FRANGIA = 3        # px di sfondo sporcati dal primo piano
@@ -57,7 +57,15 @@ k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1
 for n in (6, 4, 3):    # contorni netti: ogni pixel vicino a un salto va con il lato piu simile
     hi, lo = cv2.dilate(d, k(n)), cv2.erode(d, k(n))
     d = np.where(hi - lo > SOGLIA, np.where(hi - d < d - lo, hi, lo), d)
-d = cv2.medianBlur(d.astype(np.float32), 5)
+d = d.astype(np.float32)
+for _ in range(5):
+    d = cv2.medianBlur(d, 5)
+# frammenti isolati (riflessi del metallo, buchi tra le pinze): tornano alla profondita di chi li circonda
+for segno in (1, -1):
+    largo = cv2.morphologyEx(d, cv2.MORPH_OPEN if segno > 0 else cv2.MORPH_CLOSE, k(9))
+    n, et, st, _ = cv2.connectedComponentsWithStats((segno * (d - largo) > SOGLIA / 2).astype(np.uint8))
+    via = np.isin(et, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] < 700])
+    d[via] = largo[via]
 
 mg = round(LATO * MARGINE)
 rgb0 = rgb

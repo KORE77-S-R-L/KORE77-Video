@@ -21,7 +21,8 @@ const [dati, fuori, largo, sec, mossa] = process.argv.slice(2), S = 2, FPS = 30;
     fs.mkdirSync(path.join(fuori, tipo), { recursive: true }); const t0 = Date.now();
     for (let i = 0; i < N; i++) {
       const o = await p.evaluate((a, t, c) => window.fotogramma(a, t, c), tipo, i / (N - 1), m);
-      fs.writeFileSync(path.join(fuori, tipo, String(i).padStart(4, '0') + '.png'), Buffer.from(o.png, 'base64')); if (tipo === 'nuova') peggio = Math.max(peggio, o.vuoti);
+      fs.writeFileSync(path.join(fuori, tipo, String(i).padStart(4, '0') + '.png'), Buffer.from(o.png, 'base64')); if (tipo === 'nuova' && !i) console.log('PRIMO fotogramma diverso dalla foto:', (100 * o.diversi / W / H).toFixed(3) + '% dei pixel');
+      if (tipo === 'nuova') peggio = Math.max(peggio, o.vuoti);
     }
     console.log('TEMPO', tipo, ((Date.now() - t0) / 1000).toFixed(1) + ' s per', N, 'fotogrammi', W + 'x' + H);
   }

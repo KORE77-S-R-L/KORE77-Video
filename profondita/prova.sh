@@ -12,7 +12,7 @@ jq -c '.[]' "$1" | while read -r F; do
   curl -fsSL --retry 3 -A 'Mozilla/5.0' -o "$D/orig" "$(jq -r .url <<< "$F")"
   echo "$(jq -r .sha256 <<< "$F")  $D/orig" | sha256sum -c - || { sha256sum "$D/orig"; [ "$(jq -r .sha256 <<< "$F")" = "" ]; }
   ffmpeg -nostdin -y -v error -i "$D/orig" -vf "$COLORE" -frames:v 1 "$D/foto-colore.png"
-  T0=$(date +%s); python "$QUI/piani.py" "$D/foto-colore.png" "$D"; echo "TEMPO piani $(( $(date +%s) - T0 )) s"
+  T0=$(date +%s); python "$QUI/piani.py" "$D/foto-colore.png" "$D" "$(jq -r '.soglia // 0.09' <<< "$F")"; echo "TEMPO piani $(( $(date +%s) - T0 )) s"
   node "$QUI/resa.js" "$D" "$O" 936 "$(jq -r .secondi <<< "$F")" "$(jq -c .mossa <<< "$F")"
   for t in oggi nuova; do ffmpeg -nostdin -y -v error -framerate 30 -i "$O/$t/%04d.png" -vf "scale=936:-2:flags=lanczos,format=yuv420p" "${X264[@]}" "fuori/$n-$t.mp4"; done
   lato() { ffmpeg -nostdin -y -v error -i "$1" -i "$2" -filter_complex "[0]pad=iw+24:ih:0:0:0x0F172A[a];[a][1]hstack,pad=iw+48:ih+120:24:96:0x0F172A,drawtext=fontfile=$FONT:text='$3':fontsize=34:fontcolor=0xC9A962:x=24+468-tw/2:y=32,drawtext=fontfile=$FONT:text='$4':fontsize=34:fontcolor=0xC9A962:x=24+960+468-tw/2:y=32" "${X264[@]}" "$5"; }
