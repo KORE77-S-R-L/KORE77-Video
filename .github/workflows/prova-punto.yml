@@ -38,6 +38,45 @@ permissions:
   contents: read
   actions: read
 jobs:
+  copia:
+    # 25/12 (Orchestratore): seconda copia, sempre cifrata, di base e pezzi del run avatar annullato; nessuna chiave in questo job
+    if: github.event_name == 'workflow_dispatch' && inputs.run != '' && inputs.rimix == 'copia'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Run solo numerico
+        env:
+          RUN: ${{ inputs.run }}
+        run: echo "$RUN" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: base
+          path: base
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pezzi
+          path: pezzi
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Solo i tre file cifrati
+        run: |
+          test "$(find base pezzi -type f | sort | paste -sd' ' -)" = 'base/mix.enc base/resa.enc pezzi/pezzi.enc'
+          for f in base/mix.enc base/resa.enc pezzi/pezzi.enc; do test "$(head -c 8 $f)" = Salted__ || { echo "$f non cifrato"; exit 1; }; done
+          sha256sum base/*.enc pezzi/*.enc; ls -l base pezzi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: base
+          path: base/*.enc
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pezzi
+          path: pezzi/pezzi.enc
+          retention-days: 1
+          if-no-files-found: error
   brani:
     if: github.event_name == 'workflow_dispatch' && inputs.brani == 'si'
     runs-on: ubuntu-24.04
@@ -246,7 +285,7 @@ jobs:
           rm -rf frasi /tmp/mx video/musica/*.mp3
 
   punto:
-    if: github.event_name == 'workflow_dispatch' && inputs.run != '' && inputs.rimix != 'si'
+    if: github.event_name == 'workflow_dispatch' && inputs.run != '' && inputs.rimix != 'si' && inputs.rimix != 'copia'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
