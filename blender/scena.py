@@ -113,7 +113,7 @@ for f in range(round(DUR * FPS)):
     z = alto if t < 0 else (alto - g * t * t / 2 if s < 0 else 0.022 * math.exp(-7 * s) * abs(math.sin(13 * s)))
     a = 0 if t < 0 else math.radians(7.5) * (min(1, t / ta) if s < 0 else math.exp(-0.75 * s) * math.cos(5.4 * s)); b = 0 if s < 0 else math.radians(9) * math.exp(-0.7 * s) * math.sin(3.1 * s)
     perno.location.z = PERNO.z + z; perno.rotation_euler = (0, a, b); perno.keyframe_insert('location', index=2, frame=f); perno.keyframe_insert('rotation_euler', frame=f)
-    for o in appesi: o.hide_render = t < 0.155; o.keyframe_insert('hide_render', frame=f)
+    for o in appesi: o.hide_render = t < 0.200; o.keyframe_insert('hide_render', frame=f)
 gancio = cubo('gancio', 0.016, 0.016, 0.010, liscio('gancio', '2B2B2B', 0.4), 0.002); gancio.location = PERNO + Vector((0, 0.014, -0.012))
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m)
 piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z), (0, 0, 0)); piano('muro', 14, 6, da_foto('white_plaster_02', 0.5, 'E9DFCB'), (cx, cy + prof / 2 + 0.12, mn.z + 3), (math.pi / 2, 0, 0))
