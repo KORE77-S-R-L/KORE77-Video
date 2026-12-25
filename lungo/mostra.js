@@ -72,6 +72,12 @@ function durataClip(f) {
   } catch (e) { return 0; }
 }
 
+/** Scritte di una scena, per il controllo (lungo/controllo.js). */
+const parole = v => (Array.isArray(v) ? v.reduce((q, y) => q.concat(parole(y)), []) : v && typeof v === 'object' ? Object.keys(v).filter(k => k !== 'tipo' && k !== 'disegno').reduce((q, k) => q.concat(parole(v[k])), []) : typeof v === 'string' && v ? [v] : []);
+
+/** Secondi in cui qualcosa si muove davvero, letti dalle animazioni scritte e non dai tempi dichiarati. */
+const ingressi = (righe, a, b) => [...new Set(righe.map(q => { const m = String(q).match(/,\s*([\d.]+)\s*\);?\s*$/); return m ? Number(m[1]) : NaN; }).filter(t => t >= a - 0.01 && t < b))].sort((x, y) => x - y);
+
 /** Disegna le immagini di una scena: aggiunge gli elementi a el, le animazioni a tl, le righe alla scaletta. */
 function disegna(o) {
   const { s, i, F, sc, fine, tema, media, assets, el, tl, scaletta, ripieghi } = o, C = M.TEMI[tema], fr = s.frasi;
@@ -93,8 +99,9 @@ function disegna(o) {
     const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true, clip });
     const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:76px;width:${BOX.w}px;font-size:68px;white-space:nowrap;">${esc(x.titolo)}</div>` : '';
     if (tit) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
+    const prima = tl.length;
     el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, BOX, a, D, tl, false, { tema, scala: 1.5 })}</div>`);
-    scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', da: r2(a), a: r2(b), clip, ingressi: tempi.map(t => r2(a + t)), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
+    scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
 }
 module.exports = { scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };

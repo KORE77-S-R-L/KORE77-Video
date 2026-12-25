@@ -159,7 +159,10 @@ function main() {
       return E(fr, 0.1 + 0.8 * (pos - fr));
     };
     const sovra = s.tipo === 'capitolo' ? 0.3 : 0.5;
-    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: i < cop.scene.length - 1 ? T.scene[i + 1].start : sc.start + sc.dur, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi }); return; }
+    const fineSc = i < cop.scene.length - 1 ? T.scene[i + 1].start : sc.start + sc.dur, ultima = F[F.length - 1];
+    // finale con le immagini: restano fino a marchio e indirizzo, che entrano con l ultima parola (il cuore dura 3 s e non 4)
+    const marchio = mo.ok[i] && s.tipo === 'finale' ? Math.max(ultima.start + ultima.dur - 0.5, fineSc - 7) : null;
+    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi }); if (marchio == null) return; }
     let h = '';
     if (media[i] && s.tipo !== 'capitolo' && s.tipo !== 'finale') {
       h += `<img class="foto" id="${id}-fo" src="${media[i]}"><div class="velo"></div>`;
@@ -268,16 +271,15 @@ function main() {
       if (conMostra) h += `<div class="ab tit" id="${id}-u" style="left:0;top:560px;width:${W}px;text-align:center;font-size:96px;text-transform:none;">kore77.com</div>`;   // corto, si ricorda: il link intero e nella descrizione
       else h += `<div class="chip" id="${id}-u" style="left:${W / 2 - 280}px;width:560px;top:560px;background:${C.oro};color:${C.fondo};font-size:32px;">${esc(cop.url || 'kore77.com/insights')}</div>`;
       h += `<div class="fill" id="${id}-v" style="background:#F6EEDD;opacity:0;"></div><img id="${id}-cu" class="ab" src="assets/cuore.png" style="left:${W / 2 - 150}px;top:${H / 2 - 170}px;width:300px;opacity:0;">`;
-      entra(`#${id}-logo`, E(0, 0.05), 20); pop(`#${id}-u`, E(F.length - 1, 0.2));
-      const c0 = fin - 4.0;
+      entra(`#${id}-logo`, marchio ? marchio + 0.1 : E(0, 0.05), 20); pop(`#${id}-u`, marchio ? marchio + 0.4 : E(F.length - 1, 0.2));
+      const c0 = fin - (marchio ? 3.0 : 4.0);
       to(`#${id}-v`, { opacity: 1, duration: 0.7, ease: 'power1.inOut' }, c0);
       tw(`#${id}-cu`, { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, c0 + 0.5);
-      [c0 + 1.3, c0 + 2.3].forEach(t => { to(`#${id}-cu`, { scale: 1.12, duration: 0.09 }, t); to(`#${id}-cu`, { scale: 1, duration: 0.14 }, t + 0.09); to(`#${id}-cu`, { scale: 1.07, duration: 0.08 }, t + 0.26); to(`#${id}-cu`, { scale: 1, duration: 0.16 }, t + 0.34); });
+      (marchio ? [c0 + 1.3] : [c0 + 1.3, c0 + 2.3]).forEach(t => { to(`#${id}-cu`, { scale: 1.12, duration: 0.09 }, t); to(`#${id}-cu`, { scale: 1, duration: 0.14 }, t + 0.09); to(`#${id}-cu`, { scale: 1.07, duration: 0.08 }, t + 0.26); to(`#${id}-cu`, { scale: 1, duration: 0.16 }, t + 0.34); });
       to(`#${id}-cu`, { opacity: 0, duration: 0.6 }, fin - 0.7);
     }
     if (conMostra) {   // stacco netto su fondo pieno: mai lo schema di prima sotto il numero del capitolo
-      const fin = i < cop.scene.length - 1 ? T.scene[i + 1].start : sc.start + sc.dur;
-      el.push(`<div id="${id}" class="clip sc" data-start="${r2(sc.start)}" data-duration="${r2(fin - sc.start)}" data-track-index="${1 + (i % 2)}" style="z-index:${2 + i * 10};background:${C.fondo};">${h}</div>`);
+      el.push(`<div id="${id}" class="clip sc" data-start="${r2(marchio || sc.start)}" data-duration="${r2(fineSc - (marchio || sc.start))}" data-track-index="${1 + (i % 2)}" style="z-index:${2 + i * 10 + (marchio ? 9 : 0)};background:${C.fondo};">${h}</div>`);
       return;
     }
     const dur = sc.dur + (i < cop.scene.length - 1 ? sovra : 0);

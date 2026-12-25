@@ -16,9 +16,9 @@ on:
         description: "JSON con id, prova, tono, copione e media (lo manda K-Hub)"
         required: true
   push:   # un workflow nuovo non si lancia a mano finche non e sul ramo principale: al push di questi file solo il controllo dell esempio
-    paths: ['.github/workflows/video-lungo.yml', 'lungo/**', 'tutorial/**', 'video/*.py', 'video/ffmpeg.sh']
+    paths: ['.github/workflows/video-lungo.yml', 'lungo/**', 'tutorial/**', 'video/*.py', 'video/scene/**', 'video/ffmpeg.sh']
   pull_request:   # 24/12: il collaudo anche sulle PR, cosi Dependabot unisce solo con l esempio verde (dependabot-auto.yml)
-    paths: ['.github/workflows/**', '.github/scripts/**', 'lungo/**', 'tutorial/**', 'video/*.py', 'video/ffmpeg.sh']   # tutorial: controllo del mix e il suo collaudo (24/12)
+    paths: ['.github/workflows/**', '.github/scripts/**', 'lungo/**', 'tutorial/**', 'video/*.py', 'video/scene/**', 'video/ffmpeg.sh']   # tutorial: controllo del mix e il suo collaudo (24/12)
 
 permissions:
   contents: read
@@ -111,7 +111,7 @@ jobs:
           node-version: 22
       - name: Prepara e montaggio dell esempio
         run: |
-          node --check lungo/prepara.js; node --check lungo/montaggio.js
+          node --check lungo/prepara.js; node --check lungo/montaggio.js; node --check lungo/mostra.js; node --check lungo/controllo.js
           node tutorial/controlla_catene.js --prova; node tutorial/controlla_catene.js .github/workflows/video-lungo.yml   # && a meta passo (24/12)
           # scatto a 25 solo nei video lunghi (23/12, audit): il processo dei reel resta a 30 e solo voce_tutorial.py lo cambia
           python3 -c "import sys; sys.path.insert(0, 'video'); import voce as V; assert V.SCATTO_MAX == 30.0, V.SCATTO_MAX"
@@ -140,6 +140,8 @@ jobs:
           node -e "let t=0.8,s=[],f=[];for(const x of require('/tmp/lav/copione.json').scene){if(x.tipo==='capitolo'){s.push({start:t,dur:2.6});t+=2.6;continue}const a=t;for(const y of x.frasi){const d=y.split(' ').length*0.38;f.push({start:t,dur:d});t+=d+0.45}t+=0.6;if(x.tipo==='finale')t+=4.5;s.push({start:a,dur:t-a})}require('fs').writeFileSync('/tmp/tempi.json',JSON.stringify({dur:t,scene:s,frasi:f}))"
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/prog
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
+          GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
+          node lungo/controllo.js --prova
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
 
@@ -165,7 +167,8 @@ jobs:
         run: node lungo/prepara.js "$GITHUB_EVENT_PATH" lavoro "$GITHUB_OUTPUT"
       # -nostdin (23/12 notte): dentro il while read ffmpeg leggeva le righe dopo e meta dei media sparivano (5 su 9 nel tutorial)
       # foto e clip di Pixabay: solo https, solo (sottodomini di) pixabay.com anche dopo i rinvii, al massimo 40 MB; di una clip si tiene
-      # un fotogramma (lo sfondo delle scene e una foto tenue).
+      # un fotogramma (lo sfondo delle scene e una foto tenue) e, per le scene con "mostra", la ripresa: al massimo 14 s, 1920x1080, 30 fps,
+      # senza audio, un fotogramma chiave ogni 10. Se la ripresa non riesce resta il fotogramma (ripiego di lungo/mostra.js).
       # 24/12 (Orchestratore e audit): fino a 2 candidati per scena da K-Hub, due giri a 30 s di distanza; una scena chiesta che resta
       # senza media ferma il run qui, prima della voce (2 minuti persi, non il montaggio), con il motivo in misura.json. I crediti in
       # registro.json restano solo per i media usati.
@@ -177,6 +180,9 @@ jobs:
             u=$(curl -fsSL --retry 4 --retry-delay 15 --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; rm -f "$f"; return 1; }
             echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; return 1; }
             if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
+              if node -e "const s=require('./lavoro/copione.json').scene[$n-1];process.exit(s&&(s.mostra||[]).some(x=>x&&x.clip)?0:1)"; then
+                ffmpeg -nostdin -v error -y -ss 1 -t 14 -i "$f" -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30" -c:v libx264 -preset medium -crf 18 -g 10 -pix_fmt yuv420p lavoro/media/$n.mp4 || { rm -f lavoro/media/$n.mp4; echo "media della scena $n: ripresa non letta, resta il fotogramma"; }
+              fi
             else ffmpeg -nostdin -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
             rm -f "$f"; [ -s lavoro/media/$n.jpg ] || { rm -f lavoro/media/$n.jpg; return 1; }
           }
