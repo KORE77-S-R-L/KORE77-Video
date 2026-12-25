@@ -10,7 +10,7 @@ A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 MOTORE, CAMP, OUT = arg('motore', 'cycles'), int(arg('campioni', '32')), os.path.abspath(arg('out', 'fuori'))
 QUI = os.path.dirname(os.path.abspath(__file__))
-FPS, DUR = 30, 7.0
+FPS, DUR, T0 = 30, 6.6, 2.2            # da T0 parte il taglio breve (chiusura dei reel): fermo da T0 + 1,9 s
 W, H = 624.2, 138.7                       # viewBox del vettoriale: 1 unita Blender = 1 unita SVG
 AVORIO, NOTTE, ORO, ARDESIA = 'F6EEDD', '0F172A', 'C9A962', '3A4A54'
 LUCE_AMB, SOLE_INC = 0.52, math.radians(38)
@@ -71,7 +71,7 @@ for o in curve:
     cl = 'st0' if colore(o) == 0 else 'st1'; b = bb(o)
     cx, cy = ((b[0] + b[2]) / 2 - x0) * K, H - ((b[1] + b[3]) / 2 - y0) * K       # in coordinate SVG
     gr = 'cuore' if cx < 140 else ('scritta' if cy < 95 else 'payoff')
-    alt, sm = {'cuore': (7.0, 0.7), 'scritta': (4.5, 0.5), 'payoff': (1.0, 0.0)}[gr]
+    alt, sm = {'cuore': (7.0, 0), 'scritta': (4.5, 0), 'payoff': (1.0, 0)}[gr]            # nessuno smusso: allargava punte negli angoli vivi, la sagoma viene prima del rilievo
     c = o.data; c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.resolution_u = 24
     for s in c.splines: s.resolution_u = 24
     f = o.matrix_world.to_scale().x * K
@@ -121,8 +121,8 @@ def posa(o, t0, t1, z0):
 n_cuore = sorted((p for p in pezzi if p[0] == 'cuore'), key=lambda p: (p[2], p[1]))
 for i, (gr, cx, cy, alt, o) in enumerate(pezzi):
     if gr == 'cuore': posa(o, 0.2, 1.7 + 0.12 * [q[4] for q in n_cuore].index(o), 5 + 2.2 * [q[4] for q in n_cuore].index(o))   # scende sulla targa
-    elif gr == 'scritta': d = (cx - 166) / 458; posa(o, 2.2 + 0.9 * d, 3.1 + 0.9 * d, -alt - 0.6)                                  # sale dalla targa
-    else: d = (cx - 166) / 458; posa(o, 3.7 + 0.6 * d, 4.3 + 0.6 * d, -alt - 0.4)
+    elif gr == 'scritta': d = (cx - 166) / 458; posa(o, T0 + 0.45 + 0.55 * d, T0 + 1.1 + 0.55 * d, -alt - 0.6)                                  # sale dalla targa
+    else: d = (cx - 166) / 458; posa(o, T0 + 1.1 + 0.35 * d, T0 + 1.5 + 0.35 * d, -alt - 0.4)
 
 cam = bpy.data.cameras.new('cam'); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.lens = 85; cam.clip_end = 9000; cam.clip_start = 5
 co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
@@ -130,9 +130,9 @@ co.rotation_mode = 'QUATERNION'
 def assi(z):                                # camera senza rollio: la verticale della targa resta verticale
     x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix((x, z.cross(x), z)).transposed().to_quaternion()
 def camera(t):
-    k = dolce((t - 0.9) / 3.5); lar = math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
+    k = dolce((t - T0 + 0.15) / 1.95); lar = math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
     kx = (lar - 205) / (864 - 205); mira = Vector((70 + (W / 2 - 70) * kx, H / 2, 3))
-    inc = 1 - dolce(t / 4.4); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
+    inc = 1 - dolce(t / (T0 + 1.8)); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
     dist = lar * cam.lens / 36; dire = Vector((math.sin(ax), -math.sin(ay) * math.cos(ax), math.cos(ay) * math.cos(ax)))
     return mira + dire * dist, assi(dire)
 for f in range(int(DUR * FPS)):
@@ -141,6 +141,7 @@ for f in range(int(DUR * FPS)):
 
 # ---------- resa ----------
 r = sc.render; r.resolution_x, r.resolution_y, r.fps = 1080, 1920, FPS
+r.use_motion_blur = True; r.motion_blur_shutter = 0.4
 r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.dither_intensity = 1.0; r.use_persistent_data = True
 sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'
 if MOTORE == 'cycles':
@@ -151,7 +152,7 @@ if MOTORE == 'cycles':
 else:
     r.engine = 'BLENDER_EEVEE_NEXT'; sc.eevee.taa_render_samples = CAMP; sc.eevee.use_raytracing = '--rt' in A; sc.eevee.use_shadows = True
 tempi = {}
-for f in [int(x) for x in arg('quadri', '0').split(',')]:
+for f in (list(range(*[int(x) for x in arg('da-a', '').split(',')])) if '--da-a' in A else [int(x) for x in arg('quadri', '0').split(',')]):
     t = time.time(); sc.frame_set(f); r.filepath = os.path.join(OUT, 'q%04d.png' % f); bpy.ops.render.render(write_still=True); tempi[f] = round(time.time() - t, 2)
     print('TEMPO', MOTORE, CAMP, f, tempi[f], flush=True)
 json.dump(tempi, open(os.path.join(OUT, 'tempi.json'), 'w'))

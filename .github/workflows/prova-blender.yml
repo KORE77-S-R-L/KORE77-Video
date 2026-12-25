@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       passo:
-        description: 'misura (fotogrammi singoli e tempi)'
+        description: 'misura (fotogrammi singoli) o chiusura (taglio di 3 s)'
         default: misura
 
 permissions:
@@ -18,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  PASSO: ${{ inputs.passo }}
   VER: 4.5.18
   SHA: 1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad
 
@@ -25,7 +26,7 @@ jobs:
   resa:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Blender ufficiale, versione fissa e sha256 controllato
@@ -38,10 +39,9 @@ jobs:
       - name: Fotogrammi e tempi
         run: |
           B="$RUNNER_TEMP/bl/blender"
-          prova() { n=$1; shift; timeout 420 "$B" -b --factory-startup --python-exit-code 1 -P blender/intro.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|RIEMP|Error|error" "$n.log" | head -15 || true; }
-          prova veloce32 --motore cycles --campioni 32 --veloce --quadri 0,45,90,125,209
-          prova veloce16 --motore cycles --campioni 16 --veloce --quadri 0,45
-          prova pulito32 --motore cycles --campioni 32 --quadri 45
+          prova() { n=$1; shift; timeout 3300 "$B" -b --factory-startup --python-exit-code 1 -P blender/intro.py -- --out "fuori/$n" "$@" > "$n.log" 2>&1 && e=0 || e=$?; echo "$n uscita $e"; grep -E "TEMPO|RIEMP|Error|error" "$n.log" | tail -70 || true; }
+          if [ "$PASSO" = chiusura ]; then prova chiusura --motore cycles --campioni 16 --veloce --da-a 66,125
+          else prova singoli --motore cycles --campioni 16 --veloce --quadri 0,66,80,92,124; fi
           mkdir -p fuori; cp ./*.log fuori/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
