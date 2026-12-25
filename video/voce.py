@@ -94,6 +94,12 @@ def avviso_coda(migliore, i, nome):
     if migliore[4]: AVVISI.append(f'coda della frase {i + 1} di {nome}')
 
 
+def fine_misurata(e):
+    """La fine di una presa come numero finito, altrimenti None (25/12, audit): con nan ogni confronto e falso, quindi una fine nan non
+    farebbe mai scattare ne la scelta ne il taglio senza dirlo. None vuol dire non misurata: vale l ordine di sempre, e genera lo scrive."""
+    return float(e) if isinstance(e, (int, float)) and math.isfinite(e) else None
+
+
 def meglio(a, b):
     """La presa a e migliore di b? Prima la lettura (voto pieno da 0,97, poi sopra SOGLIA, poi il resto), poi la somiglianza come
     soglia (sopra SOMIGLIANZA_MIN o no), poi il voto piu alto, solo a parita la piu somigliante: una presa somigliante ma impastata
@@ -103,7 +109,7 @@ def meglio(a, b):
     fine: le prese che passano stanno gia sopra tutte le altre nell ordine di sempre."""
     if b is None: return True
     passa = lambda p: p[0] >= 0.97 and (p[3] is None or p[3] >= SOMIGLIANZA_MIN) and not (p[4] if len(p) > 4 else 0.0)
-    fa, fb = (a[5] if len(a) > 5 else None), (b[5] if len(b) > 5 else None)
+    fa, fb = fine_misurata(a[5] if len(a) > 5 else None), fine_misurata(b[5] if len(b) > 5 else None)   # nan o inf: non misurata
     if passa(a) and passa(b) and fa is not None and fb is not None and (fa < FINE_MAX) != (fb < FINE_MAX): return fa < FINE_MAX
     livello = lambda p: 2 if p[0] >= 0.97 else 1 if p[0] >= SOGLIA else 0
     if livello(a) != livello(b): return livello(a) > livello(b)
@@ -567,6 +573,8 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             except Exception: bo = None
             try: fi = scatto_fine(f'/tmp/r{k}.wav'); fv = scatto_fine(f'/tmp/r{k}.wav', (300, 5500))   # 25/12: misura e scelta, nessun tentativo in piu
             except Exception: fi = fv = None
+            if fi and fine_misurata(fi[0]) is None:   # 25/12 (audit): mai un nan che passa in silenzio
+                print(f'{nome} frase {i + 1} tentativo {k + 1}: fine non misurata ({fi[0]}), vale l ordine di sempre', flush=True); fi = None
             if fi: fini.append(fi[0])
             if sc > SCATTO_MAX: scatti += 1; SCATTI['rifatte'] += 1; v = min(v, SOGLIA - 0.01)   # scatto: la presa non vale, si rifa (23/12)
             try: cd = coda(f'/tmp/r{k}.wav', wm)   # coda rumorosa: la presa si rifa, ma da sola non toglie mai la voce (prima fase)
@@ -951,6 +959,10 @@ def prova_scatto_fine():
         assert not meglio(no, ok_a) and meglio(ok_a, no), ('presa che non passa scelta per la fine', no)
     assert meglio((1.0, 1, 10, 0.60, 0.0, 25.0), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60, 0.0, 35.0), (1.0, 0, 10, 0.55, 0.0, 31.0))
     assert meglio((1.0, 1, 10, 0.60, 0.0, None), (1.0, 0, 10, 0.55, 0.0, 20.0)) and meglio((1.0, 1, 10, 0.60), (1.0, 0, 10, 0.55, 0.0, 20.0))
+    nan = float('nan')   # fine nan o inf: non misurata, ordine di sempre in tutti e due i versi
+    assert meglio((1.0, 1, 10, 0.60, 0.0, nan), (1.0, 0, 10, 0.55, 0.0, 20.0)) and not meglio((1.0, 1, 10, 0.55, 0.0, 20.0), (1.0, 0, 10, 0.60, 0.0, nan))
+    assert meglio((1.0, 1, 10, 0.60, 0.0, float('inf')), (1.0, 0, 10, 0.55, 0.0, 20.0)) and fine_misurata(nan) is None and fine_misurata(27.6) == 27.6
+    assert "fine non misurata ({fi[0]}), vale l ordine di sempre" in inspect.getsource(genera), 'genera senza la fine non misurata nel log'
     src = inspect.getsource(genera)
     assert 'meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore)' in src, 'genera senza la fine nella scelta'
     assert 'fine alta tenuta' in src and "'fine': round(migliore[5], 1)" in src, 'genera senza la fine nel log o nell esito'
@@ -971,6 +983,13 @@ def prova_scatto_fine():
     print(f'prova della fine delle prese: pulita {a[0]:.1f} dB a {a[1]} ms, click {b[0]:.1f} dB a {b[1]} ms, scatto() {s1:.1f} dB', flush=True)
     assert s1 <= SCATTO_MAX, s1   # scatto() non guarda gli ultimi 60 ms: il click gli sfugge
     assert a[0] < FINE_MAX and b[0] > SCATTO_MAX and abs(b[1] - 48) <= 4, (a, b)
+    # presa senza silenzio (25/12, audit): la vocale riempie tutto il file, nessun fondo da misurare; la fine resta un numero finito
+    tv = np.arange(int(1.2 * sr)) / sr; piena = (0.3 * np.sin(2 * np.pi * 140 * tv) + 0.1 * np.sin(2 * np.pi * 280 * tv)).astype(np.float32)
+    sf.write('/tmp/pf-piena.wav', piena, sr); sf.write('/tmp/pf-zero.wav', np.zeros(int(1.2 * sr), np.float32), sr)
+    p, zz = scatto_fine('/tmp/pf-piena.wav'), scatto_fine('/tmp/pf-zero.wav')
+    print(f'prova della fine delle prese: senza silenzio {p[0]:.1f} dB a {p[1]} ms, tutta zero {zz[0]:.1f} dB', flush=True)
+    assert fine_misurata(p[0]) is not None and fine_misurata(zz[0]) is not None and zz[0] == 0.0, (p, zz)
+    assert fine_parlato(piena, sr) == len(piena) / sr or fine_parlato(piena, sr) > 1.15, fine_parlato(piena, sr)
     # seconda strada: una s finale (fruscio acuto per 80 ms) e dopo 120 ms di fondo con il click a 48 ms dalla fine.
     # Il finto Whisper sente l ultima parola solo se la s c e ancora tutta (la presa tagliata non arriva prima della fine della s)
     testo = 'Le vendite crescono sempre di piu nei mesi.'
