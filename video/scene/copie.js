@@ -9,8 +9,8 @@ module.exports = {
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, to, riga, esc } = c, quando = tempi(c, s), hf = Math.round(b.h * 0.34), salto = 44, gap = 26, w = (b.w - gap * 2) / 3, y = b.y + hf + salto, h = b.h - hf - salto, fp = Math.min(96, riga('0000000', w - 60, 96, 0.62));
     const q = [0, 1, 2].map(j => quando(j, 0.4 + j * 0.5)), t1 = Math.max(q[2] + 0.4, quando(3, 2)), t2 = Math.max(t1 + 0.7, quando(4, 2.8)), t3 = Math.max(t2 + 0.5, quando(5, 3.4));
-    const scritta = (x, col) => `<div class="mo mo-t" style="left:40px;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;color:${col};font-size:${riga(x, b.w - 250, 62, 0.62)}px;">${esc(x)}</div>`;
-    box('a', b.x, b.y, b.w, hf, 'mo-c', 'box-sizing:border-box;', scritta(s.prima, C.avorio) + `<div class="mo" style="right:34px;bottom:14px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>`); entra('a', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, 0);
+    const scritta = (x, col, e) => `<div class="mo mo-t"${e ? ` id="${id}-${e}"` : ''} style="left:40px;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;color:${col};font-size:${riga(x, b.w - 250, 62, 0.62)}px;">${esc(x)}</div>`;
+    box('a', b.x, b.y, b.w, hf, 'mo-c', 'box-sizing:border-box;', scritta(s.prima, C.avorio, 'at') + `<div class="mo" style="right:34px;bottom:14px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>`); entra('a', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, 0);
     s.nomi.forEach((n, j) => {
       const x = b.x + j * (w + gap), st = `left:30px;bottom:26px;font-size:${fp}px;`;
       box('l' + j, x + w / 2 - 4, b.y + hf, 8, salto, 'mo', `background:${C.pieno};transform-origin:50% 0;`); tw('l' + j, { opacity: 0, scaleY: 0 }, { opacity: 1, scaleY: 1, duration: 0.3 }, t3 - 0.25);
@@ -20,7 +20,7 @@ module.exports = {
       to('p' + j, { borderColor: C.ok, duration: 0.25 }, t3 + 0.1 * j); if (j !== s.quale) to('v' + j, { color: C.ok, duration: 0.25 }, t3 + 0.1 * j);
     });
     const k = s.quale; to('v' + k, { opacity: 0, y: -18, duration: 0.15 }, t1); tw('e', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.3 }, t1 + 0.15); to('p' + k, { borderColor: C.ko, duration: 0.25 }, t1); ev('errore', 'e');
-    box('g', b.x, b.y, b.w, hf, 'mo', `border-radius:22px;background:${C.pieno};`, scritta(s.giusto, C.suPieno) + `<div class="mo" style="right:34px;bottom:14px;font-family:Inter,sans-serif;font-size:32px;color:${C.suPieno};">esempio</div>`); tw('g', { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, t2); ev('conferma', 'g'); to('a', { opacity: 0, duration: 0.15 }, t2 + 0.3);
+    box('g', b.x, b.y, b.w, hf, 'mo', `border-radius:22px;background:${C.pieno};`, scritta(s.giusto, C.suPieno) + `<div class="mo" style="right:34px;bottom:14px;font-family:Inter,sans-serif;font-size:32px;color:${C.suPieno};">esempio</div>`); tw('g', { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, t2); ev('conferma', 'g'); to('at', { opacity: 0, duration: 0.12 }, t2 - 0.14); to('a', { opacity: 0, duration: 0.15 }, t2 + 0.3);   // la scritta di prima esce, poi entra l altra: mai due sovrapposte
     to('e', { opacity: 0, y: -18, duration: 0.15 }, t3); tw('z', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.3 }, t3 + 0.15); ev('conferma', 'z');
   }
 };

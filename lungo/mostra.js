@@ -139,7 +139,8 @@ function disegna(o) {
       if (d >= usata + D) {
         fs.copyFileSync(v, path.join(assets, `${id}.mp4`));
         el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline data-start="${r2(a)}" data-duration="${r2(D)}" data-media-start="${r2(usata)}" data-track-index="${10 + (z % 2)}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:${z};"></video>`);
-        fondo = ''; usata += D;
+        // velo (facoltativo): il colore del bordo sinistro della ripresa, per coprire quello che spunta dietro la targa
+        fondo = /^#[0-9a-f]{6}$/i.test(x.velo || '') ? `<div class="fill" style="background:linear-gradient(90deg, ${x.velo} 0, ${x.velo} 15%, ${x.velo}00 24%);"></div>` : ''; usata += D;
       } else {
         const foto = fs.existsSync(g);
         ripieghi.push({ scena: i + 1, tipo: 'clip', motivo: [(!fs.existsSync(v) ? 'clip assente' : d ? `clip di ${r2(d)} s per ${r2(usata + D)} s` : 'clip non leggibile') + (foto ? ', usata la foto' : ', nessuna foto: fondo pieno')] });
