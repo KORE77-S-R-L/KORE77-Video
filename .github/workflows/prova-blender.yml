@@ -49,9 +49,8 @@ jobs:
             PY=scena prova scena --risorse ris --campioni 16 --quadri 0,45,171
             PY=scena prova anteprima --risorse ris --campioni 10 --scala 30 --da-a 0,172
           elif [ "$PASSO" = prove ]; then mkdir -p fuori; python3 blender/risorse.py ris
-            prova cuore --motore cycles --campioni 16 --veloce --avorio --mov 1.2 --svelto 0.5 --scritta 1.02 --centro --quadri 72,80,88,96
-            PY=scena prova scena --risorse ris --campioni 16 --scala 60 --quadri 64,66,67,69,78,110,171
-          elif [ "$PASSO" = chiusura2 ]; then prova chiusura2 --motore cycles --campioni 16 --veloce --avorio --mov 1.487 --svelto 0.6 --da-a 66,113
+            PY=scena prova scena --risorse ris --campioni 16 --scala 60 --quadri 67,78,95,120,171
+          elif [ "$PASSO" = chiusura2 ]; then prova chiusura2 --motore cycles --campioni 24 --veloce --avorio --mov 1.2 --svelto 0.5 --scritta 1.02 --centro --da-a 66,113
           elif [ "$PASSO" = chiusura ]; then prova chiusura --motore cycles --campioni 16 --veloce --avorio --da-a 66,121
           else prova singoli --motore cycles --campioni 16 --veloce --avorio --quadri 80,90,98,120; fi
           mkdir -p fuori; cp ./*.log fuori/

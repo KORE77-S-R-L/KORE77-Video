@@ -46,9 +46,9 @@ def nastro():                                 # nastro da pacchi: lucido, con pi
     co = n.new('ShaderNodeTexCoord'); r = n.new('ShaderNodeTexNoise'); r.inputs['Scale'].default_value = 34; r.inputs['Detail'].default_value = 3; p = n.new('ShaderNodeBump'); p.inputs['Strength'].default_value = 0.35; p.inputs['Distance'].default_value = 0.003
     t.links.new(co.outputs['Object'], r.inputs['Vector']); t.links.new(r.outputs[0], p.inputs['Height']); t.links.new(p.outputs[0], b.inputs['Normal']); return m
 NASTRO, FESSURA, CARTA, ORO = nastro(), liscio('fessura', '2A1D10', 1, 0), liscio('carta', 'F4EFE4', 0.6), liscio('oro', 'C9A962', 0.45)
-def immagine(nome, file):                            # etichette inventate (ordine, capo, taglia, quantita); i codici non si leggono: provati con un lettore
+def immagine(nome, file, spec=0.5):                            # etichette inventate (ordine, capo, taglia, quantita); i codici non si leggono: provati con un lettore
     m, t, b = mat(nome); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'etichette', file))
-    t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; return m
+    t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; b.inputs['Specular IOR Level'].default_value = spec; return m
 ETI = [immagine('et%d' % k, 'e%02d.png' % k) for k in range(16)]; random.shuffle(ETI); GIRO = [0]
 
 # ---------- oggetti ----------
@@ -106,7 +106,7 @@ scritta = foglio('scritta', 0.206, 0.053, immagine('cartellino', 'cartellino.png
 filo = cubo('filo', 0.216, 0.002, 0.060, ORO, 0.0006); filo.location = targa.location + Vector((0, 0.002, 0))
 # etichetta rossa appesa a un filo: a CADE secondi scende da dietro il ripiano di sopra, si ferma e dondola piano
 CADE, LUN = 2.05, luce_h * 0.30; perno = bpy.data.objects.new('perno', None); sc.collection.objects.link(perno); PERNO = Vector((cx, cy - prof / 2 + 0.07, mn.z + fini[CEN] + luce_h + 0.02)); perno.location = PERNO
-appesi = [cubo('rossa', 0.224, 0.0022, 0.0941, liscio('rosso', '9A2A1E', 0.55), 0.0008), foglio('rossa_t', 0.2225, 0.0935, immagine('rosso_t', 'rosso.png')), cubo('spago', 0.0022, 0.0022, LUN, liscio('spago', 'D8C7A4', 0.9))]
+appesi = [cubo('rossa', 0.224, 0.0022, 0.0941, liscio('rosso', '9A2A1E', 0.55), 0.0008), foglio('rossa_t', 0.2225, 0.0935, immagine('rosso_t', 'rosso.png', 0.05)), cubo('spago', 0.0022, 0.0022, LUN, liscio('spago', 'D8C7A4', 0.9))]
 for o, p in zip(appesi, ((0, 0, -LUN - 0.047), (0, -0.0013, -LUN - 0.047), (0, 0, -LUN / 2))): o.parent = perno; o.location = p
 for f in range(round(DUR * FPS)):
     t = f / FPS - CADE; alto = LUN + 0.13; g = 4.6; ta = math.sqrt(2 * alto / g); s = t - ta
@@ -114,10 +114,11 @@ for f in range(round(DUR * FPS)):
     a = 0 if t < 0 else math.radians(7.5) * (min(1, t / ta) if s < 0 else math.exp(-0.75 * s) * math.cos(5.4 * s)); b = 0 if s < 0 else math.radians(9) * math.exp(-0.7 * s) * math.sin(3.1 * s)
     perno.location.z = PERNO.z + z; perno.rotation_euler = (0, a, b); perno.keyframe_insert('location', index=2, frame=f); perno.keyframe_insert('rotation_euler', frame=f)
     for o in appesi: o.hide_render = t < 0.155; o.keyframe_insert('hide_render', frame=f)
-gancio = cubo('gancio', 0.016, 0.016, 0.010, liscio('gancio', '2B2B2B', 0.4), 0.002); gancio.location = PERNO + Vector((0, 0, -0.012))
+gancio = cubo('gancio', 0.016, 0.016, 0.010, liscio('gancio', '2B2B2B', 0.4), 0.002); gancio.location = PERNO + Vector((0, 0.014, -0.012))
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m)
 piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z), (0, 0, 0)); piano('muro', 14, 6, da_foto('white_plaster_02', 0.5, 'E9DFCB'), (cx, cy + prof / 2 + 0.12, mn.z + 3), (math.pi / 2, 0, 0))
 
+MURO = bpy.context.object
 # ---------- luce ----------
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(os.path.join(RIS, 'studio_small_08.hdr'))
 t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = 0.35
@@ -128,9 +129,11 @@ def area(pos, mira, pot, lato, col, vista=True):
 area((cx - 1.9, cy - 2.6, mn.z + 3.1), MIRA, 135, 2.4, 'FFF1DC'); area((cx + 2.4, cy - 2.2, mn.z + 1.6), MIRA, 28, 2.2, 'DCE6F2')
 area((cx, cy - prof / 2 - 0.35, mn.z + fini[CEN] + luce_h + 0.75), MIRA + Vector((0, 0.08, -0.15)), 6, 0.25, 'FFE6BC')      # luce raccolta sul posto vuoto
 
-area((cx, cy - 0.02, mn.z + fini[CEN] + luce_h - 0.005), Vector((cx, cy + prof / 2 + 0.12, mn.z + fini[CEN] + 0.14)), 2.2, 0.30, 'FFEBCB', False)   # schiarisce il muro nel posto vuoto: l ombra sembrava una macchia
+area((cx, cy - 0.02, mn.z + fini[CEN] + luce_h - 0.005), Vector((cx, cy + prof / 2 + 0.12, mn.z + fini[CEN] + 0.14)), 1.1, 0.30, 'FFEBCB', False)   # schiarisce il muro nel posto vuoto: l ombra sembrava una macchia
 
-area((cx - 0.27, cy - prof / 2 - 1.0, mn.z + fini[CEN] + luce_h * 0.72), Vector((cx, cy, mn.z + fini[CEN] + luce_h * 0.5)), 6, 0.07, 'FFEFD6', False)      # luce piccola: da l ombra dell etichetta sul muro
+area((cx - 0.27, cy - prof / 2 - 1.0, mn.z + fini[CEN] + luce_h * 0.72), Vector((cx, cy, mn.z + fini[CEN] + luce_h * 0.5)), 9, 0.06, 'FFEFD6', False)      # luce piccola, solo sul muro: da l ombra dell etichetta
+CM = bpy.data.collections.new('solo_muro'); CM.objects.link(MURO); SOLO = [o for o in sc.objects if o.type == 'LIGHT'][-1]; SOLO.light_linking.receiver_collection = CM
+print('SCAFF luce solo muro:', SOLO.data.energy, SOLO.light_linking.receiver_collection.name)
 # da 2,9 a 4,7 s la luce si stringe sul posto vuoto: calano ambiente e luci grandi, cresce poco quella raccolta
 # ---------- camera ----------
 cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.shift_y = -0.195;   # il soggetto sta tra y 250 e 950, sotto c e il titolo
