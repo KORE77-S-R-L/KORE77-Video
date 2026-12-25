@@ -113,7 +113,7 @@ function miniatura(cop) {
   const posti = [[610, 90, -3], [1010, 70, 3], [600, 440, 2], [1010, 470, -2]];
   return `<div class="fill" style="background:${C.fondo};"></div><div class="mo" style="left:720px;top:80px;">${capo(s.disegno, 440, C)}</div>` +
     `<div class="mo mo-t" style="left:56px;top:${Math.max(70, 300 - f * 0.55 * p.length)}px;width:540px;font-size:${f}px;line-height:1.08;">${p.map(esc).join('<br>')}</div>` +
-    s.canali.map((v, j) => `<div class="mo" style="left:${posti[j][0]}px;top:${posti[j][1]}px;width:230px;height:128px;box-sizing:border-box;border-radius:18px;background:${j % 3 ? C.pieno : C.ko};transform:rotate(${posti[j][2]}deg);"><div class="mo mo-t" style="left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:72px;color:${j % 3 ? C.suPieno : C.suKo};">${esc(v[1])}</div></div>`).join('') +
+    s.canali.map((v, j) => `<div class="mo" style="left:${posti[j][0]}px;top:${posti[j][1]}px;width:230px;height:128px;box-sizing:border-box;border-radius:18px;background:${j % 3 ? C.pieno : C.ko};transform:rotate(${posti[j][2]}deg);"><div class="mo mo-t" style="left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:66px;color:${j % 3 ? C.suPieno : C.suKo};">${esc(v[1])}</div></div>`).join('') +
     '<img src="assets/logo.png" style="position:absolute;left:56px;top:610px;width:230px;">';
 }
 module.exports = { miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
