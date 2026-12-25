@@ -33,7 +33,7 @@ window.fotogramma = (tipo, t, mossa) => {
   cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); piatta.scale.setScalar(1);
   if (tipo === 'oggi') { piatta.scale.setScalar(1 + 0.04 * t); r.render(oggi, cam); }
   else {
-    const e = 0.5 - Math.cos(Math.PI * t) / 2;   // parte e arriva piano
+    const e = 0.7 * t + 0.3 * (0.5 - Math.cos(Math.PI * t) / 2);   // quasi costante: niente partenza e arrivo da fermo
     // il giro parte al centro (foto originale), l avvicinamento copre i margini
     cam.position.set(mossa.x * e, mossa.y * e, -mossa.z * e);
     cam.lookAt(0, 0, -perno); r.render(nuova, cam);
