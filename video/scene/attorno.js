@@ -1,5 +1,5 @@
 /** attorno: lo stesso capo al centro e i suoi prezzi, ognuno nel posto dove vive; alla fine si stringono attorno al capo. Solo 16:9.
- *  { esempio, capo, disegno, prezzi: [[nome, prezzo, posto]] da 2 a 4, posto: cartellino, listino o finestra }. Il primo prezzo c e dal primo fotogramma.
+ *  { esempio, capo, disegno, prezzi: [[nome, prezzo, posto]] da 2 a 4, posto: cartellino, listino o finestra }. Dal primo fotogramma ci sono il primo prezzo e i posti degli altri, con il nome e un punto di domanda.
  *  tempi (facoltativo, secondi): un istante per prezzo, poi quando si stringono. */
 'use strict';
 const { capo, CAPI } = require('./disegni/capo.js');
@@ -21,12 +21,13 @@ module.exports = {
       const segno = posto === 'cartellino' ? `<div class="mo" style="left:20px;top:${h / 2 - 14}px;width:22px;height:22px;border-radius:50%;box-sizing:border-box;border:4px solid ${C.oro};background:${C.fondo};"></div>` :
         posto === 'finestra' ? `<div class="mo" style="left:0;top:0;width:100%;height:36px;background:${C.carta2};"></div>` + [0, 1, 2].map(k => `<div class="mo" style="left:${22 + k * 24}px;top:11px;width:14px;height:14px;border-radius:50%;background:${C.velaTesto(0.45)};"></div>`).join('') :
         [0, 1].map(k => `<div class="mo" style="right:28px;top:${34 + k * 20}px;width:${70 - k * 24}px;height:8px;border-radius:4px;background:${C.velaTesto(0.3)};"></div>`).join('') + `<div class="mo" style="left:0;bottom:0;width:100%;height:12px;background:${C.pieno};"></div>`;
-      const su = posto === 'finestra' ? 52 : 34;
-      box(e, x, y, w, h, 'mo-c', `box-sizing:border-box;border-color:${C.oro};border-radius:${posto === 'listino' ? 6 : 22}px;` + (j ? nasc : ''), segno + `<div class="mo mo-l" style="left:${foro}px;top:${su}px;white-space:nowrap;font-size:${riga(nome, w - foro - (posto === 'listino' ? 116 : 24), 38, 0.62)}px;">${esc(nome)}</div><div class="mo mo-t" style="left:${foro}px;top:${su + 50}px;white-space:nowrap;font-size:${riga('0000000', w - foro - 24, 86, 0.5)}px;">${esc(prezzo)}</div>`);
+      const su = posto === 'finestra' ? 52 : 34, testi = (v, col) => `<div class="mo mo-l" style="left:${foro}px;top:${su}px;white-space:nowrap;font-size:${riga(nome, w - foro - (posto === 'listino' ? 116 : 24), 38, 0.62)}px;">${esc(nome)}</div><div class="mo mo-t" style="left:${foro}px;top:${su + 50}px;white-space:nowrap;font-size:${riga('0000000', w - foro - 24, 86, 0.5)}px;${col}">${esc(v)}</div>`;
+      if (j) { box('o' + j, x, y, w, h, 'mo', `box-sizing:border-box;border:4px dashed ${C.bordo};border-radius:22px;transform:rotate(${giro}deg);`, testi('?', `color:${C.velaTesto(0.45)};`)); entra('o' + j, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0); }
+      box(e, x, y, w, h, 'mo-c', `box-sizing:border-box;border-color:${C.oro};border-radius:${posto === 'listino' ? 6 : 22}px;` + (j ? nasc : ''), segno + testi(prezzo, ''));
       const fermo = { opacity: 1, scale: 1, x: 0, rotation: giro };
-      if (!j) entra(e, { opacity: 0, scale: 1.2, x: 0, rotation: giro }, Object.assign({ duration: 0.3 }, fermo), 0);
+      if (!j) { entra(e, { opacity: 0, scale: 1.2, x: 0, rotation: giro }, Object.assign({ duration: 0.3 }, fermo), 0); [5, -3, 1.5, 0].forEach((g, k) => to(e, { rotation: giro + g, duration: 0.22, ease: 'sine.inOut' }, 0.15 + k * 0.22)); }
       // il cartellino si attacca, il foglio e la finestra arrivano dal loro lato
-      else { tw(e, posto === 'cartellino' ? { opacity: 0, scale: 1.35, x: 40, rotation: giro * 3 } : { opacity: 0, scale: 1, x: dx ? 90 : -90, rotation: giro }, Object.assign({ duration: 0.35, ease: posto === 'cartellino' ? 'back.out(1.8)' : 'power3.out' }, fermo), t); ev('comparsa', e); }
+      else { tw(e, posto === 'cartellino' ? { opacity: 0, scale: 1.35, x: 40, rotation: giro * 3 } : { opacity: 0, scale: 1, x: dx ? 90 : -90, rotation: giro }, Object.assign({ duration: 0.35, ease: posto === 'cartellino' ? 'back.out(1.8)' : 'power3.out' }, fermo), t); to('o' + j, { opacity: 0, duration: 0.2 }, t); ev('comparsa', e); }
     });
     const tz = quando(n, n * 0.8 + 0.4); s.prezzi.forEach((v, j) => to('p' + j, { x: j > 1 ? -30 : 30, borderColor: C.ko, duration: 0.45, ease: 'power2.inOut' }, tz + j * 0.12)); ev('errore', 'p' + (n - 1));
   }
