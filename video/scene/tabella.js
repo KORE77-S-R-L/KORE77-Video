@@ -2,6 +2,7 @@
  *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota), larga (solo 16:9) }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
 'use strict';
 const { tempi } = require('./disegni/tempi.js');
+const { fondo } = require('./disegni/spazio.js');
 module.exports = {
   tipo: 'tabella',
   controlla(s, t, ko) {
@@ -15,13 +16,14 @@ module.exports = {
     if (v) t('scritta', 40);
   },
   disegna(c, s) {
-    const { id, b, C, box, tw, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(128, (b.h - ht - hs - (hs ? 16 : 0) - g * m) / m);
+    const { id, b, C, box, tw, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - (hs ? 16 : 0) - g * m) / m);
     const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), f = riga(lungo, w - 44, 44, 0.64);
     s.colonne.forEach((q, j) => { box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); tw('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.3 }, Math.max(0.05, quando(m + 1 + j, -1) >= 0 ? quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
     s.righe.forEach((r, i) => {
       const t = quando(i, 0.5 + i * 0.6), y = b.y + ht + g + i * (h + g);
       r.forEach((x, j) => {
         const vu = s.vuota && s.vuota[0] === i && s.vuota[1] === j, e = `x${i}-${j}`;
+        if (!vu) { box('v' + e, b.x + j * (w + g), y, w, h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); tw('v' + e, { opacity: 0 }, { opacity: 0.6, duration: 0.3 }, 0.15 + i * 0.06); }   // la griglia si vede subito, le parole arrivano
         box(e, b.x + j * (w + g), y, w, h, 'mo-c ' + (j ? 'mo-l' : 'mo-t'), `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;box-shadow:none;` + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`) + (vu ? 'background:transparent;border-style:dashed;' : ''), esc(x));
         tw(e, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28 }, t + j * 0.22);
       });
@@ -29,7 +31,7 @@ module.exports = {
     if (s.vuota) {
       const tv = quando(m, 0.5 + m * 0.6 + 0.4), e = `x${s.vuota[0]}-${s.vuota[1]}`;
       to(e, { borderColor: C.ko, borderWidth: 6, duration: 0.25 }, tv); [0.3, 0.7].forEach(q => { to(e, { scale: 1.06, duration: 0.15 }, tv + q); to(e, { scale: 1, duration: 0.2 }, tv + q + 0.15); });
-      box('z', b.x, b.y + b.h - hs, b.w, hs, 'mo mo-f mo-t', `color:${C.ko};font-size:${riga(s.scritta, b.w - 40, 50, 0.6)}px;`, esc(s.scritta));
+      const wf = fondo(c, s); box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `color:${C.ko};font-size:${riga(s.scritta, wf - 40, 50, 0.6)}px;`, esc(s.scritta));
       tw('z', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, tv + 0.2);
     }
   }
