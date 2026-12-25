@@ -539,7 +539,7 @@ function main() {
   const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
   execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', path.resolve(uscita), '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });
   fs.writeFileSync(path.resolve(uscita).replace(/\.mp4$/i, '') + '.tempi.json', JSON.stringify(v.tempi));   // per video/rifinitura.js
-  if ((tipo || 'reel') === 'reel') scriviCopertina(path.dirname(path.resolve(uscita)), v.racconto ? require('./racconto').copertinaMs(R) : copertinaMs(!!v.mostra));
+  if ((tipo || 'reel') === 'reel') scriviCopertina(path.dirname(path.resolve(uscita)), d.racconto ? RA.copertinaMs(R) : copertinaMs(!!v.mostra));
   console.log('ok', uscita, tipo || 'reel', d.formato || 'standard', v.dur + ' s', R.BATTITO ? 'sul battito (' + r2(60 / R.BATTITO) + ' bpm)' : '');
 }
 
