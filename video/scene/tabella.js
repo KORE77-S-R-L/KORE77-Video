@@ -1,5 +1,6 @@
 /** tabella: si compila una casella alla volta. Una casella vuota e voluta solo se dichiarata in "vuota": bordo rosso tratteggiato, senza segnaposto.
- *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota), larga (solo 16:9) }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
+ *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota, 40 caratteri, 50 se larga), larga (solo 16:9),
+ *  esempio: true (facoltativo) scrive "esempio" sotto le righe, quando i dati non vengono dal testo; riempie: [riga, colonna] (facoltativa): la tabella parte gia piena e si riempie solo quella casella, in verde; tempi: uno solo }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
 'use strict';
 const { tempi } = require('./disegni/tempi.js');
 const { fondo } = require('./disegni/spazio.js');
@@ -13,23 +14,34 @@ module.exports = {
     const v = s.vuota;
     s.righe.forEach((r, i) => r.forEach((x, j) => { const voluta = v && v[0] === i && v[1] === j; if (voluta ? x : !x || /^[\s?.\-]+$/.test(x) || String(x).length > max) ko.push(`casella ${i + 1},${j + 1} ${voluta ? 'voluta vuota ma scritta' : 'vuota, segnaposto o oltre ' + max + ' caratteri'}`); }));
     if (v && !(s.righe[v[0]] && v[1] > 0 && v[1] < n)) ko.push('vuota non indica una casella');
-    if (v) t('scritta', 40);
+    if (v) t('scritta', s.larga ? 50 : 40);
+    if (s.riempie && (v || !(s.righe[s.riempie[0]] && s.riempie[1] > 0 && s.riempie[1] < n))) ko.push('riempie non indica una casella, o c e anche vuota');
   },
   disegna(c, s) {
-    const { id, b, C, box, tw, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - (hs ? 16 : 0) - g * m) / m);
+    const { id, b, C, box, tw, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, hx = s.esempio ? 46 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - hx - (hs ? 16 : 0) - g * m) / m);
     const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), f = riga(lungo, w - 44, 44, 0.64);
-    s.colonne.forEach((q, j) => { box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); tw('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.2 }, quando(m + 1 + j, -1) >= 0 ? Math.max(0.05, quando(m + 1 + j, 0)) : j * 0.04); });
+    if (s.esempio) box('es', b.x, b.y + ht + m * (h + g) + 8, b.w, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');
+    if (s.riempie) {   // gia vista prima: niente righe che rientrano, conta solo la casella che mancava
+      s.colonne.forEach((q, j) => box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));
+      const casella = (x, i, j, e, stile, cl) => box(e, b.x + j * (w + g), b.y + ht + g + i * (h + g), w, h, cl, `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;` + stile, esc(x));
+      s.righe.forEach((r, i) => r.forEach((x, j) => { if (s.riempie[0] !== i || s.riempie[1] !== j) casella(x, i, j, `x${i}-${j}`, 'box-shadow:none;' + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`), 'mo-c ' + (j ? 'mo-l' : 'mo-t')); }));
+      const [i, j] = s.riempie, t = quando(0, 1); casella('', i, j, 'vv', `border:6px dashed ${C.ko};`, 'mo'); casella(s.righe[i][j], i, j, 'vp', `box-shadow:none;border:6px solid ${C.ok};color:${C.ok};`, 'mo-c mo-l');
+      tw('vp', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.6)' }, t);
+      return;
+    }
+    const reel = !Array.isArray(s.tempi);   // nei reel intestazioni, griglia e prima riga arrivano subito: niente fondo vuoto dopo il cambio di scena
+    s.colonne.forEach((q, j) => { box('t' + j, b.x + j * (w + g), b.y, w, ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); tw('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: reel ? 0.2 : 0.3 }, reel ? j * 0.04 : Math.max(0.05, quando(m + 1 + j, -1) >= 0 ? quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
     s.righe.forEach((r, i) => {
       const t = quando(i, 0.2 + i * 0.65), y = b.y + ht + g + i * (h + g);
       r.forEach((x, j) => {
         const vu = s.vuota && s.vuota[0] === i && s.vuota[1] === j, e = `x${i}-${j}`;
-        if (!vu) { box('v' + e, b.x + j * (w + g), y, w, h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); tw('v' + e, { opacity: 0 }, { opacity: 0.6, duration: 0.2 }, i * 0.04); }   // la griglia si vede subito, le parole arrivano
+        if (!vu) { box('v' + e, b.x + j * (w + g), y, w, h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); tw('v' + e, { opacity: 0 }, { opacity: 0.6, duration: reel ? 0.2 : 0.3 }, reel ? i * 0.04 : 0.15 + i * 0.06); }   // la griglia si vede subito, le parole arrivano
         box(e, b.x + j * (w + g), y, w, h, 'mo-c ' + (j ? 'mo-l' : 'mo-t'), `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;box-shadow:none;` + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`) + (vu ? 'background:transparent;border-style:dashed;' : ''), esc(x));
         tw(e, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28 }, t + j * 0.22);
       });
     });
     if (s.vuota) {
-      const tv = quando(m, 0.5 + m * 0.6 + 0.4), e = `x${s.vuota[0]}-${s.vuota[1]}`;
+      const tv = quando(m, 0.9 + m * 0.6), e = `x${s.vuota[0]}-${s.vuota[1]}`;
       to(e, { borderColor: C.ko, borderWidth: 6, duration: 0.25 }, tv); [0.3, 0.7].forEach(q => { to(e, { scale: 1.06, duration: 0.15 }, tv + q); to(e, { scale: 1, duration: 0.2 }, tv + q + 0.15); });
       const wf = fondo(c, s); box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `color:${C.ko};font-size:${riga(s.scritta, wf - 40, 50, 0.6)}px;`, esc(s.scritta));
       tw('z', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, tv + 0.2);

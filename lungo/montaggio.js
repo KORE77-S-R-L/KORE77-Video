@@ -17,11 +17,13 @@
  *   sequenza { frasi, titolo?, passi: [..] }                        3-6 passi su una linea
  *   tabella  { frasi, titolo?, colonne: [..], righe: [[..]] }       al massimo 6 colonne e 6 righe
  *   finale   { frasi }                                  marchio, indirizzo, cuore
+ * In piu, facoltativo: tema del copione (notte o avorio), miniatura (24 caratteri, 3 o 4 parole) e "mostra" in una scena, le immagini della libreria (testata di lungo/mostra.js).
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
+const MO = require('./mostra.js');
 let W = 1920, H = 1080;
 const FPS = 30;
 const C = { fondo: '#0F172A', fondo2: '#16223A', carta: '#1B2944', bordo: 'rgba(201,169,98,0.35)', oro: '#C9A962', avorio: '#F6EEDD',
@@ -39,6 +41,8 @@ function controlla(cop) {
   const ko = [];
   if (!cop || !Array.isArray(cop.scene) || !cop.scene.length) return ['copione senza scene'];
   if (!cop.titolo) ko.push('manca il titolo');
+  if (cop.miniatura != null && (typeof cop.miniatura !== 'string' || !cop.miniatura || cop.miniatura.length > 24)) ko.push('miniatura: al massimo 24 caratteri');
+  if (cop.tema != null && !MO.TEMI[cop.tema]) ko.push('tema sconosciuto (notte o avorio)');
   const tipi = ['titolo', 'capitolo', 'valori', 'colonne', 'schema', 'elenco', 'sequenza', 'tabella', 'finale'];
   cop.scene.forEach((s, i) => {
     const n = `scena ${i + 1} (${s.tipo})`;
@@ -64,6 +68,12 @@ function controlla(cop) {
   });
   if (cop.scene[cop.scene.length - 1].tipo !== 'finale') ko.push('l ultima scena deve essere il finale');
   return ko;
+}
+
+/** Colori di un copione con il tema: gli stessi della libreria, anche per i tipi di sempre. Senza tema non cambia niente. */
+function colora(tema) {
+  const L = MO.TEMI[tema];
+  Object.assign(C, { fondo: L.fondo, fondo2: L.carta2, carta: L.carta, bordo: L.bordo, oro: L.oro, avorio: L.avorio, testo: L.testo, tenue: L.testo, ko: L.ko, ok: L.ok });
 }
 
 function css() {
@@ -106,6 +116,7 @@ function main() {
   const cop = JSON.parse(fs.readFileSync(copF, 'utf8'));
   const ko = controlla(cop);
   if (ko.length) { console.error('COPIONE NON VALIDO:\n- ' + ko.join('\n- ')); process.exit(3); }
+  if (cop.tema) colora(cop.tema);
   const qui = path.dirname(copF), radice = path.join(__dirname, '..');
   const assets = path.join(dir, 'assets');
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(assets, { recursive: true });
@@ -134,6 +145,8 @@ function main() {
   tw('#glow', { x: -380, y: -120 }, { x: 380, y: 120, duration: T.dur, ease: 'sine.inOut' }, 0);
   tw('#griglia', { backgroundPositionY: '0px' }, { backgroundPositionY: '80px', duration: T.dur, ease: 'none' }, 0);
 
+  const mo = MO.scegli(cop, T), conMostra = Object.keys(mo.ok).length > 0, tema = cop.tema || 'notte', scaletta = [];
+  if (conMostra) MO.font(assets);
   let nf = 0, capitolo = null;
   const capitoli = [{ t: 0, titolo: 'Introduzione' }];
   cop.scene.forEach((s, i) => {
@@ -147,6 +160,10 @@ function main() {
       return E(fr, 0.1 + 0.8 * (pos - fr));
     };
     const sovra = s.tipo === 'capitolo' ? 0.3 : 0.5;
+    const fineSc = i < cop.scene.length - 1 ? T.scene[i + 1].start : sc.start + sc.dur, ultima = F[F.length - 1];
+    // finale con le immagini: restano fino a marchio e indirizzo, che entrano con l ultima parola (il cuore dura 3 s e non 4)
+    const marchio = mo.ok[i] && s.tipo === 'finale' ? MO.fineImmagini(cop, T, i) : null;
+    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi }); if (marchio == null) return; }
     let h = '';
     if (media[i] && s.tipo !== 'capitolo' && s.tipo !== 'finale') {
       h += `<img class="foto" id="${id}-fo" src="${media[i]}"><div class="velo"></div>`;
@@ -252,14 +269,19 @@ function main() {
     } else if (s.tipo === 'finale') {
       const fin = sc.start + sc.dur;
       h += `<img id="${id}-logo" class="ab" src="assets/logo.png" style="left:${W / 2 - 230}px;top:260px;width:460px;">`;
-      h += `<div class="chip" id="${id}-u" style="left:${W / 2 - 280}px;width:560px;top:560px;background:${C.oro};color:${C.fondo};font-size:32px;">${esc(cop.url || 'kore77.com/insights')}</div>`;
-      h += `<div class="fill" id="${id}-v" style="background:${C.avorio};opacity:0;"></div><img id="${id}-cu" class="ab" src="assets/cuore.png" style="left:${W / 2 - 150}px;top:${H / 2 - 170}px;width:300px;opacity:0;">`;
-      entra(`#${id}-logo`, E(0, 0.05), 20); pop(`#${id}-u`, E(F.length - 1, 0.2));
-      const c0 = fin - 4.0;
+      if (conMostra) h += `<div class="ab tit" id="${id}-u" style="left:0;top:560px;width:${W}px;text-align:center;font-size:96px;text-transform:none;">kore77.com</div>`;   // corto, si ricorda: il link intero e nella descrizione
+      else h += `<div class="chip" id="${id}-u" style="left:${W / 2 - 280}px;width:560px;top:560px;background:${C.oro};color:${C.fondo};font-size:32px;">${esc(cop.url || 'kore77.com/insights')}</div>`;
+      h += `<div class="fill" id="${id}-v" style="background:#F6EEDD;opacity:0;"></div><img id="${id}-cu" class="ab" src="assets/cuore.png" style="left:${W / 2 - 150}px;top:${H / 2 - 170}px;width:300px;opacity:0;">`;
+      entra(`#${id}-logo`, marchio ? marchio + 0.1 : E(0, 0.05), 20); pop(`#${id}-u`, marchio ? marchio + 0.4 : E(F.length - 1, 0.2));
+      const c0 = fin - (marchio ? 3.0 : 4.0);
       to(`#${id}-v`, { opacity: 1, duration: 0.7, ease: 'power1.inOut' }, c0);
       tw(`#${id}-cu`, { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, c0 + 0.5);
-      [c0 + 1.3, c0 + 2.3].forEach(t => { to(`#${id}-cu`, { scale: 1.12, duration: 0.09 }, t); to(`#${id}-cu`, { scale: 1, duration: 0.14 }, t + 0.09); to(`#${id}-cu`, { scale: 1.07, duration: 0.08 }, t + 0.26); to(`#${id}-cu`, { scale: 1, duration: 0.16 }, t + 0.34); });
+      (marchio ? [c0 + 1.3] : [c0 + 1.3, c0 + 2.3]).forEach(t => { to(`#${id}-cu`, { scale: 1.12, duration: 0.09 }, t); to(`#${id}-cu`, { scale: 1, duration: 0.14 }, t + 0.09); to(`#${id}-cu`, { scale: 1.07, duration: 0.08 }, t + 0.26); to(`#${id}-cu`, { scale: 1, duration: 0.16 }, t + 0.34); });
       to(`#${id}-cu`, { opacity: 0, duration: 0.6 }, fin - 0.7);
+    }
+    if (conMostra) {   // stacco netto su fondo pieno: mai lo schema di prima sotto il numero del capitolo
+      el.push(`<div id="${id}" class="clip sc" data-start="${r2(marchio || sc.start)}" data-duration="${r2(fineSc - (marchio || sc.start))}" data-track-index="${1 + (i % 2)}" style="z-index:${2 + i * 10 + (marchio ? 9 : 0)};background:${C.fondo};">${h}</div>`);
+      return;
     }
     const dur = sc.dur + (i < cop.scene.length - 1 ? sovra : 0);
     el.push(`<div id="${id}" class="clip sc" data-start="${r2(sc.start)}" data-duration="${r2(dur)}" data-track-index="${1 + (i % 2)}" style="z-index:${2 + i};">${h}</div>`);
@@ -274,11 +296,15 @@ function main() {
   let barra = `<div id="barra" class="clip ab" data-start="0" data-duration="${r2(finale)}" data-track-index="6" style="left:60px;top:${H - 34}px;width:${W - 120}px;height:4px;border-radius:2px;background:rgba(201,169,98,0.18);z-index:91;">` +
     `<div id="barra-i" style="width:100%;height:100%;border-radius:2px;background:${C.oro};transform-origin:0 50%;"></div>`;
   capitoli.slice(1).forEach(c => { barra += `<div class="ab" style="left:${(c.t / T.dur) * (W - 120) - 2}px;top:-5px;width:4px;height:14px;background:${C.avorio};opacity:0.6;"></div>`; });
-  el.push(barra + '</div>');
-  tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
-  el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:92;">`);
+  if (!conMostra) el.push(barra + '</div>');   // con le immagini nuove niente barra ne logo piccolo: l angolo e del volto, il fondo dei sottotitoli
+  if (!conMostra) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
+  if (!conMostra) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:92;">`);
 
-  scrivi(dir, el, tl, T.dur);
+  if (conMostra || mo.ripieghi.length) {
+    fs.writeFileSync(path.join(dir, 'scaletta.json'), JSON.stringify(scaletta, null, 1)); fs.writeFileSync(path.join(dir, 'ripieghi.json'), JSON.stringify(mo.ripieghi, null, 1));
+    console.log(`immagini della libreria: ${scaletta.length}, ripieghi: ${mo.ripieghi.length}`); mo.ripieghi.forEach(x => console.log(`ripiego scena ${x.scena} (${x.tipo})`));
+  }
+  scrivi(dir, el, tl, T.dur, conMostra ? MO.css(tema) : '');
   // capitoli per YouTube: 0:00 per primo, almeno 3 e ognuno di almeno 10 s, se no la descrizione non li mostra (K-Hub li toglie)
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const validi = capitoli.length >= 3 && capitoli.every((c, k) => (k < capitoli.length - 1 ? capitoli[k + 1].t : T.dur) - c.t >= 10);
@@ -290,14 +316,14 @@ function main() {
   console.log('progetto', dir, r2(T.dur) + ' s', cop.scene.length + ' scene', capitoli.length + ' capitoli', validi ? '' : '(capitoli non validi per YouTube)');
 }
 
-function scrivi(dir, el, tl, dur) {
+function scrivi(dir, el, tl, dur, piu) {
   const html = `<!doctype html>
 <html lang="it">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css()}</style>
+<style>${css()}${piu || ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${r2(dur)}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
@@ -319,6 +345,8 @@ tl.seek(0);
 
 /** Miniatura 1280x720: titolo grande, sottotitolo in oro, i valori della prima scena "valori" (se c e) o la prima foto, marchio. */
 function miniatura(cop, dir, media) {
+  const nuova = MO.miniatura(cop);   // con le immagini della libreria: il capo, i suoi prezzi e poche parole
+  if (nuova) { scrivi(dir, [`<div class="clip sc" data-start="0" data-duration="1" data-track-index="1">${nuova}</div>`], [], 1, MO.css(cop.tema || 'notte')); console.log('miniatura con il capo', dir); return; }
   let h = `<div class="fill" style="background:${C.fondo};"></div><div class="fill griglia"></div><div class="glow" style="left:-300px;top:-700px;"></div>`;
   const v = cop.scene.find(s => s.tipo === 'valori'), fi = Object.keys(media)[0];
   if (!v && fi != null) h += `<img class="ab" src="${media[fi]}" style="left:760px;top:0;width:520px;height:720px;object-fit:cover;opacity:0.55;"><div class="ab" style="left:700px;top:0;width:580px;height:720px;background:linear-gradient(90deg, ${C.fondo} 10%, rgba(15,23,42,0.2));"></div>`;

@@ -40,9 +40,10 @@ def normalizza(f):
 
 def tempi(cop, voce):
     t, scene, frasi, n = LEAD, [], [], 0
+    cartello = 2.0 if any(s.get('mostra') for s in cop['scene']) else CAPITOLO   # con le immagini della libreria il cartello muto dura meno (25/12)
     for s in cop['scene']:
         if s['tipo'] == 'capitolo':
-            scene.append({'start': round(t, 3), 'dur': CAPITOLO}); t += CAPITOLO; continue
+            scene.append({'start': round(t, 3), 'dur': cartello}); t += cartello; continue
         st = t
         for f in s.get('frasi', []):
             d = durata(os.path.join(voce, f'f-{n}.wav'))
