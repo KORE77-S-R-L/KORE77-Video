@@ -16,6 +16,9 @@ on:
       t:
         description: "secondo da guardare (es. 256.686)"
         default: "0"
+      brano:
+        description: "con brani si: nome del brano (es. minimal-ambient-tech) da guardare al secondo t del file"
+        default: ""
       brani:
         description: "si: i colpi veri dei 17 brani della libreria nella banda 300-5500 (audit, soglia del controllo nuovo)"
         default: ""
@@ -47,7 +50,12 @@ jobs:
           python-version: '3.11'
       - run: pip install -q --no-cache-dir numpy==1.26.4 soundfile==0.12.1 scipy==1.13.1
       - name: Colpi veri dei brani
+        env:
+          BRANO: ${{ inputs.brano }}
+          T: ${{ inputs.t }}
         run: |
+          echo "$BRANO" | grep -Eq '^[a-z-]*$' || { echo "brano non valido"; exit 1; }
+          echo "$T" | grep -Eq '^[0-9]+(\.[0-9]+)?$' || { echo "t non valido"; exit 1; }
           python3 - <<'PY'
           import glob, os, numpy as np, soundfile as sf
           from scipy.signal import butter, sosfilt
@@ -58,6 +66,11 @@ jobs:
               r = e - np.median(np.lib.stride_tricks.sliding_window_view(np.pad(e, 10, mode='edge'), 21), axis=1)
               ok = e > np.max(e) - 40   # fuori dai silenzi del brano (dove la mediana e zero digitale)
               j = int(np.argmax(np.where(ok, r, -99))); tutti.append(r[ok].max())
+              if os.path.basename(p)[:-4] == os.environ.get('BRANO'):
+                  t0 = float(os.environ['T']); c = int(t0 / W)
+                  for i in range(max(0, c - 30), min(k, c + 31)):
+                      pk = 20 * np.log10(np.abs(x[i * n:(i + 1) * n]).max() + 1e-9)
+                      print(f'  {os.environ["BRANO"]} {i * W:.2f} s: banda {e[i]:.1f} dB, sulla mediana +{r[i]:.1f}, picco {pk:.1f}' + (' <- t' if i == c else ''))
               print(f'{os.path.basename(p)[:-4]}: 99,9 {np.percentile(r[ok], 99.9):.1f} dB, massimo {r[j]:.1f} dB a {j * W:.2f} s ({e[j]:.1f}), durata {k * W:.0f} s')
           print(f'tutti i brani: massimo dei colpi {max(tutti):.1f} dB')
           PY
