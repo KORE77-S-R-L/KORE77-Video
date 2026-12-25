@@ -18,7 +18,7 @@ module.exports = {
     box('t', b.x, b.y, b.w - 160, testa, 'mo mo-t', `display:flex;align-items:center;font-size:${riga(s.titolo, b.w - 180, 48, 0.62)}px;`, esc(s.titolo));
     box('ee', b.x + b.w - 160, b.y, 160, testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
     const lung = s.voci.reduce((m, v) => (String(v[0]).length > m.length ? String(v[0]) : m), ''), lc = s.voci.reduce((m, v) => (String(v[1]).length > m.length ? String(v[1]) : m), String(s.torna || ''));
-    const lucchetto = nome => `<svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="${C.suKo}" stroke-width="5" style="margin-right:16px;flex:none;"><rect x="3" y="17" width="28" height="20" rx="4" fill="${C.suKo}"/><path d="M9 17v-6a8 8 0 0 1 16 0v6"/></svg><span>${esc(nome)}</span>`;
+    const lucchetto = (nome, ap) => ap ? `<svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="${C.suKo}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" style="margin-right:16px;flex:none;"><path d="M4 22l9 10L30 10"/></svg><span>${esc(nome)}</span>` : `<svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="${C.suKo}" stroke-width="5" style="margin-right:16px;flex:none;"><rect x="3" y="17" width="28" height="20" rx="4" fill="${C.suKo}"/><path d="M9 17v-6a8 8 0 0 1 16 0v6"/></svg><span>${esc(nome)}</span>`;
     const fv = riga(lung, b.w - wp - 40, 50, 0.62), hp = Math.min(84, hr - 20);
     s.voci.forEach((v, j) => {
       const y = b.y + testa + j * hr, suo = s.nostro && v[1] === s.nostro, col = suo ? C.ok : C.ko, t = (0.75 + j * 0.42) * k;
@@ -26,14 +26,14 @@ module.exports = {
       box('n' + j, b.x, y + 3, b.w - wp, hr - 3, 'mo mo-t', `display:flex;align-items:center;font-size:${fv}px;`, esc(v[0]));
       box('q' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;border:3px dashed ${C.bordo};box-sizing:border-box;color:${C.testo};font-size:44px;`, '?');
       box('p' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;background:${suo ? C.ok : s.altri === 'grigio' ? (C.suKo === '#FFFFFF' ? '#56657D' : '#B9C4D4') : C.ko};color:${C.suKo};font-size:${riga(lc, wp - 110, 42, 0.64)}px;opacity:0;`,
-        `<svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="${C.suKo}" stroke-width="5" style="margin-right:16px;flex:none;"><rect x="3" y="17" width="28" height="20" rx="4" fill="${C.suKo}"/><path d="M9 17v-6a8 8 0 0 1 16 0v6"/></svg><span>${esc(v[1])}</span>`);
+        lucchetto(v[1], suo));
       if (s.torna) {
         // le chiavi tornano: il nome di prima scivola via, quello nuovo entra al suo posto
         const u = (0.9 + j * 0.42) * k;
         to('q' + j, { opacity: 0, duration: 0.01 }, 0);
         tw('p' + j, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none' }, 0.05);
         to('p' + j, { x: 60, opacity: 0, duration: 0.2, ease: 'power2.in' }, u);
-        box('v' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;background:${C.ok};color:${C.suKo};font-size:${riga(lc, wp - 110, 42, 0.64)}px;opacity:0;`, lucchetto(s.torna));
+        box('v' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;background:${C.ok};color:${C.suKo};font-size:${riga(lc, wp - 110, 42, 0.64)}px;opacity:0;`, lucchetto(s.torna, true));
         tw('v' + j, { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.3, ease: 'power3.out' }, u + 0.12); ev('conferma', 'v' + j);
         return;
       }
