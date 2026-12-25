@@ -16,6 +16,9 @@ on:
       t:
         description: "secondo da guardare (es. 256.686)"
         required: true
+      frase:
+        description: "frase (da 1): si guardano anche le pause prima e dopo, dove i tempi del run sono diversi"
+        default: ""
 permissions:
   contents: read
   actions: read
@@ -30,7 +33,9 @@ jobs:
           RUN: ${{ inputs.run }}
           NOME: ${{ inputs.nome }}
           T: ${{ inputs.t }}
+          FR: ${{ inputs.frase }}
         run: |
+          echo "$FR" | grep -Eq '^([0-9]+)?$' || { echo "frase non valida"; exit 1; }
           echo "$RUN" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
           echo "$NOME" | grep -Eq '^(mix|base)$' || { echo "nome non valido"; exit 1; }
           echo "$T" | grep -Eq '^[0-9]+(\.[0-9]+)?$' || { echo "t non valido"; exit 1; }
@@ -54,6 +59,7 @@ jobs:
       - name: Il punto, traccia per traccia
         env:
           T: ${{ inputs.t }}
+          FR: ${{ inputs.frase }}
         run: |
           python3 - <<'PY'
           import os, json, numpy as np, soundfile as sf
@@ -77,5 +83,42 @@ jobs:
               c = int((t0 - max(0, a) / sr) / W); c = min(max(c, 0), k - 1)
               print(f'{nome}: nel punto banda 300-5500 {bd[c]:.1f} dB (picco {pk[c]:.1f}), mediana +-{R} s {med:.1f} dB; '
                     f'blocco piu forte {bd[j]:.1f} dB a {tj:.3f} s (+{bd[j] - med:.1f} sulla mediana, picco {pk[j]:.1f})')
+          # tutto il video (audit, 25/12): impulsi di 10 ms nella banda 300-5500 nelle pause della voce, contro la mediana dei 200 ms attorno;
+          # stessa misura sulla musica da sola (i suoi colpi ritmici veri, per tarare la soglia) e sulla voce negli stessi punti
+          def curva(x, sr):
+              lo = sosfilt(butter(4, [300, 5500], 'bp', fs=sr, output='sos'), x); n = int(W * sr); k = len(x) // n
+              e = 10 * np.log10((lo[:k * n].reshape(k, n) ** 2).mean(axis=1) + 1e-12)
+              pv = np.lib.stride_tricks.sliding_window_view(np.pad(e, 10, mode='edge'), 21)
+              return e, e - np.median(pv, axis=1)
+          tr = {}
+          for nome in ('audio.wav', 'voce-sola.wav', 'musica.wav'):
+              x, sr = sf.read(f'{d}/{nome}', dtype='float32', always_2d=True); tr[nome] = curva(x.mean(axis=1), sr)
+              if nome == 'voce-sola.wav':
+                  n = int(W * sr); k = len(x) // n; vp = 20 * np.log10(np.abs(x.mean(axis=1)[:k * n]).reshape(k, n).max(axis=1) + 1e-9)
+          m = min(len(v[0]) for v in tr.values()); vp = vp[:m]
+          zitta = np.convolve(vp > -45, np.ones(11), 'same')[:m] == 0   # voce sotto -45 dBFS per 50 ms prima e dopo
+          sopra = tr['audio.wav'][1][:m]; mu = tr['musica.wav'][1][:m]
+          print(f'pause della voce: {zitta.sum() * W:.1f} s su {m * W:.1f}')
+          for q in (50, 99, 99.9, 100):
+              print(f'impulso nella banda sulla mediana di 200 ms, percentile {q}: mix nelle pause {np.percentile(sopra[zitta], q):.1f} dB, '
+                    f'musica da sola in tutto il video {np.percentile(mu, q):.1f} dB')
+          # brano originale (brano.wav, un giro con lo stesso guadagno) allo stesso punto del giro: periodo = prima cucitura
+          cu = T.get('cuciture', []); br = None
+          if os.path.exists(f'{d}/brano.wav'):
+              x, sr = sf.read(f'{d}/brano.wav', dtype='float32', always_2d=True); br = curva(x.mean(axis=1), sr)
+          def nel_brano(j):
+              if br is None: return 'brano assente'
+              t = j * W; p = t - (cu[0] * sum(1 for c in cu if c <= t) if cu else 0); i = int(round(p / W))
+              return f'brano a {p:.3f} s +{br[1][i]:.1f} ({br[0][i]:.1f})' if 0 <= i < len(br[0]) else 'fuori dal brano'
+          def riga(j, cosa):
+              print(f'{cosa} {j * W:.3f} s: mix +{sopra[j]:.1f} dB ({tr["audio.wav"][0][j]:.1f}), musica +{mu[j]:.1f} ({tr["musica.wav"][0][j]:.1f}), '
+                    f'voce {tr["voce-sola.wav"][0][j]:.1f} dB (picco {vp[j]:.1f}), {nel_brano(j)}')
+          for j in np.argsort(np.where(zitta, sopra, -99))[::-1][:10]: riga(j, 'pausa')
+          if os.environ.get('FR'):
+              q = int(os.environ['FR']); F = T['frasi']
+              a = F[q - 2]['start'] + F[q - 2]['dur'] if q >= 2 else 0; b = F[q]['start'] if q < len(F) else m * W
+              print(f'frase {q}: {F[q - 1]["start"]:.3f}-{F[q - 1]["start"] + F[q - 1]["dur"]:.3f} s, pause da {a:.3f} a {b:.3f} s')
+              ia, ib = int(a / W), min(int(b / W), m); fuori = np.zeros(m, bool); fuori[ia:ib] = True
+              for j in np.argsort(np.where(fuori & zitta, sopra, -99))[::-1][:3]: riga(j, f'pausa della frase {q}')
           PY
           rm -rf /tmp/mix
