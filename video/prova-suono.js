@@ -32,6 +32,11 @@ const prove = {
     });
     S.stacchi(m, 1.6, 1).forEach(s => assert.ok(s.db > 0, s.tipo + ' ' + s.db));
   },
+  'raffica di comparse: dalla terza piu leggera, distanziate restano uguali': () => {
+    const forza = passo => { const t = [11, 11 + passo, 11 + 2 * passo], m = S.componi(leggi({ eventi: t.map(x => ({ t: x, tipo: 'comparsa' })) }), 'x');
+      return t.map(x => { let p = 0; for (let k = Math.round(x * 48000); k < x * 48000 + 2400; k++) p = Math.max(p, Math.abs(m.effetti[0][k]) + Math.abs(m.effetti[1][k])); return p; }); };
+    const a = forza(0.3), b = forza(0.6); assert.ok(a[2] < 0.75 * a[1], 'fitta ' + a); assert.ok(b[2] > 0.85 * b[1], 'larga ' + b);
+  },
   'stesso reel, stesso suono; reel diverso, suono diverso': () => {
     const a = S.componi(leggi({ eventi: REEL }), 'uno'), b = S.componi(leggi({ eventi: REEL }), 'uno');
     assert.ok(Buffer.from(a.effetti[0].buffer).equals(Buffer.from(b.effetti[0].buffer)) && Buffer.from(a.fondo[1].buffer).equals(Buffer.from(b.fondo[1].buffer)));

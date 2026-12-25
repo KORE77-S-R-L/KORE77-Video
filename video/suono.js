@@ -23,7 +23,7 @@ const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti
 const SOLO_NOSTRO = 0.995;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
 const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
 const TIPI = ['errore', 'conferma', 'messaggio', 'spostamento', 'comparsa', 'battuta'];   // dal piu importante: se due cadono insieme suona il primo
-const INSIEME = 0.1, EVENTI_MAX = 80, GUASTO_OGNI = 1.2;
+const INSIEME = 0.1, EVENTI_MAX = 80, GUASTO_OGNI = 1.2, RAFFICA = 0.36;
 const LAM = [45, 52, 57, 60, 64], FA = [41, 53, 57, 60, 67], REM = [50, 53, 57, 62, 69], SOL = [43, 55, 59, 62, 67];
 const GIRI = [[LAM, FA, REM, SOL], [LAM, REM, FA, SOL], [REM, LAM, FA, SOL]];   // accordi delle scene: anche questi cambiano da un reel all altro
 const PIENO_ACC = [48, 55, 60, 64, 67, 74], FINE_ACC = [48, 55, 60, 67, 72, 76];
@@ -104,7 +104,10 @@ function componi(T, chi, reg) {
       if (dopo > 0.2 && prima > 0.2) for (let q = 0; q < Math.min(4, Math.floor(dopo / 0.06)); q++) tasto(t + q * 0.058 + (q ? 0.007 * R() : 0), -0.25 + 0.14 * q);
       else { const p = cl(-0.5 + n / 13, -0.5, 0.5); tasto(t, p); pop(t, p, 52 + n % 7, 0.10 + 0.008 * Math.min(n, 12)); }
     } else if (e.tipo === 'messaggio') { const n = passo(t, 'm'); pop(t, n % 2 ? -0.3 : 0.3, n % 2 ? 67 : 72, 0.32); }
-    else if (e.tipo === 'comparsa') { const n = passo(t, 'c'); pop(t, n % 2 ? 0.3 : -0.3, SCALA[n % SCALA.length], 0.28); }
+    else if (e.tipo === 'comparsa') {   // raffica di comparse: dalla terza di fila piu leggere, come nel reel AI fatto a mano
+      const n = passo(t, 'c'), fitta = x => x > 0 && E[x].tipo === 'comparsa' && E[x - 1].tipo === 'comparsa' && E[x].t - E[x - 1].t < RAFFICA;
+      pop(t, n % 2 ? 0.3 : -0.3, SCALA[n % SCALA.length], fitta(i) && fitta(i - 1) ? 0.14 : 0.28);
+    }
     else if (e.tipo === 'spostamento') graffio(t, 0.16);
     else if (e.tipo === 'errore') { const u = rotti[rotti.length - 1]; if (u !== undefined && t - u < GUASTO_OGNI) { graffio(t, 0.18); return; } guasto(t, rotti.length ? 0.50 : 0.60); rotti.push(t); }
     else if (t === pieno) accordo(t);
