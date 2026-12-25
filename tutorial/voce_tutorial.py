@@ -14,7 +14,11 @@ import voce as V
 # nuove fino a GIRI, tenuta la migliore; tetto per parte (GIRI_EXTRA_MAX giri oltre il primo, nessun giro in piu dopo MINUTI_EXTRA
 # minuti dall avvio: il passo Voce ha 55 minuti, il job 75)
 GIRI = 6
-VOTO_SICURO = 0.95   # voto di V.genera sotto cui la presa e al limite anche se passa 0,90 (12 e 32 di 51541037304: 0,93 e 0,91)
+# 25/12 (audit): una regola sola sul piu basso fra il voto di V.genera e la rilettura, che ora leggono la stessa presa finita: da 0,90
+# accettabile, da RV_COMODO comoda, in mezzo un solo secondo tentativo, sotto 0,90 si rifa fino a GIRI. Prima c era VOTO_SICURO = 0,95 sul
+# voto di genera, nato per la 12 e la 32 di 51541037304: 0,93 e 0,91 sulla presa grezza, 0,81 e 0,85 nella finale. Ora le coprono la
+# rilettura con la misura della finale, il secondo tentativo e la riparazione nel mix; con il voto sulla presa finita avrebbe rifatto
+# fino a 6 volte prese a 0,94 con la voce giusta (12, 36 e 56 di 51741906126, misurate da yt-lunghi)
 GIRI_EXTRA_MAX = 10
 MINUTI_EXTRA = 40
 GIRI_SOTTO = 2   # 24/12 (audit): prese nuove al massimo per una frase rifatta perche Whisper la legge male solo con la musica sotto
@@ -36,9 +40,10 @@ def durata_ok(d, prima):
     return prima is None or abs(d - prima) <= max(DURATA_MIN_S, DURATA_PCT * prima)
 
 
-def basta(tutto, sm_ok, rv, fatte):
-    """Il giro della frase si ferma: presa che passa tutto, somiglianza a posto e rilettura comoda (o gia una presa in piu fatta)."""
-    return tutto and sm_ok and (rv >= RV_COMODO or fatte >= 2)
+def basta(tutto, sm_ok, mv, fatte):
+    """Il giro della frase si ferma: presa che passa tutto, somiglianza a posto e voto comodo (o gia una presa in piu fatta). mv = il piu
+    basso fra voto di genera e rilettura."""
+    return tutto and sm_ok and (mv >= RV_COMODO or fatte >= 2)
 
 
 def sostituisce(chiave, prima, in_piu, passa, rv, rv_prima):
@@ -225,9 +230,8 @@ def main(cop_f, parte, parti, rif, uscita):
                 continue
             sm = S.somiglianza(clip[0]) if scegli else 1.0
             pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo, CM.VICINO_PIATTO)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
-            # 24/12 (video lungo 51541037304: frasi 12 e 32 tenute con 0,93 e 0,91 al giro 1, rilette dalla finale a 0,81 e 0,85): la presa
-            # vale solo con il voto di genera sicuro E la rilettura con la misura della finale sopra soglia, se no un altro giro
-            vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); capita = vg >= VOTO_SICURO and rv >= V.SOGLIA
+            # la presa vale con il voto di genera E la rilettura con la misura della finale sopra soglia (24/12), se no un altro giro
+            vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); mv = min(vg, rv); capita = mv >= V.SOGLIA
             letta = sentito if rv < V.SOGLIA else None   # presa caduta alla rilettura (o, sotto, con la musica)
             if i in sotto:
                 rm_, sm_ = rileggi_musica(wm, clip[0], tutte[i], os.environ['SOTTO_MIX'], tempi_mix[i]); capita = capita and rm_ >= V.SOGLIA
@@ -238,17 +242,17 @@ def main(cop_f, parte, parti, rif, uscita):
             du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
                   + (f' giuntura {eg:.1f} st' if i in mire else '') + (f' durata {du:.2f} s (prima {durate[i]:.2f})' if du is not None else ''), flush=True)
-            chiave = scelta(sm, ok, capita, unita, rv, eg, tiene)
+            chiave = scelta(sm, ok, capita, unita, mv, eg, tiene)
             passa = ok and capita and unita and tiene and (not scegli or sm >= 0.56)
-            if not migliore or sostituisce(chiave, migliore['chiave'], primo_rv is not None, passa, rv, migliore['rv']):
-                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, conta=V.conta(tutte[i], sentito))
+            if not migliore or sostituisce(chiave, migliore['chiave'], primo_rv is not None, passa, mv, migliore['mv']):
+                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, mv=mv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, conta=V.conta(tutte[i], sentito))
                 V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
-            if basta(ok and capita and unita and tiene, not scegli or sm >= 0.56, rv, fatte): break
-            if ok and capita and unita and tiene and (not scegli or sm >= 0.56) and primo_rv is None: primo_rv = rv   # presa in piu per la rilettura
+            if basta(ok and capita and unita and tiene, not scegli or sm >= 0.56, mv, fatte): break
+            if ok and capita and unita and tiene and (not scegli or sm >= 0.56) and primo_rv is None: primo_rv = mv   # presa in piu per la rilettura
             if primo_rv is not None and fatte >= 2: break   # una presa in piu al massimo, anche se non passa: resta la prima
         giri_fatti.append(fatte)
         if primo_rv is not None and migliore:   # 25/12 (audit): da guardare sul prossimo lungo, se la presa in piu serve davvero
-            print(f'frase {i + 1}: rilettura {primo_rv:.2f} sotto {RV_COMODO}, ' + (f'presa in piu {migliore["rv"]:.2f}, tenuta la seconda' if fatte >= 2 and migliore['rv'] != primo_rv
+            print(f'frase {i + 1}: voto {primo_rv:.2f} (il piu basso fra genera e rilettura) sotto {RV_COMODO}, ' + (f'presa in piu {migliore["mv"]:.2f}, tenuta la seconda' if fatte >= 2 and migliore['mv'] != primo_rv
                   else ('presa in piu fatta, tenuta la prima' if fatte >= 2 else 'presa in piu non fatta (tetto), tenuta la prima')), flush=True)
         if not migliore: continue   # frase non capita, gia annotata
         if not migliore['ok']: print(f'AVVISO: frase {i + 1} con tratto piatto ({migliore["pt"]:.2f} s) o fondo sporco ({migliore["fo"]:.1f} dB) in tutte le prese, tenuta la migliore', flush=True)
