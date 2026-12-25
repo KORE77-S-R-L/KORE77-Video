@@ -399,7 +399,7 @@ function anello(el, tl, ritorno, foto) {
 /** Finale comune: velo avorio, cuore di KORE77 che batte due volte, dissolvenza. */
 function finale(el, tl, T, fine, dur, battito) {
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
-    `<div id="fine-velo" class="fill" style="background:${T.finale};"></div>` +
+    `<div id="fine-velo" class="fill" style="background:${TT ? T.fondo : T.finale};"></div>` +
     `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">` + '</div>');
   tl.push(`tl.fromTo('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, ${r2(fine)});`);
   tl.push(`tl.fromTo('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.4)});`);
@@ -494,7 +494,7 @@ function main() {
   const d = JSON.parse(fs.readFileSync(datiFile, 'utf8'));
   // reel45: lo stesso reel in 4:5 per LinkedIn
   if (tipo === 'reel45') { G = GEO.reel45; H = G.H; }
-  if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; }   // solo quando il workflow lo chiede (dati con tiktok)
+  if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; d.modello = 'notte'; }   // solo quando il workflow lo chiede (dati con tiktok). Sempre scuro (2026-12-25): la descrizione di TikTok e bianca, sul chiaro non si legge
   if ((tipo || 'reel') === 'reel' || tipo === 'reel45' || tipo === 'tiktok') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
     // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
