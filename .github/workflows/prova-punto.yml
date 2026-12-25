@@ -19,6 +19,9 @@ on:
       brano:
         description: "con brani si: nome del brano (es. minimal-ambient-tech) da guardare al secondo t del file"
         default: ""
+      rimix:
+        description: "si: con run, la voce-sola del run rimixata da audio.py di main su 3 brani con drop forti, voce sopra la musica a finestre"
+        default: ""
       brani:
         description: "si: i colpi veri dei 17 brani della libreria nella banda 300-5500 (audit, soglia del controllo nuovo)"
         default: ""
@@ -90,8 +93,75 @@ jobs:
           PY
           rm -rf /tmp/b
 
+  rimix:
+    if: github.event_name == 'workflow_dispatch' && inputs.run != '' && inputs.rimix == 'si'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Ingressi solo numerici
+        env:
+          RUN: ${{ inputs.run }}
+        run: echo "$RUN" | grep -Eq '^[0-9]+$' || { echo "run non valido"; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lavoro
+          path: lavoro
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: voce-*
+          merge-multiple: true
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Decifra prese e brani (senza librerie)
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+          CM: ${{ secrets.MUSICA_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; chmod 600 /tmp/k /tmp/km; unset CV CM
+          mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          for m in minimal-ambient-tech ambient-house tech digital-technology-upbeat; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
+          rm -f /tmp/k /tmp/km voce-*.enc; ls frasi | wc -l
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - run: pip install -q --no-cache-dir numpy==1.26.4 soundfile==0.12.1
+      - name: Mix su 4 brani e voce sopra la musica a finestre
+        run: |
+          cat > /tmp/fin.py <<'PY'
+          import sys, numpy as np, soundfile as sf
+          d = sys.argv[1]; xv, sr = sf.read(f'{d}/voce-sola.wav', dtype='float32', always_2d=True); xm, _ = sf.read(f'{d}/musica.wav', dtype='float32', always_2d=True)
+          xv, xm = xv.mean(axis=1), xm.mean(axis=1); h = int(0.05 * sr); nb = min(len(xv), len(xm)) // h
+          ev, em = (xv[:nb * h].reshape(nb, h) ** 2).mean(axis=1), (xm[:nb * h].reshape(nb, h) ** 2).mean(axis=1)
+          parla = 10 * np.log10(np.convolve(ev, np.ones(2) / 2, 'same') + 1e-12) > -40; fin = []
+          for q in range(0, nb - 9):
+              sel = parla[q:q + 9]
+              if sel.sum() >= 5: fin.append((10 * np.log10(ev[q:q + 9][sel].mean() / (em[q:q + 9][sel].mean() + 1e-12)), q * 0.05))
+          vs = np.array([x for x, _ in fin]); peggio = sorted(fin)[:5]
+          print(f'{sys.argv[2]}: {len(fin)} finestre di 450 ms, minimo {vs.min():.1f} dB, percentile 1 {np.percentile(vs, 1):.1f}, 5 {np.percentile(vs, 5):.1f}, mediana {np.median(vs):.1f}; '
+                'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in peggio))
+          PY
+          for m in minimal-ambient-tech ambient-house tech digital-technology-upbeat; do
+            python3 -c "import json,sys; c=json.load(open('lavoro/copione.json', encoding='utf-8')); c['musica']=[sys.argv[1]]; json.dump(c, open('/tmp/c.json','w'))" $m
+            rm -rf /tmp/mx; python3 tutorial/audio.py /tmp/c.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; echo "$m: audio.py fallito"; continue; }
+            grep -E '^audio: [0-9.]+ s' /tmp/a.log | cut -c1-160; python3 /tmp/fin.py /tmp/mx $m
+          done
+          rm -rf frasi /tmp/mx video/musica/*.mp3
+
   punto:
-    if: github.event_name == 'workflow_dispatch' && inputs.run != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.run != '' && inputs.rimix != 'si'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
