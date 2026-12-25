@@ -46,6 +46,10 @@ function simbolo(tipo, cx, cy, w, c1, c2, foro, k) {
   return `<svg class="ra ${k}" style="left:${r2(cx - w / 2)}px;top:${r2(cy - w * 0.885)}px;overflow:visible;" width="${w}" height="${r2(w * 1.3)}" viewBox="0 0 200 260">${dentro}</svg>`;
 }
 
+const ZOOM = 0.62;   // secondi in cui la camera entra nel simbolo
+/** Millisecondo della copertina per Instagram: biglietto fermo e scritte complete, appena prima che la camera entri nel simbolo. */
+function copertinaMs(R) { return Math.round((R.COP - ZOOM - 0.12) * 1000); }
+
 function reel(d, o) {
   const { R, W, H, finale, T, ANELLO, invito, ev } = o, scuro = !!o.scuro, rc = d.racconto, el = [], tl = [], X = o.X, L = o.L, Y0 = o.Y0, Y1 = o.Y1, basso = H < 1600, p = R.BATTITO || 0.5, C0 = R.C0;
   const ora = i => r2(R.COP + i * R.PUNTO), sim = rc.blocco.simbolo;
@@ -74,14 +78,14 @@ function reel(d, o) {
   const ombra = scuro ? `<div class="ra" style="left:0;top:${Y1}px;width:${W}px;height:${H - Y1}px;background:linear-gradient(180deg,rgba(8,13,26,0) 0%,rgba(8,13,26,0.72) 45%);"></div>` : '';
 
   // 1) blocco: il biglietto cade tre volte sulla parete, la camera entra nel simbolo. Il CSS e gia il primo fotogramma: serve uguale per l anello
-  const yb = basso ? 50 : Y0 + 12, YP = basso ? 500 : 905, KX = W / 2, KY = basso ? 1210 : scuro ? 1530 : 1690, KW = basso ? 226 : scuro ? 270 : 330, yt = YP + (basso ? 98 : 120);
+  const yb = basso ? 50 : Y0 + 12, YP = basso ? 500 : scuro ? 905 : 840, KX = W / 2, KY = basso ? 1210 : scuro ? 1530 : 1570, KW = basso ? 226 : scuro ? 270 : 250, yt = YP + (basso ? 98 : 120);
   let TC, mt = basso ? 90 : 98; do { TC = misura(d.titolo, L, mt, 50, 'm', 4); mt = TC.pt - 2; } while (mt >= 50 && yt + TC.n * TC.pt * 1.06 > KY - KW * 0.885 - 16);   // il titolo non tocca mai il simbolo
   const copertina = (k, id) => pieno(notte) + `<div class="ra ${k}-mondo" style="left:0;top:0;width:${W}px;height:${H}px;transform-origin:${KX}px ${KY}px;">${colonna(YP)}${biglietto(k + '-b', xs, yb, rc.blocco.esito, KO)}` +
     `<div class="ra ${k}-par" style="left:-60px;top:${YP}px;width:${W + 120}px;height:${H - YP + 80}px;${PAR.fondo}"><div class="ra" style="left:0;top:0;width:100%;height:16px;background:${ORO};"></div></div>` +
     `<div class="ra ra-m" style="left:${X}px;top:${YP + (basso ? 44 : 58)}px;font-size:${PICCOLO}px;white-space:nowrap;color:${PAR.acc};">${esc(d.occhiello || '')}</div>` +
     `<div class="ra ra-m ra-b" style="left:${X}px;top:${yt}px;width:${L}px;font-size:${TC.pt}px;color:${PAR.tit};">${esc(d.titolo)}</div>${simbolo(sim, KX, KY, KW, PAR.s1, PAR.s2, PAR.foro, k + '-sim')}</div>`;
   clip('s-ra0', 0, R.COP, copertina('u'), 10, 1);
-  const cad = YP - hb - yb, colpi = [0.95, 0.95 + 4 * p, 0.95 + 7 * p].filter(t => t < R.COP - 0.75), zoom = 0.62;
+  const cad = YP - hb - yb, colpi = [0.95, 0.95 + 4 * p, 0.95 + 7 * p].filter(t => t < R.COP - 0.75), zoom = ZOOM;
   [[0, 0], [0.42, 1], [0.7, 2]].slice(0, colpi.length).forEach(([risale, j]) => { const t = colpi[j]; if (j) to('.u-b', { y: cad * risale, rotation: j % 2 ? -3 : 2.4, duration: 0.42, ease: 'power2.out' }, t - 0.86);
     to('.u-b', { y: cad, rotation: 0, duration: 0.36, ease: 'power3.in' }, t - 0.36); to('.u-b', { scaleY: 0.93, duration: 0.05, transformOrigin: '50% 100%' }, t); to('.u-b', { scaleY: 1, duration: 0.18, ease: 'back.out(3)' }, t + 0.05);
     to('.u-par', { y: 12, duration: 0.05 }, t); to('.u-par', { y: 0, duration: 0.3, ease: 'elastic.out(1,0.4)' }, t + 0.05); evento(t, j ? 'battuta' : 'errore');
@@ -122,7 +126,7 @@ function reel(d, o) {
             if (mio && !primo) { primo = true; to(`.${k}-n0`, { opacity: 0, y: -90, duration: 0.16, ease: 'power2.in' }, t); ft(`.${k}-n1`, { opacity: 0, y: 110 }, { opacity: 1, y: 0, duration: 0.32, ease: 'back.out(1.8)' }, t + 0.1); if (mie === 1) to(`.${k}-su`, { x: -Math.round(fz * 0.2), duration: 0.3, ease: 'power2.out' }, t + 0.05); } }
           ft(`.${k}-x`, { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.36, ease: 'power2.out' }, a + 0.85 + n * pp); } }; },
     // la lista si spunta, lo stato cambia da prima a dopo e alla fine il simbolo si apre
-    lista: (s, i, k) => { const n = s.righe.length, te = testata(i, k, PAR.tit, PAR.testo), kw = scuro ? 230 : KW, ky = basso ? 0 : scuro ? 1585 : KY, g = griglia(n, te.y + 4, basso ? Y1 - 10 : Math.min(Y1, ky - kw * 0.885 - (sim === 'lucchetto' ? kw * 0.17 + 56 : 48)), 0, 270), a = ora(i), q = Math.min(150, g.h - 70);
+    lista: (s, i, k) => { const n = s.righe.length, te = testata(i, k, PAR.tit, PAR.testo), kw = basso ? KW : scuro ? 230 : 330, ky = basso ? 0 : scuro ? 1585 : 1690, g = griglia(n, te.y + 4, basso ? Y1 - 10 : Math.min(Y1, ky - kw * 0.885 - (sim === 'lucchetto' ? kw * 0.17 + 56 : 48)), 0, 270), a = ora(i), q = Math.min(150, g.h - 70);
       const f1 = Math.min(Math.floor((g.h - 34) / 1.72), ...s.righe.map(r => misura(r[0], L - q - 60, 104, 56, 'm', 1).pt)), f2 = Math.max(40, Math.min(Math.round(f1 * 0.62), ...s.righe.map(r => Math.min(misura(r[1], L - q - 60, 58, 40, 'm', 1).pt, misura(r[2], L - q - 60, 58, 40, 'm', 1).pt)))), yy = (g.h - f1 * 1.06 - 6 - f2 * 1.06) / 2 + 2, ks = k + '-sim';
       return { fondo: PAR.fondo, html: te.html + segnato(s, k, PAR.testo) + s.righe.map((r, j) => `<div class="ra ${k}-r${j}" style="left:${X}px;top:${g.y(j)}px;width:${L}px;height:${g.h}px;border-top:4px solid ${PAR.filo};"><svg class="ra" style="left:0;top:${r2((g.h - q) / 2 - 2)}px;overflow:visible;" width="${q}" height="${q}" viewBox="0 0 160 160"><rect x="7" y="7" width="146" height="146" rx="32" fill="${PAR.casella}" stroke="${PAR.acc}" stroke-width="10"/><rect class="${k}-q${j}" x="2" y="2" width="156" height="156" rx="36" fill="${OK}" opacity="0"/><path class="${k}-s${j}" d="M42 84l28 28 50-62" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="130" stroke-dashoffset="130" opacity="0"/></svg>` +
         `<div class="ra ra-m" style="left:${q + 50}px;top:${r2(yy)}px;font-size:${f1}px;color:${PAR.tit};white-space:nowrap;">${esc(r[0])}</div><div class="ra ra-m ${k}-d${j}" style="left:${q + 52}px;top:${r2(yy + f1 * 1.06 + 6)}px;font-size:${f2}px;white-space:nowrap;color:${PAR.acc};">${esc(r[1])}</div><div class="ra ra-m ${k}-f${j}" style="left:${q + 52}px;top:${r2(yy + f1 * 1.06 + 6)}px;font-size:${f2}px;white-space:nowrap;color:${scuro ? '#7FD19B' : '#23713F'};opacity:0;">${esc(r[2])}</div></div>`).join('') + (basso ? '' : simbolo(sim, KX, ky, kw, PAR.s1, PAR.s2, PAR.foro, ks)),
@@ -193,4 +197,4 @@ function controlla(d) {
   return ko;
 }
 
-module.exports = { reel, controlla, css, PEZZI, SIMBOLI };
+module.exports = { copertinaMs, reel, controlla, css, PEZZI, SIMBOLI };

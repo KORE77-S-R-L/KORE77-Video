@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { corpo, breve, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo } = require('./hf-reel');
+const { corpo, breve, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, copertinaMs, scriviCopertina } = require('./hf-reel');
 
 const r2 = x => Math.round(x * 100) / 100;
 const SX = R.SX, L = R.DX - R.SX;   // colonna dei testi: da 72 a 960 px (zona sicura di Instagram)
@@ -227,12 +227,15 @@ async function main() {
   }
   process.env.HYPERFRAMES_NO_TELEMETRY = '1'; process.env.DO_NOT_TRACK = '1';
   const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
+  let cop = 0;
   for (const tipo of solo === 'reel' ? ['reel'] : ['reel', 'storia']) {
     const dir = path.join(LAV, 'hf-' + tipo), out = path.resolve(path.join(uscita, tipo + '.mp4'));
     const v = progetto(sc, LAV, dir, tipo);
     execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', out, '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });
+    if (tipo === 'reel') cop = copertinaMs(false);
     console.log('ok', out, tipo, v.dur + ' s');
   }
+  if (cop) scriviCopertina(uscita, cop);   // solo a montaggio finito: se manca la storia il reel lo rifa ffmpeg, con altri tempi
 }
 
 if (require.main === module) main().catch(e => { console.error(e.stack || e.message); process.exit(1); });

@@ -74,6 +74,10 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
               const s = a.e.closest('[style*="border-radius"], [style*="border-top: 4px solid"], [style*="border-top:4px solid"]'); if (s && s !== a.e) { const q = s.getBoundingClientRect(); if (a.c.right > q.right - 6 || a.c.left < q.left + 6 || a.c.top < q.top - 6 || a.c.bottom > q.bottom + 6) m.push('esce dal riquadro: ' + a.s); }
               l.slice(i + 1).forEach(z => { const x = Math.min(a.c.right, z.c.right) - Math.max(a.c.left, z.c.left), y = Math.min(a.c.bottom, z.c.bottom) - Math.max(a.c.top, z.c.top); if (x > 4 && y > 4) m.push('sovrapposti: ' + a.s + ' / ' + z.s + ' ' + Math.round(y)); }); });
             return m; }, X, Z1, Y0, Y1, MINIMO, !logo)).forEach(x => male.push(nome + ' ' + x)); }
+        // copertina su Instagram: la griglia taglia il 9:16 a 3:4, tutto il contenuto deve stare fra 240 e 1680
+        if (formato === 'reel') { await vai(require('./racconto').copertinaMs(R) / 1000);
+          const f = await p.evaluate(() => [...document.querySelectorAll('#s-ra0 .ra-m, #s-ra0 .ra-i, #s-ra0 svg *')].map(e => { const c = e.getBoundingClientRect(); return c.width && +getComputedStyle(e).opacity > 0.3 && (c.top < 240 || c.bottom > 1680) ? (e.textContent.slice(0, 20) || e.tagName) + ' ' + Math.round(c.top) + '-' + Math.round(c.bottom) : null; }).filter(Boolean));
+          if (f.length) male.push('copertina fuori dal taglio 3:4: ' + f.join(', ')); }
         // il simbolo della lista non copre mai le scritte mentre si apre: tutto il movimento, con lo spessore del tratto
         const il = casi[id].pezzi.indexOf('lista'), k = 'p' + il, coperte = new Set(); let visti = 0;
         for (let t = R.COP + il * R.PUNTO + 0.9; formato !== 'reel45' && t < R.COP + (il + 1) * R.PUNTO - 0.2; t += 1 / 15) { await vai(t);

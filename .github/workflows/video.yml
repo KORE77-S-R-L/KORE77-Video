@@ -104,6 +104,7 @@ jobs:
           node video/hf-sito.js lavoro/scaletta.json lavoro-sito uscita-sito "$SOLO" || node video/sito-montaggio.js lavoro/scaletta.json lavoro-sito uscita-sito
           if [ "${{ steps.dati.outputs.solo }}" != "reel" ]; then cp uscita-sito/storia.mp4 storia.mp4; fi
           cp uscita-sito/reel.mp4 reel.mp4
+          if [ -f uscita-sito/copertina.json ]; then cp uscita-sito/copertina.json copertina.json; fi   # secondo della copertina (manca se ha montato ffmpeg)
           if grep -q '"domini"' lavoro/scaletta.json; then
             for x in 1:3 2:8 3:13; do ffmpeg -v error -y -ss "${x#*:}" -i reel.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "controllo-${x%%:*}.jpg"; done
             ffmpeg -v error -y -ss 5 -i uscita-sito/storia.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 controllo-4.jpg
@@ -137,6 +138,14 @@ jobs:
         run: |
           for v in reel reel-45 storia reel-tt; do [ -f $v.mp4 ] && node video/rifinitura.js $v.mp4 "$( [ -f $v.tempi.json ] && echo $v.tempi.json )"; done
           true
+
+      # suono di TikTok (2026-12-25): copia di reel-tt.mp4 con effetti e accordi generati da video/suono.js a tempo con le scene, senza
+      # musica di terzi: e l unico file che K-Hub puo mandare a TikTok da solo. Se non riesce il file manca, K-Hub avvisa e il reel non esce.
+      - name: Suono per TikTok
+        if: steps.dati.outputs.tiktok == 'true' && steps.dati.outputs.sito != 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node video/suono.js reel-tt.mp4 reel-tt.tempi.json reel-tt-suono.mp4
 
       # voce di Dino (2026-12-22, video/voce.py): solo se K-Hub manda i testi (interruttore in Impostazioni > Social, spento finche
       # Dino non approva la voce addestrata) e c e la chiave del riferimento cifrato video/voce/rif.flac.enc. Tempo massimo suo e
@@ -255,11 +264,13 @@ jobs:
             reel.mp4
             reel-45.mp4
             reel-tt.mp4
+            reel-tt-suono.mp4
             reel-voce.mp4
             reel-45-voce.mp4
             reel-tt-voce.mp4
             voce.json
             regia.json
+            copertina.json
             controllo-*.jpg
             verifica-*.jpg
           retention-days: 1   # repository pubblico: K-Hub scarica ogni ora e poi cancella l artefatto
