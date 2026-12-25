@@ -178,6 +178,14 @@ jobs:
                   if 10 * np.log10(np.mean(xv[k:k + 4800] ** 2) + 1e-12) > -40: vb.append(np.mean(xv[k:k + 4800] ** 2)); mb.append(np.mean(xm[k:k + 4800] ** 2))
               if vb: sopra.append(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12)))
           print(f'{sys.argv[2]}: voce sopra la musica per frase (come misura_tutorial, KO sotto 12) minimo {min(sopra):.1f} dB')
+          # 25/12 (audit): corpo e coda separati. Coda = finestre che iniziano negli ultimi 0,6 s della frase o fino a 0,15 s dopo; corpo
+          # = finestre tutte dentro la frase prima di quel tratto. Mediana del corpo per frase, poi mediana sulle frasi; minimo della coda
+          fe = [(f_['start'], f_['start'] + f_['dur']) for f_ in T['frasi']]; mc, cd = [], []
+          for a_, e_ in fe:
+              cb = [x for x, t in fin3 if a_ <= t and t + 0.45 <= e_ - 0.6]
+              if cb: mc.append(float(np.median(cb)))
+              cd += [x for x, t in fin3 if e_ - 0.6 <= t <= e_ + 0.15]
+          print(f'{sys.argv[2]}: corpo mediana per frase {np.median(mc):.2f} dB (frasi {len(mc)}), coda minimo {min(cd):.1f} dB, percentile 1 {np.percentile(cd, 1):.1f}')
           if sys.argv[2] in ('minimal-ambient-tech', 'tech'):   # profilo a 50 ms attorno ai due minimi (25/12): voce e musica nella banda
               for t0 in (262.2, 287.7):
                   q0 = int(t0 / 0.05); print(f'{sys.argv[2]} profilo da {t0} s (voce/musica in banda dB, P = parlato): ' + ' '.join(
@@ -203,7 +211,8 @@ jobs:
             python3 -c "import json,sys; c=json.load(open('lavoro/copione.json', encoding='utf-8')); c['musica']=[sys.argv[1]]; json.dump(c, open('/tmp/c.json','w'))" $m
             rm -rf /tmp/mx; python3 tutorial/audio.py /tmp/c.json frasi video/musica /tmp/mx > /tmp/a.log 2>&1 || { tail -3 /tmp/a.log; echo "$m: audio.py fallito"; continue; }
             grep -E '^audio: [0-9.]+ s|^audio: musica giu fino' /tmp/a.log | cut -c1-160; python3 /tmp/fin.py /tmp/mx $m
-            c=0; python3 tutorial/controllo_mix.py /tmp/mx > /tmp/cm.log 2>&1 || c=$?; echo "$m controllo_mix uscita $c"; grep -E '^musica: salto massimo [0-9.]+ dB a|^DIFETTO|salto del brano' /tmp/cm.log | sed "s/^/$m: /" | cut -c1-220
+            c=0; python3 tutorial/controllo_mix.py /tmp/mx > /tmp/cm.log 2>&1 || c=$?; echo "$m controllo_mix uscita $c"; grep -E '^musica: salto massimo [0-9.]+ dB a|^DIFETTO|salto del brano|^voce: scatto piu forte' /tmp/cm.log | sed "s/^/$m: /" | cut -c1-220
+            python3 tutorial/scatti_mix.py /tmp/mx /tmp/mx/audio.wav > /tmp/sx.log 2>&1 || true; grep -E '^scatti del|^impulsi nelle pause|^DIFETTO' /tmp/sx.log | sed "s/^/$m: /" | cut -c1-220
           done
           rm -rf frasi /tmp/mx video/musica/*.mp3
 
