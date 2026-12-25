@@ -277,8 +277,8 @@ function reel(d, assets) {
   } else if (mo) {
     const b = { x: SX, y: G.copTop, w: L, h: G.moCop }, y1 = G.copTop + G.moCop;
     const sotto = p => `<div class="riga" id="${p}-riga" style="left:${SX}px;top:${y1 + 42}px;width:120px;"></div><div class="occ" id="${p}-occ" style="left:${SX}px;top:${y1 + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
-    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello, eventi: EVENTI }) + sotto('cop');
-    ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello }) + sotto('rit');
+    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello, eventi: EVENTI, apre: true }) + sotto('cop');
+    ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello, apre: true }) + sotto('rit');
     yT = y1 + 118;
   } else {
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
