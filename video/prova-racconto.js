@@ -69,6 +69,9 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
               l.push({ s: w.currentNode.data.trim(), c, px: parseFloat(getComputedStyle(e).fontSize), e }); }
             const log = document.querySelector('.ra-logo'); if (!cop && log) l.push({ s: 'LOGO', c: log.getBoundingClientRect(), px: 99, e: log });
             const sim = [...document.querySelectorAll('.u-sim')].map(q => q.getBoundingClientRect())[0]; if (cop && l.some(a => a.c.bottom > sim.top && a.c.top < sim.bottom && a.c.right > sim.left)) m.push('il titolo tocca il simbolo');
+            // il simbolo della lista, anche aperto, non copre le scritte
+            [...document.querySelectorAll('svg[class$="-sim"] *')].filter(q => !q.closest('.u-sim,.rit-sim') && q.getBoundingClientRect().width && +getComputedStyle(q).opacity > 0.5 && getComputedStyle(q).visibility !== 'hidden').forEach(q => { const z = q.getBoundingClientRect(); let o = 1, e = q; while (e && e !== document.body) { o *= +getComputedStyle(e).opacity; e = e.parentElement; } if (o < 0.5) return;
+              const a = l.find(a => a.c.bottom > z.top - 4 && a.c.top < z.bottom && a.c.right > z.left && a.c.left < z.right); if (a) m.push('il simbolo copre: ' + a.s); });
             if (l.length < 4) m.push('quasi vuoto');
             l.forEach((a, i) => { if (a.px < MINIMO) m.push('piccolo ' + a.px + ': ' + a.s); if (a.c.left < X - 24 || a.c.right > Z1 + 24 || a.c.top < (cop ? Math.min(Y0, 60) : Y0) - 16 || a.c.bottom > Y1 + 24) m.push('fuori zona: ' + a.s + ' ' + [a.c.left, a.c.top, a.c.right, a.c.bottom].map(Math.round));
               const s = a.e.closest('[style*="border-radius"]'); if (s && s !== a.e) { const q = s.getBoundingClientRect(); if (a.c.right > q.right - 6 || a.c.left < q.left + 6 || a.c.top < q.top - 6 || a.c.bottom > q.bottom + 6) m.push('esce dal riquadro: ' + a.s); }
