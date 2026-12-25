@@ -93,8 +93,8 @@ function reel(d, o) {
   // 1) blocco: l oggetto prova tre volte e non passa, poi la camera entra nel simbolo. Il CSS e gia il primo fotogramma: serve uguale per l anello.
   // Tre aperture diverse per composizione, colore di partenza e movimento; tutto fra 240 e 1680 px, dove taglia la griglia di Instagram
   const KX = W / 2, orlo = basso ? Y1 : scuro ? Y1 : 1660, colpi = [0.36, 0.36 + 4 * p, 0.36 + 7 * p].filter(t => t < R.COP - 0.75);
-  const titolo = (yo, limite, P) => { const yt = yo + OCC + 18; let c, mt = basso ? 90 : 98; do { c = misura(d.titolo, L, mt, 50, 'm', 4); mt = c.pt - 2; } while (mt >= 50 && yt + c.n * c.pt * 1.06 > limite);
-    return `<div class="ra ra-m" style="left:${X}px;top:${yo}px;font-size:${OCC}px;white-space:nowrap;color:${P.acc};">${esc(d.occhiello || '')}</div><div class="ra ra-m ra-b" style="left:${X}px;top:${yt}px;width:${L}px;font-size:${c.pt}px;color:${P.tit};">${esc(d.titolo)}</div>`; };
+  const titolo = (yo, limite, P) => { const yt = yo + OCC + 18, po = misura(d.occhiello || '', L - 20, OCC, PICCOLO, 'm', 1).pt; let c, mt = basso ? 90 : 98; do { c = misura(d.titolo, L, mt, 50, 'm', 4); mt = c.pt - 2; } while (mt >= 50 && yt + c.n * c.pt * 1.06 > limite);
+    return `<div class="ra ra-m" style="left:${X}px;top:${yo}px;font-size:${po}px;white-space:nowrap;color:${P.acc};">${esc(d.occhiello || '')}</div><div class="ra ra-m ra-b" style="left:${X}px;top:${yt}px;width:${L}px;font-size:${c.pt}px;color:${P.tit};">${esc(d.titolo)}</div>`; };
   const trema = t => [-7, 6, -3, 0].forEach((r, i) => to('.u-sim', { rotation: r, transformOrigin: '50% 40%', duration: 0.07 }, t + i * 0.07));
   const APRE = {
     // il biglietto cade su una parete: sopra notte, sotto la parete con titolo e simbolo
