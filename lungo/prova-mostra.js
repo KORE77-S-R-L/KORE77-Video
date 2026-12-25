@@ -38,6 +38,11 @@ const prove = [
     assert.deepStrictEqual(m.ripieghi, []); assert.strictEqual(m.scaletta[0].da, 0); assert.ok(m.scaletta[0].ingressi.filter(x => x > 1).length >= 3); ['Sito', 'Rivenditori', 'Gestionale', '>esempio<'].forEach(x => assert.ok(m.html.includes(x)));
     [[P[0]], [P[0], ['Sito', '189 \u20ac', 'muro']], P.concat(P)].forEach(x => assert.ok(/da 2 a 4 prezzi/.test(q(x).ripieghi[0].motivo.join())));
   }],
+  ['domanda: prende il posto del titolo all ultimo tempo; senza titolo torna il tipo di sempre', () => {
+    const q = f => { const c = copia(cop0); c.scene[0].mostra = mostra(); f(c.scene[0].mostra[0]); return monta(c); }, m = q(x => { x.domanda = 'Chi decide?'; });
+    assert.deepStrictEqual(m.ripieghi, []); assert.ok(/id="m0-0-d"[^>]*opacity:0/.test(m.html) && m.html.includes("tl.to('#m0-0-h', { opacity: 0")); assert.ok(!/m0-0-d/.test(q(() => {}).html));
+    assert.ok(/domanda senza titolo/.test(q(x => { x.domanda = 'Chi decide?'; delete x.titolo; }).ripieghi[0].motivo.join()));
+  }],
   ['velo sulla ripresa: solo se il copione lo indica con un colore valido, altrimenti progetto identico', () => {
     const v = clip('velo.mp4', 40), q = x => { const c = conClip(), z = c.scene[0].mostra; if (x) z[z.length - 1].velo = x; return monta(c, { '1.mp4': v }).html; }, base0 = q();
     assert.strictEqual(q('rosso'), base0); assert.ok(!base0.includes('#F9FAFE00') && q('#F9FAFE').includes('#F9FAFE00 24%'));

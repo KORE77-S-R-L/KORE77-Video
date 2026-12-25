@@ -270,18 +270,21 @@ function main() {
       const fin = sc.start + sc.dur;
       const inv = conMostra && marchio && Array.isArray(s.invito) && s.invito.length === 2 && s.invito.every(q => typeof q === 'string' && q && q.length <= 34) ? s.invito : null;
       // con l invito il solo cuore: a questa misura la scritta sotto il logo non si legge. Sotto i 660 px niente testo: ci stanno i riquadri di YouTube
-      h += inv ? `<img id="${id}-logo" class="ab" src="assets/cuore.png" style="left:${W / 2 - 100}px;top:70px;width:200px;">` : `<img id="${id}-logo" class="ab" src="assets/logo.png" style="left:${W / 2 - 230}px;top:260px;width:460px;">`;
-      if (inv) { h += inv.map((q, j) => `<div class="ab tit" id="${id}-i${j}" style="left:0;top:${310 + j * 110}px;width:${W}px;text-align:center;font-size:${j ? 84 : 72}px;text-transform:none;${j ? `color:${C.oro};` : ''}">${esc(q)}</div>`).join(''); inv.forEach((q, j) => entra(`#${id}-i${j}`, marchio + 0.2 + j * 0.8, 20)); }
-      if (inv) h += `<div class="ab tit" id="${id}-u" style="left:0;top:560px;width:${W}px;text-align:center;font-size:72px;text-transform:none;">kore77.com</div>`;
+      h += inv ? `<img id="${id}-logo" class="ab" src="assets/cuore.png" style="left:${W / 2 - 100}px;top:56px;width:170px;">` : `<img id="${id}-logo" class="ab" src="assets/logo.png" style="left:${W / 2 - 230}px;top:260px;width:460px;">`;
+      if (inv) { h += inv.map((q, j) => `<div class="ab tit" id="${id}-i${j}" style="left:0;top:${250 + j * 100}px;width:${W}px;text-align:center;font-size:${j ? 84 : 72}px;text-transform:none;${j ? `color:${C.oro};` : ''}">${esc(q)}</div>`).join(''); inv.forEach((q, j) => entra(`#${id}-i${j}`, marchio + 0.2 + j * 0.8, 20)); }
+      if (inv) h += `<div class="ab tit" id="${id}-u" style="left:0;top:470px;width:${W}px;text-align:center;font-size:64px;text-transform:none;">kore77.com<br>hello@kore77.com</div>`;
       else if (conMostra) h += `<div class="ab tit" id="${id}-u" style="left:0;top:560px;width:${W}px;text-align:center;font-size:96px;text-transform:none;">kore77.com</div>`;   // corto, si ricorda: il link intero e nella descrizione
       else h += `<div class="chip" id="${id}-u" style="left:${W / 2 - 280}px;width:560px;top:560px;background:${C.oro};color:${C.fondo};font-size:32px;">${esc(cop.url || 'kore77.com/insights')}</div>`;
-      h += `<div class="fill" id="${id}-v" style="background:#F6EEDD;opacity:0;"></div><img id="${id}-cu" class="ab" src="assets/cuore.png" style="left:${W / 2 - 150}px;top:${H / 2 - 170}px;width:300px;opacity:0;">`;
+      // con l invito la schermata resta ferma fino alla fine: il cuore da solo la cambiava sotto i riquadri di YouTube
+      if (!inv) h += `<div class="fill" id="${id}-v" style="background:#F6EEDD;opacity:0;"></div><img id="${id}-cu" class="ab" src="assets/cuore.png" style="left:${W / 2 - 150}px;top:${H / 2 - 170}px;width:300px;opacity:0;">`;
       entra(`#${id}-logo`, marchio ? marchio + 0.1 : E(0, 0.05), 20); pop(`#${id}-u`, marchio ? marchio + 0.4 : E(F.length - 1, 0.2));
       const c0 = fin - (marchio ? 3.0 : 4.0);
+      if (!inv) {
       to(`#${id}-v`, { opacity: 1, duration: 0.7, ease: 'power1.inOut' }, c0);
       tw(`#${id}-cu`, { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, c0 + 0.5);
       (marchio ? [c0 + 1.3] : [c0 + 1.3, c0 + 2.3]).forEach(t => { to(`#${id}-cu`, { scale: 1.12, duration: 0.09 }, t); to(`#${id}-cu`, { scale: 1, duration: 0.14 }, t + 0.09); to(`#${id}-cu`, { scale: 1.07, duration: 0.08 }, t + 0.26); to(`#${id}-cu`, { scale: 1, duration: 0.16 }, t + 0.34); });
       to(`#${id}-cu`, { opacity: 0, duration: 0.6 }, fin - 0.7);
+      }
     }
     if (conMostra) {   // stacco netto su fondo pieno: mai lo schema di prima sotto il numero del capitolo
       el.push(`<div id="${id}" class="clip sc" data-start="${r2(marchio || sc.start)}" data-duration="${r2(fineSc - (marchio || sc.start))}" data-track-index="${1 + (i % 2)}" style="z-index:${2 + i * 10 + (marchio ? 9 : 0)};background:${C.fondo};">${h}</div>`);

@@ -1,6 +1,6 @@
 /**
  * Video lunghi con le scene della libreria unica (video/scene, 2026-12-25). Il copione resta quello di sempre: ogni scena puo avere in piu
- *   mostra: [ { da: [frase, parola?], tempi: [[frase, parola?], ...], titolo?, cerchio?, clip?, scena: { tipo, ... } }, ... ]
+ *   mostra: [ { da: [frase, parola?], tempi: [[frase, parola?], ...], titolo?, domanda? (prende il posto del titolo all ultimo tempo), cerchio?, clip?, scena: { tipo, ... } }, ... ]
  * da 1 a 8 immagini una dopo l altra. frase: da 1, dentro la scena; parola: quella su cui parte il cambio (senza: inizio della frase).
  * clip: true = dietro c e la ripresa della scena (media/<n>.mp4). cerchio: true = lascia libero il volto in basso a destra.
  * RIPIEGHI: un immagine non valida toglie "mostra" a tutta la scena, che resta quella di sempre (voci, passi, colonne...); una clip che manca o
@@ -57,6 +57,7 @@ function problemi(s, F, inizio, fine) {
     if (!x || !x.scena) { ko.push(`${n}: senza scena`); return; }
     M.controllaScena(Object.assign({ larga: true }, x.scena)).forEach(q => ko.push(`${n} (${x.scena.tipo}): ${q}`));
     if (x.titolo != null && (typeof x.titolo !== 'string' || !x.titolo || x.titolo.length > 42)) ko.push(`${n}: titolo oltre 42 caratteri`);
+    if (x.domanda != null && (!x.titolo || x.clip || typeof x.domanda !== 'string' || !x.domanda || x.domanda.length > 42)) ko.push(`${n}: domanda senza titolo, su una ripresa o oltre 42 caratteri`);
     if (da[i] == null) { ko.push(`${n}: "da" non trovato nella voce`); return; }
     const b = i < m.length - 1 ? da[i + 1] : a;
     if (b != null && b - da[i] < MIN_S) ko.push(`${n}: dura ${r2(b - da[i])} s, non si fa in tempo a leggerla`);
@@ -148,9 +149,10 @@ function disegna(o) {
       }
     }
     const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true && !o.colonna, clip }, o.colonna ? { stretta: true } : null);
-    const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:${o.colonna ? corpoTitolo(x.titolo) : 68}px;white-space:nowrap;${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(x.titolo)}</div>` : '';
+    const riga = (e, t, y) => `<div id="${id}-${e}" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:${o.colonna ? corpoTitolo(t) || 56 : 68}px;white-space:nowrap;${y}${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(t)}</div>`, tit = (x.titolo ? riga('h', x.titolo, '') : '') + (x.domanda ? riga('d', x.domanda, `opacity:0;color:${C.ko};`) : '');
     if (tit && (i || k)) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
     const prima = tl.length;
+    if (x.domanda) { const t = a + tempi[tempi.length - 1]; tl.push(`tl.to('#${id}-h', { opacity: 0, duration: 0.15 }, ${r2(t)});`, `tl.fromTo('#${id}-d', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, immediateRender: false }, ${r2(t + 0.15)});`); }
     el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5, apre: !i && !k })}</div>`);   // la prima immagine del video e gia composta nel primo fotogramma
     scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
