@@ -152,7 +152,8 @@ except Exception as e:   # mai un video che passa senza questa misura
 L('ESITO: ' + ('PASSA' if not ko else f'NON PASSA ({len(ko)})'))
 for x in ko[:30]: L('KO: ' + x)
 # 25/12 (audit e yt-lunghi): frasi riparate nel job audio, con l esito vero sul video finito
-import riparate; rip = riparate.finale(mix_d, vm, 'ko')
+try: import riparate; rip = riparate.finale(mix_d, vm, 'ko')
+except Exception as e: rip = []; L(f'frasi riparate: elenco saltato ({type(e).__name__})')
 _m = json.dumps(dict(  # default=float: i numeri di numpy (float32) non sono serializzabili (errore del 23/12 dopo l ESITO)
           esito='PASSA' if not ko else 'NON PASSA', non_passa=ko, da_ascoltare=att, click_vero=round(CLICK_VERO, 1),
                somiglianza_media=round(float(np.mean(som)), 3), utmos_medio=round(float(np.mean(ut)), 2), robotico_max=round(max(rob), 2),

@@ -70,6 +70,79 @@ def rileggi_musica(wm, p, testo, mix_d, f):
     return V.voto(testo, sentito), sentito
 
 
+class Raccolta:
+    """Whisper per V.genera che tiene il testo letto in ogni tentativo, e le parole su cui cadono le prese per frasi_riparate di
+    misura.json (25/12). Informazione accessoria (audit): un errore qui perde solo l elenco, con una riga nel log, mai le prese ne i voti;
+    gli errori veri di Whisper passano. Un tentativo comincia con /tmp/f.wav e i tempi delle parole; la seconda lettura dello stesso
+    file (dopo pulisci_bordi) sostituisce la prima; coda e taglio della coda leggono altri file e non contano."""
+    def __init__(self, wm):
+        self.wm, self.prese, self.cadute, self.rotta = wm, [], {}, False
+
+    def sicuro(self, fa):
+        try: return fa()
+        except Exception as err:
+            if not self.rotta: print(f'parole delle prese cadute: non raccolte ({type(err).__name__})', flush=True)
+            self.rotta = True; self.cadute = {}
+
+    def transcribe(self, *a, **k):
+        seg, info = self.wm.transcribe(*a, **k); seg = list(seg)
+        self.sicuro(lambda: self.annota(a[0], k, seg)); return seg, info
+
+    def annota(self, f, k, seg):
+        if f != '/tmp/f.wav': return
+        t = ' '.join(s.text for s in seg)
+        if k.get('word_timestamps') or not self.prese: self.prese.append(t)
+        else: self.prese[-1] = t
+
+    def paracadute(self, n, testo):
+        """Tutti i tentativi di genera sotto soglia: ognuno e una presa caduta."""
+        def fa():
+            import riparate as R
+            self.cadute.setdefault(n, []).extend(R.parole_sbagliate(testo, t) for t in self.prese if V.voto(testo, t) < V.SOGLIA)
+        self.sicuro(fa)
+
+    def presa(self, n, testo, letta):
+        def fa():
+            import riparate as R
+            self.cadute.setdefault(n, []).append(R.parole_sbagliate(testo, letta))
+        self.sicuro(fa)
+
+    def scrivi(self, f):
+        def fa():
+            with open(f, 'w', encoding='utf-8') as o: json.dump({} if self.rotta else self.cadute, o, ensure_ascii=False)
+            if self.cadute: print(f'parole delle prese cadute: raccolte per {len(self.cadute)} frasi', flush=True)
+        self.sicuro(fa)
+
+
+def prova_raccolta():
+    import tempfile
+    from types import SimpleNamespace as N
+    t = 'Chi ha fretta, dati alla mano, sposta tutto.'; LETTE = ['tutto sbagliato', 'Chi ha fretta', 'coda', t, 'Chi ha tetta date a mano e sposta']
+    def giro():
+        class W:
+            def __init__(self): self.i = iter(LETTE)
+            def transcribe(self, f, **k): return (N(text=x) for x in [next(self.i)]), 'info'
+        r = Raccolta(W()); out = []
+        for f, k in (('/tmp/f.wav', {'word_timestamps': True}), ('/tmp/f.wav', {}), ('/tmp/r0.wav', {'word_timestamps': True}),
+                     ('/tmp/f.wav', {'word_timestamps': True}), ('/tmp/f.wav', {'word_timestamps': True})):
+            s, info = r.transcribe(f, **k); out.append((s[0].text, info))
+        r.paracadute(7, t); r.presa(8, t, 'Chi ha fretta, date alla mano, sposta tutto.')
+        with tempfile.TemporaryDirectory() as d: r.scrivi(d + '/c.json'); return r, out, json.load(open(d + '/c.json', encoding='utf-8'))
+    r, out, c = giro()
+    assert r.prese == [LETTE[1], t, LETTE[4]] and len(c['7']) == 2 and 'dati' in c['7'][1] and c['8'] == [['dati']], (r.prese, c)
+    vero = sys.modules.get('riparate')
+    def rotto(*a): raise RuntimeError('prova')
+    for finto in (None, N(parole_sbagliate=rotto)):   # import che non riesce, poi funzione che solleva: stesse letture, elenco vuoto
+        sys.modules['riparate'] = finto
+        try: r2, out2, c2 = giro()
+        finally: sys.modules['riparate'] = vero
+        assert out2 == out and c2 == {} and r2.rotta, (out2, c2)
+    r = Raccolta(N(transcribe=lambda *a, **k: ([N()], None))); s, _ = r.transcribe('/tmp/f.wav'); assert len(s) == 1 and r.rotta   # annotazione rotta
+    r.scrivi('/cartella/che/non/esiste.json')
+    try: Raccolta(N(transcribe=rotto)).transcribe('/tmp/f.wav'); raise AssertionError('errore di Whisper nascosto')
+    except RuntimeError: pass
+
+
 def frasi(cop):
     out = []
     for s in cop['scene']:
@@ -116,8 +189,7 @@ def main(cop_f, parte, parti, rif, uscita):
     # GIRI_SOTTO prese, ognuna con tutti i controlli della voce sola, tenuta solo se passa anche con la musica sopra (rileggi_musica)
     sotto = {int(n) - 1: float(s) for n, s in (x.split(':') for x in os.environ.get('SOTTO', '').split(',') if x.strip())}
     tempi_mix = json.load(open(os.path.join(os.environ['SOTTO_MIX'], 'tempi.json')))['frasi'] if sotto else []
-    import riparate as R   # 25/12: parole su cui cadono le prese, per frasi_riparate di misura.json (K-Hub)
-    asc, cadute_p = R.Ascolto(wm), {}
+    asc = Raccolta(wm)   # 25/12: parole su cui cadono le prese, per frasi_riparate di misura.json (K-Hub)
     t0, extra, giri_fatti = time.time(), 0, []
     for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
         migliore, cadute, fatte, primo_rv = None, 0, 0, None
@@ -134,7 +206,7 @@ def main(cop_f, parte, parti, rif, uscita):
             try: clip = V.genera(m, asc, [tutte[i]], 'reel')
             except V.Paracadute as err:
                 cadute += 1; print(f'frase {i + 1} giro {giro + 1}: paracadute', flush=True)
-                cadute_p.setdefault(i + 1, []).extend(asc.cadute(tutte[i]))
+                asc.paracadute(i + 1, tutte[i])
                 if cadute >= 2 and not migliore:   # la frase non si capisce: si annota e si va avanti con le altre, la parte poi si ferma
                     non_capite.append({'frase': i + 1, 'motivo': str(err.args[0]) if err.args else '', 'parole': list(err.args[1]) if len(err.args) > 1 and err.args[1] else []})
                     print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
@@ -149,7 +221,7 @@ def main(cop_f, parte, parti, rif, uscita):
                 rm_, sm_ = rileggi_musica(wm, clip[0], tutte[i], os.environ['SOTTO_MIX'], tempi_mix[i]); capita = capita and rm_ >= V.SOGLIA
                 if letta is None and rm_ < V.SOGLIA: letta = sm_
                 print(f'frase {i + 1} tentativo {giro + 1}: con la musica prima {sotto[i]:.2f}, dopo {rm_:.2f}; diverse: {V.diverse(tutte[i], sm_) or "nessuna"}', flush=True)
-            if letta is not None: cadute_p.setdefault(i + 1, []).append(R.parole_sbagliate(tutte[i], letta))
+            if letta is not None: asc.presa(i + 1, tutte[i], letta)
             eg = G.errore(G.bordi_file(clip[0]), mire[i]) if i in mire else 0.0; unita = eg <= G.MIRA_ST
             du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
@@ -179,7 +251,7 @@ def main(cop_f, parte, parti, rif, uscita):
     if non_capite:   # niente voti: la parte non passa e il file va all esito (solo numeri di frase e parole del copione, pubblico)
         json.dump(non_capite, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False)
         print('parte', parte, 'frasi non capite:', [x['frase'] for x in non_capite], flush=True); sys.exit(4)
-    json.dump(cadute_p, open(os.path.join(uscita, f'cadute-{"r" if rifai else ""}{parte}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    asc.scrivi(os.path.join(uscita, f'cadute-{"r" if rifai else ""}{parte}.json'))
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
 
@@ -233,6 +305,7 @@ def prova():
     assert not basta(True, False, 0.99, 1) and basta(True, True, RV_COMODO, 1)
     # due prese accettabili, 0,91 e 0,95: scelta() tiene la 0,95 (tutto il resto uguale)
     assert scelta(0.6, True, True, True, 0.95, 0.0) > scelta(0.6, True, True, True, 0.91, 0.0)
+    prova_raccolta()
     print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate; presa in piu sotto 0,93)', flush=True)
 
 

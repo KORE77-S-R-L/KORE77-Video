@@ -383,7 +383,8 @@ jobs:
             rm -rf /tmp/mixrif; cp -r mix /tmp/mixrif
             SOTTO="$(cat mix/sopra.txt 2>/dev/null || true)" SOTTO_MIX=/tmp/mixrif bash tutorial/ripara.sh "$M" '${{ needs.prepara.outputs.tono }}' /tmp/frasi0 /tmp/rip 2>&1 | tee /tmp/rip.log || echo "riparazione non riuscita: tenute le prese di prima"
             if [ -f /tmp/rip/voti-r0.json ]; then
-              cp /tmp/rip/f-*.wav /tmp/rip/voti-r0.json /tmp/rip/cadute-r0.json /tmp/frasi0/
+              cp /tmp/rip/f-*.wav /tmp/rip/voti-r0.json /tmp/frasi0/
+              cp /tmp/rip/cadute-r0.json /tmp/frasi0/ || true   # accessorio (audit): se manca si perde solo l elenco
               rm -rf frasi mix; cp -r /tmp/frasi0 frasi   # mix nuovo dalle prese pulite (prima di livella e adeclick), mai da quelle gia livellate
               MUSICA_GIU="$G" mixa
               python tutorial/sotto_musica.py lavoro/copione.json mix || { echo "musica sotto: non misurata dopo la riparazione (errore)"; : > mix/voce.txt; }
