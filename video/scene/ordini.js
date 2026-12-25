@@ -22,7 +22,9 @@ module.exports = {
     s.canali.forEach((v, j) => {
       const x = j ? xc + cw + 24 : b.x, t = j ? t1 : t0, y = b.y + H / 2 - 130, ko = j === 1 && s.pezzi === 1, col = ko ? C.ko : C.ok;
       box('o' + j, x, y, sw, 260, 'mo-c', `border-color:${col};`, `<div class="mo" style="left:0;width:100%;text-align:center;top:30px;font-family:Inter,sans-serif;font-size:34px;color:${C.testo};">Ordine da</div><div class="mo mo-t" style="left:0;width:100%;text-align:center;top:78px;font-size:${riga(v, sw - 30, 44, 0.64)}px;">${esc(v)}</div>` +
-        `<div class="mo mo-t" style="left:0;width:100%;text-align:center;top:158px;font-size:${riga('Venduto', sw - 64, 54, 0.62)}px;color:${col};">Venduto</div>`);
+        `<div class="mo mo-t" style="left:0;width:100%;text-align:center;top:158px;font-size:${riga('Venduto', sw - 64, 54, 0.62)}px;color:${ko ? C.avorio : col};" id="${id}-ov${j}">Venduto</div>` +
+        (ko ? `<div class="mo mo-t" style="left:0;width:100%;text-align:center;top:168px;font-size:${riga('Da annullare', sw - 40, 48, 0.62)}px;color:${C.ko};opacity:0;" id="${id}-oa">Da annullare</div>` : ''));
+      if (ko) { to('ov1', { opacity: 0, duration: 0.2 }, t2); to('oa', { opacity: 1, duration: 0.25 }, t2 + 0.15); }   // il problema si legge, non sta solo nel colore
       tw('o' + j, { opacity: 0, x: j ? 60 : -60 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t);
       if (!j) { to('pa', { opacity: 0, duration: 0.2 }, t + 0.35); to('pz', { opacity: 1, duration: 0.2 }, t + 0.45); }
     });

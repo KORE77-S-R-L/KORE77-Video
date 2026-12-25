@@ -26,10 +26,10 @@ module.exports = {
     to('fa', { opacity: 0, y: -20, duration: 0.15 }, t0); tw('fz', { opacity: 0, y: 24 }, { opacity: 1, y: 0, color: C.ok, duration: 0.25 }, t0 + 0.15);
     canali.forEach((v, j) => {
       const y = b.y + j * (h + gap), fermo = s.ferma === j;
-      box('c' + j, x2, y, cw, h, 'mo-c', 'box-sizing:border-box;', `<div class="mo mo-t" style="left:34px;top:${r2(W ? h / 2 - fc * 0.55 : h / 2 - 56)}px;font-size:${fc}px;">${esc(v[0])}</div>` + due('v' + j, v[1], s.dopo, fv, W ? `right:34px;top:${r2(h / 2 - fv * 0.55)}px` : `left:34px;top:${r2(h / 2)}px`));
+      box('c' + j, x2, y, cw, h, 'mo-c', 'box-sizing:border-box;', (fermo && (W || n === 2) ? `<div class="mo mo-l" id="${id}-pv" style="left:34px;top:${r2(W ? h / 2 + fc * 0.62 : h / 2 + 72)}px;font-size:32px;color:${C.ko};opacity:0;">prezzo vecchio</div>` : '') + `<div class="mo mo-t" style="left:34px;top:${r2(W ? h / 2 - fc * 0.55 : h / 2 - 56)}px;font-size:${fc}px;">${esc(v[0])}</div>` + due('v' + j, v[1], s.dopo, fv, W ? `right:34px;top:${r2(h / 2 - fv * 0.55)}px` : `left:34px;top:${r2(h / 2)}px`));
       tw('c' + j, { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, 0.1 + j * 0.12);
       tw('l' + j, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.45 + j * 0.1);
-      if (fermo) { to('c' + j, { borderColor: C.ko, duration: 0.25 }, t1); to(`v${j}a`, { color: C.ko, duration: 0.25 }, t1); return; }
+      if (fermo) { if (W || n === 2) to('pv', { opacity: 1, duration: 0.25 }, t1 + 0.1); to('c' + j, { borderColor: C.ko, duration: 0.25 }, t1); to(`v${j}a`, { color: C.ko, duration: 0.25 }, t1); return; }
       // il prezzo viaggia: un cartellino che va dalla fonte al canale
       box('t' + j, b.x + fw - 60, ym - 34, 170, 68, 'mo mo-f mo-t', `border-radius:34px;background:${C.pieno};color:${C.suPieno};font-size:36px;opacity:0;`, esc(s.dopo));
       const va = Math.max(0.5, Math.min(1.2, t1 - t0 - 0.2));

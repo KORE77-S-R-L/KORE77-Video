@@ -1,5 +1,5 @@
 /** liste: due elenchi che dovrebbero dire la stessa cosa. Riga per riga si confrontano: uguale o da correggere a mano.
- *  { esempio, sinistra, destra, righe: [[nome, a sinistra, a destra]] da 3 a 5, scritta }. tempi (facoltativo, secondi): una riga alla volta, poi scritta.
+ *  { esempio, sinistra, destra, righe: [[nome, a sinistra, a destra]] da 3 a 5, giusta (facoltativo): sinistra o destra, quella lista non va in rosso; scritta }. tempi (facoltativo, secondi): una riga alla volta, poi scritta.
  *  Quante righe non tornano si conta dai dati, mai scritto a mano. */
 'use strict';
 const { tempi, esempio } = require('./disegni/tempi.js');
@@ -8,6 +8,7 @@ module.exports = {
   tipo: 'liste',
   controlla(s, t, ko) {
     esempio(s, ko); t('sinistra', 13); t('destra', 13); t('scritta', 26);
+    if (s.giusta != null && s.giusta !== 'sinistra' && s.giusta !== 'destra') ko.push('giusta: sinistra o destra');
     if (!Array.isArray(s.righe) || s.righe.length < 3 || s.righe.length > 5 || !s.righe.every(r => stringhe(r, [9, 6, 6]))) ko.push('da 3 a 5 righe [nome 9, valore 6, valore 6]');
     else if (!s.righe.some(r => r[1] !== r[2])) ko.push('nessuna riga diversa');
   },
@@ -20,7 +21,7 @@ module.exports = {
       const y = b.y + ht + 4 + j * h, t = quando(j, 0.6 + j * 0.5), diverso = r[1] !== r[2], col = diverso ? C.ko : C.ok;
       [[b.x, r[1], 'a'], [x2, r[2], 'b']].forEach(q => { box(q[2] + j, q[0] + 26, y, w - 52, h, 'mo', '', `<div class="mo" style="left:0;top:0;height:100%;display:flex;align-items:center;font-family:Inter,sans-serif;font-size:${fn}px;color:${C.testo};">${esc(r[0])}</div><div class="mo mo-t" id="${c.id}-${q[2]}v${j}" style="right:0;top:0;height:100%;display:flex;align-items:center;font-size:${fv}px;">${esc(q[1])}</div>`); tw(q[2] + j, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.3 + j * 0.06); });
       box('m' + j, b.x + w + 6, y + h / 2 - 32, wm - 12, 64, 'mo mo-f mo-t', `color:${col};font-size:60px;`, diverso ? '&ne;' : '='); tw('m' + j, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(1.8)' }, t);
-      if (diverso) ['a', 'b'].forEach(q => to(q + 'v' + j, { color: C.ko, duration: 0.25 }, t));
+      if (diverso) ['a', 'b'].filter(q => q !== { sinistra: 'a', destra: 'b' }[s.giusta]).forEach(q => to(q + 'v' + j, { color: C.ko, duration: 0.25 }, t));
     });
     const wf = fondo(c, s), z = `${ko} su ${n}: ${s.scritta}`; box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `border-radius:20px;background:${C.ko};color:${C.suKo};font-size:${riga(z, wf - 50, 50, 0.6)}px;`, esc(z)); tw('z', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.5)' }, quando(n, 0.6 + n * 0.5 + 0.2));
   }
