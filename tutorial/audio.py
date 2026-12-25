@@ -65,6 +65,36 @@ GIU_DB, GIU_RAMPA = 4.0, 1.5
 # dal workflow), mai oltre GIU_MAX_DB; una frase senza :dB scende di GIU_DB come prima
 GIU_MAX_DB = 10.0
 DISS_IN, DISS_OUT = 0.8, 4.5   # dissolvenze della musica in testa e in coda (secondi), lette anche da sotto_musica.py
+# musica giu fino alla fine della frase (25/12, audit; DRY-RUN 51704546963 a 4:22 e 4:48): le ultime sillabe deboli (-35/-40 nella banda
+# della voce) restavano sotto la soglia del sidechain e la musica risaliva mentre la voce parlava ancora (voce e musica alla pari per
+# 250 ms). La chiave del sidechain riceve, oltre alla voce, un tono a TIENI_DB (RMS) solo sulla coda: dagli ultimi TIENI_CODA s della
+# frase a fine frase piu TIENI_S, e nelle pause sotto TIENI_PAUSA fino alla frase dopo (niente su e giu fra frasi vicine). Il corpo
+# della frase resta al sidechain di sempre (il tono su tutta la frase abbassava il letto sotto il parlato: PROVA giu a -51 dBFS). Poi il
+# compressore risale con il suo release di sempre (700 ms), mai un gradino; il tono sta solo nella chiave, mai nel suono. Rimix dei 17
+# brani sul DRY-RUN 51727554821: code da -1,4/5,2 a 9,8/14,4 dB nella banda della voce, corpo uguale entro 0,3 dB, salti e scatti uguali.
+TIENI_S, TIENI_PAUSA, TIENI_DB, TIENI_CODA = 0.15, 0.6, -12.0, 0.4
+
+
+def tenuta(frasi):
+    """[(inizio, fine)] in secondi dei tratti in cui la musica resta giu: coda della frase piu TIENI_S, pause sotto TIENI_PAUSA unite."""
+    fr = sorted(frasi, key=lambda f: f['start']); out = []
+    for i, f in enumerate(fr):   # solo la coda (ultimi TIENI_CODA s), il corpo della frase resta al sidechain di sempre
+        e = f['start'] + f['dur']; a, b = max(f['start'], e - TIENI_CODA), e + TIENI_S
+        if i + 1 < len(fr) and fr[i + 1]['start'] - e < TIENI_PAUSA: b = max(b, fr[i + 1]['start'])
+        if out and a <= out[-1][1]: out[-1] = (out[-1][0], max(out[-1][1], b))
+        else: out.append((a, b))
+    return out
+
+
+def chiave(tratti, dur, p):
+    """Il tono della chiave (1 kHz, RMS TIENI_DB) nei tratti, zero altrove: wav mono a 48 kHz in p."""
+    import array, math, wave
+    n = int(dur * 48000) + 48000; a = array.array('h', bytes(2 * n)); A = 10 ** (TIENI_DB / 20) * math.sqrt(2) * 32767
+    per = array.array('h', [int(round(A * math.sin(2 * math.pi * k / 48))) for k in range(48)])
+    for x, y in tratti:
+        i, j = int(x * 48000) // 48 * 48, min(n, int(y * 48000)) // 48 * 48
+        if j > i: a[i:j] = per * ((j - i) // 48)
+    w = wave.open(p, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes(a.tobytes()); w.close()
 
 
 def rampa(db):
@@ -171,7 +201,11 @@ def main(cop_f, voce, musica, out):
         giu_f = f",volume='1-{piu}':eval=frame" if S else ''
         if S: print('audio: musica piu bassa sotto le frasi ' + ', '.join(f'{k} di {db:.0f} dB' for k, db in lv.items()), flush=True)
         fc += cat + f'[c{giri - 1}]volume={b["gain"]:.2f}dB{giu_f},afade=t=in:d={DISS_IN},afade=t=out:st={T["dur"] - DISS_OUT:.3f}:d={DISS_OUT},apad=whole_dur={T["dur"]},atrim=0:{T["dur"]},asplit=2[mu][letto];'
-        fc += '[v]asplit=3[v1][v2][v3];[mu][v1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
+        tr = tenuta(T['frasi']); ck = os.path.join(out, 'chiave.wav'); chiave(tr, T['dur'], ck); ing += ['-i', ck]
+        print(f'audio: musica giu fino alla fine delle frasi piu {TIENI_S} s, {len(tr)} tratti (pause sotto {TIENI_PAUSA} s unite)', flush=True)
+        fc += f'[{n + giri}]aformat=sample_rates=48000:channel_layouts=stereo[tk];'
+        fc += '[v]asplit=3[v1][v2][v3];[v1][tk]amix=inputs=2:normalize=0:duration=first[key];'
+        fc += '[mu][key]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=700:makeup=1,asplit=2[md][mm];'
         fc += f'[md][v2]amix=inputs=2:normalize=0:duration=first,atrim=0:{T["dur"]},{CODA_LN}[out]'
     else:
         fc += f'[v]asplit=2[v2][v3];[v2]atrim=0:{T["dur"]},{CODA_LN}[out]'
@@ -180,6 +214,7 @@ def main(cop_f, voce, musica, out):
                    + (['-map', '[mm]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'musica.wav'),
                       '-map', '[letto]', '-t', str(T['dur']), '-ar', '48000', '-c:a', 'pcm_s16le', os.path.join(out, 'letto.wav')] if seg else []), check=True)
     normalizza(os.path.join(out, 'audio.wav'))
+    if os.path.exists(os.path.join(out, 'chiave.wav')): os.remove(os.path.join(out, 'chiave.wav'))   # serve solo al mix
     if seg:   # il brano originale, un giro solo e senza loop, con lo stesso guadagno: il controllo confronta le cuciture con questo
         b, L, X, giri = seg[0]
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(b['da']), '-t', f'{L:.3f}', '-i', b['f'], '-af', f'volume={b["gain"]:.2f}dB,aformat=sample_rates=48000:channel_layouts=stereo',
@@ -192,6 +227,13 @@ def prova():
     assert livelli_giu({}, '32,21:7') == {32: GIU_DB, 21: 7.0} and livelli_giu({'musica_giu': [5]}, '5:10,5:7, x:3,6:15') == {5: 10.0, 6: GIU_MAX_DB}
     assert rampa(4) == GIU_RAMPA and rampa(2) == GIU_RAMPA and abs(rampa(10) - 3.75) < 1e-9
     print('prova dei gradini della musica: ok', flush=True)
+    fr = [{'start': 1.0, 'dur': 1.0}, {'start': 2.4, 'dur': 1.0}, {'start': 5.0, 'dur': 1.0}, {'start': 6.7, 'dur': 0.5}]
+    t_ = tenuta(fr); assert [(round(x, 3), round(y, 3)) for x, y in t_] == [(1.6, 2.4), (3.0, 3.55), (5.6, 6.15), (6.8, 7.35)], t_
+    import math, tempfile, wave; p = os.path.join(tempfile.mkdtemp(), 'k.wav'); chiave([(0.5, 1.0)], 2.0, p); w = wave.open(p)
+    import array; a = array.array('h', w.readframes(w.getnframes())); w.close(); os.remove(p)
+    rms = lambda i, j: (sum(x * x for x in a[i:j]) / (j - i)) ** 0.5 / 32767
+    assert abs(20 * math.log10(rms(24000, 48000)) - TIENI_DB) < 0.1 and rms(0, 23900) == 0 and rms(48100, 96000) == 0
+    print('prova della musica giu fino alla fine della frase: ok (pause sotto 0,6 s unite, tono a TIENI_DB solo nei tratti)', flush=True)
 
 
 if __name__ == '__main__':
