@@ -759,28 +759,47 @@ def rami_mix(video, ini, clip, tempo, tono_db=TENUTA_DB):
     return mu, vo
 
 
-def sopra_musica(video, ini, clip, tempo):
-    """dB di voce sopra la musica abbassata, frase per frase (23/12, stessa misura del montaggio di prova): i due rami del mix prima
-    del volume finale (che li alza insieme), blocchi da 100 ms dove la voce e sopra -40 dBFS. Soglia d attenzione 10 dB (audit).
-    25/12: nel log anche la fine delle frasi (margine_coda), sulle stesse prese senza tenuta, a -20 dB e con la tenuta del mix."""
+def salto_musica(mu, e, sr, dopo=0.5, passo=0.05):
+    """Salto massimo della musica (dB fra due finestre da 50 ms consecutive) da 50 ms prima a dopo secondi dopo la fine della frase
+    e (in campioni): dice se la musica torna su di colpo quando finisce la tenuta (criterio 3 dell audit, 25/12). None se fuori."""
     import numpy as np
-    mu, vo = rami_mix(video, ini, clip, tempo); out = []
+    w = int(passo * sr); a = e - w; b = min(len(mu), e + int(dopo * sr))
+    if a < 0 or b - a < 2 * w: return None
+    db = [10 * np.log10(float(np.mean(mu[k:k + w].astype(np.float64) ** 2)) + 1e-12) for k in range(a, b - w + 1, w)]
+    return round(float(max(db[i + 1] - db[i] for i in range(len(db) - 1))), 1)
+
+
+def sopra_frasi(vo, mu, ini, clip, tempo):
+    """dB di voce sopra la musica frase per frase: blocchi da 100 ms dove la voce e sopra -40 dBFS (misura del 23/12)."""
+    import numpy as np
+    out = []
     for j, f in enumerate(clip):
         a, b = int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000); vb, mb = [], []
         for k in range(a, min(b, len(vo), len(mu)) - 4799, 4800):
             pv = float(np.mean(vo[k:k + 4800] ** 2))
             if 10 * np.log10(pv + 1e-12) > -40: vb.append(pv); mb.append(float(np.mean(mu[k:k + 4800] ** 2)))
-        out.append(round(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12)), 1) if vb else None)
-    try:   # 25/12 (audit): fine delle frasi, solo nel log, mai un errore che tocca il reel
+        out.append(round(float(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12))), 1) if vb else None)
+    return out
+
+
+def sopra_musica(video, ini, clip, tempo):
+    """dB di voce sopra la musica abbassata, frase per frase (23/12, stessa misura del montaggio di prova): i due rami del mix prima
+    del volume finale (che li alza insieme), blocchi da 100 ms dove la voce e sopra -40 dBFS. Soglia d attenzione 10 dB (audit).
+    25/12: nel log anche la fine delle frasi (margine_coda), sulle stesse prese senza tenuta, a -20 dB e con la tenuta del mix."""
+    mu, vo = rami_mix(video, ini, clip, tempo); out = sopra_frasi(vo, mu, ini, clip, tempo)
+    try:   # 25/12 (audit): fine delle frasi, corpo e salto della musica dopo la fine, solo nel log, mai un errore che tocca il reel
         from scipy.signal import butter, sosfilt
-        sos = butter(4, [300, 5500], 'bp', fs=48000, output='sos')
-        for td in [None, -20.0] + ([TENUTA_DB] if TENUTA_DB not in (None, -20.0) else []):
+        sos = butter(4, [300, 5500], 'bp', fs=48000, output='sos'); fini = [int((ini[j] + durata(f) / tempo) * 48000) for j, f in enumerate(clip)]
+        for td in [None, -20.0, -14.0, -12.0] + ([TENUTA_DB] if TENUTA_DB not in (None, -20.0, -14.0, -12.0) else []):
             m2, v2 = (mu, vo) if td == TENUTA_DB else rami_mix(video, ini, clip, tempo, td); vf, mf = sosfilt(sos, v2), sosfilt(sos, m2)
-            cd = [margine_coda(vf, mf, int(ini[j] * 48000), int((ini[j] + durata(f) / tempo) * 48000), 48000) for j, f in enumerate(clip)]
-            print('voce sopra la musica alla fine delle frasi (ultimi 300 ms di parlato, 300-5500 Hz, minimo a 50 ms / media), '
-                  + ('senza tenuta' if td is None else f'tenuta {td:.0f} dB') + ('' if td != TENUTA_DB else ' (quella del mix)') + ': '
-                  + ', '.join(f'frase {j + 1} ' + (f'{c[0]:.1f}/{c[1]:.1f} dB' if c else 'corta') for j, c in enumerate(cd)), flush=True)
-    except Exception as e: print('voce sopra la musica alla fine delle frasi: non misurata,', type(e).__name__, flush=True)
+            cd = [margine_coda(vf, mf, int(ini[j] * 48000), fini[j], 48000) for j in range(len(clip))]
+            co = out if td == TENUTA_DB else sopra_frasi(v2, m2, ini, clip, tempo); sa = [salto_musica(m2, e, 48000) for e in fini]
+            print('fine delle frasi, ' + ('senza tenuta' if td is None else f'tenuta {td:.0f} dB') + (' (quella del mix)' if td == TENUTA_DB else '')
+                  + ' (coda: voce sopra la musica negli ultimi 300 ms di parlato, 300-5500 Hz, minimo a 50 ms / media; corpo: voce sopra la musica'
+                  ' nella frase; salto: salto massimo della musica nei 500 ms dopo la fine): '
+                  + ', '.join(f'frase {j + 1} coda ' + (f'{c[0]:.1f}/{c[1]:.1f}' if c else 'corta') + f' corpo {co[j]} salto {sa[j]}'
+                              for j, c in enumerate(cd)), flush=True)
+    except Exception as e: print('fine delle frasi: non misurata,', type(e).__name__, flush=True)
     return out
 
 
@@ -1129,6 +1148,9 @@ def prova_tenuta():
     senza, con = margine(None), margine(TENUTA_DB)
     print(f'prova della tenuta: coda a -38 dBFS sopra la musica, senza tenuta {senza}, con tenuta a {TENUTA_DB:.0f} dB {con}', flush=True)
     assert con[0] >= senza[0] + 2, ('la tenuta non tiene giu la musica sulla coda', senza, con)
+    piatta = (0.1 * g.standard_normal(sr)).astype(np.float32); gradino = piatta.copy(); gradino[int(0.7 * sr):] *= 10 ** (10 / 20)
+    assert salto_musica(piatta, int(0.5 * sr), sr) < 1.5 and 8.5 < salto_musica(gradino, int(0.5 * sr), sr) < 11.5, 'salto della musica sbagliato'
+    assert salto_musica(piatta, 100, sr) is None
     print('prova della tenuta: ok', flush=True)
 
 
