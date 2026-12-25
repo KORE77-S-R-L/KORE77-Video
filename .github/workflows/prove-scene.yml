@@ -42,4 +42,14 @@ jobs:
         run: node video/prova-anello.js
 
       - name: Reel a racconto, limiti dei testi, ogni ordine dei pezzi e anello
+        env:
+          SCHEDE: schede
         run: node video/prova-racconto.js
+
+      - name: Fogli da guardare
+        if: always() && hashFiles('schede/*.jpg') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: schede-racconto
+          path: schede
+          retention-days: 3

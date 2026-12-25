@@ -117,7 +117,7 @@
    }
   },
   "conto": {
-   "serve": "chi puo fare che cosa, con il numero grande delle voci nostre. Almeno una nostra e una no",
+   "serve": "chi segue che cosa, con il numero grande. nostro: si contano le voci di uno solo (1 su 4 le fate voi); vuoto: si contano tutte tranne quelle senza nessuno (2 su 3 hanno un responsabile). Il titolo del punto dice che cosa si conta",
    "campi": {
     "nostro": {
      "tipo": "testo",
@@ -137,10 +137,15 @@
        "max": 10
       }
      ]
+    },
+    "vuoto": {
+     "tipo": "testo",
+     "max": 10
     }
    },
    "regole": [
-    "nostro: uguale a uno dei chi"
+    "nostro oppure vuoto, mai tutti e due: uguale a uno dei chi, non a tutti",
+    "un nome verde e un nome che va bene, uno rosso no: rileggere la frase sotto e controllare che dica lo stesso"
    ],
    "esempio": {
     "pezzo": "conto",
@@ -208,6 +213,39 @@
      ]
     ]
    }
+  }
+ },
+ "stile": {
+  "nota": "come si presenta il reel. Non lo sceglie chi scrive: lo calcola scegliStile() guardando gli ultimi tre reel, perche due reel di seguito non sembrino lo stesso modello. Mai la stessa apertura, lo stesso simbolo, lo stesso ordine dei pezzi o lo stesso arrivo del reel prima",
+  "apertura": {
+   "parete": "il biglietto cade tre volte su una parete chiusa",
+   "coda": "il biglietto spinge verso l alto contro il simbolo e dietro si forma la coda",
+   "strappo": "un biglietto grande si strappa e in mezzo compare il simbolo"
+  },
+  "fondi": [
+   "notte",
+   "avorio",
+   "oro"
+  ],
+  "posizioni": [
+   "alto",
+   "basso"
+  ],
+  "uscite": [
+   "affonda",
+   "sale",
+   "apre",
+   "lato"
+  ],
+  "camera": [
+   "avanti",
+   "indietro",
+   "lato"
+  ],
+  "arrivo": {
+   "cade": "dall alto, sul blu",
+   "scorre": "da sinistra sulle rotaie, sull avorio",
+   "timbro": "si posa davanti e prende il timbro, sull oro"
   }
  }
 }

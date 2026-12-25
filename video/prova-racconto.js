@@ -1,7 +1,7 @@
 /**
  * Prova dei reel a racconto: NODE_PATH=<node_modules con gsap e puppeteer-core> node video/prova-racconto.js [solo-limiti]
  * 1. I limiti del catalogo sono quelli del codice: al massimo passa, un carattere in piu no.
- * 2. Tutti e 6 gli ordini dei pezzi, nei tre formati, con i testi piu lunghi e piu corti ammessi: niente testi fuori dalla zona sicura o dal
+ * 2. Tutti e 6 gli ordini dei pezzi e tutte le scelte di stile (ogni pezzo su ogni fondo, in alto e in basso), nei tre formati, con i testi piu lunghi e piu corti ammessi: niente testi fuori dalla zona sicura o dal
  *    riquadro, sovrapposti o sotto MINIMO; l ultimo fotogramma uguale al primo.
  */
 'use strict';
@@ -12,21 +12,28 @@ const PAROLE = 'magazzino commerciale ordini prodotto campagna gestionale market
 const lungo = n => { let s = '', i = n; while (s.length < n) { const w = PAROLE[i++ % PAROLE.length]; s += (s ? ' ' : '') + (s.length + w.length + 1 > n ? 'commerciale'.slice(0, Math.max(1, n - s.length - 1)) : w); } s = s.slice(0, n).trim(); return s + 'o'.repeat(n - s.length); };
 const una = n => 'Commercializzazione'.slice(0, n);
 const ORDINI = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], T = cat.testi, P = cat.parti, Z = cat.pezzi;
-function dati(massimo, ordine, simbolo) {
+// stili che coprono ogni coppia pezzo-fondo-posizione, ogni apertura, uscita, camera e arrivo: a ogni caso quello che ne aggiunge di piu
+function stili(casi) {
+  const S = RA.SCELTE, visti = new Set(), tutti = [], arrivo = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
+  S.fondi.forEach(a => S.fondi.forEach(b => S.fondi.forEach(c => S.arrivo.forEach(f => { if (a !== b && b !== c && c !== arrivo[f]) for (let m = 0; m < 8; m++) S.apertura.forEach(q => S.uscite.forEach((u, i) => tutti.push({ apertura: q, fondi: [a, b, c], posizioni: [0, 1, 2].map(j => S.posizioni[m >> j & 1]), uscite: [0, 1, 2].map(j => S.uscite[(i + j) % 4]), camera: S.camera[(i + m) % 3], arrivo: f }))); }))));
+  return casi.map(({ ordine, massimo }) => { let meglio, voto = -1, prese; for (const s of tutti) { const c = ordine.map((o, j) => [o, s.fondi[j], s.posizioni[j]].join()).concat(ordine.map((o, j) => o + s.uscite[j]), s.apertura + s.arrivo, s.apertura + massimo, s.arrivo + massimo, s.camera), v = c.filter(x => !visti.has(x)).length; if (v > voto) { voto = v; meglio = s; prese = c; } } prese.forEach(x => visti.add(x)); return meglio; });
+}
+function dati(massimo, ordine, simbolo, stile) {
   const t = (c, corto) => massimo ? lungo(c.max) : corto, u = (c, corto) => massimo ? una(c.max) : corto, n = massimo ? 4 : 3, giro = f => Array.from({ length: n }, (x, i) => f(i));
   const pezzi = [{ pezzo: 'richieste', esempio: true, voci: giro(() => t(Z.richieste.campi.voci.voce, 'Resi')) },
     { pezzo: 'conto', esempio: true, nostro: u(Z.conto.campi.nostro, 'Voi'), voci: giro(i => [t(Z.conto.campi.voci.voce[0], 'CRM'), i ? u(Z.conto.campi.voci.voce[1], 'Voi').replace(/.$/, 'x') : u(Z.conto.campi.nostro, 'Voi')]) },
     { pezzo: 'lista', esempio: true, righe: [0, 1, 2].map(() => [u(Z.lista.campi.righe.voce[0], 'Dati'), t(Z.lista.campi.righe.voce[1], 'No'), t(Z.lista.campi.righe.voce[2], 'Si').replace(/.$/, 'x')]) }];
   return { id: 'prova', modello: 'avorio', titolo: t(T.titolo, 'Titolo'), occhiello: t(T.occhiello, 'Prova'), chiusuraTitolo: t(T.chiusuraTitolo, 'Fine'), chiusuraTesto: t(T.chiusuraTesto, 'Testo.'), punti: [0, 1, 2].map(() => ({ titolo: t(T['punti.titolo'], 'Punto'), testo: t(T['punti.testo'], 'Testo.') })),
     logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), musica: false,
-    racconto: { oggetto: { nome: t(P.oggetto.campi.nome, 'Reso').slice(0, 18), valore: u(P.oggetto.campi.valore, '7'), stato: t(P.oggetto.campi.stato, 'In viaggio'), esempio: true }, blocco: { simbolo, esito: t(P.blocco.campi.esito, 'Fermo') }, punti: ordine.map(i => pezzi[i]), arrivo: { esito: t(P.arrivo.campi.esito, 'Qui') } } };
+    racconto: { oggetto: { nome: t(P.oggetto.campi.nome, 'Reso').slice(0, 18), valore: u(P.oggetto.campi.valore, '7'), stato: t(P.oggetto.campi.stato, 'In viaggio'), esempio: true }, blocco: { simbolo, esito: t(P.blocco.campi.esito, 'Fermo') }, punti: ordine.map(i => pezzi[i]), arrivo: { esito: t(P.arrivo.campi.esito, 'Qui') }, ...(stile ? { stile } : {}) } };
 }
 
 // un processo per formato: hf-reel.js tiene il formato in variabili del modulo
 if (process.argv[2] === 'pagine') {
   const H = require('./hf-reel.js'), [, , , formato, dir] = process.argv, fuori = {};
   H.formatoProva(formato);
-  ORDINI.forEach((o, i) => [true, false].forEach(m => { const d = dati(m, o, cat.parti.blocco.campi.simbolo.valori[i % 3]), id = o.join('') + (m ? '-lunghi' : '-corti'), ko = RA.controlla(d); if (ko.length) throw new Error(ko.join('; ')); H.progetto(d, path.join(dir, id), 'reel'); fuori[id] = { R: Object.assign({}, H.R), pezzi: d.racconto.punti.map(x => x.pezzo) }; }));
+  const casi = []; [0, 1, 2].forEach(g => ORDINI.forEach((o, i) => casi.push({ ordine: o, massimo: (i + g) % 2 === 0, simbolo: cat.parti.blocco.campi.simbolo.valori[(i + g) % 3] }))); const st = stili(casi);
+  casi.forEach((c, i) => { const s = i ? st[i] : undefined, d = dati(c.massimo, c.ordine, c.simbolo, s), id = i + '-' + c.ordine.join('') + (c.massimo ? '-lunghi' : '-corti') + (s ? '-' + s.apertura + '-' + s.arrivo : ''), ko = RA.controlla(d); if (ko.length) throw new Error(ko.join('; ')); H.progetto(d, path.join(dir, id), 'reel'); fuori[id] = { R: Object.assign({}, H.R), stile: s || RA.STILE0, pezzi: d.racconto.punti.map(x => x.pezzo) }; });
   fs.writeFileSync(path.join(dir, 'casi.json'), JSON.stringify(fuori)); process.exit(0);
 }
 
@@ -41,8 +48,14 @@ let n = 0, ko = 0; const esito = (ok, s) => { n++; if (!ok) ko++; if (!ok || pro
   Z.conto.campi.voci.voce.forEach((c, i) => prova('conto.voci ' + i, c.max, (d, v) => { d.racconto.punti[1].voci[2][i] = v; if (i) { d.racconto.punti[1].voci[1][1] = 'Altri'; } }));
   Z.lista.campi.righe.voce.forEach((c, i) => prova('lista.righe ' + i, c.max, (d, v) => { d.racconto.punti[2].righe[0][i] = v; }));
   esito(cat.parti.blocco.campi.simbolo.valori.join() === RA.SIMBOLI.join() && Object.keys(Z).join() === RA.PEZZI.join(), 'simboli e pezzi del catalogo');
-  const guasti = { 'pezzo ripetuto': d => { d.racconto.punti[1] = copia(d.racconto.punti[0]); }, 'nessuno nostro': d => { d.racconto.punti[1].nostro = 'Altri'; }, 'tutti nostri': d => { d.racconto.punti[1].voci.forEach(v => { v[1] = 'Voi'; }); }, 'stato che non cambia': d => { d.racconto.punti[2].righe[0][2] = d.racconto.punti[2].righe[0][1]; }, 'due voci': d => { d.racconto.punti[0].voci.length = 2; }, 'cinque voci': d => { d.racconto.punti[0].voci = ['a', 'b', 'c', 'd', 'e']; }, 'simbolo': d => { d.racconto.blocco.simbolo = 'chiave'; }, 'senza arrivo': d => { delete d.racconto.arrivo; }, 'numero al posto del testo': d => { d.racconto.oggetto.valore = 7; }, 'punto nullo': d => { d.racconto.punti[2] = null; }, 'esempio scritto': d => { d.racconto.punti[0].esempio = 'si'; } };
+  const vicino = Object.assign({}, RA.STILE0);
+  const guasti = { 'stile sconosciuto': d => { d.racconto.stile = Object.assign({}, vicino, { apertura: 'botola' }); }, 'due fondi': d => { d.racconto.stile = Object.assign({}, vicino, { fondi: ['oro', 'notte'] }); }, 'stesso fondo di seguito': d => { d.racconto.stile = Object.assign({}, vicino, { fondi: ['oro', 'oro', 'avorio'] }); }, 'fondo uguale all arrivo': d => { d.racconto.stile = Object.assign({}, vicino, { arrivo: 'scorre' }); }, 'nostro e vuoto': d => { d.racconto.punti[1].vuoto = 'Vox'; }, 'pezzo ripetuto': d => { d.racconto.punti[1] = copia(d.racconto.punti[0]); }, 'nessuno nostro': d => { d.racconto.punti[1].nostro = 'Altri'; }, 'tutti nostri': d => { d.racconto.punti[1].voci.forEach(v => { v[1] = 'Voi'; }); }, 'stato che non cambia': d => { d.racconto.punti[2].righe[0][2] = d.racconto.punti[2].righe[0][1]; }, 'due voci': d => { d.racconto.punti[0].voci.length = 2; }, 'cinque voci': d => { d.racconto.punti[0].voci = ['a', 'b', 'c', 'd', 'e']; }, 'simbolo': d => { d.racconto.blocco.simbolo = 'chiave'; }, 'senza arrivo': d => { delete d.racconto.arrivo; }, 'numero al posto del testo': d => { d.racconto.oggetto.valore = 7; }, 'punto nullo': d => { d.racconto.punti[2] = null; }, 'esempio scritto': d => { d.racconto.punti[0].esempio = 'si'; } };
   Object.keys(guasti).forEach(g => { const d = base(); guasti[g](d); esito(RA.controlla(d).length > 0, 'rifiuta: ' + g); });
+  // conto al contrario: si contano tutte tranne quelle senza nessuno
+  { const d = base(); delete d.racconto.punti[1].nostro; d.racconto.punti[1].vuoto = 'Vox'; d.racconto.punti[1].voci[2][1] = 'Fornitore'.slice(0, 10); esito(!RA.controlla(d).length, 'conto con vuoto: ' + RA.controlla(d).join('; ')); }
+  // varieta: sei reel di fila, ogni stile scelto guardando i tre prima; mai apertura o arrivo del reel prima, mai troppo simile
+  { const fatti = []; ORDINI.forEach((o, i) => { const r = dati(false, o, RA.SIMBOLI[i % 3]).racconto; r.stile = RA.scegliStile(r, fatti); const m = RA.troppoSimile(r, fatti), d = dati(false, o, RA.SIMBOLI[i % 3], r.stile); esito(!m.length && !RA.controlla(d).length, 'varieta reel ' + (i + 1) + ': ' + m.concat(RA.controlla(d)).join('; ')); fatti.unshift(r); });
+    const r = fatti[0]; esito(RA.troppoSimile(r, [r]).length >= 5, 'due reel uguali si vedono'); esito(JSON.stringify(RA.scegliStile(r, fatti)) === JSON.stringify(RA.scegliStile(r, fatti)), 'stessi dati, stesso stile'); }
   esito(RA.controlla(null).length && RA.controlla({}).length && RA.controlla({ racconto: 'x' }).length, 'rifiuta: vuoto');
 })();
 if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.exit(ko ? 1 : 0); }
@@ -59,7 +72,7 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
       for (const id of Object.keys(casi)) {
         const R = casi[id].R; errori = []; await p.goto(pathToFileURL(path.join(dir, id, 'index.html')).href); await p.evaluate(() => document.fonts.ready);
         const vai = s => p.evaluate(s => { tl.seek(s, false); document.querySelectorAll('.clip').forEach(e => { const a = +e.dataset.start, d = +e.dataset.duration; e.style.visibility = s >= a - 1e-6 && s < a + d - 1e-6 ? 'visible' : 'hidden'; }); }, s);
-        const fermi = [['copertina', 0, 0], ['p0', R.COP + R.PUNTO - 0.32, 1], ['p1', R.COP + 2 * R.PUNTO - 0.32, 1], ['p2', R.C0 - 0.32, 1], ['arrivo', R.FINE - 0.1, 1]], male = [];
+        const fermi = [['copertina', 0, 0], ['copertina di Instagram', RA.copertinaMs(R) / 1000, 0], ['p0', R.COP + R.PUNTO - 0.32, 1], ['p1', R.COP + 2 * R.PUNTO - 0.32, 1], ['p2', R.C0 - 0.32, 1], ['arrivo', R.FINE - 0.1, 1]], male = [];
         for (const [nome, t, logo] of fermi) { await vai(t);
           (await p.evaluate((X, Z1, Y0, Y1, MINIMO, cop) => {
             const m = [], l = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -67,8 +80,8 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
               let o = 1, q = e, vis = true; while (q && q !== document.body) { const s = getComputedStyle(q); o *= +s.opacity; if (s.visibility === 'hidden') vis = false; q = q.parentElement; } if (!vis || o < 0.5) continue;
               const r = document.createRange(); r.selectNodeContents(w.currentNode); const f = r.getBoundingClientRect(), hh = parseFloat(getComputedStyle(e).fontSize), c = { left: f.left, right: f.right, top: f.top + hh * 0.24, bottom: f.bottom - hh * 0.2 };   // inchiostro, non riquadro del font
               l.push({ s: w.currentNode.data.trim(), c, px: parseFloat(getComputedStyle(e).fontSize), e }); }
-            const log = document.querySelector('.ra-logo'); if (!cop && log) l.push({ s: 'LOGO', c: log.getBoundingClientRect(), px: 99, e: log });
-            const sim = [...document.querySelectorAll('.u-sim')].map(q => q.getBoundingClientRect())[0]; if (cop && l.some(a => a.c.bottom > sim.top && a.c.top < sim.bottom && a.c.right > sim.left)) m.push('il titolo tocca il simbolo');
+            [...document.querySelectorAll('.ra-logo')].forEach(e => { let q = e, v = true; while (q && q !== document.body) { const s = getComputedStyle(q); if (s.visibility === 'hidden' || +s.opacity < 0.5) v = false; q = q.parentElement; } if (v) l.push({ s: 'LOGO', c: e.getBoundingClientRect(), px: 99, e }); });
+            const u = document.querySelector('.u-sim'), sim = u.getBoundingClientRect(); if (cop && +getComputedStyle(u).opacity > 0.5 && l.some(a => a.c.bottom > sim.top && a.c.top < sim.bottom && a.c.right > sim.left)) m.push('una scritta tocca il simbolo');
             if (l.length < 4) m.push('quasi vuoto');
             l.forEach((a, i) => { if (a.px < MINIMO) m.push('piccolo ' + a.px + ': ' + a.s); if (a.c.left < X - 24 || a.c.right > Z1 + 24 || a.c.top < (cop ? Math.min(Y0, 60) : Y0) - 16 || a.c.bottom > Y1 + 24) m.push('fuori zona: ' + a.s + ' ' + [a.c.left, a.c.top, a.c.right, a.c.bottom].map(Math.round));
               const s = a.e.closest('[style*="border-radius"], [style*="border-top: 4px solid"], [style*="border-top:4px solid"]'); if (s && s !== a.e) { const q = s.getBoundingClientRect(); if (a.c.right > q.right - 6 || a.c.left < q.left + 6 || a.c.top < q.top - 6 || a.c.bottom > q.bottom + 6) m.push('esce dal riquadro: ' + a.s); }
@@ -87,6 +100,8 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
               if (pezzi.some(z => c.right > z.l && c.left < z.r && c.bottom - h * 0.2 > z.t && c.top + h * 0.24 < z.b)) m.push(tx.data); }); return m; }, k);
           if (q) { visti++; q.forEach(x => coperte.add(x)); } }
         if (formato !== 'reel45' && !visti) male.push('simbolo della lista non trovato'); coperte.forEach(x => male.push('il simbolo copre: ' + x));
+        // fogli dei fotogrammi da guardare: SCHEDE=cartella
+        if (process.env.SCHEDE) { fs.mkdirSync(process.env.SCHEDE, { recursive: true }); let j = 0; for (const t of [0, RA.copertinaMs(R) / 1000, R.COP + 0.15, R.COP + R.PUNTO - 0.35, R.COP + R.PUNTO + 0.05, R.COP + 2 * R.PUNTO - 0.35, R.COP + 2 * R.PUNTO + 0.05, R.C0 - 0.35, R.C0 + 0.1, R.FINE - 0.1]) { await vai(t); await p.screenshot({ path: path.join(process.env.SCHEDE, formato + '-' + id.padStart(2, '0') + '-' + (j++) + '.jpg'), type: 'jpeg', quality: 60 }); } }
         await vai(0); const a = await p.screenshot({ encoding: 'base64' }); await vai(R.DUR - 1 / 30); const z = await p.screenshot({ encoding: 'base64' });
         const diversi = await p.evaluate(async (a, z) => { const px = async u => { const i = new Image(); i.src = 'data:image/png;base64,' + u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
           const A = await px(a), B = await px(z); let k = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 10) k++; return k; }, a, z);
