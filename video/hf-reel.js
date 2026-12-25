@@ -306,7 +306,7 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#cop-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, ${TITOLO});`);
   tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${TT ? 0.9 : 1.5});`);
   // misura il titolo vero per mettere il sottotitolo subito sotto (lo stesso calcolo a ogni fotogramma: nessuna casualita)
-  tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col${mo ? ', #cop-mo-w' : ''}', { opacity: 0, y: -24, duration: ${mo ? 0.2 : 0.35}, ease: 'power2.in' }, ${r2(R.COP - (mo ? 0.2 : 0.4))});`);
+  tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col${mo ? ', #cop-mo-w' : ''}', { opacity: 0, y: -24, duration: ${mo ? 0.15 : 0.35}, ease: 'power2.in' }, ${r2(R.COP - (mo ? 0.2 : 0.4))});`);
 
   // barra di avanzamento dei 3 punti e logo piccolo in alto
   const BW = G.sx === FX ? FW : L;
@@ -317,7 +317,7 @@ function reel(d, assets) {
   [0, 1, 2].forEach(k => tl.push(`tl.fromTo('#b${k}', { scaleX: 0 }, { scaleX: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(R.COP + k * R.PUNTO)});`));
 
   // 2) i 3 punti
-  const ENTRA = mo ? 0.1 : 0;   // con le scene: vuoto fra una e l altra mai sopra 0,3 s (audit 2026-12-25)
+  const ENTRA = mo ? 0.05 : 0;   // con le scene: la nuova entra appena la vecchia e uscita, senza scritte sovrapposte e con un vuoto mai sopra 0,3 s (audit 2026-12-25)
   punti.forEach((p, k) => {
     const a = R.COP + k * R.PUNTO - ENTRA, b = R.COP + (k + 1) * R.PUNTO, id = 'p' + k;
     const conFoto = scene ? p.f : null, ms = mo ? mo.punti[k] : null;
@@ -346,8 +346,8 @@ function reel(d, assets) {
     if (!ms) tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
     tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + (ms ? 0.1 : 0.35))});`);
     tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + (ms ? 0.5 : TT ? 0.7 : 1.0))});`);
-    tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: ${ms ? 0.2 : 0.35}, ease: 'power2.in' }, ${r2(b - (ms ? 0.2 : 0.4))});`);
-    if (ms) tl.push(`tl.fromTo('#${id}-mo', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none' }, ${r2(a)});`);
+    tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: ${ms ? 0.15 : 0.35}, ease: 'power2.in' }, ${r2(b - (ms ? 0.2 : 0.4))});`);
+    if (ms) tl.push(`tl.fromTo('#${id}-mo', { opacity: 0 }, { opacity: 1, duration: 0.12, ease: 'none' }, ${r2(a)});`);
   });
 
   // 2b) sequenza rapida (momento della squadra, 2026-12-20): le altre foto a tutto schermo, una per battito, prima della chiusura
@@ -371,7 +371,7 @@ function reel(d, assets) {
       `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`) +
     (!TT && urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>';
   clip('s-chiusura', ca, cb, c, '', 2);
-  tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + 0.1)});`);
+  tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + (mo ? 0 : 0.1))});`);
   tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + 0.7)});`);
   tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.1)});`);
   if (!TT && urlFinale(d)) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
