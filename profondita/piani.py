@@ -90,7 +90,7 @@ EST = 6
 d1 = cv2.dilate(d, k(EST))
 oltre = (d1 - d) > SOGLIA
 d1 = np.where(oltre, d1, d).astype(np.float32)
-largo = (d - cv2.erode(d, k(BANDA + 10))) > SOGLIA                      # un po oltre il buco: li i due piani coincidono
+largo = cv2.dilate(davanti.astype(np.uint8), k(12)) > 0                 # sempre 12 px oltre il buco: li i due piani coincidono, nessuna fessura
 pieno = (largo & ~oltre).astype(np.float32)
 # bordo morbido che segue la foto (rametti, manici), solo entro 4 px dal contorno
 vicino = cv2.dilate(oltre.astype(np.uint8), k(4)) > 0
