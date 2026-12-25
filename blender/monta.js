@@ -10,5 +10,5 @@ for(const [nome,occ,anima] of [['scena-3d','KORE77 INSIGHTS',false],['scena-conf
  const T=(f,file,s,c,X,Y,al)=>`drawtext=fontfile=${F+f}:textfile=${file}:fontsize=${s}:fontcolor=${c}:x=${X}:y=${Y}${al||''}`;
  const fc='[1:v]format=rgba[g];[0:v][g]overlay=0:0[a];[a]drawbox=x=72:y=992:w=120:h=4:color=0xE3C987:t=fill,'+[T('Montserrat-Bold.otf','o.txt',anima?30:49,'0xE3C987',72,anima?1020:'1064-ascent'),
   ...[0,1,2].map(i=>T('Montserrat-ExtraBold.otf',`t${i}.txt`,56,'0xFFFBF4',72,anima?`'${1119+i*67}-ascent+24*pow(1-min(1\\,max(0\\,(t-${.12+i*.12})/0.45))\\,3)'`:`${1152+i*67}-ascent`,anima?`:alpha='min(1\\,max(0\\,(t-${.12+i*.12})/0.3))'`:'')),
-  T('Inter-Regular.otf','e.txt',anima?34:47,anima?'0xFFFBF4':'0xD5D2CE',anima?'960-tw':72,anima?1020:'1660-ascent')].join(',')+',format=yuv420p[z]';
+  T('Inter-Regular.otf','e.txt',anima?34:47,anima?'0xFFFBF4':'0xD5D2CE',anima?'960-tw':72,anima?1020:'1400-ascent')].join(',')+',format=yuv420p[z]';
  x('ffmpeg',['-v','error','-y','-framerate','30','-i',dir+'/q%04d.png','-loop','1','-framerate','30','-i','g.png','-filter_complex',fc,'-map','[z]','-frames:v','172','-c:v','libx264','-preset','slow','-crf','16','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',`${out}/${nome}.mp4`],{stdio:['ignore','inherit','inherit']})}
