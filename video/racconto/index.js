@@ -27,6 +27,8 @@ const css = `
   .ra-3 { transform-style: preserve-3d; } .ra-f { display: flex; align-items: center; } .ra-b { text-wrap: balance; }
 `;
 
+/** Riga piccola: articoli e preposizioni brevi restano con la parola dopo, mai soli a fine riga. */
+const unito = s => esc(s).replace(/(^|\s)(il|lo|la|i|gli|le|un|una|di|da|a|e|in|per) (?=\S)/gi, '$1$2&nbsp;');
 const FONT = { m: path.join(__dirname, '..', 'font', 'Montserrat-ExtraBold.otf'), i: path.join(__dirname, '..', 'font', 'Inter-Regular.otf') };
 const largo = (s, pt, f) => larghezza(s, pt, FONT[f]) - (f === 'm' ? s.length * pt * 0.02 : 0);   // 0.02: spaziatura stretta di .ra-m
 
@@ -130,7 +132,7 @@ function reel(d, o) {
     const yt = giu ? Y1 - ht - 14 - hx : YT, yx = giu || !sotto ? yt + ht + 14 : Y1 - hx;
     return { giu, a: giu ? YT : r2(sotto ? yt + ht + 20 : yx + hx + 26), b: giu ? r2(yt - 40) : sotto ? r2(yx - 24) : Y1, yx,
       html: logo(k, P) + (s.esempio ? esempio(`right:${W - X - L}px;top:${Y0 + 17}px;`, P.testo).replace('ra ra-i', 'ra ra-i ' + k + '-es') : '') + `<div class="ra ra-m ra-b ${k}-t" style="left:${X}px;top:${r2(yt)}px;width:${L}px;font-size:${t.pt}px;color:${P.tit};">${esc(q.titolo)}</div>`,
-      testo: y => `<div class="ra ra-i ra-b ${k}-x" style="left:${X}px;top:${r2(y)}px;width:${L}px;font-size:${x.pt}px;color:${P.testo};">${esc(q.testo)}</div>` }; };
+      testo: y => `<div class="ra ra-i ra-b ${k}-x" style="left:${X}px;top:${r2(y)}px;width:${L}px;font-size:${x.pt}px;color:${P.testo};">${unito(q.testo)}</div>` }; };
   const entraTesta = (k, t) => { ft(`.${k}-t`, { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.36, ease: 'power3.out' }, t); ft(`.${k}-x`, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.36, ease: 'power3.out' }, t + 0.15); ft(`.${k}-es`, { opacity: 0 }, { opacity: 1, duration: 0.3 }, t + 0.2); };
   // gruppo di righe tra y e fine: altezza uguale per tutte, mai oltre max
   const griglia = (n, y, fine, gap, max, centro) => { const h = Math.min(max, Math.floor((fine - y - gap * (n - 1)) / n)); const y1 = centro ? y + (fine - y - n * h - (n - 1) * gap) / 2 : y; return { h, y: j => r2(y1 + j * (h + gap)), fine: y1 + n * h + (n - 1) * gap }; };
@@ -213,7 +215,7 @@ function reel(d, o) {
     : AR === 'scorre' ? [0, 1].map(j => `<div class="ra k-riga" style="left:0;top:${r2(ya + 70 + j * (hb - 150))}px;width:${W}px;height:10px;background:${ORO};transform-origin:0% 50%;"></div>`).join('') : ombra;
   const timbro = AR === 'timbro' ? `<svg class="ra k-tim" style="left:${bk + wb - 212}px;top:${r2(ya + hb - 178)}px;" width="190" height="190" viewBox="0 0 190 190"><circle cx="95" cy="95" r="88" fill="${OK}"/><circle cx="95" cy="95" r="74" fill="none" stroke="#fff" stroke-width="5" opacity="0.75"/><path d="M58 98l26 26 48-60" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
   clip('s-ra4', C0 - 0.3, R.FINE + 0.6, `<div class="ra k-w" style="left:0;top:0;width:${W}px;height:${H}px;">${pieno(PA.fondo)}${sfondo}${biglietto('k-b', bk, ya, rc.arrivo.esito, OK, AR === 'timbro' ? { libero: 270 } : null)}${timbro}${logo('k', PA)}` +
-    `<div class="ra" style="left:${X}px;top:${r2(YC)}px;width:${L}px;height:${r2(hT + 20 + hX)}px;display:flex;flex-direction:column;justify-content:center;gap:20px;"><div class="ra ra-m ra-b k-t" style="position:relative;font-size:${st.pt}px;color:${PA.tit};">${esc(d.chiusuraTitolo)}</div><div class="ra ra-i ra-b k-x" style="position:relative;font-size:${sx.pt}px;color:${PA.testo};">${esc(d.chiusuraTesto)}</div></div>` +
+    `<div class="ra" style="left:${X}px;top:${r2(YC)}px;width:${L}px;height:${r2(hT + 20 + hX)}px;display:flex;flex-direction:column;justify-content:center;gap:20px;"><div class="ra ra-m ra-b k-t" style="position:relative;font-size:${st.pt}px;color:${PA.tit};">${esc(d.chiusuraTitolo)}</div><div class="ra ra-i ra-b k-x" style="position:relative;font-size:${sx.pt}px;color:${PA.testo};">${unito(d.chiusuraTesto)}</div></div>` +
     `<div class="ra ra-m ra-f k-p" style="left:${X}px;top:${r2(yp)}px;height:112px;padding:0 54px;border-radius:56px;white-space:nowrap;background:${AR === 'cade' || scuro && AR === 'scorre' ? ORO : NOTTE};color:${AR === 'cade' || scuro && AR === 'scorre' ? NOTTE : AVORIO};font-size:50px;">${esc(invito)}</div></div>`, quote[3], 5);
   if (ult === 'sale') ft('.k-w', { y: H + 100 }, { y: 0, duration: 0.5, ease: 'power3.out' }, C0 - 0.12); if (ult === 'lato') ft('.k-w', { x: W + 40 }, { x: 0, duration: 0.5, ease: 'power3.inOut' }, C0 - 0.2);
   if (AR === 'cade') { ft('.k-b', { y: -H * 0.5, rotation: -5 }, { y: 0, rotation: 0, duration: 0.55, ease: 'power3.out' }, C0 + 0.1); ft('.k-arc', { y: 420 }, { y: 0, duration: 0.7, ease: 'power3.out' }, C0 + 0.6); }
