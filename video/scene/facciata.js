@@ -20,7 +20,7 @@ module.exports = {
         `<div class="mo" style="left:12%;top:80%;width:${nuova ? 44 : 50}%;height:${nuova ? 12 : 7}%;border-radius:${nuova ? 20 : 4}px;background:${nuova ? C.pieno : C.velaTesto(0.35)};"></div></div>`).join('');
     box('v', b.x, b.y, b.w, hf, 'mo-c', 'box-sizing:border-box;', finestra(false));
     box('n', b.x, b.y, b.w, hf, 'mo-c', `box-sizing:border-box;border-color:${C.oro};clip-path:inset(0 100% 0 0);`, finestra(true));
-    tw('n', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.7, ease: 'power2.inOut' }, t0); ev('spostamento', 'n');
+    tw('n', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.7, ease: 'power2.inOut' }, t0); ev('conferma', 'n');
     const yl = b.y + hf + 8, yp = yl + hl, wp = (b.w - 40) / 3, fp = riga(s.dietro.reduce((m, v) => (v.length > m.length ? v : m), ''), wp - 30, 38, 0.64);
     box('l', b.x, yl, b.w, hl, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.etichetta, b.w, 36, 0.62)}px;`, esc(s.etichetta));
     s.dietro.forEach((v, j) => {

@@ -1,6 +1,6 @@
 /**
  * Eventi delle scene per il suono (video/suono.js): { t, tipo }, t in secondi dall inizio del video sul primo fotogramma in cui l elemento si
- * vede, non quando parte l animazione. Si calcola dalla curva: un opacita deve arrivare a un quarto, un colore a meta, uno spostamento a un decimo.
+ * vede, non quando parte l animazione. Si calcola dalla curva: soglie tarate il 2026-12-25 sui tre reel misurati a mano.
  */
 'use strict';
 const TIPI = ['battuta', 'messaggio', 'conferma', 'errore', 'spostamento', 'comparsa'];
@@ -18,8 +18,8 @@ function curva(e) {
 }
 /** Secondo in cui l animazione m = { da, al, t } si vede. */
 function visto(m) {
-  const f = curva(m.al.ease), d = m.al.duration == null ? 0.5 : m.al.duration, o = m.al.opacity, colore = Object.keys(m.al).some(k => /color/i.test(k));
-  const soglia = o > 0 && !(m.da && m.da.opacity > 0) ? Math.min(1, 0.25 / o) : colore ? 0.5 : 0.1;
+  const f = curva(m.al.ease), d = m.al.duration == null ? 0.5 : m.al.duration, o = m.al.opacity, moto = Object.keys(m.al).some(k => /^(x|y|yPercent|scale|scaleX|rotation|clipPath)$/.test(k));
+  const soglia = o > 0 && !(m.da && m.da.opacity > 0) ? Math.min(1, 0.15 / o) : m.al.clipPath ? 0.005 : moto ? 0.04 : 0.25;   // opacita, tendina, movimento, colore
   let p = 0; while (p < 1 && f(p) < soglia) p += 0.005;
   return m.t + p * d;
 }

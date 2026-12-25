@@ -31,8 +31,8 @@ module.exports = {
     const f = 0.1 + (n - 1) * 0.24;
     tw('ok', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, f); ev('conferma', 'ok');
     const g0 = Math.max(f + 1.1, D * 0.55);
-    to('ok', { opacity: 0, duration: 0.15 }, g0); to('al', { opacity: 1, duration: 0.15 }, g0); to('w', { borderColor: C.ko, duration: 0.2 }, g0);
-    tw('ko', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, g0 + 0.12); ev('errore', 'ko');
+    to('ok', { opacity: 0, duration: 0.15 }, g0); to('al', { opacity: 1, duration: 0.15 }, g0); ev('errore', 'al'); to('w', { borderColor: C.ko, duration: 0.2 }, g0);
+    tw('ko', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, g0 + 0.12);
     [[-9, 0], [7, 0.06], [-4, 0.12], [0, 0.18]].forEach(m => to('w', { x: m[0], duration: 0.06 }, g0 + m[1]));
   }
 };

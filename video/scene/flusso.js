@@ -29,11 +29,11 @@ module.exports = {
     tw('b', { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, 0.15);
     tw('l1', { scaleX: 0 }, { scaleX: 1, duration: 0.25, ease: 'none' }, 0.3); tw('l2', { scaleX: 0 }, { scaleX: 1, duration: 0.25, ease: 'none' }, 0.55);
     tw('p', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(1.6)' }, 0.4); ev('comparsa', 'p');
-    [0, 1, 2].forEach(j => { const t = 0.75 + j * 0.3; to('d' + j, { opacity: 1, duration: 0.05 }, t); ev('spostamento', 'd' + j); to('d' + j, { x: L, duration: 0.55, ease: 'none' }, t); to('d' + j, { opacity: 0, duration: 0.05 }, t + 0.52); });
+    [0, 1, 2].forEach(j => { const t = 0.75 + j * 0.3; to('d' + j, { opacity: 1, duration: 0.05 }, t); ev('comparsa', 'd' + j); to('d' + j, { x: L, duration: 0.55, ease: 'none' }, t); to('d' + j, { opacity: 0, duration: 0.05 }, t + 0.52); });
     const g0 = 2.0 * k;
     to('p', { borderColor: C.ko, color: C.ko, duration: 0.15 }, g0); to('l2', { backgroundColor: C.velaKo(0.35), duration: 0.15 }, g0); to('b', { borderColor: C.ko, opacity: s.aDato ? 1 : 0.55, duration: 0.25 }, g0);
     if (s.aDato) { to('v', { opacity: 0, duration: 0.2 }, g0 + 0.1); to('v2', { opacity: 1, duration: 0.2 }, g0 + 0.3); }
-    to('x', { opacity: 1, duration: 0.15 }, g0); tw('g', { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.25 }, g0 + 0.05); ev('errore', 'g');
+    to('x', { opacity: 1, duration: 0.15 }, g0); ev('errore', 'x'); tw('g', { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.25 }, g0 + 0.05);
     [[-7, 0], [6, 0.06], [0, 0.12]].forEach(m => to('p', { x: m[0], duration: 0.06 }, g0 + m[1]));
     tw('q', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 2.5 * k); ev('comparsa', 'q');
   }

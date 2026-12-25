@@ -14,7 +14,7 @@ module.exports = {
     const A = area(a.w, a.h), G = area(g.w, g.h), fa = testo(s.sbagliato, A.w, A.h, 60) || 32, fg = testo(s.giusto, G.w, G.h, 88) || 32;
     box('a', a.x, a.y, a.w, a.h, 'mo-c', 'box-sizing:border-box;', `<div class="mo mo-t" style="left:40px;top:0;width:${r2(A.w)}px;height:100%;display:flex;align-items:center;font-size:${fa}px;line-height:1.18;text-wrap:balance;"><span id="${id}-ts" style="text-decoration:line-through;text-decoration-thickness:6px;text-decoration-color:transparent;">${esc(s.sbagliato)}</span></div>`);
     tw('a', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0); ev('comparsa', 'a');
-    to('a', { borderColor: C.ko, duration: 0.25 }, t); to('ts', { textDecorationColor: C.ko, duration: 0.25 }, t); ev('errore', 'ts');
+    to('a', { borderColor: C.ko, duration: 0.25 }, t); to('ts', { textDecorationColor: C.ko, duration: 0.25 }, t); ev('spostamento', 'ts');
     box('g', g.x, g.y, g.w, g.h, 'mo', `border-radius:22px;background:${C.pieno};`, `<div class="mo mo-t" style="left:40px;top:0;width:${r2(G.w)}px;height:100%;display:flex;align-items:center;font-size:${fg}px;line-height:1.18;text-wrap:balance;color:${C.suPieno};">${esc(s.giusto)}</div>`);
     tw('g', { opacity: 0, x: 80 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' }, t + 0.35); ev('conferma', 'g');
     if (s.nota) { const wf = fondo(c, s); box('n', b.x, b.y + b.h - hn, wf, hn, 'mo mo-f mo-t', `font-size:${riga(s.nota, wf - 40, 50, 0.6)}px;`, esc(s.nota)); tw('n', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, quando(1, 2.9)); }

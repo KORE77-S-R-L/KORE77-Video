@@ -18,7 +18,7 @@ module.exports = {
     const num = (v, colr) => `<div class="mo mo-t" style="left:0;top:4px;font-size:${fn}px;color:${colr};white-space:nowrap;">${esc(v[0])}</div><div class="mo" style="left:0;top:98px;font-family:Inter,sans-serif;font-size:36px;color:${C.testo};white-space:nowrap;">${esc(v[1])}</div>`;
     box('l', b.x, b.y + testa, wl, hn, 'mo', '', num(s.lavoro, C.oro));
     box('a', b.x + wl + 20, b.y + testa, wa, hn, 'mo', '', num(s.attesa, C.ko));
-    tw('l', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, 0.1);
+    tw('l', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, 0.1); ev('comparsa', 'l');
     const t0 = 0.65 * k, dt = (2.1 * k) / s.giorni;
     for (let j = 0; j < s.giorni; j++) {
       const x = b.x + (j % col) * (w + g), y = yg + Math.floor(j / col) * (h + g), ult = j === s.giorni - 1;
@@ -27,7 +27,7 @@ module.exports = {
       to('g' + j, ult ? { borderColor: C.oro, color: C.avorio, duration: 0.12 } : { backgroundColor: C.velaKo(0.28), borderColor: C.ko, color: C.avorio, duration: 0.12 }, t0 + j * dt); ev('battuta', 'g' + j);
     }
     const f = t0 + s.giorni * dt;
-    to('o', { opacity: 1, duration: 0.2 }, f);
+    to('o', { opacity: 1, duration: 0.2 }, f); ev('conferma', 'o');
     tw('a', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, f - 0.7 * k); ev('comparsa', 'a');
   }
 };

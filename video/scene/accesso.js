@@ -32,7 +32,7 @@ module.exports = {
         tw('p' + j, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none' }, 0.05);
         to('p' + j, { x: 60, opacity: 0, duration: 0.2, ease: 'power2.in' }, u);
         box('v' + j, b.x + b.w - wp, y + (hr - hp) / 2 + 2, wp, hp, 'mo mo-f mo-t', `border-radius:14px;background:${C.ok};color:${C.suKo};font-size:${riga(lc, wp - 110, 42, 0.64)}px;opacity:0;`, lucchetto(s.torna));
-        tw('v' + j, { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.3, ease: 'power3.out' }, u + 0.12); ev('spostamento', 'v' + j);
+        tw('v' + j, { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.3, ease: 'power3.out' }, u + 0.12); ev('conferma', 'v' + j);
         return;
       }
       to('q' + j, { opacity: 0, duration: 0.1 }, t);
