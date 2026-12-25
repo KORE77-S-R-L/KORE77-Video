@@ -71,6 +71,18 @@ const prove = [
     assert.ok(/troppo larga/.test(M.controllaScena(Object.assign({}, r, { righe: [['Prezzo di vendita!', 'Gestionale interno', 'Commerciale estero'], ['a', 'b', 'c']] })).join()));
     assert.ok(!/ su \d:/.test(dis(L({ tipo: 'liste', sinistra: 'A', destra: 'B', conta: false, scritta: 'Due da correggere', righe: [['x', '1', '2'], ['y', '1', '1'], ['z', '3', '4']] })).h));
   }],
+  ['schermate vuote: copie, origine, avviso e prezzo sbagliato che si propaga', () => {
+    const M = require('../video/scene'), E = ' \u20ac', L = o => Object.assign({ larga: true, esempio: true }, o), b = { x: 80, y: 126, w: 1120, h: 485 };
+    const dis = s => { const tl = []; return { h: M.scena('p', s, b, 0, 12, tl, false, { tema: 'avorio' }), tl: tl.join('\n') }; };
+    const cp = L({ tipo: 'copie', prima: 'Una copia in ogni programma', giusto: 'Un originale valido per tutti', prezzo: '189' + E, sbagliato: '159' + E, quale: 1, nomi: ['Sito', 'Marketplace', 'Gestionale'] });
+    const or = L({ tipo: 'origine', comodo: ['Gestionale', 'il primo'], vero: ['Foglio', 'qui si decide'], domanda: 'Da dove arriva?', prezzo: '189' + E, scelta: 'Scelto', giusta: 'La fonte vera', nota: 'Anche un foglio' });
+    const av = L({ tipo: 'avviso', capo: 'Blazer', clienti: ['Primo cliente', 'Secondo cliente'], arriva: 'Pacco in arrivo', manca: 'Nessun pacco', messaggio: 'Ci dispiace, non disponibile' });
+    [cp, or, av].forEach(s => { assert.deepStrictEqual(M.controllaScena(s), [], s.tipo); assert.ok(/>esempio</.test(dis(s).h), s.tipo + ': scritta esempio'); assert.ok(M.controllaScena(Object.assign({}, s, { esempio: false })).length, s.tipo + ' senza esempio'); });
+    assert.ok(M.controllaScena(Object.assign({}, cp, { sbagliato: cp.prezzo })).length); assert.ok(M.controllaScena(Object.assign({}, cp, { quale: 3 })).length);
+    // guasto: il prezzo nuovo e rosso ovunque; senza, verde come prima
+    const pr = L({ tipo: 'propaga', fonte: 'Gestionale', prima: '189' + E, dopo: '18' + E, canali: ['Sito', 'Marketplace'], nota: 'Arriva ovunque' });
+    assert.deepStrictEqual(M.controllaScena(pr), []); assert.ok(/#2F7345/i.test(dis(pr).tl) && !/#B23A2A/i.test(dis(pr).tl)); const g = dis(Object.assign({ guasto: true }, pr)).tl; assert.ok(/#B23A2A/i.test(g) && !/#2F7345/i.test(g));
+  }],
   ['segnaposto nella tabella: scartata', () => { const c = copia(cop0); c.scene[0].mostra = [{ da: [1], tempi: [[1], [2]], scena: { tipo: 'tabella', colonne: ['Dato', 'Chi decide'], righe: [['Prezzo', '?'], ['Ordine', 'Vendite']] } }]; assert.ok(/segnaposto/.test(monta(c).ripieghi[0].motivo.join())); }],
   ['clip buona: usata come ripresa', () => { const m = monta(conClip(), { '1.mp4': clip('buona.mp4', 12), '1.jpg': __filename }); assert.deepStrictEqual(m.ripieghi, []); assert.ok(/<video id="m0-1-v"/.test(m.html)); assert.strictEqual(m.scaletta[1].clip, true); }],
   ['clip rotta: si usa la foto', () => { const p = path.join(base, 'rotta.mp4'), b = fs.readFileSync(clip('buona2.mp4', 12)); fs.writeFileSync(p, b.subarray(0, Math.floor(b.length / 3))); const m = monta(conClip(), { '1.mp4': p, '1.jpg': __filename }); assert.ok(/non leggibile, usata la foto/.test(m.ripieghi[0].motivo.join()), JSON.stringify(m.ripieghi)); assert.ok(!/<video/.test(m.html) && /m0-1\.jpg/.test(m.html)); }],

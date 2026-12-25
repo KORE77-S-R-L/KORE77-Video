@@ -1,5 +1,5 @@
 /** propaga: il prezzo cambia nella fonte e arriva ai canali; con "ferma" un canale resta al valore vecchio. Verde = allineato, rosso = rimasto indietro.
- *  { esempio, fonte, prima, dopo, canali: [nome] o [[nome, prezzo di prima]] 2 o 3 (senza prezzo vale "prima"), ferma: indice (facoltativo), nota }.
+ *  { esempio, fonte, prima, dopo, canali: [nome] o [[nome, prezzo di prima]] 2 o 3 (senza prezzo vale "prima"), ferma: indice (facoltativo), guasto: true (il prezzo nuovo e sbagliato: rosso ovunque), nota }.
  *  tempi (facoltativo, secondi): cambio, arrivo, nota. */
 'use strict';
 const { tempi, esempio } = require('./disegni/tempi.js');
@@ -14,7 +14,7 @@ module.exports = {
     else if (s.ferma != null && Array.isArray(s.canali[s.ferma]) && s.canali[s.ferma][1] === s.dopo) ko.push('il canale fermo ha gia il prezzo nuovo');
   },
   disegna(c, s) {
-    const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), W = largo(c), canali = s.canali.map(v => (Array.isArray(v) ? v : [v, s.prima])), n = canali.length, hn = 84, H = b.h - hn - 24, gap = 22, h = (H - gap * (n - 1)) / n;
+    const { ev, id, b, C: C0, box, tw, entra, to, riga, esc, r2 } = c, C = s.guasto ? Object.assign({}, C0, { ok: C0.ko }) : C0, quando = tempi(c, s), W = largo(c), canali = s.canali.map(v => (Array.isArray(v) ? v : [v, s.prima])), n = canali.length, hn = 84, H = b.h - hn - 24, gap = 22, h = (H - gap * (n - 1)) / n;
     const fw = Math.round(b.w * (W ? 0.3 : 0.34)), cw = Math.round(b.w * (W ? 0.5 : 0.42)), x2 = b.x + b.w - cw, L = x2 - b.x - fw, ym = b.y + H / 2, hf = W ? H : 260;
     const t0 = quando(0, 0.9), t1 = Math.max(t0 + 0.7, quando(1, 1.6)), t2 = quando(2, 2.9), fp = riga('0000000', fw - 50, 84, 0.62);
     // nome a sinistra e prezzo a destra sulla stessa riga dove c e spazio, se no uno sotto l altro
@@ -35,7 +35,7 @@ module.exports = {
       const va = Math.max(0.5, Math.min(1.2, t1 - t0 - 0.2));
       to('t' + j, { opacity: 1, duration: 0.1 }, t1 - va); to('t' + j, { x: L - 40, duration: va, ease: 'power1.inOut' }, t1 - va); ev('spostamento', 't' + j); to('t' + j, { y: y + h / 2 - ym, duration: va, ease: 'power2.inOut' }, t1 - va); to('t' + j, { opacity: 0, duration: 0.15 }, t1);
       if (v[1] !== s.dopo) { to(`v${j}a`, { opacity: 0, y: -16, duration: 0.15 }, t1); tw(`v${j}z`, { opacity: 0, y: 20 }, { opacity: 1, y: 0, color: C.ok, duration: 0.25 }, t1 + 0.15); } else to(`v${j}a`, { color: C.ok, duration: 0.25 }, t1 + 0.15);
-      to('c' + j, { borderColor: C.ok, duration: 0.25 }, t1 + 0.1); ev('conferma', 'c' + j);
+      to('c' + j, { borderColor: C.ok, duration: 0.25 }, t1 + 0.1); ev(s.guasto ? 'errore' : 'conferma', 'c' + j);
     });
     const wf = fondo(c, s); box('n', b.x, b.y + b.h - hn, wf, hn, 'mo mo-f mo-t', `font-size:${riga(s.nota, wf - 40, 52, 0.6)}px;`, esc(s.nota));
     tw('n', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.35 }, t2);
