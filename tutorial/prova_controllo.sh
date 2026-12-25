@@ -118,20 +118,23 @@ GUASTA=tolleranza prova tolleranza 1
 grep -E "^(DIFETTO: salto nella musica|musica: salto del brano, non difetto)" $W/c.log | head -3 | sed "s/^/  tolleranza: /"
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA tolleranza: gradino nostro a 0,92 s dal brano fermato" || { echo "PROVA tolleranza: SBAGLIATA (tolleranza troppo larga, gradino coperto)"; esito=1; }
 brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"   # il brano di prima: i collaudi dopo questo script (gradini, rampa) lo usano
-# 25/12 (Orchestratore): audio.py due volte sulla stessa cartella deve dare la stessa voce, anche con una frase al tetto di livella
-# (frase 6 abbassata di 12 dB: sale di LIVELLA_MAX, e un secondo giro la alzerebbe ancora)
-rm -rf $W/fd; cp -r $W/frasi $W/fd; ffmpeg -v error -y -i $W/frasi/f-5.wav -af volume=-12dB $W/fd/f-5.wav
-for k in 1 2; do rm -rf $W/md$k; python3 tutorial/audio.py "$C" $W/fd $W/musica $W/md$k > $W/d$k.log 2>&1 || { tail -3 $W/d$k.log; echo "PROVA doppio: audio.py fallito"; esito=1; }; done
-grep -h "livella" $W/d1.log $W/d2.log | head -4 | sed "s/^/  doppio: /"
-echo "  doppio: voce-sola del primo giro $(md5sum $W/md1/voce-sola.wav | cut -c1-12)"
-cmp -s $W/md1/voce-sola.wav $W/md2/voce-sola.wav && echo "PROVA doppio: due giri sulla stessa cartella, stessa voce" || { echo "PROVA doppio: SBAGLIATA (secondo giro diverso dal primo)"; esito=1; }
-# 25/12 (audit): una presa sostituita dopo il primo giro: al secondo solo lei riceve il guadagno, le altre restano identiche al primo giro
-cp -r $W/fd $W/fd1; ffmpeg -v error -y -i $W/frasi/f-5.wav -af volume=-12dB $W/fd/f-5.wav; cp $W/fd/f-5.wav $W/f5q.wav
-rm -rf $W/md3; python3 tutorial/audio.py "$C" $W/fd $W/musica $W/md3 > $W/d3.log 2>&1 || { tail -3 $W/d3.log; echo "PROVA sostituita: audio.py fallito"; esito=1; }
-grep -h "livella" $W/d3.log | head -3 | sed "s/^/  sostituita: /"
+# 25/12 (Orchestratore, audit): livella di audio.py idempotente. Si chiama solo livella() (niente mix: secondi, non minuti) su una copia
+# delle frasi con le frasi 6 e 7 abbassate di 12 dB: salgono al tetto (LIVELLA_MAX) e restano sotto la fascia, quindi senza il segno un
+# secondo giro le alzerebbe ancora
+liv() { python3 -c "import sys, json; sys.path.insert(0, 'tutorial'); import audio as A; [print('  ' + sys.argv[3] + ': ' + r) for r in A.livella(json.load(open(sys.argv[1], encoding='utf-8')), sys.argv[2])]" "$C" "$1" "$2"; }
+impr() { (cd $1 && md5sum f-*.wav | sort -k2 | md5sum | cut -c1-12); }
+rm -rf $W/fd; cp -r $W/frasi $W/fd; for i in 5 6; do ffmpeg -v error -y -i $W/frasi/f-$i.wav -af volume=-12dB $W/fd/f-$i.wav; done
+liv $W/fd doppio || { echo "PROVA doppio: livella fallita"; esito=1; }; cp -r $W/fd $W/fd1
+echo "  doppio: prese dopo il primo giro $(impr $W/fd)"
+liv $W/fd doppio || { echo "PROVA doppio: livella fallita"; esito=1; }
+diff -rq $W/fd1 $W/fd -x .livellate.json > /dev/null && echo "PROVA doppio: due giri sulle stesse prese, prese identiche" || { echo "PROVA doppio: SBAGLIATA (il secondo giro cambia le prese)"; esito=1; }
+# una presa sostituita dopo il primo giro (la 6, di nuovo abbassata): al secondo solo lei riceve il guadagno, la 7 (anche lei al tetto) e
+# tutte le altre restano identiche al primo giro
+ffmpeg -v error -y -i $W/frasi/f-5.wav -af volume=-12dB $W/fd/f-5.wav; cp $W/fd/f-5.wav $W/f5q.wav
+liv $W/fd sostituita || { echo "PROVA sostituita: livella fallita"; esito=1; }
 alt=0; for i in $(seq 0 $((N - 1))); do [ $i = 5 ] && continue; cmp -s $W/fd1/f-$i.wav $W/fd/f-$i.wav || { alt=1; echo "  sostituita: frase $((i + 1)) cambiata"; }; done
 if [ $alt = 0 ] && ! cmp -s $W/f5q.wav $W/fd/f-5.wav; then echo "PROVA sostituita: livellata solo la presa nuova, le altre identiche al primo giro"; else echo "PROVA sostituita: SBAGLIATA (prese gia livellate toccate o presa nuova senza livello)"; esito=1; fi
-rm -rf $W/fd $W/fd1 $W/f5q.wav $W/md1 $W/md2 $W/md3
+rm -rf $W/fd $W/fd1 $W/f5q.wav
 # 25/12 (audit): i passi dopo leggono /tmp/pc/frasi e /tmp/pc/musica; quello che resta deve essere identico a quello atteso, rifatto da capo
 mkdir -p $W/atteso; for i in $(seq 0 $((N - 1))); do frase $W/atteso/f-$i.wav $i; done; brano $W/atteso/b.mp3 "if(gt(t,30),1.6,0.5)"
 for i in $(seq 0 $((N - 1))); do cmp -s $W/atteso/f-$i.wav $W/frasi/f-$i.wav || { echo "PROVA stato: stato lasciato diverso (frase $i)"; esito=1; }; done
