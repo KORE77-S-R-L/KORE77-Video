@@ -8,12 +8,13 @@ module.exports = {
   tipo: 'errore',
   controlla(s, t, ko) { t('sbagliato', 44); t('giusto', 44); if (s.nota != null) t('nota', 44); [s.sbagliato, s.giusto].forEach(x => { if (typeof x === 'string' && testo(x, 740, 200, 76) == null) ko.push('testo che non sta nel riquadro'); }); },
   disegna(c, s) {
-    const { ev, id, b, C, box, tw, to, riga, esc, r2 } = c, quando = tempi(c, s), W = largo(c), t = quando(0, 1.6), hn = s.nota ? 84 : 0, H = b.h - (hn ? hn + 24 : 0);
+    const { ev, id, b, C, box, tw, entra, apre, to, riga, esc, r2 } = c, quando = tempi(c, s), W = largo(c), t = quando(0, 1.6), hn = s.nota ? 84 : 0, H = b.h - (hn ? hn + 24 : 0);
     // 16:9: scalini, il secondo piu grande e piu avanti; in verticale uno sotto l altro
     const a = pari(W ? { x: b.x, y: b.y, w: b.w * 0.56, h: H * 0.42 } : { x: b.x, y: b.y, w: b.w, h: H * 0.42 }), g = pari(W ? { x: b.x + b.w * 0.2, y: b.y + H * 0.42 + 24, w: b.w * 0.8, h: H * 0.58 - 24 } : { x: b.x, y: b.y + H * 0.42 + 24, w: b.w, h: H * 0.58 - 24 });
     const A = area(a.w, a.h), G = area(g.w, g.h), fa = testo(s.sbagliato, A.w, A.h, 60) || 32, fg = testo(s.giusto, G.w, G.h, 88) || 32;
     box('a', a.x, a.y, a.w, a.h, 'mo-c', 'box-sizing:border-box;', `<div class="mo mo-t" style="left:40px;top:0;width:${r2(A.w)}px;height:100%;display:flex;align-items:center;font-size:${fa}px;line-height:1.18;text-wrap:balance;"><span id="${id}-ts" style="text-decoration:line-through;text-decoration-thickness:6px;text-decoration-color:transparent;">${esc(s.sbagliato)}</span></div>`);
-    tw('a', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0); ev('comparsa', 'a');
+    if (!entra('a', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0)) ev('comparsa', 'a');
+    if (apre) box('gv', g.x, g.y, g.w, g.h, 'mo', `box-sizing:border-box;border-radius:22px;border:3px dashed ${C.bordo};`);   // il posto della risposta si vede da subito
     to('a', { borderColor: C.ko, duration: 0.25 }, t); to('ts', { textDecorationColor: C.ko, duration: 0.25 }, t); ev('spostamento', 'ts');
     box('g', g.x, g.y, g.w, g.h, 'mo', `border-radius:22px;background:${C.pieno};`, `<div class="mo mo-t" style="left:40px;top:0;width:${r2(G.w)}px;height:100%;display:flex;align-items:center;font-size:${fg}px;line-height:1.18;text-wrap:balance;color:${C.suPieno};">${esc(s.giusto)}</div>`);
     tw('g', { opacity: 0, x: 80 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' }, t + 0.35); ev('conferma', 'g');

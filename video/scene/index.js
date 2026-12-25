@@ -46,9 +46,16 @@ function scena(id, s, b, a, D, tl, fermo, o) {
   const mosse = Object.create(null), ev = [];   // eventi per il suono: si leggono dall ultima animazione dell elemento
   const c = {
     ev: (tipo, e) => { if (EV.TIPI.indexOf(tipo) < 0 || !mosse[e]) throw new Error('evento sbagliato: ' + tipo + ' ' + e); ev.push({ t: EV.visto(mosse[e]), tipo }); },
-    id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, apre: !!q.apre, nasc: fermo ? 'opacity:0;' : '', html: '',
+    id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, apre: !!q.apre, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
     b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
     tw: (e, da, al, t) => { mosse[e] = { da, al, t }; tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(da)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
+    // struttura della scena (riquadri, nomi, valori di partenza): entra come tw; se la scena apre un reel verticale e gia al suo posto dal primo fotogramma e torna true (niente suono)
+    entra: (e, da, al, t) => {
+      if (!c.apre) { c.tw(e, da, al, t); return false; }
+      const v = Object.assign({}, al); delete v.duration; delete v.ease;
+      tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(v)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(v)}, ${JSON.stringify(Object.assign({}, v, { duration: 0.01 }))}, ${r2(a)});`);
+      return true;
+    },
     to: (e, al, t) => { mosse[e] = { al, t }; if (!fermo) tl.push(`tl.to('#${id}-${e}', ${JSON.stringify(al)}, ${r2(a + t)});`); },
     box: (e, x, y, w, h, cls, stile, html) => { c.html += `<div id="${id}-${e}" class="${cls}" style="left:${r2(x)}px;top:${r2(y)}px;width:${r2(w)}px;height:${r2(h)}px;${stile || ''}">${html || ''}</div>`; }
   };

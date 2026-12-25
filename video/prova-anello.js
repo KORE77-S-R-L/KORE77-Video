@@ -1,6 +1,8 @@
 /**
  * Prova dell anello dei reel: NODE_PATH=<node_modules con gsap e puppeteer-core> node video/prova-anello.js [cartella con hf-reel.js]
  * Ogni tipo di scena del catalogo in copertina, nei tre formati: l ultimo fotogramma deve essere uguale al primo (il reel riparte senza stacco).
+ * E l apertura non puo essere vuota: al fotogramma 0 la scena deve coprire gia una parte del suo riquadro (PIENA) e, nel catalogo, "apertura"
+ * dice i tipi che possono aprire un reel (la scelta automatica legge da li): deve dire la stessa cosa della misura.
  * Serve Chrome (HYPERFRAMES_BROWSER_PATH). Con la cartella di una versione vecchia si vede la prova fallire.
  */
 'use strict';
@@ -8,6 +10,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const qui = path.resolve(process.argv[2] || __dirname), tipi = require(path.join(qui, 'scene/catalogo.json')).tipi, risorse = path.join(__dirname, '../tutorial/assets');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'anello-'));
 const chrome = process.env.HYPERFRAMES_BROWSER_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
+const PIENA = 0.15;   // parte del riquadro della scena (a quadretti di 20 px) che al fotogramma 0 ha gia qualcosa di disegnato
 const SOGLIA = 8;   // livelli su 255: nell ultimo fotogramma il velo del finale copre ancora mezzo punto per cento
 
 // un processo per formato: hf-reel.js tiene il formato in variabili del modulo
@@ -38,6 +41,18 @@ if (process.argv[3]) {
           const px = async u => { const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
           const A = await px(a), Z = await px(z); let k = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - Z[i]), Math.abs(A[i + 1] - Z[i + 1]), Math.abs(A[i + 2] - Z[i + 2])) > soglia) k++; return k;
         }, primo, ultimo, SOGLIA);
+        // quadretti del riquadro della scena che cambiano se la scena si nasconde: quelli che la scena copre
+        const copre = await p.evaluate(() => { const l = [...document.querySelectorAll('[id^="cop-mo-"]')].map(e => e.getBoundingClientRect()).filter(q => q.width > 0); return { x: 72, w: 936, y: Math.min(...l.map(q => q.top)), z: Math.max(...l.map(q => q.bottom)) }; });
+        const vela = v => p.evaluate(v => { let e = document.getElementById('prova-vela'); if (!e) { e = document.createElement('style'); e.id = 'prova-vela'; document.head.appendChild(e); } e.textContent = v ? '[id^="cop-mo-"], [id^="cop-mo-"] * { visibility: hidden !important; }' : ''; }, v);
+        const pieno0 = await foto(0); await vela(true); const vuoto0 = await foto(0); await vela(false);
+        const parte = await p.evaluate(async (a, z, q) => {
+          const px = async u => { const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
+          const A = await px(a), Z = await px(z); let tot = 0, si = 0;
+          for (let y = Math.round(q.y); y + 20 <= q.z; y += 20) for (let x = q.x; x + 20 <= q.x + q.w; x += 20) { tot++; let m = 0; for (let j = 0; j < 20; j += 1) for (let i = 0; i < 20; i += 1) { const o = ((y + j) * A.width + x + i) * 4; m = Math.max(m, Math.abs(A.data[o] - Z.data[o]), Math.abs(A.data[o + 1] - Z.data[o + 1]), Math.abs(A.data[o + 2] - Z.data[o + 2])); } if (m > 24) si++; }
+          return si / tot;
+        }, pieno0, vuoto0, copre);
+        const pieno = parte >= PIENA, dichiarato = tipi[t].apertura === true;
+        n++; if (!pieno || !dichiarato) ko++; console.log((!pieno || !dichiarato ? 'KO  ' : 'ok  ') + formato + ' ' + t + ': apertura piena al ' + Math.round(parte * 100) + '%' + (dichiarato ? '' : ', nel catalogo non puo aprire'));
         n++; if (punti > 50) ko++; console.log((punti > 50 ? 'KO  ' : 'ok  ') + formato + ' ' + t + (punti ? ': ' + punti + ' punti diversi' : ''));
       }
     }
