@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('../video/scene');
+const { capo } = require('../video/scene/disegni/capo.js');
 const r2 = x => Math.round(x * 100) / 100;
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const BOX = { x: 120, y: 190, w: 1680, h: 728 };   // margini uguali, libero l ultimo 15%: li YouTube mette i sottotitoli
@@ -104,4 +105,15 @@ function disegna(o) {
     scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
 }
-module.exports = { scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
+/** Copertina 1280x720 dal primo confronto del copione: capo al centro, prezzi come cartellini, 3 o 4 parole. null se non c e di che farla. */
+function miniatura(cop) {
+  const x = cop.miniatura && scegli(cop).ok && cop.scene.reduce((q, s) => q || (Array.isArray(s.mostra) && !problemi(s).length && s.mostra.find(m => m.scena.tipo === 'confronto')) || null, null);
+  if (!x) return null;
+  const C = M.TEMI[cop.tema || 'notte'], s = x.scena, p = cop.miniatura.split(' '), lungo = p.reduce((m, q) => Math.max(m, q.length), 0), f = Math.min(118, Math.floor(560 / (lungo * 0.68)));
+  const posti = [[610, 90, -3], [1010, 70, 3], [600, 440, 2], [1010, 470, -2]];
+  return `<div class="fill" style="background:${C.fondo};"></div><div class="mo" style="left:720px;top:80px;">${capo(s.disegno, 440, C)}</div>` +
+    `<div class="mo mo-t" style="left:56px;top:${Math.max(70, 300 - f * 0.55 * p.length)}px;width:540px;font-size:${f}px;line-height:1.08;">${p.map(esc).join('<br>')}</div>` +
+    s.canali.map((v, j) => `<div class="mo" style="left:${posti[j][0]}px;top:${posti[j][1]}px;width:230px;height:128px;box-sizing:border-box;border-radius:18px;background:${j % 3 ? C.pieno : C.ko};transform:rotate(${posti[j][2]}deg);"><div class="mo mo-t" style="left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:72px;color:${j % 3 ? C.suPieno : C.suKo};">${esc(v[1])}</div></div>`).join('') +
+    '<img src="assets/logo.png" style="position:absolute;left:56px;top:610px;width:230px;">';
+}
+module.exports = { miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };

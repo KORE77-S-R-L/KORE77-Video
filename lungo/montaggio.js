@@ -17,7 +17,7 @@
  *   sequenza { frasi, titolo?, passi: [..] }                        3-6 passi su una linea
  *   tabella  { frasi, titolo?, colonne: [..], righe: [[..]] }       al massimo 6 colonne e 6 righe
  *   finale   { frasi }                                  marchio, indirizzo, cuore
- * In piu, facoltativo: tema del copione (notte o avorio) e "mostra" in una scena, le immagini della libreria (testata di lungo/mostra.js).
+ * In piu, facoltativo: tema del copione (notte o avorio), miniatura (24 caratteri, 3 o 4 parole) e "mostra" in una scena, le immagini della libreria (testata di lungo/mostra.js).
  */
 'use strict';
 const fs = require('fs');
@@ -41,6 +41,7 @@ function controlla(cop) {
   const ko = [];
   if (!cop || !Array.isArray(cop.scene) || !cop.scene.length) return ['copione senza scene'];
   if (!cop.titolo) ko.push('manca il titolo');
+  if (cop.miniatura != null && (typeof cop.miniatura !== 'string' || !cop.miniatura || cop.miniatura.length > 24)) ko.push('miniatura: al massimo 24 caratteri');
   if (cop.tema != null && !MO.TEMI[cop.tema]) ko.push('tema sconosciuto (notte o avorio)');
   const tipi = ['titolo', 'capitolo', 'valori', 'colonne', 'schema', 'elenco', 'sequenza', 'tabella', 'finale'];
   cop.scene.forEach((s, i) => {
@@ -344,6 +345,8 @@ tl.seek(0);
 
 /** Miniatura 1280x720: titolo grande, sottotitolo in oro, i valori della prima scena "valori" (se c e) o la prima foto, marchio. */
 function miniatura(cop, dir, media) {
+  const nuova = MO.miniatura(cop);   // con le immagini della libreria: il capo, i suoi prezzi e poche parole
+  if (nuova) { scrivi(dir, [`<div class="clip sc" data-start="0" data-duration="1" data-track-index="1">${nuova}</div>`], [], 1, MO.css(cop.tema || 'notte')); console.log('miniatura con il capo', dir); return; }
   let h = `<div class="fill" style="background:${C.fondo};"></div><div class="fill griglia"></div><div class="glow" style="left:-300px;top:-700px;"></div>`;
   const v = cop.scene.find(s => s.tipo === 'valori'), fi = Object.keys(media)[0];
   if (!v && fi != null) h += `<img class="ab" src="${media[fi]}" style="left:760px;top:0;width:520px;height:720px;object-fit:cover;opacity:0.55;"><div class="ab" style="left:700px;top:0;width:580px;height:720px;background:linear-gradient(90deg, ${C.fondo} 10%, rgba(15,23,42,0.2));"></div>`;
