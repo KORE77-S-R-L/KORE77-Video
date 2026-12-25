@@ -128,8 +128,8 @@ def posa(o, t0, t1, z0):
 n_cuore = sorted((p for p in pezzi if p[0] == 'cuore'), key=lambda p: (p[2], p[1]))
 for i, (gr, cx, cy, alt, o) in enumerate(pezzi):
     if gr == 'cuore': posa(o, 0.2, 1.7 + 0.12 * [q[4] for q in n_cuore].index(o), 5 + 2.2 * [q[4] for q in n_cuore].index(o))   # scende sulla targa
-    elif gr == 'scritta': t = entra(max(v.co.x for v in o.data.vertices)); posa(o, t, t + 0.42, -alt - 0.6)                                  # sale dalla targa
-    else: t = max(T0 + 1.05, entra(max(v.co.x for v in o.data.vertices)) + 0.2); posa(o, t, t + 0.35, -alt - 0.4)
+    elif gr == 'scritta': t = entra(W) - 0.08 + 0.1 * (cx - 166) / 458; posa(o, t, t + 0.4, -alt - 0.6)      # tutte insieme: una alla volta per un attimo si leggeva KO                                  # sale dalla targa
+    else: t = entra(W) + 0.18; posa(o, t, t + 0.35, -alt - 0.4)
 
 cam = bpy.data.cameras.new('cam'); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.lens = 85; cam.clip_end = 9000; cam.clip_start = 5
 co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
