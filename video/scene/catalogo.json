@@ -1,0 +1,503 @@
+{
+ "nota": "Tipi di scena per chi li sceglie (regia di K-Hub): a cosa servono, quando evitarli, lunghezza massima dei testi, altre regole ed esempio valido. I limiti li decide il codice dei tipi: il test di K-Hub scene-reel li confronta.",
+ "comuni": [
+  "tempi: mai",
+  "esempio: true quando i numeri o i nomi non vengono dal testo",
+  "numeri solo se nel testo, con la loro unita, altrimenti esempio"
+ ],
+ "tipi": {
+  "accesso": {
+   "serve": "chi ha in mano accessi, codice o competenze",
+   "evita": "se il testo non parla di dipendenza da qualcuno",
+   "testi": {
+    "titolo": 24,
+    "esito": 32
+   },
+   "regole": [
+    "voci: 3 o 4 coppie [bene di 14, chi di 10]",
+    "nostro: il nome che conta come proprio",
+    "torna (facoltativo, 10): le chiavi passano a questo nome"
+   ],
+   "esempio": {
+    "tipo": "accesso",
+    "titolo": "Chi ha le chiavi",
+    "voci": [
+     [
+      "Codice",
+      "Agenzia"
+     ],
+     [
+      "Accessi",
+      "Agenzia"
+     ],
+     [
+      "Dati",
+      "Voi"
+     ]
+    ],
+    "nostro": "Voi",
+    "esito": "Senza di loro non si lavora"
+   }
+  },
+  "attesa": {
+   "serve": "poco lavoro e molta attesa, sul calendario",
+   "evita": "se i tempi non sono nel testo e non reggono come esempio",
+   "testi": {
+    "richiesta": 28
+   },
+   "regole": [
+    "lavoro e attesa: [quanto di 14, cosa di 14]",
+    "giorni: intero da 5 a 21, uguale all attesa scritta",
+    "ore: da 0 a 24, uguali al lavoro scritto"
+   ],
+   "esempio": {
+    "tipo": "attesa",
+    "richiesta": "Una modifica al catalogo",
+    "lavoro": [
+     "2 ore",
+     "di sviluppo"
+    ],
+    "attesa": [
+     "2 settimane",
+     "di attesa"
+    ],
+    "giorni": 14,
+    "ore": 2
+   }
+  },
+  "codice": {
+   "serve": "codice scritto in fretta o da un assistente che nasconde un problema",
+   "evita": "per temi senza sviluppo; il codice deve essere plausibile per chi programma",
+   "testi": {
+    "file": 24,
+    "ok": 38,
+    "ko": 38
+   },
+   "regole": [
+    "righe: da 3 a 6 di 38",
+    "allarme: indice della riga con il problema, da 0"
+   ],
+   "esempio": {
+    "tipo": "codice",
+    "file": "checkout.js",
+    "righe": [
+     "function paga(carrello) {",
+     "  addebita(carrello.totale);",
+     "  creaOrdine(carrello);",
+     "}"
+    ],
+    "allarme": 1,
+    "ok": "Funziona nella prova",
+    "ko": "Doppio clic, doppio addebito"
+   }
+  },
+  "confronto": {
+   "serve": "lo stesso prodotto con prezzi diversi nei canali",
+   "evita": "se il tema non sono i prezzi",
+   "testi": {
+    "capo": 18
+   },
+   "regole": [
+    "disegno: blazer blu",
+    "canali: da 2 a 4 coppie [nome 14, prezzo 7]",
+    "giusto (facoltativo): indice del canale di riferimento"
+   ],
+   "esempio": {
+    "tipo": "confronto",
+    "esempio": true,
+    "capo": "Blazer blu notte",
+    "disegno": "blazer blu",
+    "canali": [
+     [
+      "Sito",
+      "189 €"
+     ],
+     [
+      "Marketplace",
+      "159 €"
+     ]
+    ],
+    "giusto": 0
+   }
+  },
+  "corsa": {
+   "serve": "la stessa urgenza gestita da due strade, una arriva e una no",
+   "evita": "per confronti senza un tempo o un arrivo",
+   "testi": {
+    "evento": 28
+   },
+   "regole": [
+    "corsie: 2 terne [chi 22, esito 22, arriva true o false], una arriva e una no"
+   ],
+   "esempio": {
+    "tipo": "corsa",
+    "evento": "Urgenza del venerdì",
+    "corsie": [
+     [
+      "Team interno",
+      "Online",
+      true
+     ],
+     [
+      "Solo fornitore",
+      "In attesa",
+      false
+     ]
+    ]
+   }
+  },
+  "errore": {
+   "serve": "un modo di fare che sembra giusto e quello che serve davvero",
+   "evita": "se il testo non dice cosa fare al suo posto",
+   "testi": {
+    "sbagliato": 44,
+    "giusto": 44
+   },
+   "regole": [
+    "nota (facoltativa, 44)"
+   ],
+   "esempio": {
+    "tipo": "errore",
+    "sbagliato": "Una copia per ogni programma",
+    "giusto": "Un originale valido per tutti",
+    "nota": "Si corregge una volta sola"
+   }
+  },
+  "facciata": {
+   "serve": "la parte visibile cambia, il lavoro dietro resta uguale",
+   "evita": "se il testo non parla di sito, piattaforma o interfaccia",
+   "testi": {
+    "prima": 22,
+    "dopo": 22,
+    "etichetta": 30,
+    "esito": 34
+   },
+   "regole": [
+    "dietro: 3 voci di 13"
+   ],
+   "esempio": {
+    "tipo": "facciata",
+    "prima": "Vecchia piattaforma",
+    "dopo": "Nuova piattaforma",
+    "dietro": [
+     "Approvazioni",
+     "Eccezioni",
+     "Fogli Excel"
+    ],
+    "etichetta": "Dietro, come prima",
+    "esito": "Cambia solo l'interfaccia"
+   }
+  },
+  "flusso": {
+   "serve": "un dato che si ferma tra due sistemi",
+   "evita": "se non ci sono due sistemi che si parlano",
+   "testi": {
+    "da": 12,
+    "a": 12,
+    "ponte": 5,
+    "guasto": 16,
+    "domanda": 26
+   },
+   "regole": [
+    "daDato (facoltativo, 14)",
+    "aDato (facoltativo): [voce 10, valore 10]"
+   ],
+   "esempio": {
+    "tipo": "flusso",
+    "da": "Sito",
+    "daDato": "Ordine 1042",
+    "ponte": "API",
+    "a": "Magazzino",
+    "aDato": [
+     "Giacenza",
+     "0"
+    ],
+    "guasto": "Non risponde",
+    "domanda": "Chi se ne accorge?"
+   }
+  },
+  "frase": {
+   "serve": "poche parole grandi, solo nei video lunghi",
+   "evita": "nei reel: il titolo dice gia le stesse cose",
+   "testi": {
+    "testo": 40
+   },
+   "regole": [
+    "sotto (facoltativo, 40)",
+    "clip: true sopra una ripresa"
+   ],
+   "esempio": {
+    "tipo": "frase",
+    "testo": "Dove nasce il dato?",
+    "sotto": "Da scrivere prima di tutto"
+   },
+   "reel": false
+  },
+  "liste": {
+   "serve": "due elenchi che dovrebbero coincidere e non coincidono",
+   "evita": "con meno di 3 voci o senza valori da confrontare",
+   "testi": {
+    "sinistra": 13,
+    "destra": 13,
+    "scritta": 26
+   },
+   "regole": [
+    "righe: da 3 a 5 terne [nome 9, valore 6, valore 6], almeno una diversa",
+    "giusta (facoltativo): sinistra o destra",
+    "la scritta segue il conto delle righe diverse, che fa il codice"
+   ],
+   "esempio": {
+    "tipo": "liste",
+    "esempio": true,
+    "sinistra": "Sito",
+    "destra": "Gestionale",
+    "righe": [
+     [
+      "Blazer",
+      "189 €",
+      "175 €"
+     ],
+     [
+      "Camicia",
+      "79 €",
+      "79 €"
+     ],
+     [
+      "Gonna",
+      "95 €",
+      "89 €"
+     ]
+    ],
+    "scritta": "da correggere a mano"
+   }
+  },
+  "margine": {
+   "serve": "quanto resta di una vendita, canale per canale",
+   "evita": "se costi e commissioni non sono nel testo o non reggono come esempio",
+   "testi": {
+    "scritta": 36
+   },
+   "regole": [
+    "voci: 2 o 3 [canale 14, prezzo, costo, commissioni] in euro interi, prezzo fino a 999, margine non troppo piccolo"
+   ],
+   "esempio": {
+    "tipo": "margine",
+    "esempio": true,
+    "voci": [
+     [
+      "Sito",
+      189,
+      70,
+      0
+     ],
+     [
+      "Marketplace",
+      159,
+      70,
+      32
+     ]
+    ],
+    "scritta": "Sul marketplace resta la metà"
+   }
+  },
+  "messaggi": {
+   "serve": "una conversazione di lavoro che mostra il problema",
+   "evita": "per offrire servizi o far parlare un cliente vero",
+   "testi": {
+    "nome": 20,
+    "esito": 34
+   },
+   "regole": [
+    "messaggi: 3 o 4 coppie [noi o loro, testo di 30]",
+    "nome generico, mai un cliente o un fornitore vero"
+   ],
+   "esempio": {
+    "tipo": "messaggi",
+    "nome": "Agenzia",
+    "messaggi": [
+     [
+      "noi",
+      "Una modifica al catalogo"
+     ],
+     [
+      "noi",
+      "È urgente, oggi si può?"
+     ],
+     [
+      "loro",
+      "Vi mandiamo un preventivo"
+     ]
+    ],
+    "esito": "Due settimane dopo: ancora fermi"
+   }
+  },
+  "ordini": {
+   "serve": "lo stesso ultimo pezzo venduto due volte",
+   "evita": "se il tema non sono giacenze o ordini",
+   "testi": {
+    "capo": 18,
+    "taglia": 4,
+    "esito": 40
+   },
+   "regole": [
+    "disegno: blazer blu",
+    "pezzi: intero da 1 a 9",
+    "canali: 2 nomi di 14"
+   ],
+   "esempio": {
+    "tipo": "ordini",
+    "esempio": true,
+    "capo": "Blazer blu notte",
+    "disegno": "blazer blu",
+    "taglia": "48",
+    "pezzi": 1,
+    "canali": [
+     "Sito",
+     "Marketplace"
+    ],
+    "esito": "Un cliente riceve le scuse"
+   }
+  },
+  "passi": {
+   "serve": "un ordine sbagliato delle cose: prima il dopo",
+   "evita": "se i passi non hanno un ordine",
+   "testi": {
+    "detto": 22,
+    "conclusione": 28
+   },
+   "regole": [
+    "voci: 2 o 3 coppie [quando 6, nome 11]"
+   ],
+   "esempio": {
+    "tipo": "passi",
+    "voci": [
+     [
+      "Prima",
+      "Strumento"
+     ],
+     [
+      "Poi",
+      "Strategia"
+     ]
+    ],
+    "detto": "Lo sistemiamo dopo",
+    "conclusione": "Il dopo non arriva"
+   }
+  },
+  "promo": {
+   "serve": "uno sconto che resta acceso in un canale",
+   "evita": "se il testo non parla di sconti o saldi",
+   "testi": {
+    "capo": 18,
+    "pieno": 7,
+    "sconto": 7,
+    "giorno": 12,
+    "scritta": 24
+   },
+   "regole": [
+    "disegno: blazer blu",
+    "canali: da 2 a 4 nomi di 14",
+    "accesa: indice del canale rimasto in sconto",
+    "fisso (facoltativo): [nome 14, prezzo 7], con al massimo 3 canali"
+   ],
+   "esempio": {
+    "tipo": "promo",
+    "esempio": true,
+    "capo": "Blazer blu notte",
+    "disegno": "blazer blu",
+    "canali": [
+     "Sito",
+     "Marketplace"
+    ],
+    "pieno": "189 €",
+    "sconto": "159 €",
+    "giorno": "Lunedì",
+    "accesa": 1,
+    "scritta": "Ancora in promozione"
+   }
+  },
+  "propaga": {
+   "serve": "un prezzo cambiato in un posto che arriva, o non arriva, agli altri",
+   "evita": "se non c e una fonte unica da mostrare",
+   "testi": {
+    "fonte": 14,
+    "prima": 7,
+    "dopo": 7,
+    "nota": 40
+   },
+   "regole": [
+    "canali: 2 o 3 nomi di 14, oppure [nome 14, prezzo di prima 7]",
+    "ferma (facoltativo): indice del canale che non riceve il cambio"
+   ],
+   "esempio": {
+    "tipo": "propaga",
+    "esempio": true,
+    "fonte": "Gestionale",
+    "prima": "175 €",
+    "dopo": "189 €",
+    "canali": [
+     "Sito",
+     "Marketplace"
+    ],
+    "ferma": 1,
+    "nota": "Il marketplace resta indietro"
+   }
+  },
+  "strati": {
+   "serve": "qualcosa costruito sopra basi che mancano",
+   "evita": "se il testo non parla di fondamenta",
+   "testi": {
+    "cima": 10,
+    "sola": 32
+   },
+   "regole": [
+    "sotto: 1 o 2 strati di 24, dal basso in alto"
+   ],
+   "esempio": {
+    "tipo": "strati",
+    "cima": "AI",
+    "sotto": [
+     "Dati",
+     "Integrazioni"
+    ],
+    "sola": "Senza basi non regge"
+   }
+  },
+  "tabella": {
+   "serve": "chi decide o dove sta ogni cosa, con la casella che manca",
+   "evita": "con piu di 5 righe o frasi lunghe",
+   "testi": {},
+   "regole": [
+    "colonne: da 2 a 4",
+    "righe: da 2 a 5, una casella per colonna, mai segnaposto",
+    "vuota (facoltativa): [riga, colonna] da lasciare vuota, con scritta di 40"
+   ],
+   "esempio": {
+    "tipo": "tabella",
+    "colonne": [
+     "Decisione",
+     "Chi decide"
+    ],
+    "righe": [
+     [
+      "Prezzi",
+      "Commerciale"
+     ],
+     [
+      "Catalogo",
+      "Prodotto"
+     ],
+     [
+      "Go-live",
+      ""
+     ]
+    ],
+    "vuota": [
+     2,
+     1
+    ],
+    "scritta": "Qui il progetto si ferma"
+   }
+  }
+ }
+}
