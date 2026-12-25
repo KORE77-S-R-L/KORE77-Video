@@ -1,0 +1,26 @@
+# 25/12, prova del video lungo: copia le prese cifrate di un run prima che K-Hub lo cancelli (solo file .enc e il copione). Ramo temporaneo.
+name: Tieni le prese (temporaneo)
+on:
+  push:
+    branches: [tieni-frasi]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tieni:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          run-id: 51816416114
+          github-token: ${{ github.token }}
+          path: t
+      - run: |
+          set -e; mkdir -p p; for k in 0 1 2 3 4 5 6 7; do cp t/voce-$k/voce-$k.enc p/; done; cp t/mix/mix.enc t/mix/tempi.json p/; ls -l p | awk '{print $5, $9}'; (cd p && sha256sum *.enc)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prese-base
+          path: p
+          retention-days: 3
+          if-no-files-found: error
