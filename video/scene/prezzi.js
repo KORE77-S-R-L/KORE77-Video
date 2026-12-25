@@ -1,0 +1,28 @@
+/** prezzi: lo stesso capo con prezzi diversi, uno per canale. Colori: oro = ultimo nominato, verde = prezzo giusto (se indicato).
+ *  { capo, disegno, canali: [[nome, prezzo]] da 2 a 4, giusto: indice (facoltativo) }. tempi: un istante per canale. */
+'use strict';
+const { capo, CAPI } = require('./disegni/capo.js');
+module.exports = {
+  tipo: 'prezzi', tempi: s => s.canali.length,
+  controlla(s, t, ko) {
+    t('capo', 18); if (CAPI.indexOf(s.disegno) < 0) ko.push('disegno sconosciuto');
+    if (!Array.isArray(s.canali) || s.canali.length < 2 || s.canali.length > 4 || s.canali.some(v => !Array.isArray(v) || !v[0] || !v[1] || String(v[0]).length > 14 || String(v[1]).length > 7)) ko.push('da 2 a 4 canali [nome 14, prezzo 7]');
+    if (s.giusto != null && !(s.canali && s.canali[s.giusto])) ko.push('giusto non indica un canale');
+  },
+  disegna(c, s) {
+    const { b, C, box, tw, to, riga, esc, r2, nasc } = c, n = s.canali.length, gap = 20, cw = Math.round(b.w * 0.34), x = b.x + cw + 24, w = b.w - cw - 24, h = (b.h - gap * (n - 1)) / n;
+    const px = Math.round(Math.min(cw - 50, b.h - 190)), lungo = s.canali.reduce((m, v) => (v[0].length > m.length ? v[0] : m), ''), fn = riga(lungo, w * 0.5 - 30, 46, 0.64), fp = Math.min(76, Math.round(h * 0.62), riga('0000000', w * 0.42, 76, 0.62));
+    box('capo', b.x, b.y, cw, b.h, 'mo-c', nasc, `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:${r2((b.h - 130 - px) / 2)}px;">${capo(s.disegno, px, C)}</div>` +
+      `<div class="mo mo-t" style="left:0;width:100%;text-align:center;bottom:72px;font-size:${riga(s.capo, cw - 40, 42, 0.64)}px;">${esc(s.capo)}</div><div class="mo" style="left:0;width:100%;text-align:center;bottom:24px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>`);
+    tw('capo', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0);
+    s.canali.forEach((v, j) => {
+      const y = b.y + j * (h + gap), t = c.quando(j, 0.3 + j * 0.75);
+      box('r' + j, x, y, w, h, 'mo-c', nasc, `<div class="mo mo-t" style="left:34px;top:0;height:100%;display:flex;align-items:center;font-size:${fn}px;">${esc(v[0])}</div>` +
+        `<div class="mo mo-t" id="${c.id}-p${j}" style="right:34px;top:0;height:100%;display:flex;align-items:center;font-size:${fp}px;">${esc(v[1])}</div>`);
+      tw('r' + j, { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t);
+      to('r' + j, { borderColor: C.oro, duration: 0.2 }, t); to('p' + j, { color: C.oro, duration: 0.2 }, t);
+      if (j) { to('r' + (j - 1), { borderColor: C.bordo, duration: 0.3 }, t); to('p' + (j - 1), { color: C.avorio, duration: 0.3 }, t); }
+      if (j === n - 1 && s.giusto != null) { to('r' + s.giusto, { borderColor: C.ok, duration: 0.3 }, t + 0.9); to('p' + s.giusto, { color: C.ok, duration: 0.3 }, t + 0.9); }
+    });
+  }
+};

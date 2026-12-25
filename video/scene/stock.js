@@ -1,0 +1,30 @@
+/** stock: l ultimo pezzo venduto due volte.
+ *  { capo, disegno, taglia, pezzi, canali: [nome, nome], esito }. tempi: primo ordine, secondo ordine, esito. */
+'use strict';
+const { capo, CAPI } = require('./disegni/capo.js');
+module.exports = {
+  tipo: 'stock', tempi: () => 3,
+  controlla(s, t, ko) {
+    t('capo', 18); t('taglia', 4); t('esito', 40); if (CAPI.indexOf(s.disegno) < 0) ko.push('disegno sconosciuto');
+    if (!(Number.isInteger(s.pezzi) && s.pezzi >= 1 && s.pezzi <= 9)) ko.push('pezzi da 1 a 9');
+    if (!Array.isArray(s.canali) || s.canali.length !== 2 || s.canali.some(v => typeof v !== 'string' || !v || v.length > 14)) ko.push('2 canali di 14 caratteri');
+  },
+  disegna(c, s) {
+    const { id, b, C, box, tw, to, riga, esc, r2 } = c, he = 96, H = b.h - he - 24, cw = Math.round(b.w * 0.36), sw = (b.w - cw - 48) / 2, xc = b.x + sw + 24, px = Math.round(Math.min(cw - 60, H - 250));
+    const t0 = c.quando(0, 0.7), t1 = Math.max(t0 + 0.6, c.quando(1, 1.6)), t2 = c.quando(2, 2.6), pz = q => q + (q === 1 ? ' pezzo' : ' pezzi');
+    box('c', xc, b.y, cw, H, 'mo-c', '', `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:26px;">${capo(s.disegno, px, C)}</div><div class="mo mo-t" style="left:0;width:100%;text-align:center;top:${px + 40}px;font-size:${riga(s.capo, cw - 40, 40, 0.64)}px;">${esc(s.capo)}</div>` +
+      `<div class="mo" style="left:0;width:100%;text-align:center;top:${px + 92}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">taglia ${esc(s.taglia)}, esempio</div>` +
+      `<div class="mo mo-t" id="${id}-pa" style="left:0;width:100%;text-align:center;bottom:22px;font-size:56px;color:${C.oro};">${pz(s.pezzi)}</div><div class="mo mo-t" id="${id}-pz" style="left:0;width:100%;text-align:center;bottom:22px;font-size:56px;color:${C.ko};opacity:0;">${pz(s.pezzi - 1)}</div>`);
+    tw('c', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0);
+    s.canali.forEach((v, j) => {
+      const x = j ? xc + cw + 24 : b.x, t = j ? t1 : t0, y = b.y + H / 2 - 130, ko = j === 1 && s.pezzi === 1, col = ko ? C.ko : C.ok;
+      box('o' + j, x, y, sw, 260, 'mo-c', `border-color:${col};`, `<div class="mo" style="left:0;width:100%;text-align:center;top:30px;font-family:Inter,sans-serif;font-size:34px;color:${C.testo};">Ordine da</div><div class="mo mo-t" style="left:0;width:100%;text-align:center;top:78px;font-size:${riga(v, sw - 30, 44, 0.64)}px;">${esc(v)}</div>` +
+        `<div class="mo mo-t" style="left:0;width:100%;text-align:center;top:158px;font-size:${riga('Venduto', sw - 30, 54, 0.62)}px;color:${col};">Venduto</div>`);
+      tw('o' + j, { opacity: 0, x: j ? 60 : -60 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t);
+      if (!j) { to('pa', { opacity: 0, duration: 0.2 }, t + 0.35); to('pz', { opacity: 1, duration: 0.2 }, t + 0.45); }
+    });
+    if (s.pezzi === 1) to('c', { borderColor: C.ko, duration: 0.25 }, t1 + 0.2);
+    box('e', b.x, b.y + b.h - he, b.w, he, 'mo mo-f mo-t', `border-radius:20px;background:${C.ko};color:${C.suKo};font-size:${riga(s.esito, b.w - 60, 50, 0.6)}px;`, esc(s.esito));
+    tw('e', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.5)' }, t2);
+  }
+};
