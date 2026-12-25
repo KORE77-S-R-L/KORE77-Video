@@ -1260,10 +1260,18 @@ def prova_somiglianza_reel():
     open(d + '/finti/torch/__init__.py', 'w').close(); open(d + '/finti/chatterbox/__init__.py', 'w').close()
     open(d + '/finti/chatterbox/mtl_tts.py', 'w').write("class ChatterboxMultilingualTTS:\n    from_pretrained = lambda **k: open('modello-caricato', 'w')\n"); open(d + '/finti/faster_whisper/__init__.py', 'w').write('WhisperModel = None\n')
     os.makedirs(d + '/bin'); open(d + '/bin/ffmpeg', 'w').write('#!/bin/sh\nexit 0\n'); os.chmod(d + '/bin/ffmpeg', 0o755)
-    r = subprocess.run([sys.executable, '-c', "import runpy, sys, os; os.path.isdir = lambda p, f=os.path.isdir: False if p == '/tmp/ecapa-src' else f(p); sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')",
+    # il main vero cancella il campione tenuto: qui ne vede uno finto nella cartella della prova, mai quello in /tmp (25/12, run 51808982665
+    # del video lungo: la prova girava dopo l apertura del campione e la voce non lo trovava piu)
+    open(d + '/tenuto-finto.flac', 'w').write('finto')
+    avvio = ("import runpy, sys, os; os.path.isdir = lambda p, f=os.path.isdir: False if p == '/tmp/ecapa-src' else f(p); "
+             "finto = lambda p: 'tenuto-finto.flac' if p == '/tmp/tenuto.flac' else p; "
+             "os.path.exists = lambda p, f=os.path.exists: f(finto(p)); os.remove = lambda p, f=os.remove: f(finto(p)); "
+             "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+    r = subprocess.run([sys.executable, '-c', avvio,
                         os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, PYTHONPATH=d + '/finti', PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
     e = json.load(open(d + '/voce.json'))
     assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == NON_MISURATA and open(d + '/reel.mp4').read() == 'x' and not os.path.exists(d + '/reel-45-voce.mp4') and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stdout[-300:], r.stderr[-300:])
+    assert not os.path.exists(d + '/tenuto-finto.flac'), 'il main non cancella piu il campione tenuto'
     src = inspect.getsource(main)
     assert "clip = genera(m, wm, v['testi'], 'reel'); controlla_voce([f.get('somiglianza') for f in FRASI])" in src and src.index('REEL[0] = True') < src.index('clip = genera('), 'main senza la regola della somiglianza'
     assert 'if gr: v = min(v, SOGLIA - 0.01)' in inspect.getsource(genera), 'genera senza la parola mancante'
@@ -1758,8 +1766,26 @@ def prova():
     print('prova della voce: ok')
 
 
+def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voce')):
+    """Le prove lasciano /tmp come l hanno trovato (25/12): i file della voce aperti prima di --prova ci sono ancora, identici. Quelli
+    veri non si toccano mai; se mancano se ne mette uno finto, tolto alla fine. Nel log solo il nome, mai il contenuto."""
+    import hashlib
+    leggi = lambda f: hashlib.sha256(open(f, 'rb').read()).hexdigest() if os.path.exists(f) else None
+    messi = [f for f in file if not os.path.exists(f)]
+    for f in messi: open(f, 'w').write('finto della prova')
+    prima = {f: leggi(f) for f in file}
+    try:
+        for p in prove: p()
+        toccati = [f for f in file if leggi(f) != prima[f]]
+        assert not toccati, ('le prove hanno cancellato o cambiato', toccati)
+    finally:
+        for f in messi:
+            if os.path.exists(f): os.remove(f)
+    print('prova dei file della voce in /tmp: ok, intatti', flush=True)
+
+
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova(); prova_somiglianza_reel(); prova_bordi(); prova_scatti(); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_somiglianza_reel, prova_bordi, prova_scatti)); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):
