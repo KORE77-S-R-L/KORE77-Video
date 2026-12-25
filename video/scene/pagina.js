@@ -37,7 +37,7 @@ module.exports = {
     const fn = riga(s.voci.reduce((m, v) => (v[2].length > m.length ? v[2] : m), ''), wf - 24, 42, 0.66);
     if (!sola) s.voci.forEach((v, j) => {
       c.html += una ? linea('l' + j, xh + wh, ym, xf, yj(j)) : linea('l' + j, b.x + wp, yj(j), xf, yj(j));
-      box('f' + j, xf, yj(j) - h / 2, wf, h, 'mo-c', 'box-sizing:border-box;', `<div class="mo mo-t mo-f" style="left:0;width:100%;top:0;height:${j === s.tarda ? '62%' : '100%'};font-size:${fn}px;white-space:nowrap;">${esc(v[2])}</div>` + (j === s.tarda ? `<div class="mo mo-l mo-f" id="${id}-r" style="left:0;width:100%;bottom:14px;font-size:32px;color:${C.ko};opacity:0;">in ritardo</div>` : ''));
+      box('f' + j, xf, yj(j) - h / 2, wf, h, 'mo-c', 'box-sizing:border-box;', `<div class="mo mo-t mo-f"${j === s.tarda ? ` id="${id}-nt"` : ''} style="left:0;width:100%;top:0;height:100%;font-size:${fn}px;white-space:nowrap;">${esc(v[2])}</div>` + (j === s.tarda ? `<div class="mo mo-l mo-f" id="${id}-r" style="left:0;width:100%;bottom:14px;font-size:32px;color:${C.ko};opacity:0;">in ritardo</div>` : ''));
       entra('f' + j, { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, 0.15 + j * 0.12);
       entra('l' + j, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.5 + j * 0.1);
     });
@@ -70,12 +70,13 @@ module.exports = {
         to('f' + j, { borderColor: C.ok, duration: 0.25 }, t - d);
       });
       to('k', { scaleX: 0.66, duration: 0.5, ease: 'power2.out' }, t1);
-      to('f' + s.tarda, { borderColor: C.ko, duration: 0.25 }, t2); tw('r', { opacity: 0 }, { opacity: 1, duration: 0.25 }, t2); ev('errore', 'r');
+      to('f' + s.tarda, { borderColor: C.ko, duration: 0.25 }, t2); tw('r', { opacity: 0 }, { opacity: 1, duration: 0.25 }, t2); to('nt', { y: r2(-h * 0.19), duration: 0.25 }, t2);   // il nome sale solo per fare posto a in ritardo
+      ev('errore', 'r');
       to('l' + s.tarda, { opacity: 0.25, duration: 0.3 }, t2);
       to('k', { scaleX: 0.74, backgroundColor: C.ko, duration: Math.max(0.3, r2(tn - t2 - 0.1)), ease: 'none' }, t2);
       // la pagina resta vuota finche non risponde l ultimo (25/12, critica di revisione-sito): le tre strisce pulsano, poi i dati compaiono insieme
       s.voci.forEach((v, j) => { for (let t = t2, i = 0; t < tn - 0.5 && i < 40; t += 0.5, i++) to('g' + j, { backgroundColor: i % 2 ? C.velaKo(0.2) : C.velaKo(0.6), duration: 0.45 }, t); });
-      const fa = 'f' + s.tarda, za = 'z' + s.tarda; punto(za, xf, yj(s.tarda)); to('l' + s.tarda, { opacity: 1, duration: 0.2 }, tn - 0.45); va(za, -L, 0, tn - 0.4, 0.4); to('r', { opacity: 0, duration: 0.2 }, tn - 0.4); to(fa, { borderColor: C.ok, duration: 0.25 }, tn - 0.4);
+      const fa = 'f' + s.tarda, za = 'z' + s.tarda; punto(za, xf, yj(s.tarda)); to('l' + s.tarda, { opacity: 1, duration: 0.2 }, tn - 0.45); va(za, -L, 0, tn - 0.4, 0.4); to('r', { opacity: 0, duration: 0.2 }, tn - 0.4); to('nt', { y: 0, duration: 0.25 }, tn - 0.3); to(fa, { borderColor: C.ok, duration: 0.25 }, tn - 0.4);
       s.voci.forEach((v, j) => mostra(j, tn)); ev('conferma', 'v' + s.tarda); to('k', { scaleX: 1, backgroundColor: C.ok, duration: 0.25, ease: 'power2.out' }, tn);
     } else {
       const t0 = quando(0, 0.8), t1 = Math.max(t0 + 1.2, quando(1, 2.2)), d = 0.55, L = xh - b.x - wp; tn = Math.max(t1 + 0.9, quando(2, 3.2));
