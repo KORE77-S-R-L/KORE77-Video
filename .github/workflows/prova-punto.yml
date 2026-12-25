@@ -137,7 +137,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.11'
-      - run: pip install -q --no-cache-dir numpy==1.26.4 soundfile==0.12.1
+      - run: pip install -q --no-cache-dir numpy==1.26.4 soundfile==0.12.1 scipy==1.13.1
       - name: Mix su 4 brani e voce sopra la musica a finestre
         run: |
           cat > /tmp/fin.py <<'PY'
@@ -152,6 +152,17 @@ jobs:
           vs = np.array([x for x, _ in fin]); peggio = sorted(fin)[:5]
           print(f'{sys.argv[2]}: {len(fin)} finestre di 450 ms, minimo {vs.min():.1f} dB, percentile 1 {np.percentile(vs, 1):.1f}, 5 {np.percentile(vs, 5):.1f}, mediana {np.median(vs):.1f}; '
                 'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in peggio))
+          # variante (25/12): solo i blocchi delle parole, cioe la voce entro 12 dB dalla mediana del parlato dei 3 s attorno (le code
+          # delle frasi a -38 dBFS non contano), e lo stesso con la musica al livello medio dei 3 s attorno (quanto pesa il drop)
+          lv = 10 * np.log10(ev + 1e-12); from scipy.ndimage import median_filter
+          ref = median_filter(np.where(parla, lv, np.nan), size=61, mode='nearest'); ref = np.where(np.isnan(ref), -40, ref)
+          par = parla & (lv > ref - 12); fin2 = []
+          for q in range(0, nb - 9):
+              sel = par[q:q + 9]
+              if sel.sum() >= 5: fin2.append((10 * np.log10(ev[q:q + 9][sel].mean() / (em[q:q + 9][sel].mean() + 1e-12)), q * 0.05))
+          v2 = np.array([x for x, _ in fin2])
+          print(f'{sys.argv[2]} (solo parole): {len(fin2)} finestre, minimo {v2.min():.1f} dB, percentile 1 {np.percentile(v2, 1):.1f}, 5 {np.percentile(v2, 5):.1f}, mediana {np.median(v2):.1f}; '
+                'peggiori ' + ', '.join(f'{x:.1f} a {t:.2f} s' for x, t in sorted(fin2)[:5]))
           PY
           for m in minimal-ambient-tech ambient-house tech digital-technology-upbeat; do
             python3 -c "import json,sys; c=json.load(open('lavoro/copione.json', encoding='utf-8')); c['musica']=[sys.argv[1]]; json.dump(c, open('/tmp/c.json','w'))" $m
