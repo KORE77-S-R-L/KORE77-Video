@@ -138,6 +138,14 @@ jobs:
           for v in reel reel-45 storia reel-tt; do [ -f $v.mp4 ] && node video/rifinitura.js $v.mp4 "$( [ -f $v.tempi.json ] && echo $v.tempi.json )"; done
           true
 
+      # suono di TikTok (2026-12-25): copia di reel-tt.mp4 con effetti e accordi generati da video/suono.js a tempo con le scene, senza
+      # musica di terzi: e l unico file che K-Hub puo mandare a TikTok da solo. Se non riesce il file manca, K-Hub avvisa e il reel non esce.
+      - name: Suono per TikTok
+        if: steps.dati.outputs.tiktok == 'true' && steps.dati.outputs.sito != 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node video/suono.js reel-tt.mp4 reel-tt.tempi.json reel-tt-suono.mp4
+
       # voce di Dino (2026-12-22, video/voce.py): solo se K-Hub manda i testi (interruttore in Impostazioni > Social, spento finche
       # Dino non approva la voce addestrata) e c e la chiave del riferimento cifrato video/voce/rif.flac.enc. Tempo massimo suo e
       # paracadute: se qualcosa non riesce restano i video solo musica e voce.json dice perche (K-Hub avvisa Dino).
@@ -255,6 +263,7 @@ jobs:
             reel.mp4
             reel-45.mp4
             reel-tt.mp4
+            reel-tt-suono.mp4
             reel-voce.mp4
             reel-45-voce.mp4
             reel-tt-voce.mp4

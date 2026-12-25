@@ -1,0 +1,231 @@
+/**
+ * Suono dei reel per TikTok (2026-12-25): effetti e accordi generati qui, a tempo con le scene, al posto della musica.
+ * Nessun campione, nessun brano e nessun file di terzi: solo sinusoidi, onde e rumore calcolati da questo script.
+ *
+ * Uso: node video/suono.js reel-tt.mp4 reel-tt.tempi.json reel-tt-suono.mp4
+ *   tempi.json (video/hf-reel.js): { dur, tagli: [s], cuore: [s], titolo: s, eventi: [{ t, tipo }] }
+ *   tipi: battuta, messaggio, conferma, errore, spostamento, comparsa; t = primo fotogramma in cui l elemento si vede.
+ *   Senza eventi bastano tagli, titolo e cuore. Senza tempi validi il file non si crea: i tempi non si inventano.
+ *
+ * L immagine si copia senza ricodificarla e l audio di partenza non entra mai nel file nuovo. Prima di lasciare il file lo script
+ * misura l audio finito: volume, dinamica e picco (MISURE) e quanto ogni effetto si stacca dal fondo. Prova alcuni equilibri tra
+ * effetti e fondo e, se nessuno va bene, esce con errore e senza file: K-Hub avvisa e su TikTok quel reel non esce.
+ */
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync, spawnSync } = require('child_process');
+
+const SR = 48000, TAU = 2 * Math.PI;
+const MISURE = { lufs: -18, lufsMin: -19, lufsMax: -17, lra: 4, lraMax: 9, picco: -1, stacco: 6 };   // stacco: dB dell effetto sul fondo, sopra 200 Hz (telefono)
+const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti e fondo, dal preferito
+const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
+const TIPI = ['errore', 'conferma', 'messaggio', 'spostamento', 'comparsa', 'battuta'];   // dal piu importante: se due cadono insieme suona il primo
+const INSIEME = 0.1, EVENTI_MAX = 80, GUASTO_OGNI = 1.2;
+const LAM = [45, 52, 57, 60, 64], FA = [41, 53, 57, 60, 67], REM = [50, 53, 57, 62, 69], SOL = [43, 55, 59, 62, 67];
+const GIRI = [[LAM, FA, REM, SOL], [LAM, REM, FA, SOL], [REM, LAM, FA, SOL]];   // accordi delle scene: anche questi cambiano da un reel all altro
+const PIENO_ACC = [48, 55, 60, 64, 67, 74], FINE_ACC = [48, 55, 60, 67, 72, 76];
+const SCALA = [60, 62, 64, 67, 69, 72, 74, 76], SALITA = [60, 64, 67, 72];
+const TONI = [0, 2, -2, 3];   // tonalita diversa da un reel all altro, sempre la stessa per lo stesso reel
+
+const hz = m => 440 * Math.pow(2, (m - 69) / 12), cl = (x, a, b) => Math.max(a, Math.min(b, x)), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+const num = x => typeof x === 'number' && Number.isFinite(x);
+function rnd(s) { s = s >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 2147483648 - 1; }; }
+/** Filtro a stato variabile: lp e bp. */
+function svf() { let a = 0, b = 0; return (x, f, q) => { const g = Math.tan(Math.PI * Math.min(f, 20000) / SR), k = 1 / q, d = 1 / (1 + g * (g + k)), v1 = d * (a + g * (x - b)), v2 = b + g * v1; a = 2 * v1 - a; b = 2 * v2 - b; return { lp: v2, bp: v1 * k }; }; }
+
+/** Tempi controllati e in ordine; errore se tagli mancanti o fuori dal video. */
+function leggi(j, dur) {
+  if (!j || !Array.isArray(j.tagli) || !num(dur) || dur < 5 || dur > 90) throw new Error('tempi o durata non validi');
+  const tagli = j.tagli.slice();
+  if (tagli.length < 2 || !tagli.every((t, i) => num(t) && t > 0 && t < dur && (!i || t > tagli[i - 1]))) throw new Error('tagli non validi');
+  if (num(j.dur) && Math.abs(j.dur - dur) > 0.3) throw new Error('i tempi sono di un altro video');
+  const cuore = (Array.isArray(j.cuore) ? j.cuore : []).filter(t => num(t) && t > 0 && t < dur - 0.3);
+  return { dur, tagli, cuore, titolo: num(j.titolo) && j.titolo >= 0 && j.titolo < tagli[0] ? j.titolo : null, eventi: riduci(j.eventi, dur) };
+}
+/** Eventi validi in ordine di tempo; se due cadono insieme resta il piu importante. Le battute fitte restano tutte. */
+function riduci(eventi, dur) {
+  const v = (Array.isArray(eventi) ? eventi : []).filter(e => e && TIPI.indexOf(e.tipo) >= 0 && num(e.t) && e.t >= 0 && e.t < dur - 0.3)
+    .map((e, i) => ({ t: e.t, tipo: e.tipo, i })).sort((a, b) => a.t - b.t || a.i - b.i), out = [];
+  v.forEach(e => {
+    const p = out[out.length - 1];
+    if (!p || e.t - p.t >= INSIEME - 1e-6) { out.push(e); return; }
+    if (TIPI.indexOf(e.tipo) < TIPI.indexOf(p.tipo)) out[out.length - 1] = e;
+  });
+  return out.slice(0, EVENTI_MAX).map(e => ({ t: e.t, tipo: e.tipo }));
+}
+/** Momento in cui il problema si risolve: l ultima conferma dal terzo taglio in poi senza errori dopo, altrimenti la domanda finale. */
+function risolto(T) {
+  const chiusura = T.tagli[T.tagli.length - 2], da = T.tagli[Math.max(0, T.tagli.length - 3)];
+  const s = T.eventi.filter(e => e.t >= da && e.t < chiusura && (e.tipo === 'conferma' || e.tipo === 'errore')), u = s[s.length - 1];
+  return u && u.tipo === 'conferma' ? u.t : chiusura;
+}
+/** Numero che dipende dal reel (tempi e immagine): stesso reel, stesso suono; reel diverso, tonalita e accordi diversi. */
+function impronta(T, chi) { let h = 2166136261; JSON.stringify([T.dur, T.tagli, T.eventi, chi || '']).split('').forEach(c => { h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; }); return h; }
+
+/** Le due tracce: effetti e fondo (stereo), con i tempi in cui ogni effetto deve sentirsi. */
+function componi(T, chi, reg) {
+  const presenza = (reg && reg.presenza) || 0, piano = (reg && reg.piano) || [];   // piano: secondi degli effetti deboli, dove il fondo scende un attimo
+  const N = Math.round(SR * T.dur), st = () => [new Float32Array(N), new Float32Array(N)];
+  const secco = st(), fondo = st(), riv = st(), rivF = st(), attesi = [], H = impronta(T, chi), tono = TONI[H % TONI.length], GIRO = GIRI[(H >>> 8) % GIRI.length], R = rnd(H | 1);
+  let seme = 11;
+  const lati = pan => [Math.cos((pan + 1) * Math.PI / 4), Math.sin((pan + 1) * Math.PI / 4)];
+  const fx = (t0, dur, pan, g, invio, fn) => { const o = Math.round(t0 * SR), n = Math.round(dur * SR), [l, r] = lati(pan);
+    for (let i = 0; i < n && o + i < N; i++) { const v = g * fn(i / SR); if (o + i < 0) continue; secco[0][o + i] += v * l; secco[1][o + i] += v * r; riv[0][o + i] += v * l * invio; riv[1][o + i] += v * r * invio; } };
+  const env = (x, a, d) => Math.min(1, x * a) * Math.exp(-x * d);
+  // strumenti
+  const tasto = (t, p) => { const r = rnd(seme += 7), f = svf(), g = svf(), c = 2100 + 700 * R(), b = 520 + 90 * R();
+    fx(t, 0.06, p, 0.30 + 0.05 * R(), 0.10, x => { const n = r(); return 1.8 * f(n, c, 1.2).bp * Math.exp(-x * 170) + 1.6 * g(n, b, 2.2).bp * Math.exp(-x * 80); }); };
+  const pop = (t, p, m, g) => fx(t, 0.30, p, g, 0.30, x => { const f = hz(m + tono) * (1 + 0.35 * Math.exp(-x * 70)); return (Math.sin(TAU * f * x) + 0.35 * Math.sin(2 * TAU * f * x) * Math.exp(-x * 14)) * env(x, 500, 17); });
+  const nota = (t, m, g, p) => fx(t, 1.6, p, g, 0.55, x => { const f = TAU * hz(m + tono) * x; return (Math.sin(f) + 0.30 * Math.sin(2 * f) * Math.exp(-x * 5) + 0.10 * Math.sin(3 * f) * Math.exp(-x * 11)) * env(x, 260, 3.6); });
+  // guasto: due note vicine che scendono, con armoniche fra 250 e 900 Hz perche si senta anche dal telefono
+  const guasto = (t, g) => { const r = rnd(seme += 5), f = svf(), q = svf(); let a = 0, b = 0;
+    fx(t, 0.95, 0, g, 0.35, x => { const k = 1 - 0.16 * Math.min(1, x / 0.45), e = env(x, 700, 4.6); a += 311 * k / SR; b += 330 * k / SR; const s = (2 * (a % 1) - 1) + (2 * (b % 1) - 1);
+      return 0.55 * q(s, 1500 * Math.exp(-x * 2.2) + 420, 0.8).lp * e + 0.55 * Math.sin(TAU * (78 + 60 * Math.exp(-x * 20)) * x) * env(x, 700, 8) + 0.9 * f(r(), 900, 0.9).bp * Math.exp(-x * 45); }); };
+  const graffio = (t, g) => fx(t, 0.26, 0.2, g, 0.18, x => { const f = TAU * (740 - 900 * x) * x; return (Math.sin(f) + 0.4 * Math.sin(2 * f)) * Math.min(1, x * 400) * Math.sin(Math.PI * cl(0.35 + 0.65 * x / 0.26, 0, 1)); });
+  const cambio = (t, g) => { const r = rnd(seme += 3), f = svf(); fx(t - 0.36, 0.56, 0, g, 0.25, x => { const u = x / 0.56, e = u < 0.643 ? Math.pow(u / 0.643, 2.4) : Math.pow(Math.max(0, 1 - (u - 0.643) / 0.357), 1.7); return 2.4 * f(r(), 420 + 1500 * Math.pow(Math.min(1, u / 0.643), 1.6), 0.9).bp * e; }); };
+  const colpo = (t, g) => fx(t, 0.7, 0, g, 0.22, x => (0.7 * Math.sin(TAU * (56 + 55 * Math.exp(-x * 22)) * x) + 0.75 * Math.sin(TAU * 220 * (1 + 0.25 * Math.exp(-x * 40)) * x) * Math.exp(-x * 6) + 0.35 * Math.sin(TAU * 440 * x) * Math.exp(-x * 14)) * env(x, 500, 6.5));
+  const vuoto = sm(1 - T.eventi.length / 8);   // poche azioni a schermo: fondo piu presente e qualche nota in piu, se no il reel sembra muto
+  const accordo = t => [60, 67, 72, 76].forEach((m, j) => nota(t + j * 0.07, m, 0.20 * (1 - 0.1 * vuoto), -0.3 + 0.2 * j));
+
+  // cambi di scena: il finale ha solo le sue note
+  const fine = T.tagli[T.tagli.length - 1], cambi = T.tagli.slice(0, -1), chiusura = cambi[cambi.length - 1], pieno = risolto(T), rotti = [];
+  cambi.forEach(t => { const u = t === chiusura; cambio(t, u ? 0.13 : 0.20); colpo(t, u ? 0.22 : 0.30); });
+  // eventi delle scene
+  const E = T.eventi, scena = t => cambi.filter(c => c <= t + 0.05).length, conta = {};
+  const passo = (t, k) => { const s = scena(t) + k; conta[s] = (conta[s] || 0) + 1; return conta[s] - 1; };
+  E.forEach((e, i) => {
+    const t = e.t, prima = i ? t - E[i - 1].t : 9, dopo = i < E.length - 1 ? E[i + 1].t - t : 9;
+    attesi.push(e);
+    if (e.tipo === 'battuta') {
+      const n = passo(t, 'b');   // una riga scritta sono piu tasti; battute gia fitte: un tasto con una nota leggera che sale
+      if (dopo > 0.2 && prima > 0.2) for (let q = 0; q < Math.min(4, Math.floor(dopo / 0.06)); q++) tasto(t + q * 0.058 + (q ? 0.007 * R() : 0), -0.25 + 0.14 * q);
+      else { const p = cl(-0.5 + n / 13, -0.5, 0.5); tasto(t, p); pop(t, p, 52 + n % 7, 0.10 + 0.008 * Math.min(n, 12)); }
+    } else if (e.tipo === 'messaggio') { const n = passo(t, 'm'); pop(t, n % 2 ? -0.3 : 0.3, n % 2 ? 67 : 72, 0.32); }
+    else if (e.tipo === 'comparsa') { const n = passo(t, 'c'); pop(t, n % 2 ? 0.3 : -0.3, SCALA[n % SCALA.length], 0.28); }
+    else if (e.tipo === 'spostamento') graffio(t, 0.16);
+    else if (e.tipo === 'errore') { const u = rotti[rotti.length - 1]; if (u !== undefined && t - u < GUASTO_OGNI) { graffio(t, 0.18); return; } guasto(t, rotti.length ? 0.50 : 0.60); rotti.push(t); }
+    else if (t === pieno) accordo(t);
+    else { const m = SALITA[passo(t, 'k') % SALITA.length]; pop(t, 0.2, m, 0.30); nota(t, m, 0.14, -0.1); nota(t + 0.09, m + 7, 0.12, 0.2); }
+  });
+  if (!E.length && T.titolo !== null) { nota(T.titolo, 64, 0.20, -0.3); nota(T.titolo + 0.11, 69, 0.18, 0); nota(T.titolo + 0.22, 76, 0.18, 0.3); attesi.push({ t: T.titolo, tipo: 'titolo' }); }
+  if (pieno === chiusura) accordo(chiusura + 0.05);
+  nota(Math.min(fine + 0.55, T.dur - 1), 72, 0.13, -0.2); nota(Math.min(fine + 0.65, T.dur - 0.9), 79, 0.11, 0.2);
+  T.cuore.forEach((t, j) => { colpo(t, j ? 0.24 : 0.30); colpo(t + 0.16, j ? 0.13 : 0.17); attesi.push({ t, tipo: 'cuore' }); });
+
+  // fondo: un accordo lento per scena, senza battito, che si apre quando il problema si risolve
+  const conf = [0].concat(cambi.filter(t => t < pieno - 0.5)), tratti = conf.map((a, i) => [a, i + 1 < conf.length ? conf[i + 1] : pieno, GIRO[i % GIRO.length]]).concat([[pieno, fine + 0.5, PIENO_ACC], [fine + 0.5, T.dur + 3, FINE_ACC]]);
+  const P = conf.map((a, i) => [a, [0.22, 0.34, 0.42, 0.38][Math.min(i, 3)]]).map(([a, x]) => [a, x + (0.62 - x) * Math.max(vuoto, presenza)]).concat([[pieno - 0.3, 0.45 + 0.2 * Math.max(vuoto, presenza)], [pieno + 0.9, 1], [fine + 0.5, 0.9], [T.dur, 0.6]]).filter((p, i, l) => !i || p[0] > l[i - 1][0]);
+  const apre = t => { for (let i = 1; i < P.length; i++) if (t <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * sm((t - P[i - 1][0]) / (P[i][0] - P[i - 1][0])); return 0.6; };
+  // senza azioni da seguire: note dell accordo della scena, una alla volta, lontane dai cambi (non fingono di seguire l immagine)
+  if (vuoto > 0.5) tratti.slice(0, conf.length).forEach(([a, z, note], q) => { for (let t = a + (q ? 1.1 : 1.6), n = 0; t < z - 0.7; t += 0.8, n++) nota(t, note[1 + [0, 2, 3, 1][n % 4]] + 12, [0.045, 0.075, 0.11, 0.075][Math.min(q, 3)] * vuoto, n % 2 ? 0.3 : -0.3); });
+  tratti.forEach(([a, z, note], q) => note.forEach((m, j) => { for (let v = 0; v < 3; v++) {
+    const f = hz(m + tono) * Math.pow(2, (v - 1) * 6 / 1200), [l, r] = lati(cl((v - 1) * 0.8 + (j % 2 ? 0.2 : -0.2), -1, 1)), flt = svf(), i1 = Math.min(N, Math.round((z + 0.8) * SR));
+    let ph = Math.abs(R());
+    for (let i = Math.max(0, Math.round((a - 0.2) * SR)); i < i1; i++) { const t = i / SR; ph += f / SR; if (ph >= 1) ph--;
+      const e = (q ? sm((t - a + 0.2) / 0.9) : 1) * (1 - sm((t - z) / 0.8)), u = (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph) * 0.7 + (2 * ph - 1) * 0.3;
+      const s = flt(u, 560 + 700 * apre(t) + 160 * Math.sin(TAU * 0.07 * t + j * 1.3 + v), 0.7).lp * (j ? 0.05 : 0.055) * e; fondo[0][i] += s * l; fondo[1][i] += s * r; } } }));
+  // il fondo scende prima di ogni guasto e di ogni taglio, poi risale piano
+  const giu = cambi.map(t => [t, 0.55]).concat(rotti.map(t => [t, 0.75]));
+  for (let i = 0; i < N; i++) { const t = i / SR; let k = apre(t); giu.forEach(([a, q]) => { if (t > a - 0.45 && t < a + 3) k *= 1 - q * (t < a ? sm((t - a + 0.45) / 0.4) : Math.exp(-(t - a) * 1.6)); });
+    let g = 0; piano.forEach(a => { if (t > a - 0.3 && t < a + 1.5) g = Math.max(g, t < a ? sm((t - a + 0.3) / 0.25) : Math.exp(-Math.max(0, t - a - 0.1) * 3)); }); k *= 1 - 0.6 * g;
+    for (let c = 0; c < 2; c++) { fondo[c][i] *= k; rivF[c][i] = fondo[c][i] * 0.35; } }
+  riverbero(riv, secco); riverbero(rivF, fondo);
+  return { effetti: secco, fondo, attesi, pieno, rotti, tono, giro: GIRI.indexOf(GIRO) };
+}
+function riverbero(inp, dst) {
+  const d = [1523, 1879, 2131, 2477, 2791, 3163, 3527, 3907], b = d.map(n => new Float32Array(n)), p = d.map(() => 0), lp = d.map(() => 0), g = d.map(n => Math.pow(10, -3 * n / SR / 1.7)), N = inp[0].length;
+  for (let i = 0; i < N; i++) {
+    const o = d.map((n, k) => (lp[k] += 0.42 * (b[k][p[k]] - lp[k]))), h = o.slice();
+    for (let s = 1; s < 8; s *= 2) for (let a = 0; a < 8; a += 2 * s) for (let q = a; q < a + s; q++) { const x = h[q], y = h[q + s]; h[q] = x + y; h[q + s] = x - y; }
+    for (let k = 0; k < 8; k++) { b[k][p[k]] = h[k] * 0.35355 * g[k] + (k % 2 ? inp[1][i] : inp[0][i]) * 0.5; if (++p[k] >= d[k]) p[k] = 0; }
+    dst[0][i] += (o[0] + o[2] + o[4] + o[6]) * 0.3; dst[1][i] += (o[1] + o[3] + o[5] + o[7]) * 0.3;
+  }
+}
+/** Somma delle due tracce con i loro livelli: via la continua, picchi arrotondati, entrata e uscita morbide. */
+function mescola(m, ge, gf, dur) {
+  const N = m.effetti[0].length, out = [new Float32Array(N), new Float32Array(N)];
+  for (let c = 0; c < 2; c++) { let hp = 0, px = 0; for (let i = 0; i < N; i++) { const x = m.effetti[c][i] * ge + m.fondo[c][i] * gf; hp = 0.9955 * (hp + x - px); px = x;
+    const a = Math.abs(hp), t = i / SR; out[c][i] = (a < 0.6 ? hp : Math.sign(hp) * (0.6 + 0.22 * Math.tanh((a - 0.6) / 0.22))) * sm(t / 0.12) * sm((dur - t) / 0.7); } }
+  return out;
+}
+/** dB di ogni effetto sul fondo nei suoi primi 100 ms, solo sopra 200 Hz. */
+function stacchi(m, ge, gf) {
+  const alto = tr => { const f = svf(), g = svf(), o = new Float32Array(tr[0].length); for (let i = 0; i < o.length; i++) { const x = (tr[0][i] + tr[1][i]) / 2; const a = f(x, 200, 0.707), y = x - a.lp - a.bp / 0.707, b = g(y, 200, 0.707); o[i] = y - b.lp - b.bp / 0.707; } return o; };
+  if (!m.alti) m.alti = [alto(m.effetti), alto(m.fondo)];
+  const rms = (v, t) => { let s = 0; const a = Math.round(t * SR), n = Math.round(0.1 * SR); for (let i = a; i < a + n && i < v.length; i++) s += v[i] * v[i]; return 10 * Math.log10(s / n + 1e-12); };
+  return m.attesi.map(e => ({ t: e.t, tipo: e.tipo, db: rms(m.alti[0], e.t) - rms(m.alti[1], e.t) + 20 * Math.log10(ge / gf) }));
+}
+/** WAV stereo a 24 bit. */
+function wav(ch, file) {
+  const n = ch[0].length, b = Buffer.alloc(44 + n * 6);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 6, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 6, 28); b.writeUInt16LE(6, 32); b.writeUInt16LE(24, 34); b.write('data', 36); b.writeUInt32LE(n * 6, 40);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) b.writeIntLE(Math.round(cl(ch[c][i], -1, 1) * 8388607), 44 + i * 6 + c * 3, 3);
+  fs.writeFileSync(file, b);
+}
+/** Volume, dinamica e picco vero dal riepilogo di ebur128; null se manca un valore. */
+function misureDaLog(log) {
+  const s = String(log || ''), k = s.lastIndexOf('Summary:'), v = re => { const m = re.exec(s.substring(k)); return m ? Number(m[1]) : NaN; };
+  const r = { lufs: v(/\bI:\s+(-?[\d.]+) LUFS/), lra: v(/\bLRA:\s+(-?[\d.]+) LU\b/), picco: v(/\bPeak:\s+(-?[\d.]+) dBFS/) };
+  return k >= 0 && [r.lufs, r.lra, r.picco].every(Number.isFinite) ? r : null;
+}
+function misura(file) { return misureDaLog(spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1e8 }).stderr); }
+const coperto = db => 'un effetto coperto dal fondo (' + db.toFixed(1) + ' dB)';
+/** Problemi delle misure: elenco vuoto = va bene. */
+function fuori(m, minimo) {
+  if (!m) return ['misure non lette'];
+  const p = [];
+  if (m.lufs < MISURE.lufsMin || m.lufs > MISURE.lufsMax) p.push('volume ' + m.lufs + ' LUFS');
+  if (m.lra < MISURE.lra || m.lra > MISURE.lraMax) p.push('dinamica ' + m.lra + ' LU');
+  if (m.picco > MISURE.picco) p.push('picco ' + m.picco + ' dB');
+  if (minimo < MISURE.stacco) p.push(coperto(minimo));
+  return p;
+}
+const sonda = (file, args) => execFileSync('ffprobe', ['-v', 'error'].concat(args, ['-of', 'csv=p=0', file]), { encoding: 'utf8' }).trim();
+const immagine = file => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v:0', '-c', 'copy', '-f', 'md5', '-'], { encoding: 'utf8' }).trim();
+
+function crea(video, tempi, uscita) {
+  const dur = Number(sonda(video, ['-select_streams', 'v:0', '-show_entries', 'stream=duration'])), T = leggi(JSON.parse(fs.readFileSync(tempi, 'utf8')), dur), chi = immagine(video);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'suono-')), fw = path.join(dir, 'a.wav'), fv = path.join(dir, 'v.mp4'), scarti = [];
+  try {
+    for (const presenza of PRESENZE) {
+     let m = componi(T, chi, { presenza });
+     const deboli = stacchi(m, EQUILIBRI[0][0], EQUILIBRI[0][1]).filter(x => x.db < MISURE.stacco + 2).map(x => x.t);
+     if (deboli.length) m = componi(T, chi, { presenza, piano: deboli });
+     let alta = Infinity;   // dinamica gia troppo ampia: con effetti ancora piu forti peggiora, si passa alla presenza dopo
+     for (const [e, f] of EQUILIBRI) {
+      if (alta !== Infinity && f / e < alta) continue;
+      const st = stacchi(m, e, f), minimo = st.length ? Math.min(...st.map(x => x.db)) : 99;
+      if (minimo < MISURE.stacco) { scarti.push(presenza + '/' + e + ':' + f + ' ' + coperto(minimo)); continue; }   // gia escluso: niente misure
+      let k = 1, r = null;
+      for (let giro = 0; giro < 3; giro++) {   // il limite dei picchi cambia un po il volume: si corregge e si rimisura
+        wav(mescola(m, e * k, f * k, dur), fw); r = misura(fw);
+        if (!r || Math.abs(r.lufs - MISURE.lufs) <= 0.2) break;
+        k *= Math.pow(10, (MISURE.lufs - r.lufs) / 20);
+      }
+      if (fuori(r, minimo).length) { scarti.push(presenza + '/' + e + ':' + f + ' ' + fuori(r, minimo).join(', ')); if (r && r.lra > MISURE.lraMax) alta = f / e; continue; }
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', video, '-i', fw, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', fv]);
+      const finale = misura(fv), guai = fuori(finale, minimo);   // si misura il file che esce, non la prova
+      if (guai.length) { scarti.push(e + ':' + f + ' dopo la codifica ' + guai.join(', ')); continue; }
+      if (immagine(fv) !== chi) throw new Error('immagine cambiata');
+      if (sonda(fv, ['-show_entries', 'stream=codec_type']).split(/\s+/).sort().join() !== 'audio,video') throw new Error('flussi non previsti');
+      if (Math.abs(Number(sonda(fv, ['-show_entries', 'format=duration'])) - dur) > 0.1) throw new Error('durata cambiata');
+      fs.copyFileSync(fv, uscita);
+      return Object.assign({ equilibrio: e + ':' + f, presenza, piano: deboli.length, stacco: Math.round(minimo * 10) / 10, eventi: T.eventi.length, pieno: m.pieno, tono: m.tono, giro: m.giro }, finale);
+     }
+    }
+    throw new Error('nessun equilibrio nelle misure: ' + scarti.join(' | '));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+function main() {
+  const [video, tempi, uscita] = process.argv.slice(2);
+  if (!video || !tempi || !uscita || path.resolve(video) === path.resolve(uscita)) { console.error('uso: node video/suono.js video.mp4 tempi.json uscita.mp4'); process.exit(2); }
+  fs.rmSync(uscita, { force: true });   // mai un file di un montaggio precedente
+  try {
+    const r = crea(video, tempi, uscita);
+    console.log('suono ok: ' + r.lufs + ' LUFS, dinamica ' + r.lra + ', picco ' + r.picco + ', stacco minimo ' + r.stacco + ' dB, eventi ' + r.eventi + ', equilibrio ' + r.equilibrio + ', presenza ' + r.presenza + ', tono ' + r.tono + ', accordi ' + r.giro);
+  } catch (e) { fs.rmSync(uscita, { force: true }); console.error('suono non riuscito, nessun file: ' + e.message); process.exit(1); }
+}
+if (require.main === module) main();
+module.exports = { MISURE, TIPI, leggi, riduci, risolto, componi, mescola, stacchi, misureDaLog, fuori, crea };
