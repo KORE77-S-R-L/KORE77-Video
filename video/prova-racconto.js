@@ -16,7 +16,7 @@ const ORDINI = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]
 function stili(casi) {
   const S = RA.SCELTE, visti = new Set(), tutti = [], arrivo = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
   S.fondi.forEach(a => S.fondi.forEach(b => S.fondi.forEach(c => S.arrivo.forEach(f => { if (a !== b && b !== c && c !== arrivo[f]) for (let m = 0; m < 8; m++) S.apertura.forEach(q => S.uscite.forEach((u, i) => tutti.push({ apertura: q, fondi: [a, b, c], posizioni: [0, 1, 2].map(j => S.posizioni[m >> j & 1]), uscite: [0, 1, 2].map(j => S.uscite[(i + j) % 4]), camera: S.camera[(i + m) % 3], arrivo: f }))); }))));
-  return casi.map(({ ordine, massimo }) => { let meglio, voto = -1, prese; for (const s of tutti) { const c = ordine.map((o, j) => [o, s.fondi[j], s.posizioni[j]].join()).concat(ordine.map((o, j) => o + s.uscite[j]), s.apertura + s.arrivo, s.apertura + massimo, s.arrivo + massimo, s.camera), v = c.filter(x => !visti.has(x)).length; if (v > voto) { voto = v; meglio = s; prese = c; } } prese.forEach(x => visti.add(x)); return meglio; });
+  return casi.map(({ ordine, massimo }) => { let meglio, voto = -1, prese; for (const s of tutti) { const c = ordine.map((o, j) => [o, s.fondi[j], s.posizioni[j]].join()).concat(ordine.map((o, j) => o + s.uscite[j]), s.apertura + s.arrivo, s.apertura + massimo, s.arrivo + massimo, s.camera), v = c.filter(x => !visti.has(x)).length; if (v > voto) { voto = v; meglio = s; prese = c; } } if (!voto) visti.clear(); prese.forEach(x => visti.add(x)); return meglio; });
 }
 function dati(massimo, ordine, simbolo, stile) {
   const t = (c, corto) => massimo ? lungo(c.max) : corto, u = (c, corto) => massimo ? una(c.max) : corto, n = massimo ? 4 : 3, giro = f => Array.from({ length: n }, (x, i) => f(i));
@@ -76,7 +76,7 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
         for (const [nome, t, logo] of fermi) { await vai(t);
           (await p.evaluate((X, Z1, Y0, Y1, MINIMO, cop) => {
             const m = [], l = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-            while (w.nextNode()) { const e = w.currentNode.parentElement; if (!w.currentNode.data.trim() || e.closest('script,style') || /-n(\s|$)/.test(e.className) && e.style.opacity === '0.2') continue;
+            while (w.nextNode()) { const e = w.currentNode.parentElement; if (!w.currentNode.data.trim() || e.closest('script,style') || e.classList.contains('ra-sfondo')) continue;
               let o = 1, q = e, vis = true; while (q && q !== document.body) { const s = getComputedStyle(q); o *= +s.opacity; if (s.visibility === 'hidden') vis = false; q = q.parentElement; } if (!vis || o < 0.5) continue;
               const r = document.createRange(); r.selectNodeContents(w.currentNode); const f = r.getBoundingClientRect(), hh = parseFloat(getComputedStyle(e).fontSize), c = { left: f.left, right: f.right, top: f.top + hh * 0.24, bottom: f.bottom - hh * 0.2 };   // inchiostro, non riquadro del font
               l.push({ s: w.currentNode.data.trim(), c, px: parseFloat(getComputedStyle(e).fontSize), e }); }
