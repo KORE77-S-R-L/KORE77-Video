@@ -35,7 +35,12 @@ if (process.argv[2] === 'pagine') {
   H.formatoProva(formato);
   const casi = []; [0, 1, 2].forEach(g => ORDINI.forEach((o, i) => casi.push({ ordine: o, massimo: (i + g) % 2 === 0, simbolo: cat.parti.blocco.campi.simbolo.valori[(i + g) % 3] }))); const st = stili(casi);
   casi.forEach((c, i) => { const s = i ? st[i] : undefined, d = dati(c.massimo, c.ordine, c.simbolo, s), id = i + '-' + c.ordine.join('') + (c.massimo ? '-lunghi' : '-corti') + (s ? '-' + s.apertura + '-' + s.arrivo : ''), ko = RA.controlla(d); if (ko.length) throw new Error(ko.join('; ')); H.progetto(d, path.join(dir, id), 'reel'); fuori[id] = { R: Object.assign({}, H.R), stile: s || RA.STILE0, pezzi: d.racconto.punti.map(x => x.pezzo) }; });
-  fs.writeFileSync(path.join(dir, 'casi.json'), JSON.stringify(fuori)); process.exit(0);
+  fs.writeFileSync(path.join(dir, 'casi.json'), JSON.stringify(fuori));
+  // ripresa continua: titolo accanto al lucchetto su una riga, su due, e con le parole piu lunghe che regge
+  const continui = {}; ['Fatevi dare', "Fatevi dare dall'agenzia", "Fatevi consegnare dal fornitore"].forEach((s, i) => { const d = dati(false, [0, 1, 2], 'lucchetto'); d.id = 'collaudo-continuo-' + i; d.racconto.oggetto = { nome: 'Ordine', valore: '1042', stato: 'Verso il gestionale', esempio: true }; d.racconto.blocco.esito = 'Non è nel gestionale'; d.racconto.arrivo.esito = 'Arrivato';
+    d.racconto.continuo = { titoli: { apre: ['Un ordine non arriva', 'Chi interviene da voi?'], raccoglie: 'Le ultime urgenze', conta: 'Quante ne risolvete voi?', sblocca: [s, 'Ora potete entrare'], chiude: "L'autonomia comincia dagli accessi" }, richieste: ['Prezzi', 'Giacenze', 'Campagna'], nostra: 0, noi: 'Voi', altri: 'Agenzia', lista: ['Credenziali', 'Formazione', 'Istruzioni'] };
+    H.progetto(d, path.join(dir, d.id), 'reel'); continui[d.id] = { titolo: s, R: Object.assign({}, H.R) }; });
+  fs.writeFileSync(path.join(dir, 'continui.json'), JSON.stringify(continui)); process.exit(0);
 }
 
 let n = 0, ko = 0; const esito = (ok, s) => { n++; if (!ok) ko++; if (!ok || process.env.TUTTO) console.log((ok ? 'ok  ' : 'KO  ') + s); };
@@ -140,6 +145,20 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
         if (diversi > 50) male.push('anello: ' + diversi + ' punti diversi'); errori.forEach(e => male.push('errore: ' + e));
         esito(!male.length, formato + ' ' + id + (male.length ? '\n      ' + male.slice(0, 8).join('\n      ') : ''));
       }
+      // ripresa continua, a ogni fotogramma: il lucchetto (arco compreso, anche mentre si apre) non tocca mai il titolo; "in viaggio" e "arrivato" mai insieme, e il cambio cade a biglietto fermo
+      const continui = JSON.parse(fs.readFileSync(path.join(dir, 'continui.json'), 'utf8'));
+      for (const id of Object.keys(continui)) { const { R, titolo } = continui[id], male = new Set(); let visti = 0, prima = null, cambio = 0; await p.goto(pathToFileURL(path.join(dir, id, 'index.html')).href); await p.evaluate(() => document.fonts.ready);
+        const vai = s => p.evaluate(s => { tl.seek(s, false); document.querySelectorAll('.clip').forEach(e => { const a = +e.dataset.start, d = +e.dataset.duration; e.style.visibility = s >= a - 1e-6 && s < a + d - 1e-6 ? 'visible' : 'hidden'; }); }, s);
+        for (let q = Math.ceil(R.TAGLI[1] * 30); q < R.C0 * 30; q++) { await vai(q / 30);
+          const r = await p.evaluate((X, Z1) => { const s = document.querySelector('.l2 svg'), f = s.getScreenCTM().a, m = []; let v = 0;
+            const pezzi = [...s.querySelectorAll('path,rect,circle')].filter(e => +getComputedStyle(e).opacity > 0.3).map(e => { const c = e.getBoundingClientRect(), z = (parseFloat(e.getAttribute('stroke-width')) || 0) / 2 * f; return { l: c.left - z, r: c.right + z, t: c.top - z, b: c.bottom + z }; });
+            for (const k of ['.t5', '.t6']) { const e = document.querySelector(k); if (+getComputedStyle(e).opacity < 0.05) continue; v = 1; const w = document.createRange(); w.selectNodeContents(e.querySelector('span')); const h = parseFloat(getComputedStyle(e).fontSize), righe = [...w.getClientRects()];
+              if (righe.length > 2) m.push('titolo su ' + righe.length + ' righe'); righe.forEach(c => { if (c.left < X - 24 || c.right > Z1 + 24) m.push('titolo fuori zona'); if (pezzi.some(z => c.right > z.l && c.left < z.r && c.bottom - h * 0.2 > z.t && c.top + h * 0.24 < z.b)) m.push('il lucchetto tocca il titolo ' + k); }); }
+            return { m, v }; }, X, Z1); visti += r.v; r.m.forEach(x => male.add(x)); }
+        for (let q = Math.ceil(R.C0 * 30); q < (R.C0 + 1.4) * 30; q++) { await vai(q / 30);
+          const r = await p.evaluate(() => { const o = k => +getComputedStyle(document.querySelector(k)).opacity, c = document.querySelector('.b-c').getBoundingClientRect(); return { st: o('.b-st'), ar: o('.b-arr'), y: c.top }; });
+          if (r.st > 0.02 && r.ar > 0.02 || r.st < 0.98 && r.ar < 0.98) male.add('le due scritte del biglietto si sovrappongono'); if (prima && !prima.ar && r.ar) { cambio++; if (Math.abs(r.y - prima.y) > 6) male.add('il cambio cade mentre il biglietto si muove: ' + Math.round(r.y - prima.y) + ' px'); } prima = r; }
+        if (!visti || cambio !== 1) male.add('titolo o cambio non trovato'); esito(!male.size, formato + ' ripresa continua: ' + titolo + (male.size ? '\n      ' + [...male].join('\n      ') : '')); }
     }
   } finally { await b.close(); fs.rmSync(base, { recursive: true, force: true }); }
   console.log(`${n - ko}/${n}`); process.exit(ko || !n ? 1 : 0);
