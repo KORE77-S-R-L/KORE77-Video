@@ -55,6 +55,9 @@ if (spawnSync('ffmpeg', ['-version']).status === 0) prove['file vero: immagine i
     // il fischio a 3 kHz del video di partenza non deve restare
     const db = x => Number(/mean_volume: (-?[\d.]+)/.exec(spawnSync('ffmpeg', ['-i', f(x), '-af', 'bandpass=f=3000:width_type=h:w=20,volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)[1]);
     assert.ok(db('v.mp4') - db('u.mp4') > 30, db('v.mp4') + ' ' + db('u.mp4'));
+    // il controllo del file finito: il nostro suono passa, con sotto il 25% di altro audio no
+    execFileSync('ffmpeg', ['-v', 'error', '-i', f('u.mp4'), '-i', f('v.mp4'), '-filter_complex', '[1:a]volume=0.25[m];[0:a][m]amix=inputs=2:normalize=0[a]', '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', f('sporco.mp4')]);
+    assert.ok(S.uguaglianza(f('u.mp4'), f('u.mp4')) > 0.999); const sp = S.uguaglianza(f('u.mp4'), f('sporco.mp4')); assert.ok(sp < S.SOLO_NOSTRO, 'sporco ' + sp);
     fs.writeFileSync(f('u.mp4'), 'vecchio'); assert.strictEqual(gira('v.mp4', 'manca.json', 'u.mp4').status, 1); assert.ok(!fs.existsSync(f('u.mp4')), 'il file di prima non resta');
     fs.writeFileSync(f('t2.json'), JSON.stringify(Object.assign({}, T0, { dur: 19 }))); assert.strictEqual(gira('v.mp4', 't2.json', 'u.mp4').status, 1); assert.ok(!fs.existsSync(f('u.mp4')));
     assert.strictEqual(gira('v.mp4', 't.json', 'v.mp4').status, 2, 'mai sopra il video di partenza'); assert.ok(fs.existsSync(f('v.mp4')));

@@ -20,6 +20,7 @@ const { execFileSync, spawnSync } = require('child_process');
 const SR = 48000, TAU = 2 * Math.PI;
 const MISURE = { lufs: -18, lufsMin: -19, lufsMax: -17, lra: 4, lraMax: 9, picco: -1, stacco: 6 };   // stacco: dB dell effetto sul fondo, sopra 200 Hz (telefono)
 const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti e fondo, dal preferito
+const SOLO_NOSTRO = 0.98;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
 const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
 const TIPI = ['errore', 'conferma', 'messaggio', 'spostamento', 'comparsa', 'battuta'];   // dal piu importante: se due cadono insieme suona il primo
 const INSIEME = 0.1, EVENTI_MAX = 80, GUASTO_OGNI = 1.2;
@@ -184,6 +185,12 @@ function fuori(m, minimo) {
 }
 const sonda = (file, args) => execFileSync('ffprobe', ['-v', 'error'].concat(args, ['-of', 'csv=p=0', file]), { encoding: 'utf8' }).trim();
 const immagine = file => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v:0', '-c', 'copy', '-f', 'md5', '-'], { encoding: 'utf8' }).trim();
+/** Quanto l audio di due file coincide (1 = lo stesso): se nel file finito resta musica o altro, scende. */
+function uguaglianza(a, b) {
+  const [x, y] = [a, b].map(f => { const z = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], { maxBuffer: 1e8 }); return new Float32Array(z.buffer.slice(z.byteOffset, z.byteOffset + (z.length >> 2) * 4)); });
+  let xy = 0, xx = 0, yy = 0; for (let i = 0; i < Math.min(x.length, y.length); i++) { xy += x[i] * y[i]; xx += x[i] * x[i]; yy += y[i] * y[i]; }
+  return xx && yy ? xy / Math.sqrt(xx * yy) : 0;
+}
 
 function crea(video, tempi, uscita) {
   const dur = Number(sonda(video, ['-select_streams', 'v:0', '-show_entries', 'stream=duration'])), T = leggi(JSON.parse(fs.readFileSync(tempi, 'utf8')), dur), chi = immagine(video);
@@ -208,11 +215,13 @@ function crea(video, tempi, uscita) {
       execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', video, '-i', fw, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', fv]);
       const finale = misura(fv), guai = fuori(finale, minimo);   // si misura il file che esce, non la prova
       if (guai.length) { scarti.push(e + ':' + f + ' dopo la codifica ' + guai.join(', ')); continue; }
+      const u = uguaglianza(fw, fv);
+      if (!(u >= SOLO_NOSTRO)) throw new Error('nel file finito c e altro oltre al nostro suono (' + u.toFixed(3) + ')');
       if (immagine(fv) !== chi) throw new Error('immagine cambiata');
       if (sonda(fv, ['-show_entries', 'stream=codec_type']).split(/\s+/).sort().join() !== 'audio,video') throw new Error('flussi non previsti');
       if (Math.abs(Number(sonda(fv, ['-show_entries', 'format=duration'])) - dur) > 0.1) throw new Error('durata cambiata');
       fs.copyFileSync(fv, uscita);
-      return Object.assign({ equilibrio: e + ':' + f, presenza, piano: deboli.length, stacco: Math.round(minimo * 10) / 10, eventi: T.eventi.length, pieno: m.pieno, tono: m.tono, giro: m.giro }, finale);
+      return Object.assign({ equilibrio: e + ':' + f, presenza, piano: deboli.length, uguale: Math.round(u * 1000) / 1000, stacco: Math.round(minimo * 10) / 10, eventi: T.eventi.length, pieno: m.pieno, tono: m.tono, giro: m.giro }, finale);
      }
     }
     throw new Error('nessun equilibrio nelle misure: ' + scarti.join(' | '));
@@ -228,4 +237,4 @@ function main() {
   } catch (e) { fs.rmSync(uscita, { force: true }); console.error('suono non riuscito, nessun file: ' + e.message); process.exit(1); }
 }
 if (require.main === module) main();
-module.exports = { MISURE, TIPI, leggi, riduci, risolto, componi, mescola, stacchi, misureDaLog, fuori, crea };
+module.exports = { MISURE, TIPI, leggi, riduci, risolto, componi, mescola, stacchi, misureDaLog, fuori, uguaglianza, SOLO_NOSTRO, crea };
