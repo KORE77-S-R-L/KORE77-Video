@@ -136,12 +136,15 @@ jobs:
               if nome == 'voce-sola.wav':
                   n = int(W * sr); k = len(x) // n; vp = 20 * np.log10(np.abs(x.mean(axis=1)[:k * n]).reshape(k, n).max(axis=1) + 1e-9)
           m = min(len(v[0]) for v in tr.values()); vp = vp[:m]
-          zitta = np.convolve(vp > -45, np.ones(11), 'same')[:m] == 0   # voce sotto -45 dBFS per 50 ms prima e dopo
+          # pause dai tempi delle frasi (audit: un tic nella traccia della voce alzerebbe il livello e la pausa non si vedrebbe), 50 ms dai bordi
+          zitta = np.zeros(m, bool); fs_ = [(f['start'], f['start'] + f['dur']) for f in T['frasi']]
+          for (a_, b_), (c_, d_) in zip(fs_, fs_[1:]): zitta[max(0, int((b_ + 0.05) / W)):max(0, int((c_ - 0.05) / W))] = True
+          vr = tr['voce-sola.wav'][1][:m]   # impulso nella voce sulla mediana dei 200 ms
           sopra = tr['audio.wav'][1][:m]; mu = tr['musica.wav'][1][:m]
           print(f'pause della voce: {zitta.sum() * W:.1f} s su {m * W:.1f}')
           for q in (50, 99, 99.9, 100):
               print(f'impulso nella banda sulla mediana di 200 ms, percentile {q}: mix nelle pause {np.percentile(sopra[zitta], q):.1f} dB, '
-                    f'musica da sola in tutto il video {np.percentile(mu, q):.1f} dB')
+                    f'voce nelle pause {np.percentile(vr[zitta], q):.1f} dB, musica da sola in tutto il video {np.percentile(mu, q):.1f} dB')
           # brano originale (brano.wav, un giro con lo stesso guadagno) allo stesso punto del giro: periodo = prima cucitura
           cu = T.get('cuciture', []); br = None
           if os.path.exists(f'{d}/brano.wav'):
@@ -152,8 +155,9 @@ jobs:
               return f'brano a {p:.3f} s +{br[1][i]:.1f} ({br[0][i]:.1f})' if 0 <= i < len(br[0]) else 'fuori dal brano'
           def riga(j, cosa):
               print(f'{cosa} {j * W:.3f} s: mix +{sopra[j]:.1f} dB ({tr["audio.wav"][0][j]:.1f}), musica +{mu[j]:.1f} ({tr["musica.wav"][0][j]:.1f}), '
-                    f'voce {tr["voce-sola.wav"][0][j]:.1f} dB (picco {vp[j]:.1f}), {nel_brano(j)}')
+                    f'voce +{vr[j]:.1f} ({tr["voce-sola.wav"][0][j]:.1f} dB, picco {vp[j]:.1f}), {nel_brano(j)}')
           for j in np.argsort(np.where(zitta, sopra, -99))[::-1][:10]: riga(j, 'pausa')
+          for j in np.argsort(np.where(zitta, tr['voce-sola.wav'][0][:m], -199))[::-1][:5]: riga(j, 'pausa, voce piu alta')
           # il punto t anche nel brano (audit): stesso punto del giro se la musica parte da 0 come nel video di prova
           j0 = int(t0 / W)
           if 0 <= j0 < m: riga(j0, f'punto (zitta {bool(zitta[j0])})')
