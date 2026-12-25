@@ -17,6 +17,8 @@ d = tempfile.mkdtemp(); prese = []
 PRIMA, SECONDA, TERZA, QUARTA, QUINTA, SESTA = ('Prima frase di prova.', 'Seconda frase riletta male una volta.', 'Terza frase mai capita.',
                                                 'Quarta frase della giuntura.', 'Quinta frase al limite.', 'Sesta frase della durata.')
 giri = {}   # testo -> prese gia fatte
+# secondo tentativo per la rilettura (25/12, audit): voti riletti giro per giro; la prima presa dura 3 s, le altre 4
+MARGINE = {'Frase con la seconda peggiore.': (0.94, 0.91), 'Frase con la seconda pari.': (0.94, 0.94), 'Frase con la seconda migliore.': (0.94, 1.0), 'Frase comoda.': (0.97, 1.0)}
 
 
 def presa(sporca, hz=220, sec=3):
@@ -31,6 +33,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
     t = testi[0]; k = giri.get(t, 0); giri[t] = k + 1
     # seconda: il caso vero di 51541037304 (frase 12), genera 0,93 e finale 0,81 al primo giro; quinta: solo il voto di genera al limite
     V.FRASI.append({'voto': 0.93 if t in (SECONDA, QUINTA) and k == 0 else 1.0})
+    if t in MARGINE: return [presa(False, sec=3 if k == 0 else 4)]
     if t == SESTA: return [presa(False, sec=3 if k == 0 else 5)]   # la sesta: la prima presa dura 3 s contro i 5 di quella da sostituire
     if t == QUARTA: return [presa(False, 230 if k == 0 else 150)]   # la quarta: la prima presa salta di 7 st dalla vicina (150 Hz)
     return [presa(t == PRIMA and k == 0)]   # la prima presa della prima frase ha il fondo sporco
@@ -39,6 +42,7 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
 def rileggi(wm, p, testo):
     """Rilettura finta con la misura della finale: la seconda frase riletta male solo al primo giro, la terza sempre."""
     k = giri.get(testo, 0)
+    if testo in MARGINE: return MARGINE[testo][min(k, 2) - 1], testo
     if testo == TERZA: return 0.80, testo + ' parola sbagliata in piu'
     if testo == SECONDA and k == 1: return 0.81, testo + ' altro'
     return 1.0, testo
@@ -92,6 +96,11 @@ def main(percorso):
     import soundfile as sf
     assert abs(sf.info(os.path.join(out, 'f-0.wav')).duration - 5) < 0.05, 'tenuta la presa che cambia la durata'
     assert vt.durata_ok(5.4, 5.0) and not vt.durata_ok(5.9, 5.0) and vt.durata_ok(9.0, 8.0) and not vt.durata_ok(9.3, 8.0)
+    # secondo tentativo sotto RV_COMODO: uno solo, tenuto solo se la rilettura e davvero piu alta
+    giri.clear(); out, t = esegui(vt, list(MARGINE), 'uscita-margine')
+    for i, (sec, n) in enumerate(((3, 2), (3, 2), (4, 2), (3, 1))):
+        assert abs(sf.info(os.path.join(out, f'f-{i}.wav')).duration - sec) < 0.05, f'margine, frase {i + 1}: tenuta la presa sbagliata'
+        assert f'frase {i + 1} giro {n}:' in t and f'frase {i + 1} giro {n + 1}:' not in t, f'margine, frase {i + 1}: giri diversi da {n}'
     # tetto dei rifacimenti della parte: con 2 giri in piu la frase mai capita si ferma al terzo, mai un giro infinito
     giri.clear(); vt.GIRI_EXTRA_MAX = 2
     out, t = esegui(vt, [TERZA], 'uscita-tetto')

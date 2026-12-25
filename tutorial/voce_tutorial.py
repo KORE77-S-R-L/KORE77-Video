@@ -20,8 +20,12 @@ MINUTI_EXTRA = 40
 GIRI_SOTTO = 2   # 24/12 (audit): prese nuove al massimo per una frase rifatta perche Whisper la legge male solo con la musica sotto
 # 25/12 (audit; video lungo 51727554821): 5 frasi su 59 tenute al primo giro con la rilettura della voce sola fra 0,90 e 0,92, e la 56
 # (0,91) caduta a 0,85 con la musica dopo il mix nuovo della riparazione. Sotto RV_COMODO una presa accettabile non ferma piu il giro:
-# al massimo un'altra presa, dentro puo_rifare() e i tetti di sempre, poi scelta() tiene la migliore (a parita, la rilettura piu alta)
-RV_COMODO = 0.93
+# al massimo un'altra presa, una volta sola per frase, dentro puo_rifare(); la seconda resta solo se sostituisce() la vuole
+# Da 0,93 a 0,96 (25/12, audit): lo stesso audio riceve voti diversi su runner diversi. Su 59 prese del lungo 51741906126 ne cambiano 4,
+# fino a 0,07 (1,00 -> 0,93), e la 56 passa da 0,94 a 0,88, sotto soglia; quelle a 0,97 restano 0,97. Causa cercata e NON chiusa (run
+# 51760916107, 51763447937): esclusi ordine delle letture, modello ricaricato, temperatura, numero di fili; forzare le istruzioni non
+# rende uguali i voti e float32, uguale nei runner provati, costa il doppio. Non riaprire la ricerca: il margine e qui, la soglia resta 0,90
+RV_COMODO = 0.96
 GIRI_SOLO_SM = 3   # una presa che passa tutto con somiglianza fra 0,48 e 0,56: al massimo 3 giri, fuori dal tetto dei giri in piu
 # riparazione nel job audio (24/12, audit): la presa rifatta non deve cambiare la durata della frase oltre la tolleranza, perche
 # linea del tempo del montaggio e avatar sono costruiti sulle durate; DURATE = '12:5.90,33:4.80' (secondi della presa di prima)
@@ -35,6 +39,12 @@ def durata_ok(d, prima):
 def basta(tutto, sm_ok, rv, fatte):
     """Il giro della frase si ferma: presa che passa tutto, somiglianza a posto e rilettura comoda (o gia una presa in piu fatta)."""
     return tutto and sm_ok and (rv >= RV_COMODO or fatte >= 2)
+
+
+def sostituisce(chiave, prima, in_piu, passa, rv, rv_prima):
+    """La presa nuova prende il posto di quella tenuta. Con una presa gia accettabile (in_piu: secondo tentativo per la sola rilettura)
+    solo se passa tutti i controlli, somiglianza comoda compresa, e la rilettura e davvero piu alta: a parita resta la prima (audit)."""
+    return (passa and rv > rv_prima) if in_piu else chiave > prima
 
 
 def puo_rifare(extra, secondi):
@@ -227,7 +237,8 @@ def main(cop_f, parte, parti, rif, uscita):
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
                   + (f' giuntura {eg:.1f} st' if i in mire else '') + (f' durata {du:.2f} s (prima {durate[i]:.2f})' if du is not None else ''), flush=True)
             chiave = scelta(sm, ok, capita, unita, rv, eg, tiene)
-            if not migliore or chiave > migliore['chiave']:
+            passa = ok and capita and unita and tiene and (not scegli or sm >= 0.56)
+            if not migliore or sostituisce(chiave, migliore['chiave'], primo_rv is not None, passa, rv, migliore['rv']):
                 migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, conta=V.conta(tutte[i], sentito))
                 V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
             if basta(ok and capita and unita and tiene, not scegli or sm >= 0.56, rv, fatte): break
@@ -300,13 +311,18 @@ def prova():
         loc = {a.arg for a in fn.args.args} | {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {a.asname or a.name.split('.')[0] for n in ast.walk(fn) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
         usati = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
         assert usati <= loc | glob, (fn.name, sorted(usati - loc - glob))
-    # 25/12 (audit): presa accettabile a 0,91 al primo giro, un'altra presa; a 0,95 ci si ferma come prima; alla seconda presa sempre
-    assert not basta(True, True, 0.91, 1) and basta(True, True, 0.95, 1) and basta(True, True, 0.91, 2) and not basta(False, True, 0.99, 1)
+    # 25/12 (audit): presa accettabile a 0,94 al primo giro, un'altra presa; a 0,97 nessuna; alla seconda presa ci si ferma sempre
+    assert not basta(True, True, 0.94, 1), 'presa a 0,94 accettata subito'
+    assert not basta(True, True, 0.91, 1) and basta(True, True, 0.97, 1) and basta(True, True, 0.94, 2) and not basta(False, True, 0.99, 1)
+    k = lambda rv, sm: scelta(sm, True, True, True, rv, 0.0)   # secondo tentativo: peggiore o pari resta la prima, anche se somiglia di piu
+    assert not sostituisce(k(0.91, 0.7), k(0.94, 0.6), True, True, 0.91, 0.94) and not sostituisce(k(0.94, 0.7), k(0.94, 0.6), True, True, 0.94, 0.94)
+    assert sostituisce(k(1.0, 0.6), k(0.94, 0.6), True, True, 1.0, 0.94) and not sostituisce(k(1.0, 0.6), k(0.94, 0.6), True, False, 1.0, 0.94)
+    assert sostituisce(k(0.94, 0.7), k(0.94, 0.6), False, True, 0.94, 0.94)   # fuori dal secondo tentativo vale scelta(), come prima
     assert not basta(True, False, 0.99, 1) and basta(True, True, RV_COMODO, 1)
     # due prese accettabili, 0,91 e 0,95: scelta() tiene la 0,95 (tutto il resto uguale)
     assert scelta(0.6, True, True, True, 0.95, 0.0) > scelta(0.6, True, True, True, 0.91, 0.0)
     prova_raccolta()
-    print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate; presa in piu sotto 0,93)', flush=True)
+    print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate; presa in piu sotto 0,96)', flush=True)
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['--prova']:
