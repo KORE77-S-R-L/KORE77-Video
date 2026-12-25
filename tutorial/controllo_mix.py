@@ -196,23 +196,33 @@ def main(d):
         rms = [sum(10 ** (r.get('RMS_level', -120) / 10) for r in l[i:i + g]) / g for i in range(0, len(l) - g, g)]
         import math
         db = [10 * math.log10(x + 1e-12) for x in rms]; sm, tm = 0, None
+        # 25/12 (audit; i 17 brani della libreria superano tutti 6 dB nel giro a qualche allineamento, run 51712540501): un salto oltre
+        # SALTO_DB e un difetto solo se il brano da solo (brano.wav, un giro, stesso guadagno) non ha lo stesso salto allo stesso punto
+        # del giro, come per le cuciture; se il brano non si puo misurare li vale la regola di prima (KO sopra SALTO_DB), mai in silenzio
+        cu = T.get('cuciture', []); X = T['musica'][0]['incrocio'] if T.get('musica') else 0; bs = os.path.join(d, 'brano.wav'); eb = None
+        try:
+            if os.path.exists(bs): eb = [10 ** (r.get('RMS_level', -120) / 10) for r in stats(bs, spettro=False)]
+        except Exception as e_:
+            print(f'musica: brano da solo non misurabile ({type(e_).__name__})', flush=True); eb = None
+        def nel_brano(t):   # salto del brano da solo fra i due secondi attorno a t, allo stesso punto del giro (None se non misurabile)
+            if not eb: return None
+            p = t - (cu[0] * sum(1 for c in cu if c <= t) if cu else 0); j = int(round(p / FIN))
+            u, v = eb[max(0, j - g):max(0, j)], eb[max(0, j):max(0, j + g)]
+            return abs(10 * math.log10(sum(v) / len(v) + 1e-12) - 10 * math.log10(sum(u) / len(u) + 1e-12)) if u and v else None
         for i in range(1, len(db)):
             t = i * g * FIN
             if t < 2 or t > T['dur'] - 6 or max(db[i], db[i - 1]) < -60: continue
             s = abs(db[i] - db[i - 1])
             if s > sm: sm, tm = s, t
-            if s > SALTO_DB: difetti.append(f'salto nella musica a {mmss(t)}: {s:.1f} dB fra due secondi vicini')
+            if s > SALTO_DB:
+                sb_ = nel_brano(t)
+                if sb_ is not None and s <= sb_ + 1: print(f'musica: salto del brano, non difetto: s {s:.2f}, brano {sb_:.2f} a {mmss(t)}', flush=True)
+                else: difetti.append(f'salto nella musica a {mmss(t)}: {s:.1f} dB fra due secondi vicini')
         print(f'musica: salto massimo {sm:.1f} dB fra due secondi vicini (soglia {SALTO_DB}), brani {len(T.get("musica", []))}', flush=True)
         if tm is not None:   # 25/12 (audit: tre video lunghi di fila a 6,0 sulla soglia 6): da dove viene il salto massimo. Il letto fra due
             # cuciture e il brano con il suo guadagno, le rampe sotto le frasi e le dissolvenze (fuori dalla misura): lo stesso punto del
             # brano da solo (brano.wav, un giro) con lo stesso salto vuol dire il brano; vicino a una cucitura la cucitura; se no la rampa
-            cu = T.get('cuciture', []); X = T['musica'][0]['incrocio'] if T.get('musica') else 0
-            vic = min([abs(tm - c - X / 2) for c in cu] or [float('inf')]); sb = None; bs = os.path.join(d, 'brano.wav')
-            if os.path.exists(bs):
-                eb = [10 ** (r.get('RMS_level', -120) / 10) for r in stats(bs, spettro=False)]
-                p = tm - (cu[0] * sum(1 for c in cu if c <= tm) if cu else 0); j = int(round(p / FIN))
-                u, v = eb[max(0, j - g):max(0, j)], eb[max(0, j):max(0, j + g)]
-                if u and v: sb = abs(10 * math.log10(sum(v) / len(v) + 1e-12) - 10 * math.log10(sum(u) / len(u) + 1e-12))
+            vic = min([abs(tm - c - X / 2) for c in cu] or [float('inf')]); sb = nel_brano(tm)
             dove = 'cucitura' if vic <= X / 2 + 1 else ('brano' if sb is not None and sb >= sm - 1 else 'rampa (non nel brano)')
             sbt = '-' if sb is None else f'{sb:.2f}'
             print(f'musica: salto massimo {sm:.2f} dB a {tm:.2f} s ({mmss(tm)}), nel brano da solo allo stesso punto {sbt} dB, '

@@ -45,10 +45,14 @@ w = wave.open(d + '/letto.wav', 'rb'); p = w.getparams(); a = array.array('h', w
 sr, ch = p.framerate, p.nchannels
 if tipo == 'buco':
     for i in range(int((c + 0.5) * sr) * ch, int((c + 0.8) * sr) * ch): a[i] = 0
+if tipo == 'gradino':   # 25/12: 5 s a -12 dB nel letto 20 s prima della prima cucitura, dove il brano da solo non ha salti
+    for i in range(int((c - 20) * sr) * ch, int((c - 15) * sr) * ch): a[i] = int(a[i] / 4)
+if tipo == 'senza_brano':   # 25/12: il brano da solo non si puo misurare, il salto del brano torna difetto
+    import os; os.remove(d + '/brano.wav')
 if tipo == 'click':
     for i in range(int((c + 1.2) * sr) * ch, int((c + 1.201) * sr) * ch): a[i] = 29490
 w = wave.open(d + '/letto.wav', 'wb'); w.setparams(p); w.writeframes(a.tobytes()); w.close()
-print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'click a {c + 1.2:.2f} s'))
+print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'gradino a {c - 20:.2f}-{c - 15:.2f} s' if tipo == 'gradino' else 'brano.wav tolto' if tipo == 'senza_brano' else f'click a {c + 1.2:.2f} s'))
 PY
 }
 prova pulito 0
@@ -70,6 +74,9 @@ PY
 python3 -c "import json; t=json.load(open('$W/mix/tempi.json')); print('  collaudo: cuciture del loop', t['cuciture'])"
 GUASTA=buco prova buco 1
 GUASTA=click prova cucitura 1 cucitura
+# salto nel letto che il brano da solo non ha (25/12, audit): resta difetto
+GUASTA=gradino prova gradino 1
+grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA gradino: salto non nel brano fermato" || { echo "PROVA gradino: SBAGLIATA (nessun DIFETTO salto nella musica)"; esito=1; }
 cp $W/frasi/f-10.wav $W/f10.wav
 ffmpeg -v error -y -i $W/f10.wav -f lavfi -i "anoisesrc=c=white:d=1:a=0.25" -filter_complex "[1]aresample=24000[n];[0][n]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-10.wav
 prova rumore 1
@@ -81,5 +88,9 @@ ffmpeg -v error -y -i $W/f20.wav -f lavfi -i "aevalsrc='if(between(t,0.020,0.020
 prova attacco 1
 cp $W/f20.wav $W/frasi/f-20.wav
 brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)"
-prova salto 1 brano
+# gradino nel brano stesso (25/12, audit): non e un difetto, il log lo dice; senza il brano da solo da misurare torna difetto
+prova salto 0 brano
+grep -q '^musica: salto del brano, non difetto: ' $W/c.log && echo "PROVA salto: salto del brano non difetto" || { echo "PROVA salto: SBAGLIATA (manca la riga del salto del brano)"; esito=1; }
+GUASTA=senza_brano prova senza_brano 1
+grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA senza_brano: salto fermato senza il brano da solo" || { echo "PROVA senza_brano: SBAGLIATA (salto passato senza misura del brano)"; esito=1; }
 exit $esito
