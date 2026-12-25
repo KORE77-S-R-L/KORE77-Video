@@ -14,13 +14,13 @@ Uso nel workflow (passo "Voce", solo se K-Hub manda "voce" nei dati e l interrut
   dalle sue interviste e dai suoi vocali (pochi MB, il modello intero da 2 GB non serve); senza, la voce clonata dal solo riferimento.
 
 Impostazioni scelte da Dino: espressivita 0.55 (tono B, 23/12: la 0.45 del 22/12 era piu piatta della sua voce vera, 7,7 contro 8,9 semitoni), cfg 0.4, temperatura 0.6, riferimento del telefono
-con pulizia leggera (il podcast suonava metallico), musica abbassata sotto la voce, -14 LUFS. Ogni frase: migliore di 3 tentativi
+con pulizia leggera (il podcast suonava metallico), musica abbassata sotto la voce, -14 LUFS. Ogni frase: migliore di 3 tentativi (fino a 6 se poco somigliante)
 riletti da Whisper; sotto SOGLIA il paracadute, cosi non esce mai una frase sbagliata. Nel log solo i voti, mai i testi
 (repository pubblico: i testi non sono ancora pubblicati).
 Parole imparate (2026-12-22): quando una frase e bocciata, voce.json porta anche parole: [...] con le parole straniere sbagliate
 in tutti i tentativi (confronto fra testo e trascrizione); K-Hub le aggiunge da solo alle parole da evitare nel parlato.
 """
-import sys, os, re, json, difflib, unicodedata, subprocess, shutil, wave, math, struct
+import sys, os, re, json, difflib, unicodedata, subprocess, shutil, wave, math, struct, time
 
 SOGLIA = 0.9
 PULIZIA = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
@@ -69,14 +69,24 @@ FINE_MAX, PAVIMENTO_FINE_DB = 29.0, -66.0
 TAGLIO_MARGINE, TAGLIO_DISSOLVENZA, TAGLIO_SIM = 0.05, 0.01, 0.005
 
 
-SOMIGLIANZA_MIN = 0.547   # p5 delle registrazioni vere alla pari (criterio 5 del 23/12): sotto, la frase si rifa finche restano tentativi
+# somiglianza alla voce vera (criterio 5 del 23/12, audit): 0,547 e il 5o percentile delle 20 registrazioni vere del campione tenuto da
+# parte, prese UNA PER UNA (circa 2 s l una), ognuna contro il centro calcolato senza di lei; non viene da coppie (le coppie, piu lunghe,
+# stanno piu in alto: 25/12, p5 0,72). 0,48 e il massimo di una voce vera non sua (0,445) piu 0,035. Una frase sotto 0,547 si rifa finche
+# restano tentativi; il reel tiene la voce solo se la MEDIA delle frasi e almeno 0,547 e nessuna frase e sotto 0,48 (25/12, audit).
+SOMIGLIANZA_MIN, SOMIGLIANZA_FRASE = 0.547, 0.48
+NON_MISURATA = 'somiglianza non misurata'   # motivo a parte (K-Hub: guasto dello strumento), mai confuso con voce poco somigliante
+# prese in piu nei reel (25/12, audit; 10 prese per 12 frasi, 113 su 120 capite): con 3 prese un reel di frasi corte perderebbe la voce
+# circa 3 volte su 10, con 6 il 2-4%. Solo per una frase ancora sotto SOMIGLIANZA_MIN dopo le prese normali e solo entro
+# PRESE_MINUTI dall avvio (una presa dura circa 72 s nel runner; il passo della voce si ferma a 35 minuti)
+PRESE_PIU, PRESE_MINUTI, AVVIO = 3, 18, [None]
+REEL = [False]   # regole del 25/12 solo per i reel (main le accende): i video lunghi usano genera() con i loro criteri
 SIM = {'f': None}   # somiglianza alla voce vera (ECAPA): None se non disponibile, e la scelta della presa resta quella di prima
 
 
 def prepara_somiglianza(tenuto='/tmp/tenuto.flac', ecapa='/tmp/ecapa-src'):
     """Somiglianza di una frase alla voce vera di Dino (23/12): ECAPA (speechbrain, revisione fissata nel workflow) contro il centro
     delle sue registrazioni tenute da parte (mai usate come riferimento della voce), a coppie di frasi rifinite come in produzione:
-    stessa misura del criterio 5. Se manca qualcosa la voce va avanti senza (scelta della presa come prima)."""
+    stessa misura del criterio 5. Se manca qualcosa torna None e il reel esce senza voce (25/12, audit: controlla_voce)."""
     try:
         if not (os.path.exists(tenuto) and os.path.isdir(ecapa)): print('somiglianza: non disponibile', flush=True); return None
         import numpy as np, librosa, soundfile as sf, torch
@@ -96,7 +106,10 @@ def prepara_somiglianza(tenuto='/tmp/tenuto.flac', ecapa='/tmp/ecapa-src'):
         if len(coppie) < 5: print('somiglianza: registrazioni vere insufficienti', flush=True); return None
         M = np.mean([emb(c) for c in coppie], axis=0); M /= np.linalg.norm(M)
         print(f'somiglianza: pronta ({len(coppie)} coppie vere)', flush=True)
-        return lambda f: float(np.dot(emb(w16(f)), M))
+        def misura(f):   # una misura che si rompe a meta vale non misurata, mai un errore generico della voce
+            try: return float(np.dot(emb(w16(f)), M))
+            except Exception as e: print('somiglianza: misura non riuscita,', type(e).__name__, flush=True); return None
+        return misura
     except Exception as e:
         print('somiglianza: non disponibile,', type(e).__name__, flush=True); return None
 
@@ -120,6 +133,9 @@ def meglio(a, b):
     scatto_fine), la fine sotto FINE_MAX vince per prima; altrimenti l ordine di sempre. Una presa che non passa non vince mai per la
     fine: le prese che passano stanno gia sopra tutte le altre nell ordine di sempre."""
     if b is None: return True
+    if REEL[0]:   # 25/12 (audit): sotto SOMIGLIANZA_FRASE il reel perde la voce, quindi prima una presa capita e abbastanza sua
+        vale = lambda p: p[0] >= SOGLIA and (p[3] is None or p[3] >= SOMIGLIANZA_FRASE)
+        if vale(a) != vale(b): return vale(a)
     passa = lambda p: p[0] >= 0.97 and (p[3] is None or p[3] >= SOMIGLIANZA_MIN) and not (p[4] if len(p) > 4 else 0.0)
     fa, fb = fine_misurata(a[5] if len(a) > 5 else None), fine_misurata(b[5] if len(b) > 5 else None)   # nan o inf: non misurata
     if passa(a) and passa(b) and fa is not None and fb is not None and (fa < FINE_MAX) != (fb < FINE_MAX): return fa < FINE_MAX
@@ -561,6 +577,13 @@ def presa_vuota(w, sr, minimo=0.3):
     except AttributeError: return len(w) < int(minimo * sr)
 
 
+def altra_presa(m, grave=False):
+    """Dopo le prese normali serve un altra presa? Solo se la migliore e sotto SOMIGLIANZA_MIN (o erano tutte vuote) o ha perso o
+    aggiunto una parola che cambia la frase (grave, manca_grave: 25/12, audit), e c e tempo."""
+    if AVVIO[0] is not None and time.monotonic() - AVVIO[0] >= PRESE_MINUTI * 60: return False
+    return m is None or grave or (m[3] is not None and m[3] < SOMIGLIANZA_MIN)
+
+
 def genera(m, wm, testi, nome, solo=None, tentativi=3):
     """Prese di ogni frase. Con solo=j rifa la sola frase j (ripresa per la musica, 23/12): stesso file, le altre restano."""
     import torch, torchaudio as ta
@@ -569,8 +592,10 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
     for i, testo in enumerate(testi):
         out = f'/tmp/voce-{nome}-{i}.wav'
         if solo is not None and i != solo: clip.append(out); continue
-        migliore, sbagli, scatti, sporche, fini = None, None, 0, 0, []
-        for k in range(tentativi):
+        migliore, sbagli, scatti, sporche, fini, grave = None, None, 0, 0, [], False
+        for k in range(tentativi + (PRESE_PIU if REEL[0] and solo is None else 0)):
+            if k == tentativi and altra_presa(migliore, grave): print(f'{nome} frase {i + 1}: {"parola mancante o in piu" if grave else "ancora poco somigliante"}, fino a {PRESE_PIU} prese in piu', flush=True)
+            if k >= tentativi and not altra_presa(migliore, grave): k -= 1; break
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
             if presa_vuota(w, m.sr): print(f'{nome} frase {i + 1} tentativo {k + 1}: presa vuota, scartata', flush=True); continue   # 23/12 notte: EOS forzato, prima crash
             ta.save('/tmp/f.wav', w, m.sr)
@@ -583,7 +608,8 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             # 25/12 (audit): il voto che sceglie e sulla presa finita, quella che esce (misura su 90 prese: rifinisci ne cambia 15, 7 attraverso
             # SOGLIA); cosi anche coda_tagliata confronta due letture della stessa catena. La lettura di prima serve solo ai tempi delle parole
             sentito = ' '.join(s.text for s in wm.transcribe(f'/tmp/r{k}.wav', language='it', beam_size=5)[0])
-            v = voto(testo, sentito)
+            v = voto(testo, sentito); gr = manca_grave(testo, sentito) if REEL[0] else None
+            if gr: v = min(v, SOGLIA - 0.01)   # 25/12 (audit): bocciata anche sopra 0,90
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
             try: bo = scatto_bordi(f'/tmp/r{k}.wav')   # solo diagnosi: bordi della presa nel log, anche se poi scatta il paracadute
             except Exception: bo = None
@@ -605,8 +631,8 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
                   + (f' coda {cd["m1"]:.2f}/{cd["m6"]:.2f}/{cd["dopo"]:.2f}' if cd else '') + (' coda rumorosa' if ec else '')
                   + (f' bordi {bo[0]:.1f} dB a {bo[1]} ms dall inizio, {bo[2]:.1f} dB a {bo[3]} ms dalla fine' if bo else '')
                   + (f' fine {fi[0]:.1f} dB a {fi[1]} ms (300-5500 Hz {fv[0]:.1f} dB a {fv[1]} ms)' if fi else '')
-                  + (f' diverse: {dv}' if v < SOGLIA and (dv := diverse(testo, sentito)) else ''), flush=True)
-            if meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore): migliore = (v, k, sc, sim, ec, fi[0] if fi else None)
+                  + (f' diverse: {dv}' if v < SOGLIA and (dv := diverse(testo, sentito)) else '') + (f' manca {gr}' if gr else ''), flush=True)
+            if meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore): migliore, grave = (v, k, sc, sim, ec, fi[0] if fi else None), bool(gr)
             if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break   # meno somigliante: si rifa finche restano tentativi
         if migliore is None:   # tutte le prese vuote: frase non capita, come le altre (K-Hub la elenca)
             raise Paracadute(f'frase {i + 1} di {nome} non capita (prese vuote)', [])
@@ -863,7 +889,7 @@ def sopra_musica(video, ini, clip, tempo):
 def capisce(uscita, ini, clip, tempo):
     """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa. Il ritaglio non
     entra mai nelle frasi vicine (revisione dell audit: con pause brevi Whisper leggerebbe parole in piu). Nel log, per le frasi sotto
-    1,00, solo i numeri delle parole in piu, mancanti e diverse, mai il testo."""
+    1,00, i numeri delle parole in piu, mancanti e diverse e quali sono (25/12, audit), mai la trascrizione intera."""
     out, fine = [], [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]; MIX['conta'] = []
     for j, f in enumerate(clip):
         a = max(0.0, ini[j] - 0.1, fine[j - 1] + 0.05 if j else 0.0)
@@ -871,10 +897,54 @@ def capisce(uscita, ini, clip, tempo):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', uscita,
                         '-vn', '-ac', '1', '-ar', '16000', '/tmp/cm.wav'], check=True)
         sentito = ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])
-        out.append(voto(MIX['testi'][j], sentito)); MIX['conta'].append(conta(MIX['testi'][j], sentito) + (importante(MIX['testi'][j], sentito),))
-        if out[-1] < 1.0: print(f'frase {j + 1} con la musica sotto: {out[-1]:.2f}, parole in piu %d, mancanti %d, diverse %d, importante %s' % MIX['conta'][-1], flush=True)
+        testo = MIX['testi'][j]; v = voto(testo, sentito); gr = manca_grave(testo, sentito)
+        out.append(min(v, SOGLIA - 0.01) if gr else v); MIX['conta'].append(conta(testo, sentito) + (importante(testo, sentito) or bool(gr),))
+        if v < 1.0: print(f'frase {j + 1} con la musica sotto: {v:.2f}, parole in piu %d, mancanti %d, diverse %d, importante %s' % MIX['conta'][-1] + (f': {dv}' if (dv := diverse(testo, sentito)) else '') + (f', manca {gr}, bocciata' if gr else ''), flush=True)
     os.remove('/tmp/cm.wav')
     return out
+
+
+NUMERI = {numero(n) for n in range(2, 1000)} | set('mille mila milione milioni miliardo miliardi metà doppio triplo'.split())
+NEGAZIONI = {'non', 'no', 'né', 'mai', 'senza', 'nessuno', 'nessuna', 'nessun', 'niente', 'nulla', 'neanche', 'nemmeno', 'neppure'}
+AGGIUNTE = {'non', 'mai', 'senza'}   # lette ma non scritte: senza "no" e "né", che Whisper scambia con altre parole corte
+
+
+def manca_grave(testo, sentito):
+    """Parola che manca e cambia la frase anche sopra SOGLIA (25/12, audit: 6 parole con una in meno danno 0,91): la prima o l ultima,
+    un nome (dizionario o maiuscola dentro la frase), un numero o una negazione. Torna la parola, None se non ne manca. Una parola letta
+    diversa resta alla regola di prima (importante), tranne numeri e negazioni: li la frase dice un altra cosa. Vale anche al contrario: una negazione sentita che nel testo non c e
+    (aggiunta, o al posto di un altra parola) rovescia la frase."""
+    T, tipo, capo = [], [], True
+    for w in unisci(testo).split():
+        q = w.strip('.,;:!?"()\'').lower()
+        nome = any(norm(q) == norm(unisci(a)) for a, _ in DIZ) or (not capo and w.strip('"(\'')[:1].isupper())
+        k = 'forte' if q in NEGAZIONI or q in NUMERI or re.fullmatch(r'[\d.,%]*\d[\d.,%]*', q) else 'nome' if nome else ''
+        for n in norm(w): T.append(n); tipo.append(k)
+        capo = w[-1:] in '.!?:'
+    S = ammesse(unisci(testo), unisci(sentito))
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, T, S, autojunk=False).get_opcodes():
+        if op in ('insert', 'replace'):
+            piu = next((w for w in S[j1:j2] if w in AGGIUNTE), None)
+            if piu: return piu + ' (in piu)'
+        for i in range(i1, i2):
+            if op == 'delete' and (tipo[i] or i == 0 or i == len(T) - 1): return T[i]
+            if op == 'replace' and tipo[i] == 'forte': return T[i]
+    return None
+
+
+def controlla_voce(valori):
+    """La voce del reel e abbastanza la sua (25/12, audit; criterio 5 approvato il 23/12)? Nessuna frase sotto SOMIGLIANZA_FRASE e media
+    almeno SOMIGLIANZA_MIN, altrimenti Paracadute: il reel intero esce con la sola musica, mai a meta. Il motivo dice frase e valore
+    (K-Hub lo mette in Da sistemare). Una frase non misurata toglie la voce con un motivo suo, NON_MISURATA: e un guasto dello strumento,
+    non della voce, e una regola che si spegne quando il controllo manca non e una regola."""
+    mis = [(j + 1, s) for j, s in enumerate(valori) if s is not None and math.isfinite(s)]
+    it = lambda x: f'{x:.3f}'.replace('.', ',')
+    basse = [f'frase {n} ({it(s)})' for n, s in mis if s < SOMIGLIANZA_FRASE]
+    if basse: raise Paracadute('voce poco somigliante: ' + ', '.join(basse) + f', minimo {it(SOMIGLIANZA_FRASE)}')
+    if len(mis) < len(valori) or not mis: raise Paracadute(NON_MISURATA)
+    media, (n, s) = sum(s for _, s in mis) / len(mis), min(mis, key=lambda x: x[1])
+    if media < SOMIGLIANZA_MIN: raise Paracadute(f'voce poco somigliante: media {it(media)}, minimo {it(SOMIGLIANZA_MIN)}, la piu bassa e la frase {n} ({it(s)})')
+    return media
 
 
 def conta(testo, sentito):
@@ -951,10 +1021,18 @@ def controlla_principale(video, tempi, clip, uscita, r):
     def rimixa(): R[0] = mixa(video, tempi, clip, uscita)
 
     def riprendi(j):
-        try: genera(MIX['m'], MIX['wm'], MIX['testi'], 'reel', solo=j, tentativi=1); return True
+        try:
+            genera(MIX['m'], MIX['wm'], MIX['testi'], 'reel', solo=j, tentativi=1); s = SIM['f'](clip[j]) if SIM['f'] else None
+            if s is not None and s < SOMIGLIANZA_FRASE: print(f'frase {j + 1} ripresa per la musica: somiglianza {s:.3f}, presa non valida', flush=True); return False
+            return True
         except Paracadute as e: print(f'frase {j + 1} ripresa per la musica: presa non valida ({e})', flush=True); return False
     voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, R[0][0], clip, R[0][1]), rimixa, riprendi=riprendi if MIX.get('m') else None)
     r = R[0]
+    if REEL[0]:   # 25/12 (audit): stessa regola sulle clip che sono davvero nel reel, dopo tagli della coda e riprese
+        fin = [SIM['f'](f) if SIM['f'] else None for f in clip]
+        for j, s in enumerate(fin):
+            if j < len(FRASI) and s is not None: FRASI[j]['somiglianza'] = round(float(s), 3)
+        print('somiglianza delle frasi nel reel: ' + ' '.join('-' if s is None else f'{s:.3f}' for s in fin), flush=True); controlla_voce(fin)
     FASE[0] = 'montaggio della voce non riuscito'
     if video == 'reel.mp4':
         try:
@@ -1019,7 +1097,7 @@ FASE = ['avvio della voce non riuscito']   # motivo breve per voce.json, registr
 
 def main(voce_f, rif, lora=None):
     v = json.load(open(voce_f))
-    dati_voce(v)
+    dati_voce(v); AVVIO[0] = time.monotonic()
     lavori = []   # (video, tempi, chiave dei testi)
     for video, chiave in VIDEO:
         testi = v.get(chiave) or []
@@ -1033,16 +1111,18 @@ def main(voce_f, rif, lora=None):
     from faster_whisper import WhisperModel
     FASE[0] = 'riferimento della voce non leggibile'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
+    SIM['f'] = prepara_somiglianza()   # prima dei modelli grandi: senza lo strumento il reel esce subito solo musica
+    if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
+    if not SIM['f']: raise Paracadute(NON_MISURATA)
     FASE[0] = 'modello della voce non caricato'
     m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     if lora: adatta(m, lora)
     wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm; MIX['m'] = m
-    SIM['f'] = prepara_somiglianza()
-    if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
     # prima reel e 4:5 (voce generata una volta sola, stessi tempi): se non riesce, paracadute per tutti
-    clip = genera(m, wm, v['testi'], 'reel')
+    REEL[0] = True
+    clip = genera(m, wm, v['testi'], 'reel'); controlla_voce([f.get('somiglianza') for f in FRASI])
     MIX['duck'] = DUCK; MIX['abbassata'] = None; MIX['volume'] = None
     FASE[0] = 'montaggio della voce non riuscito'
     f2, senza = monta([l for l in lavori if l[2] == 'testi'], clip, dopo=controlla_principale, dopo_altri=controlla_secondario); fatti += f2
@@ -1051,7 +1131,7 @@ def main(voce_f, rif, lora=None):
         if chiave == 'testiTt':   # TikTok (spento) usa le sue frasi, rilette anche loro con la musica sotto (23/12, punto 9 del piano)
             uscita = video[:-4] + '-voce.mp4'; testi_reel, duck_reel = MIX['testi'], MIX['duck']
             try:
-                clip_tt = genera(m, wm, v['testiTt'], 'tt'); r = mixa(video, tempi, clip_tt, uscita)
+                clip_tt = genera(m, wm, v['testiTt'], 'tt'); controlla_voce([SIM['f'](f) if SIM['f'] else None for f in clip_tt]); r = mixa(video, tempi, clip_tt, uscita)
                 MIX['testi'] = list(v['testiTt']); print('TikTok: rilettura con la musica sotto', flush=True)
                 con_musica(lambda: capisce(uscita, r[0], clip_tt, r[1]), lambda: mixa(video, tempi, clip_tt, uscita), scrivi=lambda x: None)
                 fatti.append(uscita)
@@ -1112,6 +1192,92 @@ def prova_scatti_bordi():
     print('prova dei bordi delle prese: ok', flush=True)
 
 
+def prova_somiglianza_reel():
+    """25/12 (audit): media almeno 0,547 e nessuna frase sotto 0,48; la parola mancante che boccia anche sopra 0,90."""
+    def prova_v(v):
+        try: controlla_voce(v); return ''
+        except Paracadute as e: return str(e)
+    assert 'frase 3 (0,470)' in prova_v([0.65, 0.65, 0.47, 0.65, 0.65]), 'frase a 0,47: la voce doveva cadere'
+    assert prova_v([0.62, 0.62, 0.49, 0.62, 0.62]) == '', 'frase a 0,49 con media buona: la voce doveva restare'
+    assert 'media 0,500' in prova_v([0.5] * 5), 'tutte a 0,50: media bassa, la voce doveva cadere'
+    assert 'frase 1 (0,400), frase 5 (0,452)' in prova_v([0.4, 0.7, 0.7, 0.7, 0.452]) and prova_v([0.48] + [0.6] * 4) == ''
+    assert all(prova_v(x) == NON_MISURATA for x in ([None] * 5, [0.7, 0.7, None, 0.7, 0.7], [0.7, float('nan'), 0.7, 0.7, 0.7], [])), 'somiglianza non misurata: la voce doveva cadere'
+    assert 'poco' not in NON_MISURATA
+    a, b = (1.0, 0, 10, 0.45, 0.0, 20.0), (0.92, 1, 10, 0.50, 0.0, 20.0)
+    prima = REEL[0]
+    try:
+        REEL[0] = False; assert meglio(a, b), 'video lunghi: scelta cambiata'
+        REEL[0] = True; assert meglio(b, a) and not meglio(a, b) and not meglio((0.8, 2, 10, 0.7, 0.0, 20.0), b), 'presa sotto 0,48 scelta con una buona'
+    finally: REEL[0] = prima
+    g, t = manca_grave, 'Chi stava in ombra ora parla.'
+    # negazione che nel testo non c e: aggiunta, al posto di un altra parola, e quelle gia nel testo che restano valide
+    n = 'Il costo del progetto cala ogni mese per tutti i negozi del gruppo.'
+    assert voto(n, n.replace('cala', 'non cala')) >= SOGLIA, 'la frase di prova deve passare il voto'
+    for x, y in (('cala', 'non cala'), ('cala', 'mai cala'), ('ogni', 'senza'), ('tutti', 'non')): assert g(n, n.replace(x, y)) in ('non (in piu)', 'mai (in piu)', 'senza (in piu)'), ('negazione in piu', x, y)
+    assert g('Il costo cala.', 'Il costo non cala.') == 'non (in piu)'
+    for x in ('Il sito non si ferma mai.', 'Senza fretta, senza errori.'): assert g(x, x) is None, x
+    for x, y in (('Il costo cala e resta basso.', 'Il costo cala né resta basso.'), ('Il costo ne risente poco.', 'Il costo no risente poco.')): assert g(x, y) is None, ('falso allarme', y)
+    assert voto(t, 'stava in ombra ora parla') > SOGLIA and g(t, 'Stava in ombra ora parla.') == 'chi' and g(t, 'Chi stava in ombra ora.') == 'parla'
+    assert g(t, t) is None and g(t, 'Chi stava ombra ora parla') is None and g(t, 'Che stava in ombra ora parla') is None
+    t = 'Tempi e costi non dicono tutto su Milano con 3 canali.'
+    assert g(t, t) is None and g(t, 'Tempi e costi dicono tutto su Milano con 3 canali') == 'non' and g(t, 'Tempi e costi non dicono tutto su con tre canali') == 'milano'
+    assert g(t, 'Tempi e costi non dicono tutto su Milano con canali') == 'tre' and g(t, 'Tempi e costi ben dicono tutto su Milano con tre canali') == 'non'
+    assert g('Il B2B cresce ancora.', 'Il bitubi cresce ancora') is None and g('Vale la metà del totale.', 'Vale la del totale') == 'meta'
+    assert g('Il re-platforming parte bene.', 'Il replatforming parte bene') is None and g('Vendi con KORE77 ogni giorno.', 'Vendi con Kore 77 ogni giorno') is None
+    # stesso numero in cifre o in lettere: nessun allarme; non sentito come no: bocciata
+    for a, b in (('Servono due magazzini oggi.', 'Servono 2 magazzini oggi'), ('Servono 2 magazzini oggi.', 'Servono due magazzini oggi'), ('Il 20% dei resi torna.', 'Il venti per cento dei resi torna'),
+                 ('Il venti per cento dei resi torna.', 'Il 20% dei resi torna'), ('Con 1.200 ordini al mese.', 'Con milleduecento ordini al mese')):
+        assert g(a, b) is None and voto(a, b) == 1.0, ('numero uguale preso per errore', a, b)
+    assert g('Servono venti magazzini oggi.', 'Servono trenta magazzini oggi') == 'venti' and g('Il costo non cala mai qui.', 'Il costo no cala mai qui') == 'non'
+    # rilettura del reel finito: la prima parola tolta davvero boccia la frase anche a 0,91, intera vale 1,00
+    import types, inspect
+    nomi = ('subprocess', 'durata', 'con_musica'); vero = {k: globals()[k] for k in nomi}; mix = dict(MIX); sim = SIM['f']; fr = list(FRASI)
+    try:
+        def ff(cmd, check): open(cmd[-1], 'w').close()
+        letto = ['Chi stava in ombra ora parla.']
+        globals()['subprocess'] = types.SimpleNamespace(run=ff); globals()['durata'] = lambda f: 2.0
+        MIX.update(testi=['Chi stava in ombra ora parla.'], conta=[], wm=types.SimpleNamespace(transcribe=lambda *a, **k: ([types.SimpleNamespace(text=letto[0])], None)))
+        assert capisce('x', [0.4], ['a'], 1.0) == [1.0]
+        letto[0] = 'Stava in ombra ora parla.'; v = capisce('x', [0.4], ['a'], 1.0)
+        assert v[0] < SOGLIA and male(0, v, MIX['conta']), ('prima parola mancante: la frase doveva essere bocciata', v)
+        # dopo il montaggio: stessa regola sulle clip che sono nel reel
+        REEL[0] = True; globals()['con_musica'] = lambda *a, **k: ([1.0] * 5, 'normale'); MIX['m'] = None; FRASI[:] = [{} for _ in range(5)]
+        for s, cade in (([0.6, 0.6, 0.47, 0.7, 0.7], True), ([0.62, 0.62, 0.49, 0.62, 0.62], False), ([0.5] * 5, True)):
+            SIM['f'] = lambda f: s[int(f)]
+            try: controlla_principale('altro.mp4', {}, list('01234'), 'u', ([0] * 5, 1.0)); caduta = False
+            except Paracadute: caduta = True
+            assert caduta == cade and [x['somiglianza'] for x in FRASI] == s, ('controllo dopo il montaggio', s, caduta)
+        SIM['f'] = None
+        try: controlla_principale('altro.mp4', {}, list('01234'), 'u', ([0] * 5, 1.0)); motivo = ''
+        except Paracadute as e: motivo = str(e)
+        assert motivo == NON_MISURATA, ('dopo il montaggio senza strumento', motivo)
+    finally: globals().update(vero); MIX.clear(); MIX.update(mix); SIM['f'] = sim; FRASI[:] = fr; REEL[0] = prima
+    # modello della somiglianza assente: il job finisce, il reel resta solo musica e voce.json dice quel motivo
+    import tempfile
+    d = tempfile.mkdtemp(); open(d + '/reel.mp4', 'w').write('x'); json.dump({'tagli': [4, 8, 12, 16, 19], 'dur': 20}, open(d + '/reel.tempi.json', 'w'))
+    json.dump({'testi': ['a.', 'b.', 'c.', 'd.', 'e.']}, open(d + '/v.json', 'w')); open(d + '/reel-45-voce.mp4', 'w').close()
+    for p in ('torch', 'chatterbox', 'faster_whisper'): os.makedirs(d + '/finti/' + p, exist_ok=True)
+    open(d + '/finti/torch/__init__.py', 'w').close(); open(d + '/finti/chatterbox/__init__.py', 'w').close()
+    open(d + '/finti/chatterbox/mtl_tts.py', 'w').write("class ChatterboxMultilingualTTS:\n    from_pretrained = lambda **k: open('modello-caricato', 'w')\n"); open(d + '/finti/faster_whisper/__init__.py', 'w').write('WhisperModel = None\n')
+    os.makedirs(d + '/bin'); open(d + '/bin/ffmpeg', 'w').write('#!/bin/sh\nexit 0\n'); os.chmod(d + '/bin/ffmpeg', 0o755)
+    # il main vero cancella il campione tenuto: qui ne vede uno finto nella cartella della prova, mai quello in /tmp (25/12, run 51808982665
+    # del video lungo: la prova girava dopo l apertura del campione e la voce non lo trovava piu)
+    open(d + '/tenuto-finto.flac', 'w').write('finto')
+    avvio = ("import runpy, sys, os; os.path.isdir = lambda p, f=os.path.isdir: False if p == '/tmp/ecapa-src' else f(p); "
+             "finto = lambda p: 'tenuto-finto.flac' if p == '/tmp/tenuto.flac' else p; "
+             "os.path.exists = lambda p, f=os.path.exists: f(finto(p)); os.remove = lambda p, f=os.remove: f(finto(p)); "
+             "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+    r = subprocess.run([sys.executable, '-c', avvio,
+                        os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, PYTHONPATH=d + '/finti', PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
+    e = json.load(open(d + '/voce.json'))
+    assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == NON_MISURATA and open(d + '/reel.mp4').read() == 'x' and not os.path.exists(d + '/reel-45-voce.mp4') and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stdout[-300:], r.stderr[-300:])
+    assert not os.path.exists(d + '/tenuto-finto.flac'), 'il main non cancella piu il campione tenuto'
+    src = inspect.getsource(main)
+    assert "clip = genera(m, wm, v['testi'], 'reel'); controlla_voce([f.get('somiglianza') for f in FRASI])" in src and src.index('REEL[0] = True') < src.index('clip = genera('), 'main senza la regola della somiglianza'
+    assert 'if gr: v = min(v, SOGLIA - 0.01)' in inspect.getsource(genera), 'genera senza la parola mancante'
+    print('prova della somiglianza del reel e della parola mancante: ok', flush=True)
+
+
 def prova_scatto_fine():
     """scatto_fine e scelta fra le prese (25/12, lungo 51696648500, frase 14): un click a 48 ms dalla fine della presa, nel fondo dopo
     l ultima vocale, scatto() non lo vede (esclude gli ultimi 60 ms) e scatto_fine si; la stessa presa senza click resta sotto
@@ -1132,7 +1298,7 @@ def prova_scatto_fine():
     src = inspect.getsource(genera)
     assert 'meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore)' in src, 'genera senza la fine nella scelta'
     assert 'fine alta tenuta' in src and "'fine': round(migliore[5], 1)" in src, 'genera senza la fine nel log o nell esito'
-    assert src.count('m.generate(') == 1 and 'for k in range(tentativi):' in src, 'tentativi in piu per la fine'
+    assert src.count('m.generate(') == 1 and 'for k in range(tentativi + (PRESE_PIU if REEL[0] and solo is None else 0)):' in src, 'tentativi in piu per la fine'
     assert 'if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break' in src, 'cambiata la fine dei tentativi'
     assert 'coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)' in src and 'if migliore[5] is not None and migliore[5] >= FINE_MAX:' in src, 'genera senza la seconda strada'
     assert 'shutil.copyfile(presa, out)' in src, 'genera copia la presa intera anche dopo il taglio'
@@ -1374,7 +1540,7 @@ def prova_voto_finita():
             return [types.SimpleNamespace(text=testo, words=[])], None
     copie = []
     finti = {'presa_vuota': lambda w, sr: False, 'pulisci_bordi': lambda x, sr, fine: x, 'rifinisci': lambda a, b: None, 'scatto': lambda f: (10.0, 0),
-             'scatto_bordi': lambda f: None, 'scatto_fine': lambda f, *a: None, 'coda': lambda f, wm: None, 'eccesso_coda': lambda c: None,
+             'scatto_bordi': lambda f: None, 'scatto_fine': lambda f, *a: None, 'coda': lambda f, wm: None, 'eccesso_coda': lambda c: 0.0,
              'shutil': types.SimpleNamespace(copyfile=lambda a, b: copie.append(a))}
     vero, sim, scatti, mod = {k: globals()[k] for k in finti}, SIM['f'], dict(SCATTI), {k: sys.modules.get(k) for k in ('torch', 'torchaudio')}
     try:
@@ -1384,8 +1550,23 @@ def prova_voto_finita():
                                             ('buona solo da finita', [rovinata] * 3, [frase] * 3, '/tmp/r0.wav')):
             copie.clear(); genera(Modello(), Orecchio(grezze, finite), [frase], 'prova')
             assert copie == [attesa], ('scelta sul voto della presa non finita', caso, copie)
+        # prese in piu (25/12, audit): solo nei reel, solo sotto 0,547, solo se c e tempo; si ferma alla prima buona
+        for caso, reel, passati, sims, prese, scelta in (('bassa tre volte', True, 0, [0.4, 0.41, 0.42, 0.5, 0.6, 0.7], 5, 4), ('sempre bassa', True, 0, [0.4, 0.41, 0.42, 0.5, 0.45, 0.44], 6, 3),
+                ('buona alla terza', True, 0, [0.4, 0.41, 0.6, 0.7, 0.7, 0.7], 3, 2), ('video lungo', False, 0, [0.4, 0.41, 0.42, 0.6, 0.6, 0.6], 3, 2), ('tempo finito', True, PRESE_MINUTI * 60 + 1, [0.4, 0.41, 0.42, 0.6, 0.6, 0.6], 3, 2)):
+            REEL[0] = reel; AVVIO[0] = time.monotonic() - passati; SIM['f'] = lambda f: sims[int(re.search(r'r(\d)\.wav$', f).group(1))]
+            o = Orecchio([frase] * 6, [frase] * 6); copie.clear(); genera(Modello(), o, [frase], 'prova')
+            assert (o.n + 1, copie) == (prese, [f'/tmp/r{scelta}.wav']), ('prese in piu', caso, o.n + 1, copie)
+        # stesse prese in piu quando manca una parola che conta, o c e un non in piu, con la somiglianza buona; mai oltre il tempo
+        t = 'Il costo cala ogni mese.'; senza, col = 'costo cala ogni mese', 'Il costo non cala ogni mese'
+        for caso, reel, passati, lette, prese, esce in (('parola mancante', True, 0, [senza] * 3 + [t] * 3, 4, True), ('non in piu', True, 0, [col] * 4 + [t] * 2, 5, True), ('sempre mancante', True, 0, [senza] * 6, 6, False),
+                ('mancante, tempo finito', True, PRESE_MINUTI * 60 + 1, [senza] * 3 + [t] * 3, 3, False), ('mancante, video lungo', False, 0, [senza] * 3 + [t] * 3, 3, False)):
+            REEL[0] = reel; AVVIO[0] = time.monotonic() - passati; SIM['f'] = lambda f: 0.7
+            o = Orecchio([t] * 6, lette); copie.clear()
+            try: genera(Modello(), o, [t], 'prova'); uscita = True
+            except Paracadute: uscita = False
+            assert (o.n + 1, uscita, copie) == (prese, esce, [f'/tmp/r{prese - 1}.wav'] if esce else []), ('prese in piu per la parola', caso, o.n + 1, uscita, copie)
     finally:
-        globals().update(vero); SIM['f'] = sim; SCATTI.update(scatti)
+        globals().update(vero); SIM['f'] = sim; SCATTI.update(scatti); REEL[0] = False; AVVIO[0] = None
         for k, x in mod.items():
             if x is None: sys.modules.pop(k, None)
             else: sys.modules[k] = x
@@ -1585,8 +1766,26 @@ def prova():
     print('prova della voce: ok')
 
 
+def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voce')):
+    """Le prove lasciano /tmp come l hanno trovato (25/12): i file della voce aperti prima di --prova ci sono ancora, identici. Quelli
+    veri non si toccano mai; se mancano se ne mette uno finto, tolto alla fine. Nel log solo il nome, mai il contenuto."""
+    import hashlib
+    leggi = lambda f: hashlib.sha256(open(f, 'rb').read()).hexdigest() if os.path.exists(f) else None
+    messi = [f for f in file if not os.path.exists(f)]
+    for f in messi: open(f, 'w').write('finto della prova')
+    prima = {f: leggi(f) for f in file}
+    try:
+        for p in prove: p()
+        toccati = [f for f in file if leggi(f) != prima[f]]
+        assert not toccati, ('le prove hanno cancellato o cambiato', toccati)
+    finally:
+        for f in messi:
+            if os.path.exists(f): os.remove(f)
+    print('prova dei file della voce in /tmp: ok, intatti', flush=True)
+
+
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova(); prova_bordi(); prova_scatti(); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_somiglianza_reel, prova_bordi, prova_scatti)); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):
