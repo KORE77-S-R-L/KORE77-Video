@@ -704,7 +704,7 @@ def margine_coda(vo, mu, a, b, sr, ultimi=0.3, passo=0.05):
     if s < a: return None
     db = lambda x: 10 * np.log10(float(np.mean(x.astype(np.float64) ** 2)) + 1e-12)
     fin = [db(vo[k:k + w]) - db(mu[k:k + w]) for k in range(s, e - w + 1, w)]
-    return (round(min(fin), 1), round(db(vo[s:e]) - db(mu[s:e]), 1)) if fin else None
+    return (round(float(min(fin)), 1), round(float(db(vo[s:e]) - db(mu[s:e])), 1)) if fin else None
 
 
 def sopra_musica(video, ini, clip, tempo):
