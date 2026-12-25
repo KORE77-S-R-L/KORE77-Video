@@ -1,5 +1,6 @@
 /** aperture: la stessa pagina aperta piu volte, una barra per volta: alta = si aspetta. Rosso sopra la meta della scala, verde sotto; con "tinta" il colore e uguale per tutta la serie.
- *  { esempio, serie: [[nome, [numeri da 1 a 100] da 1 a 10, tinta: ok | ko (facoltativa)]] 1 o 2, nota }. tempi (facoltativo, secondi): una serie alla volta, poi nota. */
+ *  "indicative": le barre rappresentano un risultato vero senza misurarlo, quindi "altezze indicative" al posto di "esempio".
+ *  { esempio, indicative?, serie: [[nome, [numeri da 1 a 100] da 1 a 10, tinta: ok | ko (facoltativa)]] 1 o 2, nota }. tempi (facoltativo, secondi): una serie alla volta, poi nota. */
 'use strict';
 const { tempi, esempio } = require('./disegni/tempi.js');
 const { largo, fondo } = require('./disegni/spazio.js');
@@ -25,7 +26,7 @@ module.exports = {
       });
       ultimo = t0 + k * dt + 0.4;
     });
-    box('e', b.x, b.y + H + 6, b.w, hl, 'mo', `display:flex;align-items:center;justify-content:space-between;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, '<span>barra alta = attesa lunga</span><span>esempio</span>');
+    box('e', b.x, b.y + H + 6, b.w, hl, 'mo', `display:flex;align-items:center;justify-content:space-between;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, '<span>barra alta = attesa lunga</span><span>' + (s.indicative ? 'altezze indicative' : 'esempio') + '</span>');
     entra('e', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.3);
     const wf = fondo(c, s); box('n', b.x, b.y + b.h - hn, wf, hn, 'mo mo-f mo-t', `font-size:${riga(s.nota, wf - 40, 52, 0.6)}px;`, esc(s.nota));
     tw('n', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.35 }, Math.max(ultimo, quando(n, 3.2)));
