@@ -748,17 +748,19 @@ def margine_coda(vo, mu, a, b, sr, ultimi=0.3, passo=0.05):
     return (round(float(min(fin)), 1), round(float(db(vo[s:e]) - db(mu[s:e])), 1)) if fin else None
 
 
-def rami_mix(video, ini, clip, tempo, tono_db=TENUTA_DB):
+def rami_mix(video, ini, clip, tempo, tono_db=TENUTA_DB, mix=None):
     """I due rami del mix del reel prima del volume finale: (musica abbassata, voce) mono a 48 kHz, con la stessa chiave di mixa()
-    (tono_db come in chiave_duck)."""
+    (tono_db come in chiave_duck). Con mix (percorso di un wav) anche il mix intero come in mixa(), loudnorm compreso, senza AAC."""
     import soundfile as sf
     n = len(clip); dur = durata(video); fini = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
     fc = (''.join(f'[{j + 1}]' + (f'atempo={tempo},' if tempo != 1.0 else '') + f'adelay={round(ini[j] * 1000)}:all=1[s{j}];' for j in range(n))
           + ''.join(f'[s{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,aformat=sample_rates=48000:channel_layouts=stereo,volume=1.4,apad[v];'
-          '[v]asplit[v1][v2];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];' + chiave_duck(ini, fini, dur + 5, tono_db)
-          + '[mu][key]sidechaincompress=' + MIX['duck'] + '[md]')
+          + ('[v]asplit=3[v1][v2][v3];' if mix else '[v]asplit[v1][v2];') + '[0:a]aformat=sample_rates=48000:channel_layouts=stereo[mu];'
+          + chiave_duck(ini, fini, dur + 5, tono_db) + '[mu][key]sidechaincompress=' + MIX['duck'] + '[md]'
+          + (';[md]asplit[md][md2];[md2][v3]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-2[out]' if mix else ''))
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video] + sum([['-i', f] for f in clip], []) + ['-filter_complex', fc, '-map', '[md]', '-t', str(dur),
-                    '-ac', '1', '-ar', '48000', '/tmp/sm-mu.wav', '-map', '[v2]', '-t', str(dur), '-ac', '1', '-ar', '48000', '/tmp/sm-vo.wav'], check=True)
+                    '-ac', '1', '-ar', '48000', '/tmp/sm-mu.wav', '-map', '[v2]', '-t', str(dur), '-ac', '1', '-ar', '48000', '/tmp/sm-vo.wav']
+                   + (['-map', '[out]', '-t', str(dur), '-ar', '48000', '-c:a', 'pcm_s16le', mix] if mix else []), check=True)
     mu, vo = sf.read('/tmp/sm-mu.wav', dtype='float32')[0], sf.read('/tmp/sm-vo.wav', dtype='float32')[0]
     for x in ('/tmp/sm-mu.wav', '/tmp/sm-vo.wav'): os.remove(x)
     return mu, vo
@@ -785,6 +787,75 @@ def sopra_frasi(vo, mu, ini, clip, tempo):
             if 10 * np.log10(pv + 1e-12) > -40: vb.append(pv); mb.append(float(np.mean(mu[k:k + 4800] ** 2)))
         out.append(round(float(10 * np.log10(np.mean(vb) / (np.mean(mb) + 1e-12))), 1) if vb else None)
     return out
+
+
+def finestre_lunghi(vo, mu, ini, fini, sr=48000):
+    """Misura della coda e del corpo dei lunghi (25/12, audit; /tmp/fin.py di prova-punto.yml di video-tutorial): blocchi da 50 ms,
+    parlato dove la voce (media di 2 blocchi) supera -40 dBFS; finestre da 450 ms con almeno 5 blocchi di parlato, voce sopra la
+    musica nella banda 300-5500 sui soli blocchi di parlato. Coda = finestre che iniziano negli ultimi 0,6 s della frase o fino a
+    0,15 s dopo; corpo = finestre tutte dentro la frase prima di quel tratto. Torna [(coda minimo, corpo mediana)] per frase, None
+    dove non ci sono finestre."""
+    import numpy as np
+    from scipy.signal import butter, sosfilt
+    h = int(0.05 * sr); nb = min(len(vo), len(mu)) // h; bp = butter(4, [300, 5500], 'bp', fs=sr, output='sos')
+    blocchi = lambda x: (x[:nb * h].astype(np.float64).reshape(nb, h) ** 2).mean(axis=1)
+    ev, bv, bm = blocchi(vo), blocchi(sosfilt(bp, vo.astype(np.float64))), blocchi(sosfilt(bp, mu.astype(np.float64)))
+    parla = 10 * np.log10(np.convolve(ev, np.ones(2) / 2, 'same') + 1e-12) > -40; fin = []
+    for q in range(0, nb - 9):
+        sel = parla[q:q + 9]
+        if sel.sum() >= 5: fin.append((10 * np.log10(bv[q:q + 9][sel].mean() / (bm[q:q + 9][sel].mean() + 1e-12)), q * 0.05))
+    out = []
+    for a, e in zip(ini, fini):
+        cb = [x for x, s in fin if a <= s and s + 0.45 <= e - 0.6]; cc = [x for x, s in fin if e - 0.6 <= s <= e + 0.15]
+        out.append((round(float(min(cc)), 1) if cc else None, round(float(np.median(cb)), 1) if cb else None))
+    return out
+
+
+def salti_letto(md, mu0, sr=48000, soglia=6.0, allinea=2):
+    """Salto del letto musicale come tutorial/controllo_mix.py (25/12): energia in finestre da 1024 campioni, medie di 1 s, due
+    secondi vicini, mai sotto -60 dB. Oltre soglia e un difetto solo se il brano da solo (mu0, la musica del video prima del
+    sidechain) non ha lo stesso salto (+1 dB) negli stessi due secondi, a +-allinea finestre. Torna (salto massimo, [(s, dB, brano)])."""
+    import numpy as np
+    w = 1024; g = int(round(sr / w))
+    en = lambda x: (x[:len(x) // w * w].astype(np.float64).reshape(-1, w) ** 2).mean(axis=1)
+    el, eb = en(md), en(mu0); db = lambda e, i: 10 * np.log10(e[i:i + g].mean() + 1e-12); sm, dif = 0.0, []
+    for i in range(g, len(el) - g + 1, g):
+        a, b = db(el, i - g), db(el, i)
+        if max(a, b) < -60: continue
+        s = abs(b - a); sm = max(sm, s)
+        if s > soglia:
+            sb = max((abs(db(eb, j) - db(eb, j - g)) for j in range(max(g, i - allinea), min(len(eb) - g, i + allinea) + 1)), default=None)
+            if sb is None or s > sb + 1: dif.append((round(i * w / sr, 2), round(float(s), 1), None if sb is None else round(float(sb), 1)))
+    return round(float(sm), 1), dif
+
+
+def confronto_tenuta(video, ini, clip, tempo):
+    """Tenuta con e senza sulle stesse prese, prima del controllo con la musica sotto (25/12, audit, criteri dei lunghi): coda e
+    corpo con finestre_lunghi, salti del letto con salti_letto, rilettura di Whisper con la musica sotto (capisce) sul mix intero.
+    Solo nel log: MIX['conta'] torna com era. Torna {tono_db: (finestre, salti, voti)}."""
+    import soundfile as sf
+    fini = [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video, '-vn', '-ac', '1', '-ar', '48000', '/tmp/ct-b.wav'], check=True)
+    mu0 = sf.read('/tmp/ct-b.wav', dtype='float32')[0]; conta0 = list(MIX.get('conta', [])); ris = {}
+    try:
+        for td in (None, TENUTA_DB):
+            md, vo = rami_mix(video, ini, clip, tempo, td, mix='/tmp/ct-mix.wav')
+            fl, sl = finestre_lunghi(vo, md, ini, fini), salti_letto(md, mu0)
+            vt = capisce('/tmp/ct-mix.wav', ini, clip, tempo) if MIX.get('wm') and MIX.get('testi') else None; ris[td] = (fl, sl, vt)
+            print('tenuta, misura dei lunghi, ' + ('senza tenuta' if td is None else f'tenuta sulla coda {td:.0f} dB') + ': '
+                  + ', '.join(f'frase {j + 1} coda {c} corpo {m}' + (f' Whisper {vt[j]:.2f}' if vt else '') for j, (c, m) in enumerate(fl))
+                  + f'; salto del letto massimo {sl[0]} dB, difetti {sl[1] or "nessuno"}', flush=True)
+        if None in ris and TENUTA_DB in ris:
+            (f0, s0, v0), (f1, s1, v1) = ris[None], ris[TENUTA_DB]
+            d = lambda a, b: None if a is None or b is None else round(b - a, 1)
+            print('tenuta, confronto sulle stesse prese (tenuta meno senza): ' + ', '.join(
+                f'frase {j + 1} coda {d(f0[j][0], f1[j][0])} corpo {d(f0[j][1], f1[j][1])}' + (f' Whisper {v1[j] - v0[j]:+.2f}' if v0 and v1 else '')
+                for j in range(len(f0))) + f'; difetti del letto nuovi {[x for x in s1[1] if x[0] not in {y[0] for y in s0[1]}] or "nessuno"}', flush=True)
+    finally:
+        MIX['conta'] = conta0
+        for x in ('/tmp/ct-b.wav', '/tmp/ct-mix.wav'):
+            if os.path.exists(x): os.remove(x)
+    return ris
 
 
 def sopra_musica(video, ini, clip, tempo):
@@ -892,8 +963,8 @@ def controlla_principale(video, tempi, clip, uscita, r):
     voce sopra la musica e volume del 9:16, solo informazione (23/12)."""
     FASE[0] = 'controllo della voce con la musica non riuscito'
     if video == 'reel.mp4':   # 25/12 (audit): la fine delle frasi con e senza tenuta esce anche se dopo la musica sotto va in paracadute
-        try: print('fine delle frasi sul primo mix, prima del controllo con la musica sotto:', flush=True); sopra_musica(video, r[0], clip, r[1])
-        except Exception as e: print('fine delle frasi sul primo mix: non misurata,', type(e).__name__, flush=True)
+        try: confronto_tenuta(video, r[0], clip, r[1])
+        except Exception as e: print('tenuta, confronto: non misurato,', type(e).__name__, flush=True)
     R = [r]   # la ripresa cambia la durata della frase: inizi e tempo si rileggono dall ultimo mix
 
     def rimixa(): R[0] = mixa(video, tempi, clip, uscita)
@@ -1128,7 +1199,7 @@ def prova_margine_coda():
     assert margine_coda(vo[:int(0.2 * sr)], mu, 0, int(0.2 * sr), sr) is None   # frase piu corta di 300 ms
     import inspect
     assert 'margine_coda(vf, mf,' in inspect.getsource(sopra_musica), 'sopra_musica senza la fine delle frasi'
-    src = inspect.getsource(controlla_principale); assert src.index('sopra_musica(video, r[0], clip, r[1])') < src.index('con_musica('), 'fine delle frasi dopo il controllo con la musica'
+    src = inspect.getsource(controlla_principale); assert src.index('confronto_tenuta(video, r[0], clip, r[1])') < src.index('con_musica('), 'fine delle frasi dopo il controllo con la musica'
     print('prova della fine delle frasi sotto la musica: ok', flush=True)
     prova_tenuta()
 
@@ -1160,6 +1231,12 @@ def prova_tenuta():
     print(f'prova della tenuta: coda a -38 dBFS sopra la musica, senza tenuta {senza}, con tenuta a {TENUTA_DB:.0f} dB {con}; corpo {c0} -> {c1}', flush=True)
     assert con[0] >= senza[0] + 2, ('la tenuta non tiene giu la musica sulla coda', senza, con)
     assert abs(c1 - c0) <= 1.0, ('la tenuta tocca il corpo della frase', c0, c1)
+    # misura dei lunghi (25/12): coda debole sotto la musica, corpo sopra; letto con un gradino che il brano non ha = difetto
+    fl = finestre_lunghi(vo, rum(len(vo) / sr, -22), [0.5], [1.95], sr)[0]
+    assert fl[0] is not None and fl[1] is not None and fl[0] < fl[1] - 5, ('finestre dei lunghi', fl)
+    br = rum(6.0, -25); gr = br.copy(); gr[int(3.0 * sr):] *= np.float32(10 ** (10 / 20))
+    assert salti_letto(br, br)[1] == [] and salti_letto(gr, gr)[1] == [], 'salto del brano preso per difetto'
+    sl = salti_letto(gr, br); assert len(sl[1]) == 1 and abs(sl[1][0][0] - 3.0) < 0.1 and sl[1][0][1] > 8, ('salto del letto non preso', sl)
     piatta = (0.1 * g.standard_normal(sr)).astype(np.float32); gradino = piatta.copy(); gradino[int(0.7 * sr):] *= 10 ** (10 / 20)
     assert salto_musica(piatta, int(0.5 * sr), sr) < 1.5 and 8.5 < salto_musica(gradino, int(0.5 * sr), sr) < 11.5, 'salto della musica sbagliato'
     assert salto_musica(piatta, 100, sr) is None
