@@ -53,8 +53,8 @@ rif = [o for o in curve if colore(o) == 1]; assert len(rif) == 1, len(rif)
 x0, y0, x1, y1 = bb(rif[0]); K = W / (x1 - x0); bpy.data.objects.remove(rif[0])
 curve = [o for o in bpy.data.objects if o.type == 'CURVE']; assert len(curve) == 46, 'pezzi del logo: %d' % len(curve)
 
-def area(c):                                # area delle curve (contorni pari-dispari: i buchi si tolgono)
-    tot = []
+def area(c, sm=0):                                # area delle curve (contorni pari-dispari: i buchi si tolgono)
+    tot, per = [], 0
     for s in c.splines:
         p = [q.co.xy for q in s.points] if s.type == 'POLY' else []
         if s.type == 'BEZIER':
@@ -62,8 +62,9 @@ def area(c):                                # area delle curve (contorni pari-di
             for i in range(len(b)):
                 a, d = b[i], b[(i + 1) % len(b)]
                 p += [q.xy for q in interpolate_bezier(a.co, a.handle_right, d.handle_left, d.co, 24)][:-1]
+        per += sum((p[i] - p[(i + 1) % len(p)]).length for i in range(len(p)))
         tot.append(abs(sum(p[i].x * p[(i + 1) % len(p)].y - p[(i + 1) % len(p)].x * p[i].y for i in range(len(p)))) / 2)
-    return 2 * max(tot) - sum(tot) if tot else 0
+    return 2 * max(tot) - sum(tot) - per * sm if tot else 0        # sm: lo smusso stringe la faccia davanti
 pezzi = []
 for o in curve:
     if area(o.data) <= 0: bpy.data.objects.remove(o); continue             # il vettoriale ha due tracciati vuoti (un punto solo)
@@ -79,8 +80,8 @@ for o in curve:
         for s in c.splines: s.resolution_u = ris
         c.resolution_u = ris; bpy.context.view_layer.update()
         me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-        fronte = sum(p.area for p in me.polygons if p.normal.z > 0.999); attesa = area(c)
-        if abs(fronte / attesa - 1) < (0.25 if sm else 0.03): break
+        fronte = sum(p.area for p in me.polygons if p.normal.z > 0.999); attesa = area(c, sm / f)
+        if abs(fronte / attesa - 1) < 0.06: break
         print('RIEMPIMENTO', gr, round(cx), ris, round(fronte / attesa, 3)); bpy.data.meshes.remove(me); me = None
     assert me, 'riempimento fallito: %s %d' % (gr, cx)
     me.transform(o.matrix_world)
