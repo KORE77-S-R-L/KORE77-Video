@@ -166,6 +166,19 @@ function altezzaRiquadro(f, b, w, max) {
 }
 
 /**
+ * Riquadro con le proporzioni della parte di foto che si vede (2026-12-25): stessa inquadratura di prima, senza le fasce sfocate e senza
+ * tagliare nulla in piu. Foto larga: riquadro piu basso (almeno MIN_FOTO); foto alta: piu stretto. Lo spazio che avanza resta al fondo.
+ */
+const MIN_FOTO = 360;
+const SENZA_FASCE = () => TT || process.env.HF_SENZA_FASCE === '1';   // per ora solo tiktok; la variabile serve alle prove sul reel
+function misuraRiquadro(f, b, w, max) {
+  const q = inquadra(f.dim, b, w, max), s = q.width / f.dim.w;
+  const lar = Math.min(w, q.left + q.width) - Math.max(0, q.left), alt = Math.min(max, q.top + q.height) - Math.max(0, q.top);
+  if (!(s > 0)) return { w, h: max };
+  return { w: Math.round(Math.max(MIN_FOTO, lar)), h: Math.round(Math.max(MIN_FOTO, alt)) };
+}
+
+/**
  * Colore unico del marchio (2026-12-19): ombre appena fredde (blu notte), mezzitoni appena caldi (oro), contrasto +4%, saturazione -7%.
  * Le luci non si toccano, cosi bianchi e grafiche restano neutri; foto di Pixabay e copertine sembrano dello stesso servizio.
  */
@@ -265,12 +278,13 @@ function reel(d, assets) {
   let yT, ritorno = '';
   if (cop) {
     // foto bassa (16:9): il blocco foto e testi scende verso il centro della zona sicura invece di lasciare vuota la meta in basso
-    const fh = altezzaRiquadro(cop, d.fotoBox, FW, G.copFoto), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
-    h += riquadroFoto('cop-ph', cop, d.fotoBox, FX, y0, FW, fh, 20);
+    const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, FW, G.copFoto) : { w: FW, h: altezzaRiquadro(cop, d.fotoBox, FW, G.copFoto) };
+    const fh = mis.h, fw = mis.w, y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
+    h += riquadroFoto('cop-ph', cop, d.fotoBox, FX, y0, fw, fh, 20);
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
     h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     // ritorno (2026-12-19): la stessa apertura com e nel primo fotogramma, per l ultimo istante del reel (vedi anello)
-    ritorno = riquadroFoto('rit-ph', cop, d.fotoBox, FX, y0, FW, fh, 20) +
+    ritorno = riquadroFoto('rit-ph', cop, d.fotoBox, FX, y0, fw, fh, 20) +
       `<div class="riga" id="rit-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>` +
       `<div class="occ" id="rit-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = y0 + fh + 118;
@@ -326,8 +340,9 @@ function reel(d, assets) {
     let x = '';
     let y0;
     if (conFoto) {
-      x += riquadroFoto(id + '-ph', conFoto, p.box, FX, G.fTop, FW, G.fH, 20);
-      y0 = G.fTesto;
+      const mis = SENZA_FASCE() ? misuraRiquadro(conFoto, p.box, FW, G.fH) : { w: FW, h: G.fH };
+      x += riquadroFoto(id + '-ph', conFoto, p.box, FX, G.fTop, mis.w, mis.h, 20);
+      y0 = G.fTesto - (G.fH - mis.h);   // il testo segue la foto
     } else if (ms) {
       x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello, eventi: EVENTI })}</div>`;
       y0 = G.moTop + G.moH + 44;
