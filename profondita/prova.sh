@@ -11,7 +11,7 @@ jq -c '.[]' "$1" | while read -r F; do
   echo "=== $n"
   curl -fsSL --retry 3 -A 'Mozilla/5.0' -o "$D/orig" "$(jq -r .url <<< "$F")"
   echo "$(jq -r .sha256 <<< "$F")  $D/orig" | sha256sum -c - || { sha256sum "$D/orig"; [ "$(jq -r .sha256 <<< "$F")" = "" ]; }
-  ffmpeg -nostdin -y -v error -i "$D/orig" -vf "$COLORE" -frames:v 1 "$D/foto-colore.png"
+  ffmpeg -nostdin -y -v error -i "$D/orig" -vf "$(jq -r 'if .taglio then "crop=" + .taglio + "," else "" end' <<< "$F")$COLORE" -frames:v 1 "$D/foto-colore.png"
   T0=$(date +%s); python "$QUI/piani.py" "$D/foto-colore.png" "$D" "$(jq -r '.soglia // 0.14' <<< "$F")" "$(jq -c .mossa <<< "$F")"; echo "TEMPO piani $(( $(date +%s) - T0 )) s"
   node "$QUI/resa.js" "$D" "$O" 936 "$(jq -r .secondi <<< "$F")" "$(jq -c .mossa <<< "$F")"
   for t in oggi nuova; do ffmpeg -nostdin -y -v error -framerate 30 -i "$O/$t/%04d.png" -vf "scale=936:-2:flags=lanczos,format=yuv420p" "${X264[@]}" "fuori/$n-$t.mp4"; done
