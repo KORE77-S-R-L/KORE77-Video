@@ -37,7 +37,7 @@ const GEO = {
 // profilo tiktok attivo (main, tipo 'tiktok'): gancio a schermo come titolo della copertina, schede di 3 s, testi piu corti, niente
 // logo piccolo durante i punti e logo nel finale sotto il cuore. Spento per reel, reel45 e storia: per loro il progetto resta identico.
 let TT = false;
-let TTM = false;   // tiktok con le scene di video/scene: tempi del reel (le scene vanno lette), un solo logo nel finale, KORE77.COM come testo
+let TTM = false;   // tiktok con le scene di video/scene: tempi del reel, le scene vanno lette
 let G = GEO.reel;
 const TEMI = {
   notte:      { fondo: '#0F172A', velo: 'rgba(15,23,42,0.78)', titolo: '#F8FAFC', testo: '#B9C4D4', accento: '#C9A962', bottone: '#C9A962', bottoneTesto: '#0F172A', finale: '#F6EEDD' },
@@ -306,7 +306,7 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#cop-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, ${TITOLO});`);
   tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${TT ? 0.9 : 1.5});`);
   // misura il titolo vero per mettere il sottotitolo subito sotto (lo stesso calcolo a ogni fotogramma: nessuna casualita)
-  tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col${mo ? ', #cop-mo-w' : ''}', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(R.COP - 0.4)});`);
+  tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col${mo ? ', #cop-mo-w' : ''}', { opacity: 0, y: -24, duration: ${mo ? 0.2 : 0.35}, ease: 'power2.in' }, ${r2(R.COP - (mo ? 0.2 : 0.4))});`);
 
   // barra di avanzamento dei 3 punti e logo piccolo in alto
   const BW = G.sx === FX ? FW : L;
@@ -317,8 +317,9 @@ function reel(d, assets) {
   [0, 1, 2].forEach(k => tl.push(`tl.fromTo('#b${k}', { scaleX: 0 }, { scaleX: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(R.COP + k * R.PUNTO)});`));
 
   // 2) i 3 punti
+  const ENTRA = mo ? 0.1 : 0;   // con le scene: vuoto fra una e l altra mai sopra 0,3 s (audit 2026-12-25)
   punti.forEach((p, k) => {
-    const a = R.COP + k * R.PUNTO, b = a + R.PUNTO, id = 'p' + k;
+    const a = R.COP + k * R.PUNTO - ENTRA, b = R.COP + (k + 1) * R.PUNTO, id = 'p' + k;
     const conFoto = scene ? p.f : null, ms = mo ? mo.punti[k] : null;
     let x = '';
     let y0;
@@ -326,7 +327,7 @@ function reel(d, assets) {
       x += riquadroFoto(id + '-ph', conFoto, p.box, FX, G.fTop, FW, G.fH, 20);
       y0 = G.fTesto;
     } else if (ms) {
-      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, R.PUNTO, tl, false, { tema: d.modello })}</div>`;
+      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello })}</div>`;
       y0 = G.moTop + G.moH + 44;
     } else y0 = G.pTop;
     const nPt = conFoto ? 64 : G.num;
@@ -343,9 +344,10 @@ function reel(d, assets) {
       tl.push(`tl.fromTo('#${id}-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(a)});`);   // fondo del riquadro al contrario: profondita
     }
     if (!ms) tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
-    tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + 0.35)});`);
-    tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + (TT ? 0.7 : 1.0))});`);
-    tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(b - 0.4)});`);
+    tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + (ms ? 0.1 : 0.35))});`);
+    tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + (ms ? 0.5 : TT ? 0.7 : 1.0))});`);
+    tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: ${ms ? 0.2 : 0.35}, ease: 'power2.in' }, ${r2(b - (ms ? 0.2 : 0.4))});`);
+    if (ms) tl.push(`tl.fromTo('#${id}-mo', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none' }, ${r2(a)});`);
   });
 
   // 2b) sequenza rapida (momento della squadra, 2026-12-20): le altre foto a tutto schermo, una per battito, prima della chiusura
@@ -358,19 +360,21 @@ function reel(d, assets) {
   });
 
   // 3) chiusura
-  const ca = R.C0, cb = R.FINE + 0.6;
+  const ca = r2(R.C0 - ENTRA), cb = R.FINE + 0.6;
   const ctPt = corpo(d.chiusuraTitolo, L, G.cTit, 48, 0.68, 4), cxPt = corpo(d.chiusuraTesto, L, 42, 30, 0.53, 3);
   let c = '';
   c += `<div class="col" style="left:${SX}px;top:${G.cTop}px;height:${G.cAlt}px;justify-content:center;width:${L}px;">` +
     `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;">${parole(d.chiusuraTitolo)}</div>` +
     `<div class="txt" id="c-x" style="width:${L}px;font-size:${cxPt}px;margin-top:30px;">${esc(d.chiusuraTesto)}</div>` +
-    (TTM ? `<div class="url" id="c-b" style="margin-top:56px;font-size:52px;letter-spacing:0.06em;">${profilo(d) ? 'SEGUI KORE77' : 'KORE77.COM'}</div></div>` : `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>` +
-    (urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>');
+    // TikTok: sullo schermo non si tocca nulla, quindi niente pulsante, solo la scritta
+    (TT ? `<div class="url" id="c-b" style="margin-top:56px;font-size:44px;">${profilo(d) ? 'SEGUI KORE77' : 'KORE77.COM'}</div>` :
+      `<div class="btn" id="c-b" style="width:640px;margin-top:56px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`) +
+    (!TT && urlFinale(d) ? `<div class="url" id="c-u" style="margin-top:34px;">${urlFinale(d)}</div>` : '') + '</div>';
   clip('s-chiusura', ca, cb, c, '', 2);
   tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + 0.1)});`);
   tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + 0.7)});`);
   tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + 1.1)});`);
-  if (urlFinale(d) && !TTM) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
+  if (!TT && urlFinale(d)) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + 1.5)});`);
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
   if (ritorno) anello(el, tl, ritorno, !!cop);
@@ -395,9 +399,7 @@ function anello(el, tl, ritorno, foto) {
 function finale(el, tl, T, fine, dur, battito) {
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
     `<div id="fine-velo" class="fill" style="background:${T.finale};"></div>` +
-    (TTM ? `<img id="cuore" src="assets/logo.png" alt="" style="position:absolute;left:${(W - 640) / 2}px;top:820px;width:640px;">` : `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">`) +
-    (TT && !TTM ? `<img id="fine-logo" src="assets/logo.png" alt="" style="position:absolute;left:${(W - 360) / 2}px;top:${(H - 300) / 2 + 300}px;width:360px;">` : '') + '</div>');
-  if (TT && !TTM) tl.push(`tl.fromTo('#fine-logo', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.7)}); tl.to('#fine-logo', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
+    `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">` + '</div>');
   tl.push(`tl.fromTo('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, ${r2(fine)});`);
   tl.push(`tl.fromTo('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.4)});`);
   battitiCuore(fine, battito || 0).forEach(t => {
