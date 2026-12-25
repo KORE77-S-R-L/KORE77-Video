@@ -33,6 +33,11 @@ sys.path.insert(0, 'video'); import voce as V
 MARGINE_DB, VICINI, SR = 6.0, 5, 48000
 FONDO_DB = -60.0; FONDO = 10 ** (FONDO_DB / 20)   # pavimento del riferimento (24/12 sera, audit)
 SILENZIO_DB, SILENZIO_INTORNO = -50.0, 0.06   # rumore nel silenzio delle tracce: KO sopra, oltre 6 kHz (24/12 sera, audit)
+# impulsi nelle pause della voce (25/12, audit): SOLO AVVISO nel log, nessun KO finche non ci sono i valori di almeno 3 lunghi o 10
+# reel. Blocchi da 10 ms nella banda 300-5500 Hz; pausa dove la mediana di 210 ms della voce-sola sta sotto PAUSA_DB; mediana con il
+# pavimento PAVIMENTO_PAUSA (il silenzio digitale a -120 darebbe eccessi falsi); AVVISO_PAUSA primo valore indicativo (respiri del
+# DRY-RUN 51704546963 fino a -23,7 dB, tic di bm3 a -12 misurato sul video finito)
+PAUSA_DB, PAVIMENTO_PAUSA, AVVISO_PAUSA = -45.0, -90.0, -18.0
 
 
 def leggi(p):
@@ -115,11 +120,39 @@ def silenzio(video, mix, voce, musica):
     return sorted(out), alto
 
 
+def pause(mix, voce):
+    """Impulsi nelle pause della voce (25/12, solo avviso): per voce-sola e mix il blocco da 10 ms piu forte nella banda 300-5500 Hz
+    dove la voce-sola tace, [(nome, dB, eccesso sulla mediana, secondi) o None], i tratti della voce-sola sopra AVVISO_PAUSA
+    [(secondi, dB)] e i secondi di pausa misurati."""
+    from scipy.signal import butter, sosfilt
+    from scipy.ndimage import median_filter
+    bp = butter(4, [300, 5500], 'bp', fs=SR, output='sos'); w = SR // 100; n = min(len(mix), len(voce)) // w
+    lv = lambda x: 10 * np.log10(np.maximum((sosfilt(bp, x[:n * w].astype(np.float64)).reshape(n, w) ** 2).mean(axis=1), 1e-12))
+    lvv, lvm = lv(voce), lv(mix); zitta = median_filter(lvv, size=21, mode='nearest') < PAUSA_DB; out = []
+    for nome, l in (('voce-sola', lvv), ('mix', lvm)):
+        if not zitta.any(): out.append(None); continue
+        med = np.maximum(median_filter(l, size=21, mode='nearest'), PAVIMENTO_PAUSA); j = int(np.argmax(np.where(zitta, l, -np.inf)))
+        out.append((nome, float(l[j]), float(l[j] - med[j]), j / 100))
+    alti, ultimo = [], -1.0
+    for j in np.where(zitta & (lvv > AVVISO_PAUSA))[0]:
+        if j / 100 - ultimo > 0.05: alti.append((j / 100, float(lvv[j])))
+        elif alti and lvv[j] > alti[-1][1]: alti[-1] = (alti[-1][0], float(lvv[j]))
+        ultimo = j / 100
+    return out, alti, float(zitta.sum()) / 100
+
+
 def controlla(mix_d, video):
     vi, mi, vo, mu = leggi(video), leggi(os.path.join(mix_d, 'audio.wav')), leggi(os.path.join(mix_d, 'voce-sola.wav')), leggi(os.path.join(mix_d, 'musica.wav'))
     s, mx, fo = scatti(vi, mi, vo, mu); zs, za = silenzio(vi, mi, vo, mu)
     print(f'rumore nel silenzio delle tracce: ' + (f'piu alto {za[0]:.1f} dBFS oltre 6 kHz a {int(za[1] // 60)}:{za[1] % 60:05.2f} nel {za[2]}' if za else 'nessun silenzio')
           + f' (KO sopra {SILENZIO_DB:.0f}); tratti di silenzio misurati {DIAG["silenzio"][0]}, {DIAG["silenzio"][1]:.1f} s; KO {len(zs)}', flush=True)
+    try:   # solo avviso: un errore qui non cambia il verdetto
+        pp, alti, sec = pause(mi, vo); mm = lambda t: f'{int(t // 60)}:{t % 60:05.2f}'
+        print(f'impulsi nelle pause della voce (solo avviso, nessun KO): pause {sec:.1f} s; ' + '; '.join(
+            f'{p[0]} piu forte {p[1]:.1f} dB a {mm(p[3])} ({p[2]:+.1f} sulla mediana)' for p in pp if p) + f'; sopra {AVVISO_PAUSA:.0f} dB {len(alti)}', flush=True)
+        for t_, x_ in alti[:10]: print(f'impulso nella pausa {x_:.1f} dB a {mm(t_)} (voce-sola, avviso)', flush=True)
+    except Exception as e_:
+        print(f'impulsi nelle pause della voce: non misurati ({type(e_).__name__})', flush=True)
     dove = f' a {int(fo[0] // 60)}:{fo[0] % 60:05.2f} (mix li {fo[2]:.1f}, tracce allo stesso livello {fo[3]:.1f})' if fo else ''
     print(f'scatti del video finito: piu forte {mx:.1f} dB{dove}; nati nel mix {sum(x[2] == "mix" for x in s)}, nella codifica '
           f'{sum(x[2] == "codifica" for x in s)} (tetto {V.SCATTO_MAX:.0f}, margine {MARGINE_DB:.0f} dB)', flush=True)
@@ -233,6 +266,7 @@ def prova():
     prova_margine()
     prova_zero()
     prova_silenzio()
+    prova_pause()
     prova_codifica()
     print('prova degli scatti del video: ok', flush=True)
 
@@ -276,6 +310,19 @@ def prova_silenzio():
         print(f'prova del rumore nel silenzio: click a {db:.0f} dBFS ' + ('preso' if atteso else 'passato') + f' (oltre 6 kHz {za[0]:.1f} dBFS)', flush=True)
     v2 = mix.copy(); v2[a:a + 96] += np.float32(0.01) * clic; zs, _ = silenzio(v2, mix, voce, zero)
     assert [d for _, _, d in zs] == ['video'], f'click nel solo video non preso: {zs}'
+
+
+def prova_pause():
+    """25/12 (audit): voce da 0,5 a 1,5 s e da 2,5 a 3,5 s, zero vero nella pausa. Pulita: nessun impulso sopra AVVISO_PAUSA. Un
+    tono da 1 kHz di 10 ms a -12 dB a 2,0 s nella pausa: un avviso al tempo giusto, piu forte della voce-sola a 2,0 s."""
+    t = np.arange(int(4 * SR)) / SR; g = lambda a, b: np.clip(np.minimum((t - a) / 0.02, (b - t) / 0.02), 0, 1)
+    voce = (0.1 * np.sin(2 * np.pi * 180 * t) * (g(0.5, 1.5) + g(2.5, 3.5))).astype(np.float32); mix = voce * np.float32(3.2)
+    pp, alti, sec = pause(mix, voce); assert alti == [] and sec > 1.5, f'pausa pulita con avvisi: {alti} ({sec} s)'
+    a = int(2.0 * SR); v2 = voce.copy(); v2[a:a + SR // 100] += np.float32(0.35) * np.sin(2 * np.pi * 1000 * np.arange(SR // 100) / SR).astype(np.float32)
+    pp, alti, sec = pause(v2 * np.float32(3.2), v2)
+    assert len(alti) == 1 and abs(alti[0][0] - 2.0) < 0.02 and alti[0][1] > AVVISO_PAUSA, f'impulso nella pausa non segnalato: {alti}'
+    assert pp[0][0] == 'voce-sola' and abs(pp[0][3] - 2.0) < 0.02, f'impulso piu forte non al tempo giusto: {pp}'
+    print(f'prova degli impulsi nelle pause: pulita senza avvisi, tono a 2,00 s segnalato ({alti[0][1]:.1f} dB, {pp[0][2]:+.1f} sulla mediana)', flush=True)
 
 
 def prova_margine():
