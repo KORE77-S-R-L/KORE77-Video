@@ -39,8 +39,13 @@ def cartone(k):                              # cartone nuovo: fibra fine, onda a
     x = n.new('ShaderNodeMath'); x.operation = 'MULTIPLY_ADD'; x.inputs[1].default_value = 0.25; t.links.new(w.outputs[1], x.inputs[0]); t.links.new(r.outputs[0], x.inputs[2])
     p = n.new('ShaderNodeBump'); p.inputs['Strength'].default_value = 0.1; p.inputs['Distance'].default_value = 0.002; t.links.new(x.outputs[0], p.inputs['Height']); t.links.new(p.outputs[0], b.inputs['Normal']); return m
 CART = [cartone(k) for k in range(6)]
+RN = random.Random(5)                       # sorteggio a parte: la disposizione dei pacchi non cambia
 def liscio(nome, h, ruv, spec=0.4): m, t, b = mat(nome); b.inputs['Base Color'].default_value = lin(h); b.inputs['Roughness'].default_value = ruv; b.inputs['Specular IOR Level'].default_value = spec; return m
-NASTRO, FESSURA, CARTA, ORO = liscio('nastro', 'B58F5F', 0.28, 0.5), liscio('fessura', '2A1D10', 1, 0), liscio('carta', 'F4EFE4', 0.6), liscio('oro', 'C9A962', 0.45)
+def nastro():                                 # nastro da pacchi: lucido, con pieghe appena accennate
+    m, t, b = mat('nastro'); n = t.nodes; b.inputs['Base Color'].default_value = lin('A9804C'); b.inputs['Roughness'].default_value = 0.16; b.inputs['Specular IOR Level'].default_value = 0.7
+    co = n.new('ShaderNodeTexCoord'); r = n.new('ShaderNodeTexNoise'); r.inputs['Scale'].default_value = 34; r.inputs['Detail'].default_value = 3; p = n.new('ShaderNodeBump'); p.inputs['Strength'].default_value = 0.35; p.inputs['Distance'].default_value = 0.003
+    t.links.new(co.outputs['Object'], r.inputs['Vector']); t.links.new(r.outputs[0], p.inputs['Height']); t.links.new(p.outputs[0], b.inputs['Normal']); return m
+NASTRO, FESSURA, CARTA, ORO = nastro(), liscio('fessura', '2A1D10', 1, 0), liscio('carta', 'F4EFE4', 0.6), liscio('oro', 'C9A962', 0.45)
 def immagine(nome, file):                            # etichette inventate (ordine, capo, taglia, quantita); i codici non si leggono: provati con un lettore
     m, t, b = mat(nome); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'etichette', file))
     t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; return m
@@ -61,7 +66,7 @@ def pacco(x, y, z, w, d, h, gira, eti=True):
     c = cubo('pacco', w, d, h, random.choice(CART), 0.0035); c.location = (x, y, z + h / 2 + 0.0005); c.rotation_euler.z = gira
     def su(o, p): o.parent = c; o.location = p
     su(cubo('fessura', 0.0022, d * 0.985, 0.0008, FESSURA), (0, 0, h / 2)); su(cubo('nastro', 0.05, d + 0.0008, 0.0006, NASTRO), (0, 0, h / 2 + 0.0004))
-    su(cubo('nastro', 0.05, 0.0006, min(0.055, h * 0.3), NASTRO), (0, -d / 2 - 0.0003, h / 2 - min(0.055, h * 0.3) / 2))
+    giu = min(RN.uniform(0.06, 0.1), h * 0.42); su(cubo('nastro', 0.05, 0.0006, giu, NASTRO), (RN.uniform(-0.002, 0.002), -d / 2 - 0.0003, h / 2 - giu / 2))
     if eti: lw = min(0.135, w * 0.62); GIRO[0] += 1; e = foglio('eti', lw, lw * 2 / 3, ETI[GIRO[0] % 16]); su(e, (random.choice((-1, 1)) * (w / 2 - lw / 2 - 0.02), -d / 2 - 0.0008, -h * 0.12)); e.rotation_euler.y = random.uniform(-0.03, 0.03)
 with bpy.data.libraries.load(os.path.join(RIS, 'steel_frame_shelves_01', 'steel_frame_shelves_01.blend')) as (da, a): a.objects = da.objects
 pezzi = [o for o in a.objects if o and o.type == 'MESH']; mat_inv = []
@@ -99,6 +104,16 @@ for k in range(-2, 3):
 targa = cubo('targa', 0.21, 0.003, 0.054, CARTA, 0.001); targa.location = (cx, cy - prof / 2 - 0.006, mn.z + fini[CEN] - 0.022)
 scritta = foglio('scritta', 0.206, 0.053, immagine('cartellino', 'cartellino.png')); scritta.location = targa.location + Vector((0, -0.0017, 0))
 filo = cubo('filo', 0.216, 0.002, 0.060, ORO, 0.0006); filo.location = targa.location + Vector((0, 0.002, 0))
+# etichetta rossa appesa a un filo: a CADE secondi scende da dietro il ripiano di sopra, si ferma e dondola piano
+CADE, LUN = 2.05, luce_h * 0.36; perno = bpy.data.objects.new('perno', None); sc.collection.objects.link(perno); PERNO = Vector((cx, cy - prof / 2 + 0.07, mn.z + fini[CEN] + luce_h + 0.02)); perno.location = PERNO
+appesi = [cubo('rossa', 0.262, 0.0022, 0.110, liscio('rosso', 'B23A2C', 0.55), 0.0008), foglio('rossa_t', 0.2605, 0.1094, immagine('rosso_t', 'rosso.png')), cubo('spago', 0.0022, 0.0022, LUN, liscio('spago', 'D8C7A4', 0.9))]
+for o, p in zip(appesi, ((0, 0, -LUN - 0.055), (0, -0.0013, -LUN - 0.055), (0, 0, -LUN / 2))): o.parent = perno; o.location = p
+for f in range(round(DUR * FPS)):
+    t = f / FPS - CADE; alto = LUN + 0.13; g = 4.6; ta = math.sqrt(2 * alto / g); s = t - ta
+    z = alto if t < 0 else (alto - g * t * t / 2 if s < 0 else 0.022 * math.exp(-7 * s) * abs(math.sin(13 * s)))
+    a = 0 if t < 0 else math.radians(7.5) * (min(1, t / ta) if s < 0 else math.exp(-0.75 * s) * math.cos(5.4 * s)); b = 0 if s < 0 else math.radians(9) * math.exp(-0.7 * s) * math.sin(3.1 * s)
+    perno.location.z = PERNO.z + z; perno.rotation_euler = (0, a, b); perno.keyframe_insert('location', index=2, frame=f); perno.keyframe_insert('rotation_euler', frame=f)
+    for o in appesi: o.hide_render = t < 0; o.keyframe_insert('hide_render', frame=f)
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m)
 piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z), (0, 0, 0)); piano('muro', 14, 6, da_foto('white_plaster_02', 0.5, 'E9DFCB'), (cx, cy + prof / 2 + 0.12, mn.z + 3), (math.pi / 2, 0, 0))
 
@@ -106,13 +121,15 @@ piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(os.path.join(RIS, 'studio_small_08.hdr'))
 t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = 0.35
 MIRA = Vector((cx, cy - prof / 2 + 0.1, mn.z + fini[CEN] + luce_h * 0.45))
+LUCI = []
 def area(pos, mira, pot, lato, col, vista=True):
-    L = bpy.data.lights.new('l', 'AREA'); L.energy = pot; L.size = lato; L.color = lin(col)[:3]; o = bpy.data.objects.new('l', L); sc.collection.objects.link(o); o.visible_camera = vista; o.location = pos; o.rotation_euler = (mira - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+    L = bpy.data.lights.new('l', 'AREA'); L.energy = pot; L.size = lato; L.color = lin(col)[:3]; LUCI.append((L, pot)); o = bpy.data.objects.new('l', L); sc.collection.objects.link(o); o.visible_camera = vista; o.location = pos; o.rotation_euler = (mira - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
 area((cx - 1.9, cy - 2.6, mn.z + 3.1), MIRA, 135, 2.4, 'FFF1DC'); area((cx + 2.4, cy - 2.2, mn.z + 1.6), MIRA, 28, 2.2, 'DCE6F2')
 area((cx, cy - prof / 2 - 0.35, mn.z + fini[CEN] + luce_h + 0.75), MIRA + Vector((0, 0.08, -0.15)), 6, 0.25, 'FFE6BC')      # luce raccolta sul posto vuoto
 
 area((cx, cy - 0.02, mn.z + fini[CEN] + luce_h - 0.005), Vector((cx, cy + prof / 2 + 0.12, mn.z + fini[CEN] + 0.14)), 2.2, 0.30, 'FFEBCB', False)   # schiarisce il muro nel posto vuoto: l ombra sembrava una macchia
 
+# da 2,9 a 4,7 s la luce si stringe sul posto vuoto: calano ambiente e luci grandi, cresce poco quella raccolta
 # ---------- camera ----------
 cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.shift_y = -0.195;   # il soggetto sta tra y 250 e 950, sotto c e il titolo
 cam.clip_start = 0.05; co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
@@ -122,8 +139,12 @@ N = round(DUR * FPS)
 def deriva(t):                              # dopo l arrivo la camera non si ferma: avvicinamento lento e costante, avviato in dolcezza tra 1,3 e 2,5 s
     x = max(0, min(1, (t - 1.3) / 1.2)); return 1.2 * (x ** 3 - x ** 4 / 2) + max(0, t - 2.5)
 for f in range(N):
+    k = dolce((f / FPS - 2.9) / 1.8)
+    for i, (L, pot) in enumerate(LUCI): L.energy = pot * (1 + (0.35 if i == 2 else 0.1 if i == 3 else -0.72) * k); L.keyframe_insert('energy', frame=f)
+    b = w.node_tree.nodes['Background'].inputs[1]; b.default_value = 0.35 * (1 - 0.72 * k); b.keyframe_insert('default_value', frame=f)
+for f in range(N):
     k = dolce((f / FPS + 0.5) / (FERMA + 0.5)); m = MIRA + Vector((-0.17 * (1 - k), 0, 0.03 * (1 - k)))   # il posto vuoto si vede gia dal primo fotogramma
-    q = deriva(f / FPS); co.location = MIRA + Vector((0.03 * q, 0.045 * q, -0.008 * q)) + Vector((-0.62 * (1 - k), -2.62 * (1 - k) - 2.05 * k, 0.22 * (1 - k) + 0.10 * k)); co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (m - co.location).length
+    q = deriva(f / FPS); giu = Vector((0, 0, -0.0135 * q)); m += giu; co.location = MIRA + giu + Vector((0.03 * q, 0.105 * q, -0.004 * q)) + Vector((-0.62 * (1 - k), -2.62 * (1 - k) - 2.05 * k, 0.22 * (1 - k) + 0.10 * k)); co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (m - co.location).length
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f); cam.dof.keyframe_insert('focus_distance', frame=f)
 
 # ---------- resa ----------

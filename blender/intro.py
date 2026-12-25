@@ -27,6 +27,13 @@ import addon_utils
 addon_utils.enable('io_curve_svg')
 
 # ---------- materiali ----------
+def spigolo(m, hexc):                       # spigoli arrotondati solo nella luce (nodo Bevel): la sagoma del vettoriale non cambia di un punto
+    t = m.node_tree; n = t.nodes; d = next(x for x in n if x.type == 'BSDF_DIFFUSE'); u = next(x for x in n if x.type == 'OUTPUT_MATERIAL')
+    b = n.new('ShaderNodeBevel'); b.samples = 8; b.inputs[0].default_value = 1.5; t.links.new(b.outputs[0], d.inputs['Normal'])
+    g = n.new('ShaderNodeBsdfAnisotropic'); g.inputs['Color'].default_value = [min(1, x * 1.25 + 0.05) for x in lin(hexc)[:3]] + [1]; g.inputs['Roughness'].default_value = 0.3; t.links.new(b.outputs[0], g.inputs['Normal'])
+    v = n.new('ShaderNodeVectorMath'); v.operation = 'DOT_PRODUCT'; ge = n.new('ShaderNodeNewGeometry'); t.links.new(b.outputs[0], v.inputs[0]); t.links.new(ge.outputs['True Normal'], v.inputs[1])
+    r = n.new('ShaderNodeMapRange'); r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = 0.995, 0.8, 0, 0.6; t.links.new(v.outputs['Value'], r.inputs[0])
+    x = n.new('ShaderNodeMixShader'); t.links.new(r.outputs[0], x.inputs[0]); t.links.new(d.outputs[0], x.inputs[1]); t.links.new(g.outputs[0], x.inputs[2]); t.links.new(x.outputs[0], u.inputs[0]); return m
 def opaco(nome, hexc):
     m = bpy.data.materials.new(nome); m.use_nodes = True; n = m.node_tree.nodes; n.clear()
     d = n.new('ShaderNodeBsdfDiffuse'); d.inputs['Color'].default_value = lin(hexc)
@@ -35,6 +42,7 @@ def bordo(nome, hexc, metallo, ruv):      # fianchi e smussi: satinati, prendono
     m = bpy.data.materials.new(nome); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = lin(hexc); b.inputs['Metallic'].default_value = metallo; b.inputs['Roughness'].default_value = ruv; return m
 M = {'st0': (opaco('oro', ORO), bordo('oro_b', ORO, 1, 0.35)), 'st1': (opaco('ardesia', ARDESIA), bordo('ardesia_b', ARDESIA, 0.3, 0.4))}
+MC = {'st0': spigolo(opaco('oro_c', ORO), ORO), 'st1': spigolo(opaco('ardesia_c', ARDESIA), ARDESIA)}      # facce del cuore
 def velato(m, t0, t1):                      # copia del materiale che entra in dissolvenza tra t0 e t1
     m = m.copy(); t = m.node_tree; n = t.nodes; u = next(x for x in n if x.type == "OUTPUT_MATERIAL"); da = u.inputs[0].links[0].from_socket
     x = n.new("ShaderNodeMixShader"); t.links.new(n.new("ShaderNodeBsdfTransparent").outputs[0], x.inputs[1]); t.links.new(da, x.inputs[2]); t.links.new(x.outputs[0], u.inputs[0])
@@ -77,7 +85,7 @@ for o in curve:
     cl = 'st0' if colore(o) == 0 else 'st1'; b = bb(o)
     cx, cy = ((b[0] + b[2]) / 2 - x0) * K, H - ((b[1] + b[3]) / 2 - y0) * K       # in coordinate SVG
     gr = 'cuore' if cx < 140 else ('scritta' if cy < 95 else 'payoff')
-    alt, sm = {'cuore': (7.0, 0), 'scritta': (4.5, 0), 'payoff': (1.0, 0)}[gr]            # nessuno smusso: allargava punte negli angoli vivi, la sagoma viene prima del rilievo
+    alt, sm = {'cuore': (7.0, 0), 'scritta': (1.0, 0), 'payoff': (1.0, 0)}[gr]            # nessuno smusso: allargava punte negli angoli vivi, la sagoma viene prima del rilievo
     c = o.data; c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.resolution_u = 24
     for s in c.splines: s.resolution_u = 24
     f = o.matrix_world.to_scale().x * K
@@ -92,7 +100,7 @@ for o in curve:
     assert me, 'riempimento fallito: %s %d' % (gr, cx)
     me.transform(o.matrix_world)
     for v in me.vertices: v.co = Vector(((v.co.x - x0) * K, (v.co.y - y0) * K, v.co.z * K + alt / 2))
-    me.materials.clear(); me.materials.append(M[cl][0]); me.materials.append(M[cl][1]); me.update()
+    me.materials.clear(); me.materials.append(MC[cl] if gr == 'cuore' else M[cl][0]); me.materials.append(M[cl][1]); me.update()
     for p in me.polygons: p.material_index = 0 if p.normal.z > 0.999 else 1; p.use_smooth = False
     n = bpy.data.objects.new('%s_%04d' % (gr, round(cx * 10)), me); sc.collection.objects.link(n)
     pezzi.append((gr, cx, cy, alt, n)); bpy.data.objects.remove(o)
@@ -120,6 +128,12 @@ L = bpy.data.lights.new('sole', 'SUN'); L.energy = math.pi * (1 - LUCE_AMB) / ma
 s = bpy.data.objects.new('sole', L); s.rotation_euler = Vector((math.sin(SOLE_INC) * 0.6, -math.sin(SOLE_INC) * 0.8, -math.cos(SOLE_INC))).to_track_quat('-Z', 'Y').to_euler()
 sc.collection.objects.link(s)
 
+# luce radente che attraversa il cuore una volta e si spegne prima che il logo sia completo
+if '--radente' in A:
+    La = bpy.data.lights.new('radente', 'AREA'); La.shape = 'RECTANGLE'; La.size, La.size_y = 26, 300; lo = bpy.data.objects.new('radente', La); sc.collection.objects.link(lo); lo.visible_camera = False
+    for f in range(int(DUR * FPS)):
+        k = max(0, min(1, (f / FPS - T0 - 0.2) / 0.95)); La.energy = 260000 * math.sin(math.pi * k) ** 2; La.keyframe_insert('energy', frame=f)
+        lo.location = (-110 + 330 * k, H / 2 + 20, 62); lo.rotation_euler = (0, math.radians(-38 + 40 * k), math.radians(-18)); lo.keyframe_insert('location', frame=f); lo.keyframe_insert('rotation_euler', frame=f)
 # ---------- movimento (tempi in secondi) ----------
 def largo(t): k = dolce((t - T0) / MOV); return math.exp(math.log(205) * (1 - k) + math.log(864) * k)       # larghezza inquadrata, in unita SVG
 def destra(t): return 70 + (W / 2 - 70) * (largo(t) - 205) / 659 + largo(t) / 2
@@ -131,7 +145,7 @@ def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 def posa(o, t0, t1, z0):
     for f in range(int(DUR * FPS)):
         o.location.z = z0 * (1 - dolce((f / FPS - t0) / (t1 - t0))); o.keyframe_insert('location', index=2, frame=f)
-T_S = entra(W) - 0.12; print('SCRITTA entra', round(T_S - T0, 2), 'payoff completo', round(T_S - T0 + 0.6 * SV, 2))
+T_S = T0 + float(arg('scritta', '0')) if '--scritta' in A else entra(W) - 0.12; print('SCRITTA entra', round(T_S - T0, 2), 'payoff completo', round(T_S - T0 + 0.6 * SV, 2))
 VEL = {"s": [velato(m, T_S, T_S + 0.4 * SV) for m in M["st0"]], "p": [velato(m, T_S + 0.2 * SV, T_S + 0.55 * SV) for m in M["st0"]]}
 def veste(o, g):
     for i in (0, 1): o.data.materials[i] = VEL[g][i]
@@ -148,7 +162,7 @@ def assi(z):                                # camera senza rollio: la verticale 
     x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix((x, z.cross(x), z)).transposed().to_quaternion()
 def camera(t):
     lar = largo(t)
-    kx = (lar - 205) / (864 - 205); mira = Vector((70 + (W / 2 - 70) * kx, H / 2, 3))
+    kx = dolce((t - T0 - 0.35) / (MOV - 0.35)) if '--centro' in A else (lar - 205) / (864 - 205); mira = Vector((70 + (W / 2 - 70) * kx, H / 2, 3))
     inc = 1 - dolce(t / (T0 + MOV)); ax, ay = math.radians(-17) * inc, math.radians(24) * inc
     dist = lar * cam.lens / 36; dire = Vector((math.sin(ax), -math.sin(ay) * math.cos(ax), math.cos(ay) * math.cos(ax)))
     return mira + dire * dist, assi(dire)
