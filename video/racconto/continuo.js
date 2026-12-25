@@ -43,8 +43,8 @@ module.exports = ({ esc, misura, simbolo }) => function continuo(d, o) {
 
   const A = R.COP, B = r2(A + R.PUNTO - p), C = r2(B + R.PUNTO), D = r2(A + 3 * R.PUNTO), F = R.FINE;
   const cerchio = (k, [x, y]) => `clip-path:circle(0px at ${x}px ${y}px);`;
-  // le richieste si leggono in fretta: un battito passa alla lista, che ha piu parole (R.SPOSTA: anche gli effetti sonori lo seguono)
-  R.SPOSTA = p;
+  // le richieste si leggono in fretta: un battito passa alla lista, che ha piu parole (R.TAGLI: anche gli effetti sonori lo seguono)
+  R.TAGLI = [B, C];
   clip('s-fondi', F + 0.6, 6, apertura('u') + fondo('f1', 'oro', cerchio('f1', px(LX, LY))) + fondo('f2', 'notte', 'transform:translateY(' + (H + 80) + 'px);') + fondo('f3', 'avorio', cerchio('f3', px(444, slot(3) + 106))) + fondo('f4', 'notte', cerchio('f4', px(720, 330))) + palco('fil', `<div class="ra fil4" style="left:0;top:0;opacity:0;">${filo('w', ORO, 300)}</div>`), 0, 1);
   clip('s-ogg', F + 0.6, 8, big('u', c.richieste.map((v, j) => carta('r-c' + j, G.riga, slot(j), corto('r-n' + j, v, fc) + chi('r-chi' + j, j === c.nostra ? c.noi : c.altri, j === c.nostra), `transform:translateY(-1500px) rotate(${[-14, 11, -9][j]}deg);`)).join('') +
     titolo('t2', Z.raccoglie, 0, 270, NOTTE) + titolo('t3', Z.conta, 0, 270, AVORIO) + `<div class="ra ra-m ra-f t4" style="left:-8px;top:0;height:270px;font-size:290px;line-height:0.9;letter-spacing:-0.04em;white-space:nowrap;color:${ORO};opacity:0;"><span style="font-size:124px;color:${AVORIO};margin-right:30px;letter-spacing:-0.02em;">Solo</span>1<span style="font-size:124px;color:${AVORIO};margin-left:30px;letter-spacing:-0.02em;">su ${c.richieste.length + 1}</span><span class="ra ra-i" style="left:${888 - 150}px;top:4px;font-size:42px;line-height:1;letter-spacing:0;color:#D5DCEA;">esempio</span></div>` +
