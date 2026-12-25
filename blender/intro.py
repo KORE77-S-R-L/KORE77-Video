@@ -63,7 +63,7 @@ def area(c):                                # area delle curve (contorni pari-di
                 a, d = b[i], b[(i + 1) % len(b)]
                 p += [q.xy for q in interpolate_bezier(a.co, a.handle_right, d.handle_left, d.co, 24)][:-1]
         tot.append(abs(sum(p[i].x * p[(i + 1) % len(p)].y - p[(i + 1) % len(p)].x * p[i].y for i in range(len(p)))) / 2)
-    return 2 * max(tot) - sum(tot)
+    return 2 * max(tot) - sum(tot) if tot else 0
 pezzi = []
 for o in curve:
     if area(o.data) <= 0: bpy.data.objects.remove(o); continue             # il vettoriale ha due tracciati vuoti (un punto solo)
