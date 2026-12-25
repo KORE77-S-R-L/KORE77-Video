@@ -52,6 +52,8 @@ const prove = [
     const a = q({ tipo: 'copie', esempio: true, prima: 'Una copia ovunque', giusto: 'Un originale', prezzo: '189' + E, sbagliato: '159' + E, quale: 1, nomi: ['Sito', 'Marketplace', 'Gestionale'] }); assert.ok(/tl\.to\('#m0-0s-at'/.test(a));
     const b = q({ tipo: 'margine', esempio: true, voci: [['Sito', 189, 70, 0], ['Marketplace', 159, 70, 32]], scritta: '32 vanno in commissioni' }); assert.ok(/id="m0-0s-0s0"[^>]*><\/div>/.test(b) && /id="m0-0s-0q0"[^>]*>70/.test(b));
     const t = q({ tipo: 'tabella', esempio: true, colonne: ['Dato', 'Chi decide'], righe: [['Giacenza', 'Il conteggio'], ['Prezzo', '']], vuota: [1, 1], scritta: 'Chi decide?' }); assert.ok(t.includes('id="m0-0s-vx1-1"'));
+    const c = copia(cop0), u = c.scene[c.scene.length - 1]; u.invito = ['Chi decide?', 'Scriveteci']; u.coda = 8; u.mostra = [{ da: [1], tempi: [[1]], scena: { tipo: 'frase', testo: 'Chi decide' } }];
+    const h = monta(c).html, l = h.match(/id="s\d+-logo"[^>]*cuore\.png" style="left:(\d+)px;top:\d+px;width:(\d+)px/); assert.ok(l, 'niente invito'); assert.strictEqual(+l[1] * 2 + +l[2], 1920); assert.ok(!/id="s\d+-cu"/.test(h) && h.includes('hello@kore77.com'));
   }],
   ['velo sulla ripresa: solo se il copione lo indica con un colore valido, altrimenti progetto identico', () => {
     const v = clip('velo.mp4', 40), q = x => { const c = conClip(), z = c.scene[0].mostra; if (x) z[z.length - 1].velo = x; return monta(c, { '1.mp4': v }).html; }, base0 = q();
