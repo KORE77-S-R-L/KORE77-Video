@@ -65,7 +65,7 @@ module.exports = ({ esc, misura, simbolo }) => function continuo(d, o) {
   to('.f1', { clipPath: `circle(${H * 1.3}px at ${px(LX, LY).map(v => v + 'px').join(' ')})` }, A - 0.18, 0.6, 'power2.in'); evento(A, 'spostamento');
   to('.u-t1', { opacity: 0, y: 120 }, A - 0.2, 0.2, 'power2.in');
   const taglia = (g, y, t, dur, e) => to('.b-c', { left: g.x, top: y, width: g.w, height: g.h, y: 0, rotation: 0 }, t, dur, e);
-  to('.b-in', { opacity: 0, left: 0 }, A - 0.05, 0.25); taglia(G.riga, slot(3), A - 0.05, 0.6, 'power3.inOut'); to('.b-rg', { opacity: 1 }, A + 0.06, 0.16);
+  to('.b-in', { opacity: 0 }, A - 0.05, 0.14); tl.push(`tl.fromTo('.b-nm', { left: 340 }, { left: 40, duration: 0.6, ease: 'power3.inOut' }, ${r2(A - 0.05)});`); taglia(G.riga, slot(3), A - 0.05, 0.6, 'power3.inOut'); to('.b-rg', { opacity: 1 }, A + 0.06, 0.16);
   to('.t2', { opacity: 1, y: 0 }, A + 0.35, 0.36);
   c.richieste.forEach((v, i) => { const j = c.richieste.length - 1 - i, t = A + 0.5 + i * Math.max(p, 0.5); to('.r-c' + j, { y: 0, rotation: [-1.4, 1.2, -0.9][j] }, t, 0.42, 'power3.in'); to('.r-c' + j, { rotation: [0.8, -0.8, 0.7][j] }, t + 0.42, 0.9, 'power2.out'); if (!i) evento(t + 0.42, 'battuta');
     to('.b-c', { y: 12 }, t + 0.42, 0.06); to('.b-c', { y: 0 }, t + 0.48, 0.25, 'back.out(3)'); for (let q = j + 1; q < c.richieste.length; q++) { to('.r-c' + q, { y: 12 }, t + 0.42, 0.06); to('.r-c' + q, { y: 0 }, t + 0.48, 0.25, 'back.out(3)'); } });
@@ -91,8 +91,8 @@ module.exports = ({ esc, misura, simbolo }) => function continuo(d, o) {
 
   // D -> fine) il biglietto si richiude, passa e arriva; poi si stringe nel cuore
   to('.f4', { clipPath: `circle(${H * 1.4}px at ${px(444, 500).map(v => v + 'px').join(' ')})` }, D - 0.15, 0.55, 'power2.in'); tl.push(`tl.set('.f4', { clipPath: 'circle(0px at ${px(444, 500).map(v => v + 'px').join(' ')})' }, ${r2(D - 0.3)});`); to('.fil4', { opacity: 1 }, D + 0.1, 0.2); evento(D, 'spostamento');
-  to('.t6', { opacity: 0, y: -90 }, D - 0.2, 0.2, 'power2.in'); c.lista.forEach((v, j) => to('.b-r' + j, { opacity: 0 }, D - 0.1, 0.15)); to('.b-rg', { opacity: 0 }, D, 0.15); to('.u-pal-c', { scale: 1 }, D - 0.1, 0.4);
-  tl.push(`tl.set('.b-fine', { opacity: 0 }, ${D}); tl.set('.b-st', { opacity: 1 }, ${D});`); to('.b-in', { opacity: 1, left: 300 }, D - 0.04, 0.22); taglia(G.largo, 30, D - 0.05, 0.5, 'power3.inOut');
+  to('.t6', { opacity: 0, y: -90 }, D - 0.2, 0.2, 'power2.in'); c.lista.forEach((v, j) => to('.b-r' + j, { opacity: 0 }, D - 0.1, 0.15)); to('.b-rg', { opacity: 0 }, D - 0.18, 0.13); to('.u-pal-c', { scale: 1 }, D - 0.1, 0.4);
+  tl.push(`tl.set('.b-fine', { opacity: 0 }, ${D}); tl.set('.b-st', { opacity: 1 }, ${D});`); tl.push(`tl.fromTo('.b-in', { left: 0 }, { left: 300, duration: 0.5, ease: 'power3.inOut', immediateRender: false }, ${r2(D - 0.05)});`); to('.b-in', { opacity: 1 }, D - 0.02, 0.16); taglia(G.largo, 30, D - 0.05, 0.5, 'power3.inOut');
   const g = r2(D + 0.75); to('.b-c', { y: -34 }, D + 0.47, 0.14); to('.b-c', { y: 22 }, g - 0.14, 0.14, 'power3.in'); to('.b-c', { y: 0 }, g, 0.4, 'back.out(2.5)'); evento(g, 'conferma'); to('.b-st', { opacity: 0 }, g, 0.08); to('.b-arr', { opacity: 1 }, g + 0.02, 0.12); to('.u-pal-c', { scale: 1.06 }, g, 0.1); to('.u-pal-c', { scale: 1 }, g + 0.1, 0.5);
   to('.t7', { opacity: 1, y: 0 }, g + 0.1, 0.4); to('.fp', { opacity: 1 }, g + 0.55, 0.3); to('.b-c', { y: 16, rotation: -1.2 }, g + 0.5, F - g - 0.6, 'sine.inOut');
   const cu = [(W / 2 - X) / s, ((H - 300) / 2 - 40 + 150 - Y0) / s]; to('.b-c', { x: r2(cu[0] - 444), y: r2(cu[1] - 250), scale: 0.16, rotation: 0, opacity: 0 }, F + 0.02, 0.5, 'power3.in');
