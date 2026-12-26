@@ -133,8 +133,9 @@ V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12:
 vm = []
 for j, f in enumerate(T['frasi']):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - SM.TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + SM.TAGLIO_PRIMA + SM.TAGLIO_DOPO:.3f}', '-i', video, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
-    s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); vm.append(V.voto(testi[j], ' '.join(s.text for s in s_)))
+    s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); sentito = SM.lettura(cop, j + 1, ' '.join(s.text for s in s_)); vm.append(V.voto(testi[j], sentito))
     righe[j]['mix'] = round(vm[-1], 3)
+    if vm[-1] < 0.9: L(f'frase {j + 1}: parole diverse con la musica: {V.diverse(testi[j], sentito) or "nessuna"}')   # 26/12 (audit): numero e parole
     soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta a {vm[-1]:.2f} < 0,90')
 L('Whisper sul video con la musica: min ' + f'{min(vm):.2f}, media {np.mean(vm):.2f}, sotto 0,90: {sum(1 for x in vm if x < 0.9)}')
 e = subprocess.run(['ffmpeg', '-nostats', '-i', video, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr

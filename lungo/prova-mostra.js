@@ -55,6 +55,23 @@ const prove = [
     assert.deepStrictEqual(M.controllaScena(s([['Prezzo', 'Gestionale', 'Vale la fonte'], ['Ordine', 'Sito', 'Vale il sito']])), []);
     assert.ok(/colonna del volto/.test(M.controllaScena(s([['Prezzo di vendit', 'Gestionale azien', 'Vale la fonte di'], ['Ordine', 'Sito', 'Vale il sito']])).join()));
   }],
+  ['miniatura approvata: domanda su una riga, un cartellino oro per canale, corpi interi con i testi del 25/12 e piu piccoli se lunghi', () => {
+    const { miniatura } = require('./mostra.js'), q = f => { const c = copia(cop0); c.tema = 'avorio'; c.miniatura = 'Quale prezzo vale?'; c.scene[0].mostra = mostra(); f && f(c); return miniatura(c); }, px = h => [...h.matchAll(/font-size:(\d+)px/g)].map(x => +x[1]), h = q();
+    assert.deepStrictEqual(px(h), [118, 55, 104, 55, 104, 55, 104, 55, 104]); ['Quale prezzo vale?', 'Sito', 'Marketplace', 'Rivenditori', 'Gestionale', 'clip-path'].forEach(x => assert.ok(h.includes(x), x));
+    assert.strictEqual(h.split('border-radius:24px').length, 5); assert.ok(!/<br>/.test(h));
+    const l = px(q(c => { c.miniatura = 'Chi decide il prezzo?'; c.scene[0].mostra[0].scena.canali[1][0] = 'Negozio fisico'; })); assert.ok(l[0] < 118 && l[0] >= 95 && l[1] < 55 && l[1] >= 48, String(l));
+    // sotto i minimi leggibili a 168 px resta la miniatura di sempre: domanda troppo lunga, poi un nome troppo lungo
+    assert.strictEqual(q(c => { c.miniatura = 'Quale magazzino comanda?'; }), null); assert.strictEqual(q(c => { c.scene[0].mostra[0].scena.canali[1][0] = 'Magazzino nord'; }), null);
+    assert.strictEqual(q(c => { c.tema = 'notte'; }), h, 'avorio anche con il video scuro');
+    // confronto solo per la miniatura: stessa miniatura senza immagini nelle scene; dati sbagliati o niente domanda = miniatura di sempre; quello delle scene vale prima
+    const ca = mostra()[0].scena.canali, solo = v => q(c => { delete c.scene[0].mostra; c.confronto = v; });
+    assert.strictEqual(solo(ca), h); [undefined, [ca[0]], [['Nome di canale troppo lungo', '1 \u20ac'], ca[0]], 'x'].forEach(v => assert.strictEqual(solo(v), null));
+    assert.strictEqual(q(c => { delete c.scene[0].mostra; delete c.miniatura; c.confronto = ca; }), null); assert.strictEqual(q(c => { c.confronto = [ca[0], ca[1]]; }), h);
+    // la durata di YouTube a 168 px copre da x 1021 e y 587 in poi (misurata sul confronto del 25/12): il quarto prezzo finisce prima
+    const k = h.split('border-radius:24px')[3].slice(-200).match(/left:(\d+)px;top:(\d+)px;width:408px;height:200px/), g = h.split('border-radius:24px')[4].match(/rotate\((-?\d+)deg\)/), sotto = +k[2] + (200 + 55 * 1.05 + 4 + 104) / 2 + 184 * Math.abs(Math.sin(g[1] * Math.PI / 180)); assert.ok(+k[1] === 836 && sotto < 587, 'fine del quarto prezzo ' + sotto);
+    [2, 3].forEach(n => { const z = q(c => { const m = c.scene[0].mostra[0]; m.scena.canali = m.scena.canali.slice(0, n); m.tempi = m.tempi.slice(0, n); }); assert.strictEqual(z.split('border-radius:24px').length, n + 1, n + ' canali'); });
+    assert.strictEqual(q(c => { delete c.miniatura; }), null); assert.strictEqual(q(c => { c.miniatura = '\u4e00'; }), null);
+  }],
   ['segnaposto nella tabella: scartata', () => { const c = copia(cop0); c.scene[0].mostra = [{ da: [1], tempi: [[1], [2]], scena: { tipo: 'tabella', colonne: ['Dato', 'Chi decide'], righe: [['Prezzo', '?'], ['Ordine', 'Vendite']] } }]; assert.ok(/segnaposto/.test(monta(c).ripieghi[0].motivo.join())); }],
   ['clip buona: usata come ripresa', () => { const m = monta(conClip(), { '1.mp4': clip('buona.mp4', 12), '1.jpg': __filename }); assert.deepStrictEqual(m.ripieghi, []); assert.ok(/<video id="m0-1-v"/.test(m.html)); assert.strictEqual(m.scaletta[1].clip, true); }],
   ['clip rotta: si usa la foto', () => { const p = path.join(base, 'rotta.mp4'), b = fs.readFileSync(clip('buona2.mp4', 12)); fs.writeFileSync(p, b.subarray(0, Math.floor(b.length / 3))); const m = monta(conClip(), { '1.mp4': p, '1.jpg': __filename }); assert.ok(/non leggibile, usata la foto/.test(m.ripieghi[0].motivo.join()), JSON.stringify(m.ripieghi)); assert.ok(!/<video/.test(m.html) && /m0-1\.jpg/.test(m.html)); }],

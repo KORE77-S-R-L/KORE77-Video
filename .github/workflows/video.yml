@@ -20,8 +20,10 @@ on:
 permissions:
   contents: read
 
+# una richiesta nuova dello stesso carosello annulla quella ancora in corso. K-Hub usa workflow_dispatch: l id sta nel JSON di dati
+# (client_payload c e solo con repository_dispatch). Con il ramo, una prova non annulla mai un montaggio vero
 concurrency:
-  group: video-${{ github.event.client_payload.id || github.run_id }}
+  group: video-${{ github.ref }}-${{ github.event.client_payload.id || fromJSON(github.event.inputs.dati || '{}').id || github.run_id }}
   cancel-in-progress: true
 
 jobs:
