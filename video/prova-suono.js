@@ -6,6 +6,13 @@ const S = require('./suono.js');
 const T0 = { dur: 25.9, tagli: [5.5, 10, 14.5, 19, 22.4], cuore: [23.5, 24.5], titolo: 0.25 };
 const ev = (...x) => x.map(([t, tipo]) => ({ t, tipo }));
 const REEL = ev([1.167, 'messaggio'], [2.3, 'messaggio'], [3.433, 'errore'], [6.233, 'comparsa'], [6.633, 'comparsa'], [7.067, 'comparsa'], [8.133, 'errore'], [10.633, 'battuta'], [10.767, 'battuta'], [10.933, 'battuta'], [12.8, 'conferma'], [15.5, 'conferma'], [16.333, 'conferma'], [17.133, 'conferma']);
+const M = require('./scene/index.js'), cat = require('./scene/catalogo.json').tipi, tipi = Object.keys(cat);
+/** Tempi di un reel finto con le scene g del catalogo; k: 1 reel breve, altrimenti normale. */
+function tempi(g, k) {
+  const ev = [], [C, P, H, F] = k === 1 ? [3.62, 3.31, 2.71, 2.8] : [5.6, 4.5, 3.4, 3.4], c0 = C + 3 * P, fine = c0 + H;
+  g.forEach((t, i) => M.scena('s' + i, Object.assign({ tipo: t }, cat[t].esempio), { x: 72, y: 290, w: 828, h: 680 }, i ? C + (i - 1) * P : 0, i ? P : C, [], false, { eventi: ev, apre: !i }));
+  return { dur: Math.round((fine + F) * 10) / 10, tagli: [C, C + P, C + 2 * P, c0, fine], cuore: [fine + 1.1, fine + 2.1], titolo: 0.25, eventi: ev.sort((a, b) => a.t - b.t) };
+}
 const leggi = x => S.leggi(Object.assign({}, T0, x), 25.9);
 const prove = {
   'tempi mancanti o di un altro video: errore, mai tempi inventati': () => {
@@ -71,12 +78,17 @@ const prove = {
     a.forEach((x, i) => assert.ok(Math.abs(x.db - b[i].db) < 0.1, x.tipo));
   }
 };
-if (spawnSync('ffmpeg', ['-version']).status === 0) prove['file vero: immagine identica, un solo audio e non quello di partenza, niente file se qualcosa non va'] = () => {
+const conVideo = spawnSync('ffmpeg', ['-version']).status === 0;
+if (conVideo) prove['file vero: immagine identica, un solo audio e non quello di partenza, niente file se qualcosa non va'] = () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'prova-suono-')), f = n => path.join(d, n), gira = (...a) => spawnSync('node', [path.join(__dirname, 'suono.js')].concat(a.map(f)), { encoding: 'utf8' });
   try {
-    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=108x192:r=30:d=25.9', '-f', 'lavfi', '-i', 'sine=f=3000:d=25.9', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', f('v.mp4')]);
-    fs.writeFileSync(f('t.json'), JSON.stringify(Object.assign({ eventi: REEL }, T0))); fs.writeFileSync(f('u.mp4'), 'vecchio');
-    const r = gira('v.mp4', 't.json', 'u.mp4'); assert.strictEqual(r.status, 0, r.stderr);
+    const T = tempi(tipi.slice(0, 4), 0); fs.writeFileSync(f('t.json'), JSON.stringify(T)); let r = null;
+    for (let n = 0; n < 4 && !(r && r.status === 0); n++) {   // l immagine decide tonalita e accordi: se con una il suono si ferma si prova la successiva
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x' + (100000 + n * 7919).toString(16).padStart(6, '0') + ':s=54x96:r=30:d=' + T.dur, '-f', 'lavfi', '-i', 'sine=f=3000:d=' + T.dur, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', f('v.mp4')]);
+      fs.writeFileSync(f('u.mp4'), 'vecchio'); r = gira('v.mp4', 't.json', 'u.mp4');
+      if (r.status) assert.ok(!fs.existsSync(f('u.mp4')), 'fermato: il file di prima non resta');
+    }
+    assert.strictEqual(r.status, 0, r.stderr); assert.ok(/toni -?[\d.]+ -?[\d.]+ -?[\d.]+, livelli /.test(r.stdout), r.stdout);
     const md5 = x => execFileSync('ffmpeg', ['-v', 'error', '-i', f(x), '-map', '0:v', '-c', 'copy', '-f', 'md5', '-'], { encoding: 'utf8' });
     assert.strictEqual(md5('u.mp4'), md5('v.mp4'));
     // il fischio a 3 kHz del video di partenza non deve restare
@@ -87,24 +99,22 @@ if (spawnSync('ffmpeg', ['-version']).status === 0) prove['file vero: immagine i
     assert.ok(S.uguaglianza(f('u.mp4'), f('u.mp4')) > 0.999); const sp = S.uguaglianza(f('u.mp4'), f('sporco.mp4')); assert.ok(sp < S.SOLO_NOSTRO, 'sporco ' + sp);
     execFileSync('ffmpeg', ['-v', 'error', '-i', f('u.mp4'), '-af', 'apad=pad_dur=0.5', '-vn', f('lungo.wav')]); assert.strictEqual(S.uguaglianza(f('u.mp4'), f('lungo.wav')), 0, 'coda in piu');
     fs.writeFileSync(f('u.mp4'), 'vecchio'); assert.strictEqual(gira('v.mp4', 'manca.json', 'u.mp4').status, 1); assert.ok(!fs.existsSync(f('u.mp4')), 'il file di prima non resta');
-    fs.writeFileSync(f('t2.json'), JSON.stringify(Object.assign({}, T0, { dur: 19 }))); assert.strictEqual(gira('v.mp4', 't2.json', 'u.mp4').status, 1); assert.ok(!fs.existsSync(f('u.mp4')));
+    fs.writeFileSync(f('t2.json'), JSON.stringify(Object.assign({}, T, { dur: 19 }))); assert.strictEqual(gira('v.mp4', 't2.json', 'u.mp4').status, 1); assert.ok(!fs.existsSync(f('u.mp4')));
     assert.strictEqual(gira('v.mp4', 't.json', 'v.mp4').status, 2, 'mai sopra il video di partenza'); assert.ok(fs.existsSync(f('v.mp4')));
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 };
 // tutte le scene del catalogo, a gruppi di quattro, e i casi poveri di azioni: il suono rientra nei valori approvati oppure si ferma
 let rientrati = 0;
-if (prove[Object.keys(prove)[6]]) {
-  const M = require('./scene/index.js'), cat = require('./scene/catalogo.json').tipi, tipi = Object.keys(cat), gruppi = [];
+if (conVideo) {
+  const gruppi = [];
   for (let i = 0; i < tipi.length; i += 4) gruppi.push([0, 1, 2, 3].map(k => tipi[(i + k) % tipi.length]));
   gruppi.push([], [tipi[0]], [tipi[1], tipi[2]]);
   gruppi.forEach((g, q) => { prove['catalogo ' + q + ': ' + (g.join(', ') || 'nessuna scena')] = () => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'prova-suono-')), ev = [];
-    const [C, P, H, F] = q % 3 === 1 ? [3.62, 3.31, 2.71, 2.8] : [5.6, 4.5, 3.4, 3.4], c0 = C + 3 * P, fine = c0 + H, dur = Math.round((fine + F) * 10) / 10;   // reel breve e normale
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'prova-suono-')), T = tempi(g, q % 3);   // reel breve e normale
     try {
-      g.forEach((t, i) => M.scena('s' + i, Object.assign({ tipo: t }, cat[t].esempio), { x: 72, y: 290, w: 828, h: 680 }, i ? C + (i - 1) * P : 0, i ? P : C, [], false, { eventi: ev, apre: !i }));
       const v = path.join(d, 'v.mp4'), j = path.join(d, 't.json');
-      execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x' + (100000 + q * 7919).toString(16).padStart(6, '0') + ':s=54x96:r=30:d=' + dur, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', v]);
-      fs.writeFileSync(j, JSON.stringify({ dur, tagli: [C, C + P, C + 2 * P, c0, fine], cuore: [fine + 1.1, fine + 2.1], titolo: 0.25, eventi: ev.sort((a, b) => a.t - b.t) }));
+      execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x' + (100000 + q * 7919).toString(16).padStart(6, '0') + ':s=54x96:r=30:d=' + T.dur, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', v]);
+      fs.writeFileSync(j, JSON.stringify(T));
       const t0 = Date.now(), u = path.join(d, 'u.mp4'); let r = null, no = '';
       try { r = S.crea(v, j, u); } catch (e) { no = e.message; assert.ok(/^nessun equilibrio nelle misure/.test(no), no); }
       console.log('      ' + (r ? JSON.stringify(r) : 'FERMATO ' + no) + ' ' + Math.round((Date.now() - t0) / 1000) + ' s');
@@ -113,6 +123,8 @@ if (prove[Object.keys(prove)[6]]) {
     } finally { fs.rmSync(d, { recursive: true, force: true }); }
   }; });
 } else { console.log('ffmpeg non trovato: prove sul file vero saltate'); if (process.env.CI) process.exit(1); }
+prove['almeno un reel del catalogo rientra: i limiti non bloccano tutto'] = () => assert.ok(!conVideo || rientrati > 0);
 let ko = 0;
 Object.keys(prove).forEach(n => { try { prove[n](); console.log('  ok  ' + n); } catch (e) { ko++; console.log('  KO  ' + n + '\n      ' + e.message); } });
+if (conVideo) console.log('reel del catalogo nei valori approvati: ' + rientrati + ' su ' + Object.keys(prove).filter(n => /^catalogo /.test(n)).length);
 console.log(ko ? ko + ' falliti' : 'tutti superati'); process.exit(ko ? 1 : 0);

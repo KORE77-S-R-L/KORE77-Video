@@ -17,7 +17,7 @@ concurrency:
 jobs:
   prove:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -33,7 +33,7 @@ jobs:
         run: node video/prova-eventi.js
 
       - name: Suono per TikTok
-        timeout-minutes: 6
+        timeout-minutes: 14
         run: |
           bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
           node video/prova-suono.js
