@@ -1,0 +1,4 @@
+[{"nome":"numeri","cosa":"numeri","imp":{}},
+ {"nome":"attuale","cosa":"attuale","imp":{}},
+ {"nome":"vivo-a","cosa":"vivo","imp":{"da":2}},
+ {"nome":"vivo-b","cosa":"vivo","imp":{"da":14,"giu":-4,"distendi":6}}]

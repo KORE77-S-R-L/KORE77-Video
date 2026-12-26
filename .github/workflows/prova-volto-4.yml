@@ -1,0 +1,115 @@
+name: Prova di movimento 4 (temporanea)
+
+# Materiale solo in segreti temporanei AV4_*, niente nei commit. Uscita solo cifrata, un giorno. Nessuna pubblicazione.
+on:
+  push:
+    branches: [prova-volto-4]
+    paths: ['volto4/lancio.json']
+
+permissions:
+  contents: read
+
+jobs:
+  quali:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      m: ${{ steps.n.outputs.m }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: n
+        run: echo "m=$(jq -c . volto4/lancio.json)" >> "$GITHUB_OUTPUT"
+  prova:
+    needs: quali
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        p: ${{ fromJSON(needs.quali.outputs.m) }}
+    env:
+      NOME: ${{ matrix.p.nome }}
+      COSA: ${{ matrix.p.cosa }}
+      IMP: ${{ toJSON(matrix.p.imp) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Programmi a revisione fissata
+        timeout-minutes: 30
+        run: |
+          set -eu
+          git clone -q https://github.com/Ampixa/talkinghead.git /tmp/th && git -C /tmp/th checkout -q 887c7fc0581cd58ec68ab5f3951722befa861109
+          pip install -q --no-cache-dir torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --no-cache-dir "/tmp/th[torch]" pillow transformers==4.46.3 timm kornia einops safetensors
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1 > /dev/null
+      - name: Materiale solo sul runner
+        env:
+          P01: ${{ secrets.AV4_01 }}
+          P02: ${{ secrets.AV4_02 }}
+          P03: ${{ secrets.AV4_03 }}
+          P04: ${{ secrets.AV4_04 }}
+          P05: ${{ secrets.AV4_05 }}
+          P06: ${{ secrets.AV4_06 }}
+          P07: ${{ secrets.AV4_07 }}
+          P08: ${{ secrets.AV4_08 }}
+          P09: ${{ secrets.AV4_09 }}
+          P10: ${{ secrets.AV4_10 }}
+          P11: ${{ secrets.AV4_11 }}
+          P12: ${{ secrets.AV4_12 }}
+          P13: ${{ secrets.AV4_13 }}
+          P14: ${{ secrets.AV4_14 }}
+          P15: ${{ secrets.AV4_15 }}
+          P16: ${{ secrets.AV4_16 }}
+          P17: ${{ secrets.AV4_17 }}
+          P18: ${{ secrets.AV4_18 }}
+          P19: ${{ secrets.AV4_19 }}
+          P20: ${{ secrets.AV4_20 }}
+          P21: ${{ secrets.AV4_21 }}
+          P22: ${{ secrets.AV4_22 }}
+          P23: ${{ secrets.AV4_23 }}
+          P24: ${{ secrets.AV4_24 }}
+          K: ${{ secrets.AV4_K }}
+          SHA: ${{ secrets.AV4_SHA }}
+        run: |
+          set -eu; umask 077; mkdir -p /tmp/a /tmp/c
+          for i in $(seq -w 1 24); do v="P$i"; printf '%s' "${!v}"; done | base64 -d > /tmp/m.enc
+          echo "$SHA  /tmp/m.enc" | sha256sum -c --status || { echo "materiale non integro"; exit 1; }
+          printf '%s' "$K" > /tmp/k; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/m.enc | tar -C /tmp/a -xf -; rm -f /tmp/k /tmp/m.enc
+          ffmpeg -v error -y -i /tmp/a/voce.m4a /tmp/a/voce.wav
+      - name: Prova
+        timeout-minutes: 90
+        run: |
+          set -euo pipefail; F() { grep -avE '^(I0|W0|INFO)' || true; }; G=volto4/guida4.py
+          if [ "$COSA" = numeri ]; then python $G numeri /tmp/a/guida.mp4 /tmp/c/numeri.json 2>&1 | F; exit; fi
+          python -W ignore $G sfondo /tmp/a/foto.webp /tmp/c/foto.png 2>&1 | F
+          if [ "$COSA" = attuale ]; then python volto4/volto.py bocca30 /tmp/c/foto.png /tmp/a/voce.wav /tmp/a/movimento-piano.json /tmp/c distesa 2>&1 | F
+          else
+            if [ ! -s /tmp/a/numeri.json ]; then
+              DA=$(echo "$IMP" | jq -r .da); ffmpeg -v error -y -ss "$DA" -t 5 -i /tmp/a/guida.mp4 -c:v libx264 -crf 10 /tmp/a/g.mp4
+              python $G numeri /tmp/a/g.mp4 /tmp/a/numeri.json 2>&1 | F; IMP=$(echo "$IMP" | jq -c '.da=0'); fi
+            python $G vivo /tmp/c/foto.png /tmp/a/voce.wav /tmp/a/numeri.json "/tmp/c/$NOME.mp4" "$IMP" 2>&1 | F
+          fi; ls -la /tmp/c
+      - name: Labbra a tempo (SyncNet, MIT, solo misura)
+        if: matrix.p.cosa != 'numeri'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -eu; git clone -q https://github.com/joonson/syncnet_python.git /tmp/sn && cd /tmp/sn; pip install -q python_speech_features scipy
+          git checkout -q 907c0b579c2e2d83f0eae1b2ac9e720cde4e5623; grep -q weights_only=True SyncNetInstance.py
+          mkdir -p data; curl -fsSL -o data/s.model http://www.robots.ox.ac.uk/~vgg/software/lipsync/data/syncnet_v2.model
+          for f in /tmp/c/*.mp4; do for r in 0 200; do
+            ffmpeg -v error -y -i "$f" -af "adelay=$r:all=1" -vf 'crop=640:640:60:390,scale=224:224,fps=25' -c:v mpeg4 -q:v 2 -c:a pcm_s16le -ar 16000 -ac 1 -t 4.6 /tmp/x.avi
+            echo "$(basename "$f") audio spostato di $r ms"; python demo_syncnet.py --initial_model data/s.model --videofile /tmp/x.avi --tmp_dir /tmp/snt 2>&1 | grep -E 'offset|dist|onfidence|Error'; done; done
+      - name: Cifra
+        if: always()
+        run: |
+          tar czf /tmp/b.tgz -C /tmp/c . && openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/b.tgz -out "$NOME.cms" volto4/cert.pem; rm -rf /tmp/c /tmp/a /tmp/b.tgz /tmp/g.mp4 /tmp/x.avi /tmp/snt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: p4-${{ matrix.p.nome }}
+          path: ${{ matrix.p.nome }}.cms
+          retention-days: 1
