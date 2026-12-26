@@ -162,6 +162,8 @@ function voceDati(d) {
  * Con un motivo prepara.js scrive voce.json { esito: 'paracadute', motivo } nell artefatto, cosi K-Hub avvisa Dino come per ogni
  * altro paracadute invece di pubblicare il reel solo musica in silenzio. Il motivo non contiene mai i testi.
  */
+/** La voce di Dino parte solo con la consegna privata (2026-12-27, audit): senza, i video finirebbero in un artefatto che chiunque puo scaricare. */
+function voceSenzaConsegna(d) { return d && typeof d.voce === 'object' && d.voce && d.consegna === undefined ? 'voce solo con la consegna privata' : ''; }
 function voceMotivo(d) {
   const v = d && typeof d.voce === 'object' && d.voce ? d.voce : null;
   if (!v) return '';
@@ -317,11 +319,11 @@ async function main() {
   // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
   const senzaVoce = (!!dati.mostra || !!dati.racconto) && !!(d.voce && typeof d.voce === 'object');
   if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.racconto ? 'racconto' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
-  const voce = reel && !scaletta && !senzaVoce ? voceDati(d) : null;
+  const voce = reel && !scaletta && !senzaVoce && !voceSenzaConsegna(d) ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
   // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo
   // riscrivono), cosi K-Hub avvisa Dino; prima il reel usciva solo musica senza nessun avviso
-  const vm = reel && !scaletta && !voce && !senzaVoce ? voceMotivo(d) : '';
+  const vm = reel && !scaletta && !voce && !senzaVoce ? voceSenzaConsegna(d) || voceMotivo(d) : '';
   if (vm) fs.writeFileSync('voce.json', JSON.stringify({ esito: 'paracadute', motivo: vm }));
   // collaudo della voce (2026-12-22, audit-dicembre): id collaudo-<...> esce come artefatto collaudo-<...>, mai storia-<id>, cosi il
   // recupero orario di K-Hub non lo prende; collaudo.guasto ('modello' o 'chiave') simula il guasto e mostra il paracadute vero
@@ -334,6 +336,7 @@ async function main() {
 function prova() {
   const assert = require('assert'), cinque = ['uno', 'due', 'tre', 'quattro', 'cinque'], lunga = new Array(17).fill('parola').join(' ');
   assert.strictEqual(voceMotivo({}), '');
+  assert.deepStrictEqual([{}, { voce: { testi: cinque } }, { voce: { testi: cinque }, consegna: {} }].map(voceSenzaConsegna), ['', 'voce solo con la consegna privata', '']);
   assert.strictEqual(voceMotivo({ voce: { testi: cinque } }), '');
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([new Array(16).fill('parola').join(' ')]) } }), '');
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([lunga]) } }), 'frasi troppo lunghe (1 oltre 16 parole)');
@@ -356,4 +359,4 @@ function prova() {
   console.log('prepara.js: prova ok');
 }
 if (require.main === module) { if (process.argv[2] === '--prova') prova(); else main().catch(e => errore(e.message)); }
-module.exports = { voceDati, voceMotivo };
+module.exports = { voceDati, voceMotivo, voceSenzaConsegna };

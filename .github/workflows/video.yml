@@ -177,7 +177,7 @@ jobs:
       # librerie in un passo senza la chiave (revisione del 22/12): le dipendenze installate da pip non vedono mai VOCE_CHIAVE
       - name: Voce, librerie
         id: librerie
-        if: steps.dati.outputs.voce == 'true'
+        if: steps.dati.outputs.voce == 'true' && steps.dati.outputs.consegna == 'true'
         continue-on-error: true
         timeout-minutes: 12
         run: |
@@ -222,7 +222,7 @@ jobs:
 
       # la chiave apre riferimento e voce addestrata e viene tolta subito, prima di caricare le librerie
       - name: Voce
-        if: steps.librerie.outcome == 'success'
+        if: steps.librerie.outcome == 'success' && steps.dati.outputs.consegna == 'true'   # mai la chiave senza consegna privata (2026-12-27)
         continue-on-error: true
         timeout-minutes: 35   # da 25 (25/12): fino a 6 prese per le frasi poco somiglianti, le prese in piu si fermano a 18 minuti (voce.py)
         env:
@@ -304,9 +304,6 @@ jobs:
             reel-tt-suono.mp4
             reel-tt-suono.json
             reel-tt.tempi.json
-            reel-voce.mp4
-            reel-45-voce.mp4
-            reel-tt-voce.mp4
             voce.json
             regia.json
             copertina.json
