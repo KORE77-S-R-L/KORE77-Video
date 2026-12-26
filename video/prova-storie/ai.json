@@ -32,10 +32,11 @@
     ],
     [
      "Riordinare i pantaloni",
-     "Sbaglia il numero",
+     "6, e non servivano",
      false
     ]
-   ]
+   ],
+   "sbaglia": true
   },
   "punti": [
    {

@@ -31,7 +31,7 @@ jobs:
 
       # SOLO IN QUESTO RAMO: immagini delle tre storie
       - name: Fotogrammi delle storie
-        timeout-minutes: 6
+        timeout-minutes: 12
         run: |
           bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
           node video/prova-storie/prova.js
@@ -44,3 +44,4 @@ jobs:
           path: fotogrammi
           retention-days: 1
 # giro AI con la risposta staccata
+# giro fondi pieni

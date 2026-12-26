@@ -22,23 +22,13 @@
  "chiusuraTesto": "Misurate i tre capi con più resi e rileggete le schede.",
  "mostra": {
   "copertina": {
-   "tipo": "messaggi",
-   "nome": "Cliente",
-   "messaggi": [
-    [
-     "loro",
-     "Nella scheda: petto 52 cm"
-    ],
-    [
-     "loro",
-     "Questa mi tira sul petto"
-    ],
-    [
-     "noi",
-     "Può fare il reso"
-    ]
-   ],
-   "esito": "Rimborsata. E la prossima?"
+   "tipo": "misura",
+   "voce": "In scheda",
+   "valore": "52 cm",
+   "fumetto": "Questa mi tira sul petto",
+   "esito": "Rimborsata. E la prossima?",
+   "esempio": true,
+   "disegno": "blazer blu"
   },
   "punti": [
    {
@@ -48,30 +38,13 @@
     "nota": "Ora si sa che cosa misurare"
    },
    {
-    "tipo": "liste",
+    "tipo": "misura",
+    "voce": "In scheda",
+    "prima": "52 cm",
+    "voce2": "In vendita",
+    "valore": "50 cm",
     "esempio": true,
-    "sinistra": "Scheda",
-    "destra": "In vendita",
-    "righe": [
-     [
-      "Petto",
-      "52 cm",
-      "50 cm"
-     ],
-     [
-      "Manica",
-      "64 cm",
-      "64 cm"
-     ],
-     [
-      "Schiena",
-      "74 cm",
-      "74 cm"
-     ]
-    ],
-    "giusta": "destra",
-    "scritta": "misura che non torna",
-    "frase": "Una misura su tre non torna"
+    "disegno": "blazer blu"
    },
    {
     "tipo": "propaga",
@@ -83,7 +56,8 @@
      "Sito",
      "Marketplace"
     ],
-    "nota": "Veste stretta: meglio una taglia in più"
+    "nota": "Veste stretta: meglio una taglia in più",
+    "notaGrande": true
    }
   ],
   "pieno": {
@@ -98,7 +72,7 @@
     "tipo": "misura",
     "esempio": true,
     "disegno": "blazer blu",
-    "voce": "Petto",
+    "voce": "In scheda",
     "prima": "52 cm",
     "valore": "50 cm"
    },

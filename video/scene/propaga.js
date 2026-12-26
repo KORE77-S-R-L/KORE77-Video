@@ -1,5 +1,5 @@
 /** propaga: il prezzo cambia nella fonte e arriva ai canali; con "ferma" un canale resta al valore vecchio. Verde = allineato, rosso = rimasto indietro.
- *  { esempio, fonte, prima, dopo, canali: [nome] o [[nome, prezzo di prima]] 2 o 3 (senza prezzo vale "prima"), ferma: indice (facoltativo), nota }.
+ *  { esempio, fonte, prima, dopo, canali: [nome] o [[nome, prezzo di prima]] 2 o 3 (senza prezzo vale "prima"), ferma: indice (facoltativo), nota; notaGrande: true (facoltativo): la nota su due righe, in una fascia piena }.
  *  tempi (facoltativo, secondi): cambio, arrivo, nota. */
 'use strict';
 const { tempi, esempio } = require('./disegni/tempi.js');
@@ -8,13 +8,13 @@ module.exports = {
   tipo: 'propaga',
   controlla(s, t, ko) {
     esempio(s, ko);
-    t('fonte', 14); t('prima', 7); t('dopo', 7); t('nota', 40);
+    t('fonte', 14); t('prima', 7); t('dopo', 7); t('nota', 40); if (s.notaGrande !== undefined && s.notaGrande !== true) ko.push('notaGrande solo true');
     if (!Array.isArray(s.canali) || s.canali.length < 2 || s.canali.length > 3 || !s.canali.every(v => stringhe([].concat(v), Array.isArray(v) ? [14, 7] : [14]))) ko.push('2 o 3 canali di 14 caratteri, col prezzo di prima di 7');
     if (s.ferma != null && !(s.canali && s.canali[s.ferma])) ko.push('ferma non indica un canale');
     else if (s.ferma != null && Array.isArray(s.canali[s.ferma]) && s.canali[s.ferma][1] === s.dopo) ko.push('il canale fermo ha gia il prezzo nuovo');
   },
   disegna(c, s) {
-    const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), W = largo(c), canali = s.canali.map(v => (Array.isArray(v) ? v : [v, s.prima])), n = canali.length, hn = 84, H = b.h - hn - 24, gap = 22, h = (H - gap * (n - 1)) / n;
+    const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), W = largo(c), canali = s.canali.map(v => (Array.isArray(v) ? v : [v, s.prima])), n = canali.length, hn = s.notaGrande ? 170 : 84, H = b.h - hn - 24, gap = 22, h = (H - gap * (n - 1)) / n;
     const fw = Math.round(b.w * (W ? 0.3 : 0.34)), cw = Math.round(b.w * (W ? 0.5 : 0.42)), x2 = b.x + b.w - cw, L = x2 - b.x - fw, ym = b.y + H / 2, hf = W ? H : 260;
     const t0 = quando(0, 0.9), t1 = Math.max(t0 + 0.7, quando(1, 1.6)), t2 = quando(2, 2.9), fp = riga('0000000', fw - 50, 84, 0.62);
     // nome a sinistra e prezzo a destra sulla stessa riga dove c e spazio, se no uno sotto l altro
@@ -37,7 +37,7 @@ module.exports = {
       if (v[1] !== s.dopo) { to(`v${j}a`, { opacity: 0, y: -16, duration: 0.15 }, t1); tw(`v${j}z`, { opacity: 0, y: 20 }, { opacity: 1, y: 0, color: C.ok, duration: 0.25 }, t1 + 0.15); } else to(`v${j}a`, { color: C.ok, duration: 0.25 }, t1 + 0.15);
       to('c' + j, { borderColor: C.ok, duration: 0.25 }, t1 + 0.1); ev('conferma', 'c' + j);
     });
-    const wf = fondo(c, s); box('n', b.x, b.y + b.h - hn, wf, hn, 'mo mo-f mo-t', `font-size:${riga(s.nota, wf - 40, 52, 0.6)}px;`, esc(s.nota));
+    const wf = fondo(c, s); box('n', b.x, b.y + b.h - hn, wf, hn, 'mo mo-f mo-t', `${s.notaGrande ? `box-sizing:border-box;border-radius:24px;background:${C.pieno};color:${C.suPieno};padding:0 24px;text-wrap:balance;font-size:${Math.min(60, riga(s.nota, (wf - 48) * 1.7, 60, 0.62))}px;` : `font-size:${riga(s.nota, wf - 40, 52, 0.6)}px;`}`, esc(s.nota));
     tw('n', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.35 }, t2);
   }
 };
