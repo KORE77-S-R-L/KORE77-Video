@@ -53,14 +53,16 @@ def main(tutta, base, mod, voce, cart):
         for i in range(len(o)): u = o[i] = o[i] if o[i] is not None else u
         return liscia(np.array(o)), ok
     lib, buoni = serie([pulisci(x) for x in G]) if len(G) < 300 else serie(pulisci(x) for x in G); qa, _ = serie(A[:n]); qb, _ = serie(B[:n])
-    L = np.array([forma(q) for q in lib]); T = np.array([forma(q) for q in qb]); T[:, 82:] = np.array([forma(q) for q in qa])[:, 82:]
+    fermi, u = [P[z] for z in (33, 263, 2, 98, 327, 1)], []   # labbra un fotogramma prima, senza spostare la testa
+    for t in range(n): s = min(t + 1, n - 1); M = cv2.estimateAffinePartial2D(qa[s][fermi], qa[t][fermi])[0]; u.append(cv2.transform(qb[s][None], M)[0].astype(np.float32))
+    qb = np.array(u); L = np.array([forma(q) for q in lib]); T = np.array([forma(q) for q in qb]); T[:, 82:] = np.array([forma(q) for q in qa])[:, 82:]
     passo = np.abs(np.diff(lib, axis=0)).mean((1, 2)); buoni[1:] &= passo < 25   # via i cambi di inquadratura
     k, c = scegli(T, L, buoni); st = [t for t in range(1, n) if k[t] - k[t - 1] not in (0, 1, 2)]; print("veri, fotogrammi veri", int(buoni.sum()), "su", len(G), "| tratti", len(st) + 1, "stacchi ai fotogrammi", st, "| diversi", len(set(k)), flush=True)
     print("veri, apertura voluta e trovata, scarto medio", round(float(np.abs(T[:, 80] - L[k, 80]).mean()), 3), "massimo", round(float(np.abs(T[:, 80] - L[k, 80]).max()), 3), flush=True)
     pezzi = [[(x, 1.0)] for x in k]
     for t in st:   # stacco in dissolvenza su due fotogrammi, con le labbra gia sulla stessa forma
         a, b = k[t - 1], k[t]; pezzi[t - 1] = [(a, 2 / 3), (max(b - 1, 0), 1 / 3)]; pezzi[t] = [(min(a + 1, len(G) - 1), 1 / 3), (b, 2 / 3)]
-    giu = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)); giu[20:] = 0   # verso l alto quasi niente: i baffi restano quelli della base
+    giu = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)); giu[24:] = 0   # verso l alto quasi niente: i baffi restano quelli della base
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); cache = {}
     def quadro(i):
         if i not in cache:
@@ -78,10 +80,12 @@ def main(tutta, base, mod, voce, cart):
                 C = C + p * cv2.remap(quadro(i), xx[y0:y1, x0:x1] + d[0], yy[y0:y1, x0:x1] + d[1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); R = s[:40] - t0[:40]; res.append(float(np.abs(R - R.mean(0)).mean()))
             bocche = cv2.max(riempi(qa[t], h, w), riempi(qb[t], h, w)); a = A[t].astype(np.float32); naso, mento, sx, dx = (qa[t][P[z]] for z in (2, 152, 58, 288)); D = float(np.hypot(*(dx - sx))); H = float(np.hypot(*(mento - naso)))
             ce = naso * 0.42 + mento * 0.58; u = (dx - sx) / D; e = np.sqrt((((xx - ce[0]) * u[0] + (yy - ce[1]) * u[1]) / (0.35 * D)) ** 2 + ((-(xx - ce[0]) * u[1] + (yy - ce[1]) * u[0]) / (0.72 * H)) ** 2)
-            if zona == "labbra": m = cv2.GaussianBlur(cv2.dilate(bocche, giu).astype(np.float32) / 255, (0, 0), 5)
+            if zona == "labbra": m = cv2.GaussianBlur(cv2.dilate(bocche, giu).astype(np.float32) / 255, (0, 0), 6)
             else: m = np.clip((1.12 - e) / 0.42, 0, 1); m = m * m * (3 - 2 * m)
             m = m[y0:y1, x0:x1, None]; pelle = ((cv2.dilate(bocche, np.ones((21, 21), np.uint8)) == 0) & (e < 1.25))[y0:y1, x0:x1].astype(np.float32)[..., None]   # luce e colore della base, letti fuori dalle labbra
             g = lambda q: cv2.GaussianBlur(q, (0, 0), 28).reshape(q.shape[:2] + (-1,)); C = C + g((a[y0:y1, x0:x1] - C) * pelle) / (g(pelle) + 1e-3)
+            su = ((cv2.dilate(bocche, np.ones((5, 5), np.uint8)) == 0) & (((yy - ce[1]) * u[0] - (xx - ce[0]) * u[1]) < 0) & (e < 1))[y0:y1, x0:x1].astype(np.float32)[..., None]; j = lambda q: cv2.GaussianBlur(q, (0, 0), 7).reshape(q.shape[:2] + (-1,))
+            C = C + np.clip(j((a[y0:y1, x0:x1] - C) * su) / (j(su) + 0.15), -70, 70)   # baffi con il tono della base, senza scatti
             z = np.zeros((h, w), np.float32); cv2.fillPoly(z, [t0[20:40].astype(np.int32)], 1.0); z = cv2.GaussianBlur(z, (0, 0), 3)[y0:y1, x0:x1, None]; C = C * (1 - z) + cv2.GaussianBlur(C, (0, 0), 1.8) * z   # denti senza i gradini della compressione
             a[y0:y1, x0:x1] = a[y0:y1, x0:x1] * (1 - m) + C * m; y = cv2.cvtColor(np.clip(a, 0, 255).astype(np.uint8), cv2.COLOR_BGR2YCrCb).astype(np.float32)
             z = np.clip((1.15 - e) / 0.3, 0, 1) * np.clip((140 - cv2.GaussianBlur(y[..., 0], (0, 0), 4)) / 30, 0, 1); y[..., 2] -= 0.85 * z * np.clip(cv2.GaussianBlur(y[..., 2], (0, 0), 2) - 125, 0, None)

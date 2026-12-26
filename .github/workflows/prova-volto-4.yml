@@ -110,7 +110,7 @@ jobs:
           python -W ignore volto4/guida4.py tempo /tmp/a/vera.mp4 /tmp/c/*.mp4 2>&1 | grep -a "^tempo\|Error"
           ffmpeg -v error -y -ss "$DA" -t 4.8 -i /tmp/a/netcomm.mp4 -vf "crop=300:282:90:138,scale=960:902:flags=lanczos" -c:v libx264 -crf 10 -c:a aac /tmp/c/originale.mp4
           for f in /tmp/c/*.mp4; do ffmpeg -v error -y -i "$f" -vf "crop=936:864:12:6" -c:v libx264 -crf 10 -preset slow -c:a copy /tmp/t/x.mp4; mv /tmp/t/x.mp4 "$f"; done
-          rm -f /tmp/c/prima.mp4; mv /tmp/c/vera.mp4 /tmp/t/modello.mp4; python volto4/parete.py /tmp/c/veri-labbra.mp4 /tmp/c/originale.mp4
+          rm -f /tmp/c/originale.mp4; mv /tmp/c/prima.mp4 /tmp/c/originale.mp4; mv /tmp/c/vera.mp4 /tmp/t/modello.mp4; python volto4/parete.py /tmp/c/veri-labbra.mp4 /tmp/c/originale.mp4
           ffmpeg -v error -y -i /tmp/c/originale.mp4 -an -c copy /tmp/t/muta.mp4; bash volto4/quadro.sh /tmp/c/veri-labbra.mp4 /tmp/c/quadro-avatar.mp4; bash volto4/quadro.sh /tmp/t/muta.mp4 /tmp/c/quadro-vero.mp4
       - name: Fogli dei fotogrammi
         if: always()
