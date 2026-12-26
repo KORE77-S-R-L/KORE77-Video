@@ -14,7 +14,7 @@
    "testo": "Sta nella mail al fornitore."
   },
   {
-   "titolo": "Mettete gli ordini dove li legge",
+   "titolo": "Mettete gli ordini dove l'AI li legge",
    "testo": "Stessa domanda, risposta diversa: zero."
   }
  ],
@@ -116,7 +116,8 @@
     "riempie": [
      3,
      1
-    ]
+    ],
+    "risposta": true
    }
   ]
  },
