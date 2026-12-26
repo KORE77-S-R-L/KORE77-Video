@@ -103,15 +103,19 @@ jobs:
           set -euo pipefail; IMP=$(jq -c .imp volto4/lancio.json); DA=$(jq -r .da volto4/lancio.json)
           ffmpeg -v error -y -ss "$DA" -t 5 -i /tmp/a/netcomm.mp4 -an -vf "crop=300:360:90:138,hqdn3d=1:1:3:3" -c:v libx264 -crf 6 /tmp/a/g.mp4
           python -W ignore volto4/guida4.py ripresa /tmp/a/g.mp4 /tmp/a/voce.wav /tmp/c "$IMP" 2>&1 | { grep -avE "^(I0|W0|INFO)" || true; }
+          for m in $(echo "$IMP" | jq -r ".modi[]"); do python -W ignore volto4/bocca.py /tmp/c/prima.mp4 /tmp/c/$m.mp4 /tmp/a/voce.wav /tmp/c/$m-bocca-sola.mp4 2>&1 | grep -a "^bocca\|Error"; done
           python -W ignore volto4/guida4.py misura /tmp/a/vera.mp4 /tmp/c/*.mp4 2>&1 | grep -a "^misura\|Error"
+          python -W ignore volto4/guida4.py chiusure /tmp/a/voce.wav /tmp/c/*.mp4 2>&1 | grep -a "^chiusure\|Error"
           python -W ignore volto4/guida4.py tempo /tmp/a/vera.mp4 /tmp/c/*.mp4 2>&1 | grep -a "^tempo\|Error"
-          ffmpeg -v error -y -ss "$DA" -t 3.5 -i /tmp/a/netcomm.mp4 -vf "crop=300:282:90:138,scale=960:902:flags=lanczos" -c:v libx264 -crf 12 -c:a aac /tmp/c/originale.mp4
+          ffmpeg -v error -y -ss "$DA" -t 4.8 -i /tmp/a/netcomm.mp4 -vf "crop=300:282:90:138,scale=960:902:flags=lanczos" -c:v libx264 -crf 10 -c:a aac /tmp/c/originale.mp4
+          for f in /tmp/c/*.mp4; do ffmpeg -v error -y -i "$f" -vf "crop=936:864:12:6" -c:v libx264 -crf 10 -preset slow -c:a copy /tmp/t/x.mp4; mv /tmp/t/x.mp4 "$f"; done
       - name: Fogli dei fotogrammi
         if: always()
         run: |
           cd /tmp/c; for f in *.mp4; do n=${f%.mp4}
           ffmpeg -v error -y -i "$f" -vf "fps=2.5,scale=480:-2,tile=4x3" -frames:v 1 -q:v 2 "$n-foglio.jpg" || true
-          ffmpeg -v error -y -ss 1 -i "$f" -vf "crop=480:340:240:560,tile=5x5" -frames:v 1 -q:v 2 "$n-bocca.jpg" || true; done; ls
+          ffmpeg -v error -y -ss 1 -i "$f" -vf "crop=480:300:228:554,tile=5x5" -frames:v 1 -q:v 2 "$n-bocca.jpg" || true
+          ffmpeg -v error -y -i "$f" -vf "select=between(n\\,32\\,41)+between(n\\,80\\,89)+between(n\\,92\\,101)+between(n\\,104\\,113),crop=480:300:228:554,tile=10x4" -vsync 0 -frames:v 1 -q:v 2 "$n-chiusure.jpg" || true; done; ls
       - name: Cifra
         if: always()
         run: |

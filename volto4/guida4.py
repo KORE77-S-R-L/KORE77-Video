@@ -2,11 +2,12 @@
   sfondo <foto> <uscita.png>                          scontorno (BiRefNet-portrait, MIT) e sfondo neutro
   numeri <guida.mp4> <uscita.json>                    movimento letto fotogramma per fotogramma
   vivo <foto.png> <voce> <numeri.json> <uscita.mp4> [impostazioni json]"""
-import json, math, sys, time
+import json, math, os, sys, time
 import numpy as np, cv2
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 import volto as V
 
+T = os.environ.get("AV_T", "/tmp/t/")
 OCCHI, SOPRA = [11, 13, 15, 16, 18], [1, 2]
 
 
@@ -67,7 +68,7 @@ def vivo(foto, voce, num, out, imp="{}"):
     M._set_eye_blink_idx = lambda N, *a, **k: [0] * N; M._fix_gaze = lambda p, x: x   # ammiccamenti e sguardo vengono dalla ripresa
     a = Avatar(foto, renderer="full", network_backend="torch"); T = a.info["x_s_info_lst"][0]; sc = math.hypot(*a.info["M_c2o_lst"][0][:2, 0])
     print("posa della foto", {k: round(float(np.ravel(M.bin66_to_degree(T[k]))[0]), 1) for k in ("pitch", "yaw", "roll")}, "occhi", np.round(a.info["eye_open_lst"][0], 2).tolist(), "guida mediana", round(float(np.median(ap)), 2))
-    a.speak(voce, "/tmp/t/g.mp4", seed=int(P["seme"]), head_motion=0.0); f = V.leggi("/tmp/t/g.mp4")
+    a.speak(voce, T + "g.mp4", seed=int(P["seme"]), head_motion=0.0); f = V.leggi(T + "g.mp4")
     dx, dy = ([P["corpo"] * sc * np.clip(G(L(k), 3) - float(np.mean(L(k))), -30, 30) for k in ("cx", "cy")]); print("movimento, px", np.ptp(dx).round(1), np.ptp(dy).round(1), {k: round(float(np.ptp(v)), 1) for k, v in pos.items()})
     f = V.grana(f, foto); V.scrivi(corpo(f, dx, dy), voce, out, 30)
 
@@ -79,14 +80,16 @@ def pulisci(f, lato=(960, 902), x=0, w=300):
     return cv2.cvtColor(y.clip(0, 255).astype(np.uint8), cv2.COLOR_YCrCb2BGR)
 
 
-def vere(m, foto, modo, voce):
+def vere(m, foto, modo, voce, chiusa, P):
     """Labbra con l ampiezza vera di Dino: niente aperture piu grandi delle sue, posa di riposo quasi tutta sua."""
     import librosa
     y, sr = librosa.load(voce, sr=16000); e = librosa.feature.rms(y=y, frame_length=1024, hop_length=640)[0]; su = np.where(e > 0.06 * e.max())[0]; da, a = su[0] / 25, su[-1] / 25
-    base, tetto = dict(vera=(0.35, 1.8), ampia=(0.48, 2.4))[modo]; g = np.stack([x["exp"].reshape(21, 3)[V.LAB] for x in m]).astype(np.float32); s = foto.reshape(21, 3)[V.LAB]; c = g.mean(0)
+    base, tetto = dict(vera=(0.28, 1.4), ampia=(0.48, 2.4))[modo]; g = np.stack([x["exp"].reshape(21, 3)[V.LAB] for x in m]).astype(np.float32); s = foto.reshape(21, 3)[V.LAB]; c = g.mean(0)
     v = (g - c) * np.clip(V.VERE / np.maximum(g.std(0), 1e-4), base, 1.2); L = tetto * V.VERE + 5e-4; v = L * np.tanh(v / L); q = np.arange(len(m)) / 25
     w = np.clip(np.minimum((q - da + 0.13) / 0.15, (a + 0.30 - q) / 0.28), 0, 1); w = (w * w * (3 - 2 * w))[:, None, None]
-    d = np.zeros((len(m), 21, 3), np.float32); d[:, V.LAB] = (c + 0.75 * (s - c) + v - s) * w; print("voce da", round(da, 2), "a", round(a, 2)); return d
+    u = c + 0.92 * (s - c) + v; k = P["anticipo"]; u = np.concatenate([u[k:], np.repeat(u[-1:], k, 0)]) if k else u   # labbra un poco prima del suono, come nel parlato vero
+    for t0 in P["chiuse"]: z = (P["forza"] * np.exp(-((q - t0) / 0.05) ** 2))[:, None, None]; u = u * (1 - z) + chiusa.reshape(21, 3)[V.LAB] * z   # P e M: labbra chiuse come le chiude lui
+    d = np.zeros((len(m), 21, 3), np.float32); d[:, V.LAB] = (u - s) * w; print("voce da", round(da, 2), "a", round(a, 2)); return d
 
 
 def tempo(vera, *clip):
@@ -120,14 +123,18 @@ def ripresa(clip, voce, cartella, imp="{}"):
     import subprocess
     from ampixa_talkinghead import Avatar, avatar as A
     from ampixa_talkinghead.ops import motion_stitch as M
-    P = dict(modi=["cordiale"], seme=77, x=0, w=300, ferma=1.0, calma=0.7); P.update(json.loads(imp)); g = [pulisci(f, x=P["x"], w=P["w"]) for f in V.leggi(clip)][:122]; h, w = g[0].shape[:2]
-    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "25", "-i", "-", "-c:v", "libx264", "-crf", "4", "-pix_fmt", "yuv420p", "/tmp/t/r.mp4"], stdin=subprocess.PIPE)
+    P = dict(modi=["cordiale"], seme=77, x=0, w=300, ferma=1.0, calma=0.7, anticipo=2, chiuse=[1.46, 3.38, 3.86], forza=0.9); P.update(json.loads(imp)); g = [pulisci(f, x=P["x"], w=P["w"]) for f in V.leggi(clip)][:122]; h, w = g[0].shape[:2]
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "25", "-i", "-", "-c:v", "libx264", "-crf", "4", "-pix_fmt", "yuv420p", T + "r.mp4"], stdin=subprocess.PIPE)
     for f in g: p.stdin.write(f.tobytes())
-    p.stdin.close(); p.wait(); V.scrivi(g, voce, cartella + "/prima.mp4", 25); del g; ms0 = Avatar._motion_seq; S = {}; A.smooth_x_s_info_lst = lambda l, **k: l; M._fix_gaze = lambda p, x: x
+    p.stdin.close(); p.wait(); V.scrivi(g, voce, cartella + "/prima.mp4", 25); ms0 = Avatar._motion_seq; S = {}
+    from ampixa_talkinghead.detector import FaceLandmarks
+    F = FaceLandmarks(); o = []
+    for x in g: k = F.mesh(cv2.cvtColor(x, cv2.COLOR_BGR2RGB)); o.append(9.0 if k is None else float(np.hypot(*(k[13, :2] - k[14, :2]))) / float(np.hypot(*(k[33, :2] - k[263, :2]))))
+    S["chiusa"] = int(np.argmin(o)); print("bocca piu chiusa della ripresa: fotogramma", S["chiusa"], round(min(o), 3)); del g, F; A.smooth_x_s_info_lst = lambda l, **k: l; M._fix_gaze = lambda p, x: x
     altri = [i for i in range(21) if i not in V.LAB + OCCHI + SOPRA]
     def ms(self, *a):
         m = ms0(self, *a); n = len(m); X = np.array([x["exp"] for x in self.info["x_s_info_lst"]], np.float32).reshape(-1, 21, 3); rif = np.median(X, 0)
-        b = vere(m, rif, S["modo"], voce)
+        b = vere(m, rif, S["modo"], voce, X[S["chiusa"]], P)
         for x in m[1:]: e = x["exp"].reshape(21, 3).copy(); e[V.LAB] = m[0]["exp"].reshape(21, 3)[V.LAB]; x["exp"] = e.reshape(x["exp"].shape)
         for i in range(n): r = rif - X[A._mirror_index(i, len(X))]; b[i, V.LAB] += r[V.LAB]; b[i, altri] += P["ferma"] * r[altri]
         su = np.clip(X[:, 1, 1] - X[:, 2, 1] + 0.020, 0, None); su = cv2.GaussianBlur(su.reshape(-1, 1), (0, 0), 3, borderType=cv2.BORDER_REPLICATE).ravel()   # fronte distesa nei primi 3,5 s: da -20 a -25
@@ -137,7 +144,7 @@ def ripresa(clip, voce, cartella, imp="{}"):
     # poca memoria (26/12): quadri e volumi scritti su disco mentre si leggono, mai tutti in memoria. Stessi numeri, nessuna giunzione
     from ampixa_talkinghead.nets.appearance_feature_extractor import AppearanceFeatureExtractor as AE
     import torch
-    D = "/tmp/t/"; leggi0, avanti0 = Avatar._load_frames, AE.forward; vol = open(D + "volumi.bin", "wb"); forma = []
+    D = T; leggi0, avanti0 = Avatar._load_frames, AE.forward; vol = open(D + "volumi.bin", "wb"); forma = []
     def quadri(self, s):
         l, foto = leggi0(self, s); fs = (len(l),) + l[0].shape
         with open(D + "quadri.bin", "wb") as o:
@@ -149,7 +156,17 @@ def ripresa(clip, voce, cartella, imp="{}"):
     a.info["f_s_lst"] = [np.asarray(x) for x in np.memmap(D + "volumi.bin", np.float16, "r", shape=(L,) + forma[0])]
     print("ripresa pronta", L)
     for modo in P["modi"]:
-        S["modo"] = modo; a.speak(voce, "/tmp/t/g.mp4", seed=int(P["seme"]), head_motion=0.0); V.scrivi(V.leggi("/tmp/t/g.mp4"), voce, f"{cartella}/{modo}.mp4", 25)
+        S["modo"] = modo; a.speak(voce, T + "g.mp4", seed=int(P["seme"]), head_motion=0.0); V.scrivi(V.leggi(T + "g.mp4"), voce, f"{cartella}/{modo}.mp4", 25)
+
+
+def chiusure(voce, *video):
+    """Apertura delle labbra intorno ai momenti chiesti: fotogramma per fotogramma, per il controllo a mano."""
+    from ampixa_talkinghead.detector import FaceLandmarks
+    F = FaceLandmarks()
+    for v in video:
+        o = []
+        for x in V.leggi(v): m = F.mesh(cv2.cvtColor(x, cv2.COLOR_BGR2RGB)); o.append(np.nan if m is None else float(np.hypot(*((m[13, :2] - m[14, :2]) * x.shape[1::-1]))) / float(np.hypot(*((m[33, :2] - m[263, :2]) * x.shape[1::-1]))))
+        o = np.array(o); print("chiusure", v.rsplit("/", 1)[-1], "mediana", round(float(np.nanmedian(o)), 3), {t: np.round(o[int(t * 25) - 4:int(t * 25) + 5], 3).tolist() for t in (1.46, 3.38, 3.86)}, "fine", np.round(o[108:118:2], 3).tolist(), flush=True)
 
 
 def misura(*video):
@@ -167,4 +184,4 @@ def misura(*video):
         print("misura", v.rsplit("/", 1)[-1], "labbra media", o.mean().round(3), "massimo", o.max().round(3), "| accordo", round(k[s], 2), "ritardo labbra", s, "| a zero", round(k[0], 2), "| occhi mediana", np.nanmedian(e).round(3), "sotto meta", int((e < 0.5 * np.nanmedian(e)).sum()), flush=True)
 
 
-if __name__ == "__main__": dict(sfondo=sfondo, numeri=numeri, vivo=vivo, ripresa=ripresa, misura=misura, tempo=tempo)[sys.argv[1]](*sys.argv[2:])
+if __name__ == "__main__": dict(sfondo=sfondo, numeri=numeri, vivo=vivo, ripresa=ripresa, misura=misura, tempo=tempo, chiusure=chiusure)[sys.argv[1]](*sys.argv[2:])
