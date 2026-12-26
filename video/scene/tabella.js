@@ -3,7 +3,7 @@
  *  esempio: true (facoltativo) scrive "esempio" sotto le righe, quando i dati non vengono dal testo; riempie: [riga, colonna] (facoltativa): la tabella parte gia piena e si riempie solo quella casella, in verde; tempi: uno solo }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
 'use strict';
 const { tempi } = require('./disegni/tempi.js');
-const { fondo } = require('./disegni/spazio.js');
+const { fondo, entro } = require('./disegni/spazio.js');
 // stretta (16:9 con la colonna del volto, larga 893 a scala 1): colonne larghe quanto il loro testo piu lungo, cosi il carattere non scende sotto 32
 const STRETTA = 893, CAR = 19.9, SPAZIO = 44;
 const lunghi = s => s.colonne.map((q, j) => s.righe.reduce((m, r) => Math.max(m, String(r[j] || '').length), String(q).length));
@@ -24,7 +24,7 @@ module.exports = {
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, apre, to, riga, esc } = c, quando = tempi(c, s), n = s.colonne.length, m = s.righe.length, g = 12, ht = 60, hs = s.vuota ? 84 : 0, hx = s.esempio ? 46 : 0, w = (b.w - g * (n - 1)) / n, h = Math.min(150, (b.h - ht - hs - hx - (hs ? 16 : 0) - g * m) / m);
     const lungo = [].concat(s.colonne, ...s.righe).reduce((a, x) => (String(x).length > a.length ? String(x) : a), ''), L = s.stretta ? lunghi(s) : null, resto = L ? (b.w - g * (n - 1) - SPAZIO * n) / L.reduce((a, x) => a + x, 0) : 0;
-    const W = j => (L ? L[j] * resto + SPAZIO : w), X = j => (L ? b.x + L.slice(0, j).reduce((a, x) => a + x * resto + SPAZIO + g, 0) : b.x + j * (w + g)), f = L ? Math.max(32, Math.min(44, Math.floor(resto / 0.64))) : riga(lungo, w - 44, 44, 0.64);
+    const W = j => (L ? L[j] * resto + SPAZIO : w), X = j => (L ? b.x + L.slice(0, j).reduce((a, x) => a + x * resto + SPAZIO + g, 0) : b.x + j * (w + g)), f = L ? Math.max(32, Math.min(44, Math.floor(resto / 0.64))) : [].concat(s.colonne, ...s.righe).reduce((p, x) => entro(x, w - 26, p, 't'), Math.max(32, Math.min(Math.floor((h - 6) / 1.15), riga(lungo, w - 44, 44, 0.64))));
     if (s.esempio) box('es', b.x, b.y + ht + m * (h + g) + 8, b.w, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');
     if (s.riempie) {   // gia vista prima: niente righe che rientrano, conta solo la casella che mancava
       s.colonne.forEach((q, j) => box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));

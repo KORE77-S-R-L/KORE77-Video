@@ -1,7 +1,7 @@
 /** ordini: l ultimo pezzo venduto due volte.
  *  { capo, disegno, taglia, pezzi, canali: [nome, nome], esito }. tempi (facoltativo, secondi): primo ordine, secondo ordine, esito. */
 'use strict';
-const { fondo } = require('./disegni/spazio.js');
+const { fondo, vera } = require('./disegni/spazio.js');
 const { capo, CAPI } = require('./disegni/capo.js');
 const { tempi, esempio } = require('./disegni/tempi.js');
 module.exports = {
@@ -13,10 +13,10 @@ module.exports = {
     if (!Array.isArray(s.canali) || s.canali.length !== 2 || s.canali.some(v => typeof v !== 'string' || !v || v.length > 14)) ko.push('2 canali di 14 caratteri');
   },
   disegna(c, s) {
-    const { ev, id, b, C, box, tw, entra, apre, to, riga, esc, r2 } = c, quando = tempi(c, s), he = 96, H = b.h - he - 24, cw = Math.max(c.numeri ? 312 : 0, Math.round(b.w * 0.36)), giu = c.numeri ? 42 : 0, sw = (b.w - cw - 48) / 2, xc = b.x + sw + 24, px = Math.round(Math.min(cw - 60, H - 250 - giu)), q = (H < 420 ? 122 : 146) + giu, yg = Math.max(22, Math.round((H - px - q - 76) / 2));   // disegno, nome, taglia e pezzi: un gruppo solo, centrato
+    const { ev, id, b, C, box, tw, entra, apre, to, riga, esc, r2 } = c, quando = tempi(c, s), he = 96, H = b.h - he - 24, cw = Math.max(c.numeri ? 312 : 0, Math.round(b.w * 0.36)), giu = c.numeri ? 42 : 0, pn = riga(s.capo, cw - 40, 40, 0.64), due = vera(s.capo, pn, 't') > cw - 6 ? 36 : 0, sw = (b.w - cw - 48) / 2, xc = b.x + sw + 24, px = Math.round(Math.min(cw - 60, H - 250 - giu - due)), q = (H < 420 ? 122 : 146) + giu + due, yg = Math.max(22, Math.round((H - px - q - 76) / 2));   // disegno, nome, taglia e pezzi: un gruppo solo, centrato
     const t0 = quando(0, 0.7), t1 = Math.max(t0 + 0.6, quando(1, 1.6)), t2 = quando(2, 2.6), pz = q => q + (q === 1 ? ' pezzo' : ' pezzi');
-    box('c', xc, b.y, cw, H, 'mo-c', '', `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:${yg}px;">${capo(s.disegno, px, C)}</div><div class="mo mo-t" style="left:0;width:100%;text-align:center;top:${yg + px + 14}px;font-size:${riga(s.capo, cw - 40, 40, 0.64)}px;">${esc(s.capo)}</div>` +
-      `<div class="mo" style="left:0;width:100%;text-align:center;top:${yg + px + 66}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">taglia ${esc(s.taglia)}${c.numeri ? `</div><div class="mo" style="left:0;width:100%;text-align:center;top:${yg + px + 66 + giu}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio` : ', esempio'}</div>` +
+    box('c', xc, b.y, cw, H, 'mo-c', '', `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:${yg}px;">${capo(s.disegno, px, C)}</div><div class="mo mo-t" style="left:0;width:100%;text-align:center;top:${yg + px + 14}px;font-size:${pn}px;">${esc(s.capo)}</div>` +
+      `<div class="mo" style="left:0;width:100%;text-align:center;top:${yg + px + 66 + due}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">taglia ${esc(s.taglia)}${c.numeri ? `</div><div class="mo" style="left:0;width:100%;text-align:center;top:${yg + px + 66 + giu + due}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio` : ', esempio'}</div>` +
       `<div class="mo mo-t" id="${id}-pa" style="left:0;width:100%;text-align:center;top:${yg + px + q}px;font-size:56px;color:${C.oro};">${pz(s.pezzi)}</div><div class="mo mo-t" id="${id}-pz" style="left:0;width:100%;text-align:center;top:${yg + px + q}px;font-size:56px;color:${C.ko};opacity:0;">${pz(s.pezzi - 1)}</div>`);
     entra('c', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0);
     s.canali.forEach((v, j) => {

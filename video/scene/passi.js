@@ -10,7 +10,7 @@ module.exports = {
   disegna(c, s) {
     const { ev, id, b, D, k, C, box, tw, entra, to, riga, esc, r2, nasc } = c;
     const n = s.voci.length, gap = 18, hc = 112, hr = (b.h - hc - gap * n) / n, wn = Math.round(b.w * 0.47);
-    const fd = riga(s.detto, b.w - wn - 50, 46, 0.52), fn = riga(s.voci.reduce((m, v) => (v[1].length > m.length ? v[1] : m), ''), wn - 80, 58, 0.64);
+    const fd = riga(s.detto, b.w - wn - 50, 46, 0.52), fn = Math.min(Math.floor(hr / 2.2), riga(s.voci.reduce((m, v) => (v[1].length > m.length ? v[1] : m), ''), wn - 80, 58, 0.64));   // riquadri bassi in 16:9: il nome non esce sotto
     s.voci.forEach((v, j) => {
       const y = b.y + j * (hr + gap), xd = wn + 10, wd = b.w - xd - 36;
       box('c' + j, b.x, y, b.w, hr, 'mo-c', '', `<div class="mo mo-l" style="left:36px;top:${r2(hr / 2 - 52)}px;font-size:34px;">${esc(v[0])}</div>` +

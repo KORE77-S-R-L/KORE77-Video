@@ -12,13 +12,15 @@ const testo = n => n <= 7 ? '1.290 €'.slice(0, n) : 'Magazzino commerciale nuo
 const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco' && Array.isArray(c.voce) ? Array.from({ length: c.max }, (x, i) => c.voce.map((v, j) => lungo(v, (es && (es[i] || es[0]) || [])[j]))) :
   c.tipo === 'elenco' ? Array.from({ length: c.max }, (x, i) => lungo(c.voce, es && (es[i] || es[0]))) : c.tipo === 'coppia' ? c.voce.map(v => lungo(v)) : es;
 
+const FORMATI = process.env.FORMATI ? process.env.FORMATI.split(',') : ['reel', 'reel45', 'tiktok', 'largo', 'colonna'];   // FORMATI=reel,tiktok per girarne solo alcuni, insieme agli altri
+
 (async () => {
   const b = await require('puppeteer-core').launch({ executablePath: chrome, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox'] });
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'scritta-')), 'p.html'); const as = path.join(path.dirname(f), 'assets'); fs.mkdirSync(as); let n = 0, ko = 0, visti = new Set();
   const caratteri = M.font(as);
   try {
     const p = await b.newPage(); await p.setViewport({ width: 1080, height: 1920 });
-    for (const formato of ['reel', 'reel45', 'tiktok', 'largo', 'colonna']) for (const posto of ['copertina', 'punto']) for (const t of Object.keys(tipi)) for (const misura of ['corti', 'lunghi']) {
+    for (const formato of FORMATI) for (const posto of ['copertina', 'punto']) for (const t of Object.keys(tipi).filter(t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0)) for (const misura of ['corti', 'lunghi']) {
       const W = formato === 'largo' || formato === 'colonna', col = formato === 'colonna'; if (W && posto === 'copertina' || col && ['confronto', 'frase', 'errore', 'tabella'].indexOf(t) < 0) continue;
       const G = W ? { H: 1080 } : H.GEO[formato], ap = posto === 'copertina', r = W ? { x: 120, y: 190, w: col ? 1340 : 1680, h: 728 } : { x: G.sx, y: ap ? G.copTop : G.moTop, w: G.dx - G.sx, h: ap ? G.moCop : G.moH }, es = tipi[t].esempio, s = Object.assign(W ? { larga: true } : {}, es, col ? { stretta: true } : null);
       if (misura === 'lunghi') Object.keys(tipi[t].campi).forEach(k => { const c = tipi[t].campi[k]; if (!c.facoltativo || es[k] !== undefined) s[k] = lungo(c, es[k]); });
@@ -27,8 +29,7 @@ const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco'
       if (t === 'accesso' && misura === 'lunghi') s.voci[0][1] = s.nostro;
       if (col && t === 'confronto') s.canali = s.canali.map(v => [v[0].slice(0, 12), v[1]]);   // oltre 12 caratteri lungo/mostra.js non usa la colonna
       const male = M.controllaScena(s); if (male.length) { n++; ko++; console.log('KO  ' + t + ' ' + misura + ': dati della prova sbagliati, ' + male.join('; ')); continue; }
-      const html = M.scena('p', s, r, 0, 4.5, [], false, { apre: ap, scritta: 'si', scala: W ? 1.5 : 1 }); if (!/numeri&nbsp;di/i.test(html)) continue;
-      visti.add(t);
+      const html = M.scena('p', s, r, 0, 4.5, [], false, { apre: ap, scritta: 'si', scala: W ? 1.5 : 1 }); const con = /numeri&nbsp;di/i.test(html); if (con) visti.add(t);
       fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${caratteri}*{margin:0}body{width:${W ? 1920 : 1080}px;height:${G.H}px;background:#0F172A;position:relative;overflow:hidden}${M.css('notte')}</style>${html}`);
       await p.setViewport({ width: W ? 1920 : 1080, height: W ? 1080 : 1920 }); await p.goto(require('url').pathToFileURL(f).href); await p.evaluate(() => document.fonts.ready);
       const q = await p.evaluate((r, stretto) => {
@@ -40,12 +41,14 @@ const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco'
         // dentro un riquadro nessun testo sopra un altro, scritta o no (26/12: Magazzino sopra Giacenza in 16:9); quelli nascosti in attesa non contano
         const vede = e => { for (let x = e; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).opacity === '0') return false; return true; };
         if (stretto) tutti.forEach((a, i) => tutti.slice(i + 1).forEach(c => { const k = a.e.closest('.mo-c'); if (!k || k !== c.e.closest('.mo-c') || a.e === c.e || !vede(a.e) || !vede(c.e)) return; const dx = Math.min(a.r, c.r) - Math.max(a.l, c.l), dy = Math.min(a.b, c.b) - Math.max(a.t, c.t); if (dx > 4 && dy > 10) tocca.push(a.s + ' sopra ' + c.s + ' (' + Math.round(dx) + ' x ' + Math.round(dy) + ')'); }));
+        // nessun testo oltre il bordo del suo riquadro (26/12: flusso)
+        tutti.forEach(a => { const k = a.e.closest('.mo-c'); if (!k || !vede(a.e)) return; const g = k.getBoundingClientRect(), z = Math.max(g.left - a.l, a.r - g.right, g.top - a.t, a.b - g.bottom); if (z > 0) tocca.push(a.s + ' fuori dal riquadro di ' + Math.round(z)); });
         return { righe: io.length, tocca };
-      }, r, W);
-      const ok = q.righe === 1 && !q.tocca.length; n++; if (!ok) ko++; console.log((ok ? 'ok  ' : 'KO  ') + [formato, posto, t, misura].join(' ') + (ok ? '' : ': ' + (q.righe !== 1 ? q.righe + ' righe; ' : '') + q.tocca.join('; ')));
+      }, r, true);
+      const ok = q.righe === (con ? 1 : 0) && !q.tocca.length; n++; if (!ok) ko++; console.log((ok ? 'ok  ' : 'KO  ') + [formato, posto, t, misura].join(' ') + (ok ? '' : ': ' + (q.righe !== (con ? 1 : 0) ? q.righe + ' righe; ' : '') + q.tocca.join('; ')));
       if (foto) await p.screenshot({ path: path.join(foto, [t, formato, posto, misura].join('-') + '.png'), clip: { x: 0, y: r.y - 20, width: W ? 1920 : 1080, height: r.h + 40 } });
     }
   } finally { await b.close(); }
-  if (visti.size < 10) { ko++; console.log('KO  scene con la scritta: solo ' + visti.size); }
+  if (!process.env.TIPI && visti.size < (FORMATI.join() === 'colonna' ? 2 : 10)) { ko++; console.log('KO  scene con la scritta: solo ' + visti.size); }
   console.log(`${n - ko}/${n}, ${visti.size} tipi`); process.exit(ko ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
