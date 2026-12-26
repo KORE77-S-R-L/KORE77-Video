@@ -171,6 +171,7 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
+          node -e "const l=require('./lungo/limiti.json');if(!(l.mediaMaxByte>1e6&&l.altezzaMin>=720&&l.salta>=0))process.exit(1)"   # letto dal passo dei media e da K-Hub
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
 
@@ -205,13 +206,15 @@ jobs:
       - name: Media di Pixabay
         run: |
           mkdir -p lavoro/media ko; : > lavoro/media-usati.tsv
+          # limiti in un posto solo (25/12, Orchestratore): li legge anche K-Hub prima di chiedere il montaggio
+          PESO=$(node -p "require('./lungo/limiti.json').mediaMaxByte"); SALTA=$(node -p "require('./lungo/limiti.json').salta")
           scarica() {
             local n=$1 tipo=$2 url=$3 f=/tmp/m-$1 u
-            u=$(curl -fsSL --retry 4 --retry-delay 15 --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize 41943040 --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; rm -f "$f"; return 1; }
+            u=$(curl -fsSL --retry 4 --retry-delay 15 --proto '=https' --proto-redir '=https' --max-redirs 3 --max-filesize "$PESO" --max-time 90 -o "$f" -w '%{url_effective}' "$url") || { echo "media della scena $n: non scaricato"; rm -f "$f"; return 1; }
             echo "$u" | grep -Eiq '^https://([a-z0-9-]+\.)*pixabay\.com/' || { echo "media della scena $n: rinvio fuori da pixabay.com, scartato"; rm -f "$f"; return 1; }
-            if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss 1 -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
+            if [ "$tipo" = video ]; then ffmpeg -nostdin -v error -y -ss "$SALTA" -i "$f" -frames:v 1 -vf "scale=1920:-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: fotogramma non letto"
               if node -e "const s=require('./lavoro/copione.json').scene[$n-1];process.exit(s&&(s.mostra||[]).some(x=>x&&x.clip)?0:1)"; then
-                ffmpeg -nostdin -v error -y -ss 1 -t 14 -i "$f" -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30" -c:v libx264 -preset medium -crf 18 -g 10 -pix_fmt yuv420p lavoro/media/$n.mp4 || { rm -f lavoro/media/$n.mp4; echo "media della scena $n: ripresa non letta, resta il fotogramma"; }
+                ffmpeg -nostdin -v error -y -ss "$SALTA" -t 14 -i "$f" -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30" -c:v libx264 -preset medium -crf 18 -g 10 -pix_fmt yuv420p lavoro/media/$n.mp4 || { rm -f lavoro/media/$n.mp4; echo "media della scena $n: ripresa non letta, resta il fotogramma"; }
               fi
             else ffmpeg -nostdin -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -q:v 3 lavoro/media/$n.jpg || echo "media della scena $n: immagine non letta"; fi
             rm -f "$f"; [ -s lavoro/media/$n.jpg ] || { rm -f lavoro/media/$n.jpg lavoro/media/$n.mp4; return 1; }   # mai la ripresa di un candidato con la foto e i crediti dell altro
