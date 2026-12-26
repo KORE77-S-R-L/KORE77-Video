@@ -59,3 +59,23 @@ jobs:
 
       - name: Numeri di esempio, la scritta non tocca altri testi
         run: node video/prova-scritta.js
+
+  # solo nei rami di prova: fogli da guardare prima di montare, dati pubblicabili
+  fotogrammi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p /tmp/hf && cd /tmp/hf && npm init -y > /dev/null && npm i --no-audit --no-fund gsap@3.15.0 puppeteer-core@24 > /dev/null
+          echo "NODE_PATH=/tmp/hf/node_modules" >> "$GITHUB_ENV"
+          echo "HYPERFRAMES_BROWSER_PATH=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: node video/fotogrammi/prova.js fotogrammi
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotogrammi
+          path: fotogrammi
+          retention-days: 1
