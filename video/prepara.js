@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const SCENE = require('./scene');
+const SCENE = require('./scene'), NUMERI = require('./numeri');
 
 // copertine di kore77.com o foto di Pixabay copiate da K-Hub su Drive (indirizzo pubblico lh3, K-Hub - Social Foto.gs)
 const FOTO_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg|lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{20,80})$/;
@@ -286,6 +286,13 @@ async function main() {
     try { m = pulisci(d.mostra); ko = SCENE.controlla({ mostra: m }); } catch (e) { ko = ['controllo delle scene non riuscito']; }
     if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else dati.mostra = m;
   }
+  // reel a numeri (2026-12-26, video/numeri): stesse regole, dati puliti e controllati; se non reggono il reel resta quello di sempre
+  if (!scaletta && !dati.scene && !dati.mostra && reel && d.cifre && typeof d.cifre === 'object') {
+    const pulisci = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, 90) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 6).map(pulisci) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisci(v[k]); return o; }, {}) : '';
+    let c = null, ko;
+    try { c = pulisci(d.cifre); ko = NUMERI.controlla(c); } catch (e) { ko = ['controllo del reel a numeri non riuscito']; }
+    if (ko.length) { ripiego = 'reel a numeri non valido: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'cifre', motivo: ko.join('; ') })); } else dati.cifre = c;
+  }
   if (!senzaFoto) await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
   await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
   await scarica(CUORE, path.join(lavoro, 'sorgente-cuore.png'));
@@ -297,8 +304,8 @@ async function main() {
   fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
   // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
-  const senzaVoce = !!dati.mostra && !!(d.voce && typeof d.voce === 'object');
-  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
+  const senzaVoce = (!!dati.mostra || !!dati.cifre) && !!(d.voce && typeof d.voce === 'object');
+  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.cifre ? 'cifre' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
   const voce = reel && !scaletta && !senzaVoce ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
   // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo
