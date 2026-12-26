@@ -56,6 +56,21 @@ def puo_rifare(extra, secondi):
     return extra < GIRI_EXTRA_MAX and secondi < MINUTI_EXTRA * 60
 
 
+def semina(seme, torch=None):
+    """SEME (26/12): senza, torch parte sempre dallo stesso valore e la stessa frase rifatta in un processo nuovo puo ridare le stesse
+    prese. Un seme per ogni giro di riparazione; il job della voce resta senza, come prima. torch si importa solo
+    se serve: nel collaudo del job della voce, con i modelli finti, non c e."""
+    if not seme: return
+    if torch is None: import torch
+    torch.manual_seed(int(seme)); print(f'seme delle prese: {int(seme)}', flush=True)
+
+
+def tieni(m, prima, migliora):
+    """La presa rifatta m prende il posto di quella di prima (job ripara, 26/12): prima = salto della vecchia dalle mire, None = nessun
+    confronto. Serve la voce di Dino, una presa pulita, capita (il piu basso fra voto e rilettura almeno 0,90) e una giuntura migliore."""
+    return prima is None or bool(m['chiave'][0] and m['ok'] and m['capita'] and migliora(m['eg'], prima))
+
+
 def scelta(sm, ok, capita, unita, rv, eg, tiene=True):
     """Chiave della presa migliore: somiglianza minima (una voce che non sembra Dino non vince mai per la sola pronuncia), poi la presa
     che passa tutto, poi capita (pronuncia), pulita (piatto e fondo), unita alle vicine, durata tenuta, rilettura piu alta, salto piu
@@ -197,6 +212,9 @@ def main(cop_f, parte, parti, rif, uscita):
             def generate(self, *a, **k): k.update(exaggeration=esp_e, cfg_weight=esp_c); return orig.generate(*a, **k)
         m = Tono(); print(f'tono: exaggeration {esp_e}, cfg {esp_c}', flush=True)
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
+    semina(os.environ.get('SEME', ''))
+    prima = {int(n) - 1: float(s) for n, s in (x.split(':') for x in os.environ.get('PRIMA', '').split(',') if x.strip())}   # 'n:st', solo dal job ripara
+    scartate = 0
     voti = {}
     som = {}
     non_capite = []   # 23/12 sera (yt-lunghi): frasi che Whisper non capisce in nessuna presa, con le parole sbagliate, per K-Hub
@@ -261,6 +279,9 @@ def main(cop_f, parte, parti, rif, uscita):
                                          f'(parole in piu {c[0]}, mancanti {c[1]}, diverse {c[2]}), tenuta la migliore', flush=True)
         if not migliore['tiene']: print(f'AVVISO: frase {i + 1} con la durata fuori tolleranza in tutte le prese ({migliore["du"]:.2f} s contro {durate[i]:.2f}), tenuta la migliore', flush=True)
         if not migliore['unita']: print(f'AVVISO: frase {i + 1} con la giuntura a {migliore["eg"]:.1f} st in tutte le prese, tenuta la migliore', flush=True)
+        if not tieni(migliore, prima.get(i), G.migliora):
+            print(f'frase {i + 1}: presa nuova non migliore (voto {migliore["mv"]:.2f}, giuntura {migliore["eg"]:.1f} st, prima {prima[i]:.1f}), tenuta quella di prima', flush=True)
+            os.remove(os.path.join(uscita, f'f-{i}.wav')); scartate += 1; continue
         voti[i] = migliore['voto']
         if scegli: som[i] = round(migliore['sm'], 3); print(f'frase {i + 1}: tenuta la presa con somiglianza {migliore["sm"]:.3f}' + ('' if migliore['sm'] >= 0.48 else ' SOTTO 0,48'), flush=True)
     if giri_fatti:   # 24/12 (video-tutorial): costo dei rifacimenti per parte, da confrontare con il tetto dei minuti
@@ -268,6 +289,7 @@ def main(cop_f, parte, parti, rif, uscita):
     if non_capite:   # niente voti: la parte non passa e il file va all esito (solo numeri di frase e parole del copione, pubblico)
         json.dump(non_capite, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False)
         print('parte', parte, 'frasi non capite:', [x['frase'] for x in non_capite], flush=True); sys.exit(4)
+    if scartate and not voti: print('nessuna presa rifatta da tenere', flush=True); return   # senza voti il job ripara non carica niente
     asc.scrivi(os.path.join(uscita, f'cadute-{"r" if rifai else ""}{parte}.json'))
     json.dump(voti, open(os.path.join(uscita, f'voti-{"r" if rifai else ""}{parte}.json'), 'w'))   # le rifatte (voti-r*) si sovrappongono ai voti del run base
     print('parte', parte, 'frasi', len(mie), 'sotto 0,90:', sum(1 for v in voti.values() if v < V.SOGLIA), flush=True)
@@ -327,6 +349,15 @@ def prova():
     assert not basta(True, False, 0.99, 1) and basta(True, True, RV_COMODO, 1)
     # due prese accettabili, 0,91 e 0,95: scelta() tiene la 0,95 (tutto il resto uguale)
     assert scelta(0.6, True, True, True, 0.95, 0.0) > scelta(0.6, True, True, True, 0.91, 0.0)
+    # 26/12: la presa rifatta entra solo se e migliore di quella di prima
+    m = lambda **k: {'chiave': (k.get('voce', True),), 'ok': k.get('ok', True), 'capita': k.get('capita', True), 'eg': k.get('eg', 2.0)}
+    meno = lambda eg, prima: eg <= 4 or eg < prima
+    assert tieni(m(), 4.2, meno) and tieni(m(eg=4.5), 5.0, meno) and tieni(m(capita=False, eg=9.0), None, meno)
+    assert not any(tieni(x, 4.2, meno) for x in (m(eg=5.0), m(capita=False), m(ok=False), m(voce=False), m(eg=float('inf'))))
+    class T:   # seme: solo se chiesto
+        s = []
+        def manual_seed(self, n): self.s.append(n)
+    semina(''); semina('', T()); assert T.s == []; semina('2', T()); assert T.s == [2]
     prova_raccolta()
     print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate; presa in piu sotto 0,96)', flush=True)
 

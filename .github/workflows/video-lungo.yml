@@ -83,6 +83,10 @@ jobs:
           # giunture (24/12): la misura unica sui toni sintetici, poi nell ambiente del job audio sulle frasi dell esempio, tutte da rifare
           # dalla voce: oltre il tetto di frasi riparate, quindi nessuna riparazione (mire vuote)
           python tutorial/giunture.py --prova
+          bash -n tutorial/giunte.sh; bash tutorial/prova_riparate.sh   # 26/12: scelta delle giunture prima del mix e prese rifatte unite
+          # giunte.sh nell ambiente del suo job: tre toni vicini e uno 9 semitoni piu su nella stessa scena danno una sola frase da rifare,
+          # le prese di partenza non cambiano, con i tempi fissi nessuna
+          bash tutorial/prova_giunte.sh /tmp/va/bin
           /tmp/va/bin/python tutorial/giunture.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/mire.txt "$(cat /tmp/pc/mix2/voce.txt)"; test -z "$(cat /tmp/pc/mire.txt)"
           test "$(echo '12:182.5:-,33:-:170.1' | tr , '\n' | cut -d: -f1 | paste -sd, -)" = '12,33'   # frasi da rifare dalle mire, come in ripara.sh
           # riparazione che non riesce (24/12, video-tutorial): chiavi mancanti con le mire non vuote, ripara.sh esce con errore prima di
@@ -136,6 +140,7 @@ jobs:
         run: |
           node --check lungo/palco.js; node lungo/palco.js prova
           node --check lungo/prepara.js; node --check lungo/montaggio.js; node --check lungo/mostra.js; node --check lungo/controllo.js
+          node tutorial/prova_grafo.js .github/workflows/video-lungo.yml   # 26/12: chi parte se giunte o ripara sono saltati, caduti o assenti
           node tutorial/controlla_catene.js --prova; node tutorial/controlla_catene.js .github/workflows/video-lungo.yml   # && a meta passo (24/12)
           # scatto a 25 solo nei video lunghi (23/12, audit): il processo dei reel resta a 30 e solo voce_tutorial.py lo cambia
           python3 -c "import sys; sys.path.insert(0, 'video'); import voce as V; assert V.SCATTO_MAX == 30.0, V.SCATTO_MAX"
@@ -323,8 +328,150 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+  # 26/12: le giunture oltre 4 st si vedono gia sulle prese, senza il mix. Prima si rifacevano nel job audio, una dopo l altra e con un
+  # secondo mix riletto da capo (run 51816416114: 20 minuti su 38 per la frase 23). Ora: giunte sceglie, ripara rifa una frase per job (al
+  # massimo giunture.RIPARA_MAX = 4), audio mixa una volta. Se giunte o ripara cadono audio va avanti con le prese di prima e la sua
+  # riparazione, che resta anche per le frasi lette male con la musica. Nel log e negli output solo numeri di frase e Hz.
+  giunte:
+    needs: [prepara, voce]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && (needs.voce.result == 'success' || (needs.voce.result == 'skipped' && needs.prepara.outputs.frasi_da != '')) }}
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read   # le prese di un altro run di questo repository (frasi_da)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      matrice: ${{ steps.scelta.outputs.matrice }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lavoro
+          path: lavoro
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.frasi_da == ''
+        with:
+          pattern: voce-*
+          merge-multiple: true
+      # 25/12: rimontaggio con le prese gia controllate (stessi file voce-<n>.enc, cifrati), se una frase sola va rifatta; misure uguali
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.frasi_da != ''
+        with:
+          name: frasi-pronte
+          run-id: ${{ needs.prepara.outputs.frasi_da }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Librerie della misura (senza la chiave)
+        timeout-minutes: 10
+        run: pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt
+      - name: Giunture sulle prese
+        id: scelta
+        timeout-minutes: 15
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+        run: |
+          printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV
+          trap 'rm -rf /tmp/k frasi voce-*.enc' EXIT
+          mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          rm -f /tmp/k
+          bash tutorial/giunte.sh lavoro/copione.json frasi /tmp/mire.txt
+          python tutorial/giunture.py --matrice /tmp/mire.txt frasi >> "$GITHUB_OUTPUT"
+
+  ripara:
+    needs: [prepara, voce, giunte]
+    # la matrice vuota non e valida per GitHub: con niente da rifare il job si salta, e audio parte lo stesso (vedi il suo if)
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && needs.giunte.outputs.matrice != '' && needs.giunte.outputs.matrice != '[]' }}
+    name: ripara (frase ${{ matrix.r.frase }})
+    continue-on-error: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false   # una riparazione caduta non ferma le altre: per quella frase resta la presa di prima
+      max-parallel: 4
+      matrix:
+        r: ${{ fromJSON(needs.giunte.outputs.matrice || '[0]') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lavoro
+          path: lavoro
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - name: Campione tenuto da parte
+        env:
+          TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
+        run: |
+          printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/kt; unset TK
+          /usr/bin/python3 -I -S -c "import sys; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(open('/tmp/kt').read().strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))"
+          rm -f /tmp/kt
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Librerie della voce (senza la chiave)
+        timeout-minutes: 15
+        run: |
+          python -m py_compile tutorial/voce_tutorial.py tutorial/audio.py tutorial/misura_tutorial.py
+          python video/voce.py --prova
+          python tutorial/voce_tutorial.py --prova
+          bash tutorial/installa_voce.sh   # 24/12: le stesse librerie della riparazione nel job audio
+          python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto, come nei reel (24/12)
+          test -s /tmp/tenuto.flac || { echo 'campione tenuto sparito prima della voce'; exit 1; }   # 25/12: fermo qui, non dopo la prima frase
+      - name: Presa nuova
+        timeout-minutes: 50
+        env:
+          CHIAVE: ${{ secrets.VOCE_CHIAVE }}
+          MIRE: ${{ matrix.r.mira }}
+          RIFAI: ${{ matrix.r.frase }}
+          ESPRESSIVITA: ${{ needs.prepara.outputs.tono }}
+          DURATE: ${{ matrix.r.durata }}   # della presa di prima, misurate da giunte: qui la voce intera non si apre
+          PRIMA: ${{ matrix.r.prima }}     # salto della presa di prima: la nuova si tiene solo se e capita e migliore
+          SEME: '1'   # diverso dal job della voce e dalla rete in audio (2): mai due volte le stesse prese
+        run: |
+          printf '%s' "$CHIAVE" > /tmp/k; chmod 600 /tmp/k; unset CHIAVE
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in video/voce/rif.flac.enc -out /tmp/rif.flac
+          rm -f /tmp/k
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs)"
+          SCEGLI=1 python tutorial/voce_tutorial.py lavoro/copione.json 0 1 /tmp/rif.flac /tmp/rip 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
+          rm -f /tmp/rif.flac /tmp/rif.wav /tmp/f.wav /tmp/g.wav /tmp/tenuto.flac
+          if [ ! -f /tmp/rip/voti-r0.json ]; then echo "frase $RIFAI: nessuna presa nuova da tenere, resta quella di prima"; rm -rf /tmp/rip; fi
+      - name: Cifra la presa
+        env:
+          CHIAVE: ${{ secrets.VOCE_CHIAVE }}
+          N: ${{ matrix.r.frase }}
+        run: |
+          if [ ! -d /tmp/rip ]; then exit 0; fi
+          mv /tmp/rip/voti-r0.json /tmp/rip/voti-g$N.json   # nome della frase: due job non si sovrascrivono
+          if [ -f /tmp/rip/cadute-r0.json ]; then mv /tmp/rip/cadute-r0.json /tmp/rip/cadute-g$N.json; fi
+          printf '%s' "$CHIAVE" > /tmp/k; chmod 600 /tmp/k; unset CHIAVE
+          tar -C /tmp/rip -cf /tmp/rip.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/rip.tar -out riparata-$N.enc
+          rm -rf /tmp/k /tmp/rip /tmp/rip.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: riparata-${{ matrix.r.frase }}
+          path: riparata-${{ matrix.r.frase }}.enc
+          retention-days: 1
+          if-no-files-found: ignore
+
   audio:
-    needs: [prepara, voce]   # prepara: il tono della voce per la riparazione (24/12)
+    needs: [prepara, voce, giunte, ripara]   # prepara: il tono della voce per la riparazione (24/12). giunte e ripara si aspettano e basta (26/12): caduti o saltati, si va avanti
     # voce saltata solo con frasi_da (25/12): senza !cancelled() un lavoro saltato farebbe saltare anche i seguenti
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && (needs.voce.result == 'success' || (needs.voce.result == 'skipped' && needs.prepara.outputs.frasi_da != '')) }}
     permissions:
@@ -360,6 +507,12 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.11'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true   # prese rifatte dal job ripara (26/12): se non scendono restano quelle di prima
+        with:
+          pattern: riparata-*
+          path: riparate
+          merge-multiple: true
       - name: Whisper per le frasi con la musica sotto
         timeout-minutes: 10
         run: pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt   # le stesse del collaudo dell esempio
@@ -374,6 +527,9 @@ jobs:
           T0=$(date +%s)   # durata del passo nel log (audit 24/12: margine sul timeout di 110 minuti)
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/k /tmp/km /tmp/kt; unset CV CM TK
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          # 26/12: prese rifatte prima del mix, gia nelle prese di partenza: un mix solo, e DURATE della riparazione qui sotto parte da loro
+          bash tutorial/unisci_riparate.sh riparate /tmp/k frasi | tee /tmp/un.log || true
+          MG=$(sed -n 's/^riparate: //p' /tmp/un.log); rm -rf riparate /tmp/un.log
           python tutorial/bordi.py frasi || echo "bordi delle prese: non misurati (errore)"   # 26/12: impulso a 40 ms dai bordi, solo informativo
           for m in $(python3 -c "import json; print(' '.join(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
@@ -404,7 +560,8 @@ jobs:
             S=$(cat mix/giu.txt)
           done
           # 24/12 (Orchestratore, video lungo 51541037304): frasi da rifare dalla voce e giunture oltre 4 st riparate qui, prima del montaggio.
-          # Un solo giro, al massimo giunture.RIPARA_MAX frasi, prese nuove con le stesse librerie del job della voce (installa_voce.sh) e
+          # Un giro qui, al massimo giunture.RIPARA_MAX frasi; con il job ripara (26/12) i giri possono essere due e le frasi fino a otto.
+          # Prese nuove con le stesse librerie del job della voce (installa_voce.sh) e
           # le mire di intonazione delle vicine, poi un mix nuovo con la stessa musica; la finale misura comunque tutto
           V=$(cat mix/voce.txt 2>/dev/null || true)
           python tutorial/giunture.py lavoro/copione.json frasi mix/mire.txt "$V" || { echo "giunture: non misurate (errore), nessuna riparazione"; : > mix/mire.txt; }
@@ -417,7 +574,7 @@ jobs:
             # ripara.sh in un processo a parte: un errore (chiave, campione, librerie, voce) ferma la riparazione e mai il passo
             # frasi lette male solo con la musica (voce gia oltre 20 dB sopra): prese nuove tenute solo se passano con la musica sopra (audit 24/12)
             rm -rf /tmp/mixrif; cp -r mix /tmp/mixrif
-            SOTTO="$(cat mix/sopra.txt 2>/dev/null || true)" SOTTO_MIX=/tmp/mixrif bash tutorial/ripara.sh "$M" '${{ needs.prepara.outputs.tono }}' /tmp/frasi0 /tmp/rip 2>&1 | tee /tmp/rip.log || echo "riparazione non riuscita: tenute le prese di prima"
+            SOTTO="$(cat mix/sopra.txt 2>/dev/null || true)" SOTTO_MIX=/tmp/mixrif SEME=2 bash tutorial/ripara.sh "$M" '${{ needs.prepara.outputs.tono }}' /tmp/frasi0 /tmp/rip 2>&1 | tee /tmp/rip.log || echo "riparazione non riuscita: tenute le prese di prima"
             if [ -f /tmp/rip/voti-r0.json ]; then
               cp /tmp/rip/f-*.wav /tmp/rip/voti-r0.json /tmp/frasi0/
               cp /tmp/rip/cadute-r0.json /tmp/frasi0/ || true   # accessorio (audit): se manca si perde solo l elenco
@@ -436,7 +593,7 @@ jobs:
             mkdir -p ko; for n in $(echo "$V" | tr , " "); do echo "frase $n: da rifare dalla voce"; done >> ko/audio.txt
           fi
           # 25/12 (audit e yt-lunghi): frasi riparate e parole su cui cadevano, per misura.json; un errore qui non ferma il video
-          if [ -n "$M" ]; then mkdir -p ko; python tutorial/riparate.py "$M" /tmp/frasi0 mix ko/riparate-audio.json || echo "frasi riparate: elenco non scritto (errore)"; fi
+          if [ -n "$MG$M" ]; then mkdir -p ko; python tutorial/riparate.py "$MG,$M" /tmp/frasi0 mix ko/riparate-audio.json || echo "frasi riparate: elenco non scritto (errore)"; fi
           rm -rf /tmp/frasi0 mix/giu.txt mix/voce.txt mix/lette.json
           echo "passo audio: $(( ($(date +%s) - T0) / 60 )) minuti su 110, prese nuove nella riparazione $(grep -cE '^frase [0-9]+ giro [0-9]+:' /tmp/rip.log 2>/dev/null || echo 0)"; rm -f /tmp/rip.log
           rm -f /tmp/cm.log

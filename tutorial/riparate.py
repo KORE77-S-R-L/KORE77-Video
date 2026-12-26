@@ -1,7 +1,7 @@
 """Frasi riparate nel job audio, per K-Hub (25/12, contratto con audit e yt-lunghi): campo frasi_riparate di misura.json, con esito PASSA
 e NON PASSA: [{ frase: da 1, parole: [parole del copione lette male, scritte come nel copione], prese: in quante prese sono cadute,
 passata: true/false, null = non misurata }]. Le prese sono quelle del job della voce e quelle della riparazione (cadute-*.json, scritte da
-voce_tutorial.py); la lettura nel mix (cadute-mix.json) conta solo se nel job della voce la frase non era caduta, cosi la stessa
+voce_tutorial.py: cadute-g<n> dal job ripara, cadute-r0 dal job audio, 26/12); la lettura nel mix (cadute-mix.json) conta solo se nel job della voce la frase non era caduta, cosi la stessa
 presa non vale due volte. Al massimo MAX_PAROLE parole per frase: artefatti in un repo pubblico, mai una frase del copione.
   python tutorial/riparate.py MIRE CARTELLA-CADUTE MIX USCITA.json          python tutorial/riparate.py --prova"""
 import sys, os, json, glob, difflib
@@ -58,7 +58,7 @@ def numeri(f):
 def main(mire, cad_d, mix_d, uscita):
     frasi = sorted({int(x.split(':')[0]) for x in mire.split(',') if x.strip()})
     giu, voce = numeri(os.path.join(mix_d, 'giu.txt')), numeri(os.path.join(mix_d, 'voce.txt'))
-    r = riassumi(frasi, leggi(cad_d, 'cadute-[0-9]*.json'), leggi(cad_d, 'cadute-r*.json'), leggi(cad_d, 'cadute-mix.json'),
+    r = riassumi(frasi, leggi(cad_d, 'cadute-[0-9]*.json'), leggi(cad_d, 'cadute-[gr]*.json'), leggi(cad_d, 'cadute-mix.json'),
                  None if giu is None or voce is None else giu | voce)
     for f in (uscita, os.path.join(mix_d, 'riparate.json')): json.dump(r, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
     print('frasi riparate per la lettura: ' + ('; '.join(f'{x["frase"]} ({", ".join(x["parole"])}, {x["prese"]} prese, ' + {True: 'passata', False: 'non passata', None: 'non misurata'}[x['passata']] + ')' for x in r) or 'nessuna'), flush=True)
@@ -85,6 +85,10 @@ def prova():
         r = finale(d, [0.88, 0.90], ko); assert [x['passata'] for x in r] == [False, True], r
         assert json.load(open(os.path.join(ko, 'riparate-finale.json'))) == r
         open(f, 'w').write('{rotto'); assert finale(d, [1.0], ko) == []
+    with tempfile.TemporaryDirectory() as d:   # 26/12: prese cadute del job ripara (g) e del job audio (r) insieme, dai file veri
+        for n, v in (('cadute-g23.json', {'23': [['dati']]}), ('cadute-r0.json', {'23': [['dati']]})): json.dump(v, open(os.path.join(d, n), 'w'))
+        for n in ('giu.txt', 'voce.txt'): open(os.path.join(d, n), 'w').close()
+        u = os.path.join(d, 'u.json'); main('23:-:-,23:180.0:-', d, d, u); assert json.load(open(u)) == [{'frase': 23, 'parole': ['dati'], 'prese': 2, 'passata': True}]
     t = 'Chi ha fretta, dati alla mano, sposta il re-platforming su Shopify.'
     assert parole_sbagliate(t, t) == []
     assert parole_sbagliate(t, 'Chi ha fretta, date alla mano, esposta il replatforming su Shopify.') == ['dati', 'sposta']

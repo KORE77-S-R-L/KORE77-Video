@@ -332,4 +332,7 @@ def prova():
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['--prova']: prova(); sys.exit(0)
+    if sys.argv[1:2] == ['--livella']:   # 26/12: solo i livelli, senza mix (giunte.sh misura le giunture come dopo il mix)
+        for r in livella(json.load(open(sys.argv[2], encoding='utf-8')), sys.argv[3]): print('audio: livella ' + r, flush=True)
+        sys.exit(0)
     main(*sys.argv[1:5])

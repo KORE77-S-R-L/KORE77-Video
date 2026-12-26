@@ -58,7 +58,7 @@ def esegui(vt, frasi, uscita, **env):
     cop = os.path.join(d, 'copione.json'); json.dump({'diz': [['team', 'tiim'], ['marketplace', 'marchetto'], ['lock-in', 'lochin']], 'dino': ['lock-in'], 'scene': [{'tipo': 'testo', 'frasi': frasi}]}, open(cop, 'w'))
     rif = os.path.join(d, 'rif.wav'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=200:d=2', rif], check=True)
     out = os.path.join(d, uscita); log = io.StringIO()
-    for k in ('MIRE', 'RIFAI', 'DURATE'): os.environ.pop(k, None)
+    for k in ('MIRE', 'RIFAI', 'DURATE', 'PRIMA'): os.environ.pop(k, None)
     os.environ['SCEGLI'] = '1'; os.environ.update(env)
     with contextlib.redirect_stdout(log): vt.main(cop, 0, 1, rif, out)
     t = log.getvalue(); print(t, end=''); return out, t
@@ -102,6 +102,11 @@ def main(percorso):
     import soundfile as sf
     assert abs(sf.info(os.path.join(out, 'f-0.wav')).duration - 5) < 0.05, 'tenuta la presa che cambia la durata'
     assert vt.durata_ok(5.4, 5.0) and not vt.durata_ok(5.9, 5.0) and vt.durata_ok(9.0, 8.0) and not vt.durata_ok(9.3, 8.0)
+    # job ripara (26/12): la presa rifatta si scrive solo se e capita e migliore di quella di prima, se no nessun file di voti
+    giri.clear(); out, t = esegui(vt, [QUARTA], 'uscita-ripara', MIRE='1:150.0:-', RIFAI='1', PRIMA='1:7.40')
+    assert os.path.exists(os.path.join(out, 'f-0.wav')) and json.load(open(os.path.join(out, 'voti-r0.json'))) == {'0': 1.0}, t
+    giri.clear(); out, t = esegui(vt, [TERZA], 'uscita-ripara-no', MIRE='1:220.0:-', RIFAI='1', PRIMA='1:4.20')
+    assert 'presa nuova non migliore' in t and os.listdir(out) == [], (t, os.listdir(out))
     # secondo tentativo sotto RV_COMODO: uno solo, tenuto solo se il minimo dei due voti e davvero piu alto; sotto 0,90 fino a GIRI
     giri.clear(); out, t = esegui(vt, list(MARGINE), 'uscita-margine')
     for i, (_, sec, n) in enumerate(MARGINE.values()):
