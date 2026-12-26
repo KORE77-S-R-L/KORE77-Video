@@ -28,8 +28,8 @@ let H = 1920;
 // sx/dx: colonna dei testi e dei loghi; fx/fw: riquadro delle foto. Nel 4:5 (2026-12-18) testi e loghi stanno tra 130 e 950 px
 // (12% per lato): l app LinkedIn da telefono mostra il video nel feed a circa 0,69 e ne taglia il 7% per lato; regge anche il 2:3.
 const GEO = {
-  reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, moCop: 700, moTop: 370, moH: 760, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 880, fTesto: 1262, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
-  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, moCop: 560, moTop: 186, moH: 640, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 680, fTesto: 896, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 },
+  reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, moCop: 700, moTop: 370, moH: 760, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 770, fTesto: 1150, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
+  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, moCop: 560, moTop: 186, moH: 640, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 660, fTesto: 880, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 },
   // tiktok (2026-12-22, solo se richiesto): zone sicure di TikTok, piu larghe di quelle di Instagram: libera la fascia alta (240 px,
   // schede Per te e Seguiti), la colonna destra (170 px: cuore, commenti, condividi) e il basso (480 px: nome, didascalia, suono)
   tiktok: { sx: 72, dx: 900, fx: 72, fw: 828, H: 1920, copTop: 250, copFoto: 600, copCentra: 0.5, copRiga: 560, moCop: 640, moTop: 290, moH: 680, barra: 250, logo: 278, pTop: 290, pAlt: 1100, fTop: 290, fH: 600, fTesto: 930, num: 200, tit: 68, txt: 48, cTop: 290, cAlt: 1100, cTit: 76 }
@@ -158,8 +158,6 @@ function inquadra(dim, b, fw, fh) {
   const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
   // allarga il lato corto fino alle proporzioni del riquadro, dentro la foto
   if (w / h < A) w = Math.min(iw, h * A); else h = Math.min(ih, w / A);
-  // riquadro pieno: la foto che avanza meno del 35% si ritaglia attorno al soggetto invece di lasciare fasce sfocate (non le foto a tutto schermo)
-  if (fw < W) { if (w / h < A * 0.999 && w / h > A * 0.65) h = w / A; else if (w / h > A * 1.001 && w / h < A / 0.65) w = h * A; }
   let rx = Math.max(0, Math.min(iw - w, cx - w / 2)), ry = Math.max(0, Math.min(ih - h, cy - h / 2));
   // la regione (rx, ry, w, h) va intera nel riquadro: scala di contain
   const s = Math.min(fw / w, fh / h);
@@ -179,7 +177,7 @@ function altezzaRiquadro(f, b, w, max) {
  * tagliare nulla in piu. Foto larga: riquadro piu basso (almeno MIN_FOTO); foto alta: piu stretto. Lo spazio che avanza resta al fondo.
  */
 const MIN_FOTO = 360;
-const SENZA_FASCE = () => TT || process.env.HF_SENZA_FASCE === '1';   // per ora solo tiktok; la variabile serve alle prove sul reel
+const SENZA_FASCE = () => TT || process.env.HF_SENZA_FASCE !== '0';   // dal 2026-12-26 anche nei reel 9:16 e 4:5; con 0 tornano le fasce sfocate
 function misuraRiquadro(f, b, w, max) {
   const q = inquadra(f.dim, b, w, max), s = q.width / f.dim.w;
   const lar = Math.min(w, q.left + q.width) - Math.max(0, q.left), alt = Math.min(max, q.top + q.height) - Math.max(0, q.top);
