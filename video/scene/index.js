@@ -42,16 +42,19 @@ const css = tema => { const C = TEMI[tema] || NOTTE; return `
 `; };
 
 /**
- * "Numeri di esempio" una volta sola per reel, dove compare il primo numero inventato; nelle altre scene e dove non ci sono numeri niente (Dino,
- * 2026-12-26). Torna copertina e punti: 'si' o 'no'. Senza o.scritta (schede, video lunghi) la scena resta quella di sempre.
+ * La scritta di esempio, una volta sola per video, dove compaiono i primi numeri o codici inventati (Dino, 2026-12-26). La formula la sceglie il codice:
+ * "Dati di esempio" se nel video c e una scena di SENZA_NUMERI (prodotti e codici inventati), se no "Numeri di esempio". Le situazioni generiche
+ * senza cifre (chi ha gli accessi, un messaggio, chi decide) non sono dati: niente scritta.
+ * Torna copertina e punti: 'si' (numeri), 'dati' o 'no'. Senza o.scritta (schede, video lunghi) la scena resta quella di sempre.
  */
 function scritte(m) {
   const cifre = v => typeof v === 'number' ? true : typeof v === 'string' ? /\d/.test(v) : !!v && typeof v === 'object' && Object.keys(v).some(k => ['tipo', 'disegno', 'vuota', 'tempi', 'giusto', 'accesa', 'ferma', 'allarme', 'trovati'].indexOf(k) < 0 && cifre(v[k]));
-  const l = [m.copertina].concat(m.punti), marca = l.map(s => /esempio(?!\.)/.test(scena('p', s, { x: 130, y: 80, w: 820, h: 560 }, 0, 4.5, [], false, {}))), i = l.findIndex((s, j) => marca[j] && cifre(s));
-  return l.map((s, j) => j === i ? 'si' : 'no');
+  const l = [m.copertina].concat(m.punti), marca = l.map(s => /esempio(?!\.)/.test(scena('p', s, { x: 130, y: 80, w: 820, h: 560 }, 0, 4.5, [], false, {}))), senza = s => SENZA_NUMERI.indexOf(s.tipo) >= 0, con = l.findIndex((s, j) => marca[j] && cifre(s)), i = con >= 0 ? con : l.findIndex((s, j) => marca[j] && senza(s)), dati = l.some((s, j) => marca[j] && senza(s));
+  return l.map((s, j) => j !== i ? 'no' : dati ? 'dati' : 'si');
 }
 const ETICHETTA = /(>|, )esempio(, |(?=<))/g;
-function etichetta(h, q) { let n = 0; return h.replace(ETICHETTA, (x, a, b) => q === 'si' && !n++ ? a + (a === '>' ? 'Numeri' : 'numeri') + '&nbsp;di&nbsp;esempio' + b : a === '>' ? '>' : ''); }
+const SENZA_NUMERI = ['capi'];   // sembrano schede vere: le cifre qui sono dentro codici e nomi, non sono numeri
+function etichetta(h, q) { let n = 0; const v = q === 'dati' ? 'Dati' : 'Numeri'; return h.replace(ETICHETTA, (x, a, b) => q !== 'no' && !n++ ? a + (a === '>' ? v : v.toLowerCase()) + '&nbsp;di&nbsp;esempio' + b : a === '>' ? '>' : ''); }
 
 /** Disegna la scena. fermo: ogni elemento resta come nel primo fotogramma, con i valori di partenza delle animazioni (ritorno del reel ad anello, prova-anello.js). o: { tema, scala, eventi, apre }; eventi: elenco da riempire con { t, tipo } per il suono; apre: la scena apre il reel, il primo fotogramma non deve essere vuoto. */
 function scena(id, s, b, a, D, tl, fermo, o) {   // c.nota(w): spazio per la scritta, w con "esempio" e 300 px con "Numeri di esempio" (prova-scritta.js)
@@ -60,7 +63,7 @@ function scena(id, s, b, a, D, tl, fermo, o) {   // c.nota(w): spazio per la scr
   const mosse = Object.create(null), ev = [];   // eventi per il suono: si leggono dall ultima animazione dell elemento
   const c = {
     ev: (tipo, e) => { if (EV.TIPI.indexOf(tipo) < 0 || !mosse[e]) throw new Error('evento sbagliato: ' + tipo + ' ' + e); ev.push({ t: EV.visto(mosse[e]), tipo }); },
-    id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, apre: !!q.apre, numeri: q.scritta === 'si', nota: w => q.scritta === 'si' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
+    id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, apre: !!q.apre, numeri: q.scritta === 'si' || q.scritta === 'dati', nota: w => q.scritta === 'si' || q.scritta === 'dati' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
     b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
     tw: (e, da, al, t) => { mosse[e] = { da, al, t }; tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(da)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
     // struttura della scena (riquadri, nomi, valori di partenza): entra come tw; se la scena apre un reel verticale e gia al suo posto dal primo fotogramma e torna true (niente suono)

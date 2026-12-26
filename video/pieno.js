@@ -11,7 +11,7 @@
 const path = require('path'), { larghezza } = require('../lungo/larghezza.js');
 const r2 = x => Math.round(x * 100) / 100;
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const FONDI = { notte: { a: '#0D1526', b: '#1C2C4E', luce: 'rgba(201,169,98,0.20)', bordo: 'rgba(4,8,18,0.55)', tit: '#F6EEDD', txt: '#D5DCE6', occ: '#C9A962', tema: 'notte' },
+const FONDI = { notte: { a: '#0D1526', b: '#1C2C4E', luce: 'rgba(132,166,232,0.16)', bordo: 'rgba(4,8,18,0.55)', tit: '#F6EEDD', txt: '#D5DCE6', occ: '#C9A962', tema: 'notte' },
   oro: { a: '#B8954C', b: '#D9BC78', luce: 'rgba(255,244,214,0.42)', bordo: 'rgba(90,64,10,0.22)', tit: '#0F172A', txt: '#1B2436', occ: '#3D2E08', tema: 'oro' },
   avorio: { a: '#EADFC4', b: '#FFFAEE', luce: 'rgba(255,255,255,0.75)', bordo: 'rgba(90,64,10,0.16)', tit: '#0F172A', txt: '#3B4A54', occ: '#8A6A1F', tema: 'avorio' } };
 const FONT = path.join(__dirname, 'font', 'Montserrat-ExtraBold.otf'), INTER = path.join(__dirname, 'font', 'Inter-Regular.otf');
@@ -26,7 +26,7 @@ function misura(s, w, h, max, min, f, inter) {
   return 0;
 }
 /** "Numeri di esempio" piu grande dove ha una riga tutta sua, sotto il disegno. */
-const grande = h => h.replace(/font-size:32px;(line-height:\d+px;[^"<>]*"[^<>]*>Numeri&nbsp;)/g, 'font-size:44px;$1');
+const grande = h => h.replace(/font-size:32px;(line-height:\d+px;[^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'font-size:44px;$1');
 const CODA = 4.2, CUORE = 300;   // secondi dopo la chiusura: cuore pulito e ritorno all apertura
 
 function controlla(d, M) {

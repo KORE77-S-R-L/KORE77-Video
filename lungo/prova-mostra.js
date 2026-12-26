@@ -27,7 +27,7 @@ const prove = [
   ['senza mostra: nessun file nuovo e nessuna immagine della libreria', () => { const m = monta(cop0); assert.ok(m.ripieghi === null && m.scaletta === null && !/mo-c|id="m0-/.test(m.html) && /id="barra"/.test(m.html)); }],
   ['mostra valido: immagini al posto del tipo di sempre, ingressi in ordine nella scaletta', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); const m = monta(c); assert.deepStrictEqual(m.ripieghi, []); assert.strictEqual(m.scaletta.length, 1); const q = m.scaletta[0].ingressi; assert.ok(q.length >= 4 && q.every((x, i) => !i || x > q[i - 1]), String(q)); assert.ok(/id="m0-0"/.test(m.html) && !/id="s0"/.test(m.html) && !/id="barra"/.test(m.html)); }],
   ['"Numeri di esempio" una volta sola, sulla prima immagine con numeri inventati, anche se la prima scena non si monta', () => {
-    const conta = h => [(h.match(/numeri&nbsp;di&nbsp;esempio/gi) || []).length, (h.replace(/numeri&nbsp;di&nbsp;esempio/gi, '').match(/(>|, )esempio(, |(?=<))/g) || []).length];
+    const conta = h => [(h.match(/(numeri|dati)&nbsp;di&nbsp;esempio/gi) || []).length, (h.replace(/(numeri|dati)&nbsp;di&nbsp;esempio/gi, '').match(/(>|, )esempio(, |(?=<))/g) || []).length];
     const c = copia(cop0), m1 = c.scene.findIndex((s, i) => i && s.frasi && s.frasi.length > 3), conf = () => { const q = mostra(); q[0].tempi = [[1], [2], [3], [4]]; return q; };
     c.scene[0].mostra = mostra(); c.scene[m1].mostra = conf(); const h = monta(c); assert.deepStrictEqual(h.ripieghi, []); assert.deepStrictEqual(conta(h.html), [1, 0]);
     assert.ok(/numeri&nbsp;di/i.test(h.html.split('<div id="m' + m1 + '-0"')[0]), 'sulla prima');

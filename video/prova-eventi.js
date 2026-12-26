@@ -33,7 +33,7 @@ prova('capi con sfumature: ognuno ha le sue, anche con tre capi in due scene e u
 });
 prova('fondi pieni: la scritta con una riga sua sale a 44', () => {
   const { grande } = require('./pieno.js');
-  ['capi', 'misura', 'tabella'].forEach(t => assert.ok(/font-size:44px;line-height:\d+px;[^"]*"[^>]*>Numeri&nbsp;/.test(grande(M.scena('p', Object.assign({ tipo: t }, cat[t].esempio, { esempio: true }), b, 0, 4.5, [], false, { scritta: 'si' }))), t));
+  ['capi', 'misura', 'tabella'].forEach(t => assert.ok(/font-size:44px;line-height:\d+px;[^"]*"[^>]*>(Numeri|Dati)&nbsp;/.test(grande(M.scena('p', Object.assign({ tipo: t }, cat[t].esempio, { esempio: true }), b, 0, 4.5, [], false, { scritta: 'si' }))), t));
 });
 prova('corsa: esito di 28 caratteri solo con sbaglia', () => {
   const c = (n, x) => M.controllaScena(Object.assign({ tipo: 'corsa' }, cat.corsa.esempio, { corsie: [['Noi', 'M'.repeat(n), true], ['Loro', 'In attesa', false]] }, x)).length;

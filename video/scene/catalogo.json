@@ -1,5 +1,5 @@
 {
- "nota": "Tipi di scena per chi li sceglie (regia di K-Hub): a cosa servono, quando evitarli, campi con i limiti, altre regole ed esempio valido. I limiti li decide il codice dei tipi: il test di K-Hub scene-reel prova ogni soglia. apertura: true se il tipo puo aprire un reel (primo fotogramma gia pieno, misurato da prova-anello.js); chi sceglie la copertina usa solo questi.",
+ "nota": "Tipi di scena per chi li sceglie (regia di K-Hub): a cosa servono, quando evitarli, campi con i limiti, altre regole ed esempio valido. I limiti li decide il codice dei tipi: il test di K-Hub scene-reel prova ogni soglia. apertura: true se il tipo puo aprire un reel (primo fotogramma gia pieno, misurato da prova-anello.js); chi sceglie la copertina usa solo questi. La scritta di esempio la mette il codice, una volta sola per video: Numeri di esempio, oppure Dati di esempio se nel video c e una scena capi; le situazioni generiche senza cifre non la hanno. Mai scriverla nei testi.",
  "comuni": ["mai il campo tempi","numeri solo se nel testo dell articolo, con la loro unita; altrimenti esempio: true dove il tipo lo prevede"],
  "tipi": {
   "accesso": {
