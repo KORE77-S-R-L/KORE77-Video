@@ -253,9 +253,12 @@ jobs:
           if [ -f storia.mp4 ]; then for s in 2.5 8; do ffmpeg -v error -y -ss "$s" -i storia.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
           # reel 4:5 della pagina LinkedIn (2026-12-19): stesso montaggio con un altro ritaglio, due fotogrammi per i testi tagliati
           if [ -f reel-45.mp4 ]; then D=$(dur reel-45.mp4); for s in 1.5 $(at $D 0.81); do ffmpeg -v error -y -ss "$s" -i reel-45.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
-          # versione per TikTok (solo se chiesta): gancio e un punto
-          if [ -f reel-tt.mp4 ]; then D=$(dur reel-tt.mp4); for s in 1.5 $(at $D 0.4); do ffmpeg -v error -y -ss "$s" -i reel-tt.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
           ls -la verifica-*.jpg || true
+
+      # versione per TikTok (solo se chiesta): copertina, gli stessi momenti del reel, misura del suono (video/verifica-tt.js, 2026-12-26)
+      - name: Fotogrammi di verifica per TikTok
+        continue-on-error: true
+        run: node video/verifica-tt.js reel-tt.mp4 lavoro/dati.json reel-tt-suono.mp4
 
       - name: Artefatto
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -275,6 +278,7 @@ jobs:
             copertina.json
             controllo-*.jpg
             verifica-*.jpg
+            verifica-tt.json
           retention-days: 1   # repository pubblico: K-Hub scarica ogni ora e poi cancella l artefatto
           if-no-files-found: error
           overwrite: true

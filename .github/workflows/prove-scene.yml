@@ -4,7 +4,7 @@ name: Prove delle scene
 # fotogramma uguale al primo per ogni tipo di scena (video/prova-anello.js). Nessun segreto, solo dati di esempio del catalogo.
 on:
   push:
-    paths: ['video/scene/**', 'video/hf-reel.js', 'video/suono.js', 'video/prova-*.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml']
+    paths: ['video/scene/**', 'video/hf-reel.js', 'video/suono.js', 'video/verifica-tt.js', 'video/prova-*.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,7 @@ jobs:
         run: |
           bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
           node video/prova-suono.js
+          node video/prova-verifica-tt.js
 
       - name: Anello, ultimo fotogramma uguale al primo
         run: node video/prova-anello.js
