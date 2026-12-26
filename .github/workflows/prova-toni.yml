@@ -1,0 +1,27 @@
+name: Prova dei toni
+on:
+  push:
+    branches: [prova-toni]
+permissions:
+  contents: read
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Prova
+        run: |
+          bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+          mkdir -p out
+          for d in 22.800000 25.300000; do ffmpeg -v error -y -f lavfi -i color=black:s=108x192:r=30 -t $d -c:v libx264 -pix_fmt yuv420p nero-$d.mp4; done
+          printf '%s\n' 'a base x' 'b base x' 'c base x' 'd base x' 'e base x' 'c f1 250,700,1400' 'a f1 250,700,1400' 'b f1 250,700,1400' 'c f2 200,700,1000' 'a f2 200,700,1000' 'b f2 200,700,1000' | xargs -P 4 -L 1 bash prova/una.sh
+          cat out/*.txt | cut -c1-1500
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: prova-toni
+          path: out/
+          retention-days: 1
