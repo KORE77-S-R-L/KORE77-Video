@@ -23,12 +23,12 @@ module.exports = ({ esc, misura, simbolo }) => function storia(d, o) {
   const parete = `<div class="ra" style="left:0;top:${YP}px;width:${W}px;height:${H - YP}px;background:linear-gradient(180deg,${NOTTE2} 0%,${NOTTE} 70%);border-top:12px solid ${ORO};box-sizing:border-box;"></div><div class="ra ra-m ra-b" style="left:${X}px;top:${y1}px;width:${L}px;font-size:${t1.pt}px;color:${AVORIO};">${esc(s.titolo)}</div>${riga}${simbolo(rc.blocco.simbolo, W / 2, KY, KW, INK, '#3B4E73', ORO, 'st-sim')}`;
   // la parete si apre in due meta: ognuna e la stessa scena tagliata
   const meta = (k, sx, dx) => `<div class="ra ${k}" style="left:0;top:0;width:${W}px;height:${H}px;clip-path:inset(0 ${dx}px 0 ${sx}px);">${parete}</div>`;
-  const t2 = misura(s.fine, L, 104, 64, 'm', 3), y2 = yb + scende + hb + 74, hl = 96, yp = r2(y2 + t2.n * t2.pt * 1.06 + 56);
+  const t2 = misura(s.fine, L, 104, 64, 'm', 3), y2 = yb + scende + hb + 84, hl = 96, yp = r2(y2 + t2.n * t2.pt * 1.06 + 56);
   el.push(`<div class="ra" style="left:0;top:0;width:${W}px;height:${H}px;background:linear-gradient(180deg,#FFF9EA 0%,#F6EEDD 34%,#E6D9BB 100%);"></div>`);
   el.push(`<div id="s-st" class="clip" data-start="0" data-duration="${DUR}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;z-index:2;"><div class="ra st-mondo" style="left:0;top:0;width:${W}px;height:${H}px;">` +
     `<div class="ra st-luce" style="left:${W / 2 - 330}px;top:-100px;width:660px;height:${H + 200}px;opacity:0;background:linear-gradient(90deg,rgba(201,169,98,0),rgba(201,169,98,0.42),rgba(201,169,98,0));"></div>` +
-    `<img class="ra st-logo ra-logo" src="assets/logo.png" alt="" style="left:${X}px;top:${yb - 6}px;width:300px;opacity:0;"><div class="ra ra-m ra-b st-fine" style="left:${X}px;top:${y2}px;width:${L}px;font-size:${t2.pt}px;color:${NOTTE};opacity:0;">${esc(s.fine)}</div>` +
-    `<div class="ra ra-m ra-f st-inv" style="left:${X}px;top:${yp}px;height:116px;padding:0 54px;border-radius:58px;background:${NOTTE};color:${AVORIO};font-size:50px;white-space:nowrap;opacity:0;">${esc(s.invito)}</div>` +
+    `<img class="ra st-logo ra-logo" src="assets/logo.png" alt="" style="left:${X}px;top:${yb - 6}px;width:380px;opacity:0;"><div class="ra ra-m ra-b st-fine" style="left:${X}px;top:${y2}px;width:${L}px;font-size:${t2.pt}px;color:${NOTTE};opacity:0;">${esc(s.fine)}</div>` +
+    `<div class="ra ra-m st-inv" style="left:${X}px;top:${yp}px;color:${SCURO};font-size:54px;white-space:nowrap;opacity:0;">${esc(s.invito)}</div>` +
     `${meta('st-ma', 0, W / 2)}${meta('st-mb', W / 2, 0)}${carta}</div></div>`);
   const colpi = [0.36, 1.5, 2.55], APRE = 4.95;
   colpi.forEach((t, j) => { if (j) to('.st-carta', { y: cad * [0, 0.35, 0.6][j], rotation: j % 2 ? -3 : 2.4, duration: 0.42, ease: 'power2.out' }, t - 0.86);
@@ -39,6 +39,7 @@ module.exports = ({ esc, misura, simbolo }) => function storia(d, o) {
   const t = 4.25; to('.st-q', { opacity: 1, duration: 0.15 }, t); to('.st-s', { opacity: 1, duration: 0.02 }, t + 0.06); to('.st-s', { strokeDashoffset: 0, duration: 0.24, ease: 'power2.out' }, t + 0.07);
   to('.st-p', { opacity: 0, y: -26, duration: 0.12 }, t); ft('.st-d', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.24, ease: 'back.out(1.6)' }, t + 0.12);
   if (rc.blocco.simbolo === 'lucchetto') to('.st-sim-arco', { y: -34, duration: 0.22, ease: 'back.out(2.5)' }, t + 0.35); else { to('.st-sim-ch', { opacity: 0, duration: 0.12 }, t + 0.35); to('.st-sim-ap', { opacity: 1, duration: 0.12 }, t + 0.45); }
+  to('.st-carta', { y: 30, duration: 0.26, ease: 'back.out(1.6)' }, t + 0.3);   // si alza e lascia vedere l arco che si apre
   to('.st-ma', { x: -W * 0.62, duration: 0.7, ease: 'power3.inOut' }, APRE); to('.st-mb', { x: W * 0.62, duration: 0.7, ease: 'power3.inOut' }, APRE); to('.st-luce', { opacity: 1, duration: 0.3 }, APRE + 0.1); to('.st-luce', { opacity: 0, duration: 0.8 }, APRE + 1.1);
   to('.st-carta', { y: scende, duration: 0.6, ease: 'back.out(1.3)' }, APRE + 0.35); to('.st-b1', { opacity: 0, duration: 0.1 }, APRE + 0.75); ft('.st-b2', { opacity: 0, scale: 1.5, transformOrigin: '0% 50%' }, { opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(2)' }, APRE + 0.8);
   ft('.st-fine', { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 0.42, ease: 'power3.out' }, APRE + 0.85); ft('.st-logo', { opacity: 0 }, { opacity: 1, duration: 0.35 }, APRE + 1.2); ft('.st-inv', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.8)' }, APRE + 1.6);
