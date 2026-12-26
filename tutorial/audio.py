@@ -38,7 +38,52 @@ def normalizza(f):
     os.replace(f + '.n.wav', f)
 
 
+# tempi decisi prima del mix (26/12, secondo video): copione.inizi = [[inizio, voce_da, voce_a] per frase], inizio contato dalla prima
+# parola, voce_da e voce_a dentro la presa. Le pause sono quelle ascoltate con la voce, non quelle di sopra, e le immagini hanno gli stessi
+# secondi (lungo/palco.js). Ogni presa si taglia a voce_da - TAGLIO_PRIMA e voce_a + TAGLIO_DOPO (consonanti deboli intere).
+TESTA_FISSA, CODA_FISSA, TAGLIO_PRIMA, TAGLIO_DOPO = 0.3, 6.0, 0.03, 0.06
+SEGNO_TAGLIO = '.tagliate'
+
+
+def taglia(cop, voce):
+    """Una volta sola per cartella (segno): taglia f-n.wav e orig-n.wav con dissolvenze di pochi ms, dentro il silenzio."""
+    sg = os.path.join(voce, SEGNO_TAGLIO)
+    if not cop.get('inizi') or os.path.exists(sg): return
+    for n, (_, da, a) in enumerate(cop['inizi']):
+        x = max(0.0, da - TAGLIO_PRIMA)
+        for nome in (f'f-{n}.wav', f'orig-{n}.wav'):
+            f = os.path.join(voce, nome)
+            if not os.path.exists(f):
+                if nome[0] == 'f': raise SystemExit(f'manca la presa della frase {n + 1}')
+                continue
+            d = durata(f)
+            if a > d + 0.02: raise SystemExit(f'frase {n + 1}: la voce finisce a {a} s ma la presa dura {d:.3f} s (presa diversa da quella misurata)')
+            y = min(d, a + TAGLIO_DOPO)
+            subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', f, '-af', f'atrim={x:.4f}:{y:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.005,afade=t=out:st={y - x - 0.005:.4f}:d=0.005',
+                            '-c:a', 'pcm_s16le', f + '.t.wav'], check=True)
+            os.replace(f + '.t.wav', f)
+    open(sg, 'w').close()
+
+
+def tempi_fissi(cop, voce):
+    ini = cop['inizi']; testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
+    if len(ini) != len(testi): raise SystemExit(f'inizi: {len(ini)} tempi per {len(testi)} frasi')
+    frasi = []
+    for n, (i, da, a) in enumerate(ini):
+        v = [round(TESTA_FISSA + i, 3), round(TESTA_FISSA + i + a - da, 3)]
+        if frasi and v[0] < frasi[-1]['voce'][1]: raise SystemExit(f'inizi: la frase {n + 1} comincia prima della fine della {n}')
+        frasi.append({'start': round(v[0] - min(da, TAGLIO_PRIMA), 3), 'dur': round(durata(os.path.join(voce, f'f-{n}.wav')), 3), 'voce': v})
+    dur = round(frasi[-1]['voce'][1] + CODA_FISSA, 3); scene, n, fine = [], 0, 0.0
+    for s in cop['scene']:   # il capitolo e la pausa prima della sua prima frase; l ultima scena arriva alla fine
+        k = len(s.get('frasi', []))
+        if k: a, b = frasi[n]['voce'][0], frasi[n + k - 1]['voce'][1]; n += k
+        else: a, b = fine, frasi[n]['voce'][0] if n < len(frasi) else dur
+        scene.append({'start': round(a, 3), 'dur': round((dur if s is cop['scene'][-1] else b) - a, 3)}); fine = b
+    return {'dur': dur, 'scene': scene, 'frasi': frasi}
+
+
 def tempi(cop, voce):
+    if cop.get('inizi'): return tempi_fissi(cop, voce)
     t, scene, frasi, n = LEAD, [], [], 0
     cartello = 2.0 if any(s.get('mostra') for s in cop['scene']) else CAPITOLO   # con le immagini della libreria il cartello muto dura meno (25/12)
     for s in cop['scene']:
@@ -50,7 +95,7 @@ def tempi(cop, voce):
             frasi.append({'start': round(t, 3), 'dur': round(d, 3)})
             t += d + (PAUSA_DOMANDA if f.rstrip().endswith('?') else PAUSA_PUNTO if f.rstrip().endswith(('.', '!')) else PAUSA); n += 1
         t += RESPIRO
-        if s['tipo'] == 'finale': t += CODA
+        if s['tipo'] == 'finale': t += CODA + min(6.0, max(0.0, float(s.get('coda') or 0)))
         scene.append({'start': round(st, 3), 'dur': round(t - st, 3)})
     return {'dur': round(t, 3), 'scene': scene, 'frasi': frasi}
 
@@ -181,6 +226,7 @@ def livella_prese(cop, voce, solo=None):
 
 def main(cop_f, voce, musica, out):
     cop = json.load(open(cop_f, encoding='utf-8'))
+    taglia(cop, voce)
     for r in livella(cop, voce): print('audio: livella ' + r, flush=True)   # 24/12: giunture fra prese con volume diverso
     os.makedirs(out, exist_ok=True)
     T = tempi(cop, voce)
@@ -249,11 +295,32 @@ def main(cop_f, voce, musica, out):
     print(f'audio: {T["dur"]:.1f} s, {n} frasi, musica ' + ', '.join(f'{m["brano"]} in loop ({m["giri"]} giri da {m["loop"]} s, incrocio {m["incrocio"]} s)' for m in T['musica']), flush=True)
 
 
+def prova_tempi():
+    """Prese finte (toni): voce che comincia e finisce dove dicono gli inizi, taglio una volta sola, numeri che non tornano fermano."""
+    import tempfile
+    d = tempfile.mkdtemp(); presa = ((0.5, 0.2, 1.2), (0.6, 0.02, 0.58), (1.5, 0.1, 1.47))
+    for n, (dur, _, _) in enumerate(((1.5, 0, 0), (0.6, 0, 0), (1.5, 0, 0))):
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'sine=f=300:r=24000:d={dur}', '-c:a', 'pcm_s16le', os.path.join(d, f'f-{n}.wav')], check=True)
+    cop = {'scene': [{'tipo': 'titolo', 'frasi': ['a.']}, {'tipo': 'capitolo'}, {'tipo': 'finale', 'frasi': ['b.', 'c.']}], 'inizi': [[0, 0.2, 1.2], [2.55, 0.02, 0.58], [3.46, 0.1, 1.47]]}
+    taglia(cop, d); taglia(cop, d); T = tempi(cop, d)
+    assert [f['voce'] for f in T['frasi']] == [[0.3, 1.3], [2.85, 3.41], [3.76, 5.13]] and T['dur'] == 11.13, T
+    assert [f['start'] for f in T['frasi']] == [0.27, 2.83, 3.73] and all(abs(f['dur'] - x) < 0.005 for f, x in zip(T['frasi'], (1.09, 0.6, 1.43))), T['frasi']
+    assert T['scene'] == [{'start': 0.3, 'dur': 1.0}, {'start': 1.3, 'dur': 1.55}, {'start': 2.85, 'dur': 8.28}], T['scene']
+    os.remove(os.path.join(d, SEGNO_TAGLIO))
+    for cattivi in ([[0, 0.2, 3.0], [4, 0, 0.5], [5, 0, 0.5]], [[0, 0, 1.0], [0.5, 0, 0.5], [5, 0, 0.5]], [[0, 0, 1.0]]):
+        try: taglia(dict(cop, inizi=cattivi), d); tempi(dict(cop, inizi=cattivi), d)
+        except SystemExit: pass
+        else: raise AssertionError('tempi sbagliati passati')
+        if os.path.exists(os.path.join(d, SEGNO_TAGLIO)): os.remove(os.path.join(d, SEGNO_TAGLIO))
+    print('prova dei tempi fissi: ok', flush=True)
+
+
 def prova():
     assert livelli_giu({}, '') == {} and livelli_giu({'musica_giu': [3]}, '') == {3: GIU_DB}
     assert livelli_giu({}, '32,21:7') == {32: GIU_DB, 21: 7.0} and livelli_giu({'musica_giu': [5]}, '5:10,5:7, x:3,6:15') == {5: 10.0, 6: GIU_MAX_DB}
     assert rampa(4) == GIU_RAMPA and rampa(2) == GIU_RAMPA and abs(rampa(10) - 3.75) < 1e-9
     print('prova dei gradini della musica: ok', flush=True)
+    prova_tempi()
     fr = [{'start': 1.0, 'dur': 1.0}, {'start': 2.4, 'dur': 1.0}, {'start': 5.0, 'dur': 1.0}, {'start': 6.7, 'dur': 0.5}]
     t_ = tenuta(fr); assert [(round(x, 3), round(y, 3)) for x, y in t_] == [(1.6, 2.4), (3.0, 3.55), (5.6, 6.15), (6.8, 7.35)], t_
     import math, tempfile, wave; p = os.path.join(tempfile.mkdtemp(), 'k.wav'); chiave([(0.5, 1.0)], 2.0, p); w = wave.open(p)

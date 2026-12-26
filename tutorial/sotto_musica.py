@@ -6,7 +6,7 @@ della sola voce (voce-sola.wav): se anche la voce sola e sotto, la musica non c 
 mix/voce.txt (frasi sotto anche senza musica: da rifare dalla voce), separati da virgole. Nel log solo numeri di frase e voti, mai
 testi (repository pubblico, audit del 24/12).
   python tutorial/sotto_musica.py copione.json mix        python tutorial/sotto_musica.py --prova"""
-import sys, os, json, subprocess
+import re, sys, os, json, subprocess
 sys.path.insert(0, 'video'); import voce as V
 
 SOGLIA = 0.90
@@ -90,6 +90,17 @@ def prova_parole():
     finally: sys.modules['riparate'] = vero
 
 
+def lettura(cop, n, sentito):
+    """26/12 (audit, secondo video, frase 18): grafie che Whisper scrive diverse per lo stesso suono ("come era" per "com'era").
+    copione.letture = {"18": [["come era", "com'era"]]}: vale solo per quella frase e solo per quelle parole; la soglia non cambia.
+    letture si riempie a mano, con l OK di audit frase per frase: mai da K-Hub ne dal copione di Claude."""
+    for a, b in cop.get('letture', {}).get(str(n), []):
+        s2 = re.sub(r'\b' + re.escape(a) + r'\b', lambda m: b, sentito, flags=re.I)
+        if s2 != sentito: print(f'frase {n}: lettura equivalente ammessa', flush=True)
+        sentito = s2
+    return sentito
+
+
 def main(cop_f, mix_d):
     from faster_whisper import WhisperModel
     wm = WhisperModel(os.environ.get('SOTTO_MODELLO', 'medium'), device='cpu', compute_type='int8')   # tiny solo nel collaudo dell esempio
@@ -103,10 +114,10 @@ def main(cop_f, mix_d):
         s_, _ = wm.transcribe('/tmp/sm.wav', language='it', beam_size=5); return ' '.join(s.text for s in s_)
 
     for j, f in enumerate(T['frasi']):
-        s = leggi(f, 'audio.wav'); vm[j + 1] = V.voto(testi[j], s)
+        s = lettura(cop, j + 1, leggi(f, 'audio.wav')); vm[j + 1] = V.voto(testi[j], s)
         if vm[j + 1] < SOGLIA:
             lette[j + 1] = parole_lette(testi[j], s)
-            s2 = leggi(f, 'voce-sola.wav'); vs[j + 1] = V.voto(testi[j], s2)
+            s2 = lettura(cop, j + 1, leggi(f, 'voce-sola.wav')); vs[j + 1] = V.voto(testi[j], s2)
             # 24/12 (audit): solo le parole lette diverse (diverse() di voce.py), mai la trascrizione intera
             print(f'musica sotto: frase {j + 1} riletta a {vm[j + 1]:.2f}, voce sola {vs[j + 1]:.2f}; diverse con la musica: {V.diverse(testi[j], s) or "nessuna"}'
                   + (f'; senza: {V.diverse(testi[j], s2)}' if vs[j + 1] < SOGLIA else ''), flush=True)
@@ -143,6 +154,9 @@ def gradino(liv, giu):
 
 
 def prova():
+    c_ = {'letture': {'18': [['come era', "com'era"]]}}; testo_ = "La grafica e rimasta com'era."
+    assert lettura(c_, 18, 'La grafica e rimasta Come era.') == testo_ and lettura(c_, 17, 'rimasta come era') == 'rimasta come era' and lettura({}, 18, 'come era') == 'come era'
+    assert lettura(c_, 18, 'come eravamo') == 'come eravamo'
     T_ = {'start': 1.0, 'dur': 2.0}; assert in_dissolvenza(T_, 100) and in_dissolvenza({'start': 95.0, 'dur': 2.0}, 100) and not in_dissolvenza({'start': 50.0, 'dur': 2.0}, 100)
     assert scegli({7: 0.86, 35: 0.89}, {7: 1.0, 35: 1.0}, {7: 22.0, 35: 15.0}) == ([35], [7])   # la 7 gia oltre il margine: riparazione
     assert scegli({7: 0.86}, {7: 1.0}, {7: 19.9}) == ([7], []) and scegli({7: 0.86}, {7: 0.8}, {7: 5.0}) == ([], [7])
