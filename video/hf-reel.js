@@ -71,8 +71,6 @@ function ritmo(m, durata, nAltre) {
   const na = Math.max(0, Math.min(5, Math.floor(Number(nAltre) || 0)));
   R.ALTRA = na ? nb(ALTRA) : 0; R.RAF = r2(na * R.ALTRA);   // sequenza rapida tra i 3 punti e la chiusura
   R.C0 = r2(R.COP + 3 * R.PUNTO + R.RAF); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + B.CODA) * 10) / 10;
-  // racconto: il cuore esce prima che torni l apertura, quindi la coda si misura sul secondo battito: intero, un respiro, uscita, anello (Dino, 2026-12-26)
-  if (durata === 'racconto') R.DUR = Math.ceil((battitiCuore(R.FINE, R.BATTITO)[1] + 0.7 + 0.34 + ANELLO) * 10 - 1e-6) / 10;
   if (!ok) return m ? m.da : 0;
   const da = Number(m.da) || 0;
   return r2(bt >= da ? bt - Math.floor((bt - da) / p) * p : bt + Math.ceil((da - bt) / p) * p);   // il battito piu vicino dopo "da"
