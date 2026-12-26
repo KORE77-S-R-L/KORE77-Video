@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail; IMP=$(jq -c .imp volto4/lancio.json); DA=$(jq -r .da volto4/lancio.json)
           ffmpeg -v error -y -ss "$DA" -t 5 -i /tmp/a/netcomm.mp4 -an -vf "crop=300:360:90:138,hqdn3d=1:1:3:3" -c:v libx264 -crf 6 /tmp/a/g.mp4
           python -W ignore volto4/guida4.py ripresa /tmp/a/g.mp4 /tmp/a/voce.wav /tmp/c "$IMP" 2>&1 | { grep -avE "^(I0|W0|INFO)" || true; }
-          for m in $(echo "$IMP" | jq -r ".modi[]"); do python -W ignore volto4/bocca.py /tmp/c/prima.mp4 /tmp/c/$m.mp4 /tmp/a/voce.wav /tmp/c/$m-bocca-sola.mp4 2>&1 | grep -a "^bocca\|Error"; done
+          for m in $(echo "$IMP" | jq -r ".modi[]"); do python -W ignore volto4/bocca.py /tmp/c/prima.mp4 /tmp/c/$m.mp4 /tmp/a/voce.wav /tmp/c/$m-bocca-sola.mp4 2>&1 | grep -a "^bocca\|Error"; python -W ignore volto4/bocca.py /tmp/c/prima.mp4 /tmp/c/$m.mp4 /tmp/a/voce.wav /tmp/c/$m-solo-labbra.mp4 labbra 2>&1 | grep -a "^bocca\|Error"; done
           python -W ignore volto4/guida4.py misura /tmp/a/vera.mp4 /tmp/c/*.mp4 2>&1 | grep -a "^misura\|Error"
           python -W ignore volto4/guida4.py chiusure /tmp/a/voce.wav /tmp/c/*.mp4 2>&1 | grep -a "^chiusure\|Error"
           python -W ignore volto4/guida4.py tempo /tmp/a/vera.mp4 /tmp/c/*.mp4 2>&1 | grep -a "^tempo\|Error"
