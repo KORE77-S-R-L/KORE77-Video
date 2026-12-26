@@ -109,7 +109,7 @@ if (conVideo) prove['file vero: immagine identica, un solo audio e non quello di
     for (let n = 0; n < 4 && !(r && r.status === 0); n++) {   // l immagine decide tonalita e accordi: se con una il suono si ferma si prova la successiva
       execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x' + (100000 + n * 7919).toString(16).padStart(6, '0') + ':s=54x96:r=30:d=' + T.dur, '-f', 'lavfi', '-i', 'sine=f=3000:d=' + T.dur, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', f('v.mp4')]);
       fs.writeFileSync(f('u.mp4'), 'vecchio'); r = gira('v.mp4', 't.json', 'u.mp4');
-      const es = JSON.parse(fs.readFileSync(f('u.json'), 'utf8')); assert.strictEqual(es.esito, r.status ? 'fermato' : 'ok'); assert.ok(r.status || (es.combinazione && es.tentativi >= 1 && es.tentativi <= 5 && es.correzione.toni.length === 3), JSON.stringify(es)); assert.ok(!r.status || (es.motivi.length && es.motivi[0] !== 'tempo'), JSON.stringify(es));
+      const es = JSON.parse(fs.readFileSync(f('u.json'), 'utf8')); assert.strictEqual(es.esito, r.status ? 'fermato' : 'ok'); assert.ok(r.status || (es.combinazione && es.tentativi >= 1 && es.tentativi <= 12 && es.correzione.toni.length === 3), JSON.stringify(es)); assert.ok(!r.status || (es.motivi.length && es.motivi[0] !== 'tempo'), JSON.stringify(es));
       if (r.status) assert.ok(!fs.existsSync(f('u.mp4')), 'fermato: il file di prima non resta');
     }
     assert.strictEqual(r.status, 0, r.stderr); assert.ok(/toni -?[\d.]+ -?[\d.]+ -?[\d.]+ \(prima .+ dB\), livelli /.test(r.stdout), r.stdout);

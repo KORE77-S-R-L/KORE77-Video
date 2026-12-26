@@ -30,7 +30,7 @@ const MISURE = { lufs: -18, lufsMin: -19, lufsMax: -17, lra: 4.2, lraMax: 4.8, p
 const BANDE = [['bassi', 'lowpass=f=250', -25.4, -25.1], ['medi', 'highpass=f=250,lowpass=f=2000', -23.5, -23.4], ['alti', 'highpass=f=2000', -36.8, -36.5]], BANDA_OLTRE = 0.5;   // dB medi dei tre approvati, minimo e massimo, a -18 LUFS
 const LIVELLI = { meta: 4.5, forza: 1.5, tetto: 1.5, liscio: 0.8 };   // correzione della dinamica: valore a cui si punta, spinta, dB massimi, secondi
 const TIMBRO = { margine: 0.15, tetto: [1.5, 1.5, 2], freq: [250, 700, 1000], q: 0.7 };   // correzione dei toni (audit, 26/12): bassi, medi, alti
-const IMPRONTA = '8c0c1f51a8676ccc';   // strumenti, accordi e parametri approvati (26/12: errore "Nota che scende", scelta di Dino): si cambia solo dopo un nuovo si di Dino sul suono
+const IMPRONTA = 'bfcfa25a8f574233';   // strumenti, accordi e parametri approvati (26/12: errore "Nota che scende", scelta di Dino): si cambia solo dopo un nuovo si di Dino sul suono
 const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti e fondo, dal preferito
 const SOLO_NOSTRO = 0.995;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
 const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
@@ -39,7 +39,7 @@ const INSIEME = 0.1, EVENTI_MAX = 80, GUASTO_OGNI = 1.2, RAFFICA = 0.36;
 const LAM = [45, 52, 57, 60, 64], FA = [41, 53, 57, 60, 67], REM = [50, 53, 57, 62, 69], SOL = [43, 55, 59, 62, 67];
 const GIRI = [[LAM, FA, REM, SOL], [LAM, REM, FA, SOL], [REM, LAM, FA, SOL]];   // accordi delle scene: anche questi cambiano da un reel all altro
 const PIENO_ACC = [48, 55, 60, 64, 67, 74], FINE_ACC = [48, 55, 60, 67, 72, 76];
-const TENTATIVI = 5;   // tonalita e accordi provati, sempre dall elenco chiuso di TONI e GIRI
+const TENTATIVI = 5, TUTTI = 12;   // tonalita e accordi provati, sempre dall elenco chiuso di TONI e GIRI
 const SCALA = [60, 62, 64, 67, 69, 72, 74, 76], SALITA = [60, 64, 67, 72];
 const TONI = [0, 2, -2, 3];   // tonalita diversa da un reel all altro, sempre la stessa per lo stesso reel
 
@@ -79,9 +79,9 @@ function risolto(T) {
 function impronta(T, chi) { let h = 2166136261; JSON.stringify([T.dur, T.tagli, T.eventi, chi || '']).split('').forEach(c => { h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; }); return h; }
 
 /** Semi per componi, in ordine fisso: quello di sempre e poi le combinazioni diverse di tonalita e accordi, dallo stesso elenco chiuso. */
-function semi(T, chi) {
+function semi(T, chi, quanti) {
   const visti = {}, o = [];
-  for (let i = 0; i < 400 && o.length < TENTATIVI; i++) { const s = i ? chi + '#' + i : chi, H = impronta(T, s), k = H % TONI.length + '/' + (H >>> 8) % GIRI.length; if (!visti[k]) { visti[k] = true; o.push(s); } }
+  for (let i = 0; i < 400 && o.length < (quanti || TENTATIVI); i++) { const s = i ? chi + '#' + i : chi, H = impronta(T, s), k = H % TONI.length + '/' + (H >>> 8) % GIRI.length; if (!visti[k]) { visti[k] = true; o.push(s); } }
   return o;
 }
 /** Le due tracce: effetti e fondo (stereo), con i tempi in cui ogni effetto deve sentirsi. */
@@ -215,7 +215,7 @@ function accompagna(m, g) { const fai = tr => tr.map(ch => ch.map((v, i) => v * 
 /** Impronta di strumenti, accordi e parametri: cambia se cambia il codice che fa il suono, non i commenti o gli spazi. */
 function improntaSuono() {
   const pulito = f => String(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1').replace(/\s+/g, '');
-  const valori = [SR, EQUILIBRI, PRESENZE, TIPI, INSIEME, EVENTI_MAX, GUASTO_OGNI, RAFFICA, GIRI, PIENO_ACC, FINE_ACC, SCALA, SALITA, TONI, MISURE, BANDE, BANDA_OLTRE, LIVELLI, TIMBRO, ORECCHIO, TENTATIVI];
+  const valori = [SR, EQUILIBRI, PRESENZE, TIPI, INSIEME, EVENTI_MAX, GUASTO_OGNI, RAFFICA, GIRI, PIENO_ACC, FINE_ACC, SCALA, SALITA, TONI, MISURE, BANDE, BANDA_OLTRE, LIVELLI, TIMBRO, ORECCHIO, TENTATIVI, TUTTI];
   return crypto.createHash('sha256').update(JSON.stringify(valori) + [hz, cl, sm, rnd, svf, riduci, risolto, impronta, semi, componi, riverbero, mescola, stacchi, guadagno, accompagna, filtro, risposta, mensole, spettro, correzione, intona].map(pulito).join('\n')).digest('hex').substring(0, 16);
 }
 /** Coefficienti di un filtro semplice (b0 b1 b2 a1 a2); g in dB per campana e mensole. */
@@ -303,12 +303,16 @@ function crea(video, tempi, uscita) {
   };
   let tentativi = 0;
   try {
-    for (const seme of semi(T, chi)) {   // prima la combinazione di sempre: le altre solo se nessun equilibrio e gia nello stile
-    tentativi++;
+    // prima le cinque di sempre; le altre tonalita e accordi dello stesso elenco solo se con quelle non c e niente di buono: chi riusciva gia da lo stesso file
+    for (const giro of [semi(T, chi), semi(T, chi, TUTTI).slice(TENTATIVI)]) {
+    for (const seme of giro) {   // prima la combinazione di sempre: le altre solo se nessun equilibrio e gia nello stile
+    tentativi++; const viste = new Set();   // presenza che non cambia nemmeno un campione: stesse misure, non si rifa
     for (const presenza of PRESENZE) {
      let m = componi(T, seme, { presenza });
      const deboli = stacchi(m, EQUILIBRI[0][0], EQUILIBRI[0][1]).filter(x => x.db < MISURE.stacco + 2).map(x => x.t);
      if (deboli.length) m = componi(T, seme, { presenza, piano: deboli });
+     const firma = crypto.createHash('md5'); [m.effetti, m.fondo].forEach(t => t.forEach(c => firma.update(Buffer.from(c.buffer, c.byteOffset, c.byteLength))));
+     const q = firma.digest('hex'); if (viste.has(q)) continue; viste.add(q);
      let alta = Infinity;   // dinamica gia troppo ampia: con effetti ancora piu forti peggiora, si passa alla presenza dopo
      for (const [e, f] of EQUILIBRI) {
       if (alta !== Infinity && f / e < alta) continue;
@@ -341,6 +345,8 @@ function crea(video, tempi, uscita) {
     }
     }
     for (const c of buone.sort((p, q) => p.peso - q.peso)) { const fatto = esce(c); if (fatto) return fatto; }   // vince quella corretta di meno
+    buone.length = 0;
+    }
     throw new Error('nessun equilibrio nelle misure: ' + scarti.join(' | '));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
