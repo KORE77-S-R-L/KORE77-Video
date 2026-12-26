@@ -495,7 +495,7 @@ function progetto(d, dir, tipo) {
 <style>${css(v.T)}${d.racconto ? M.font(assets) + RA.css : d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
+<div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}" data-motion-blur="on">
 ${v.el.join('\n')}
 ${audio}
 </div>
