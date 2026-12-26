@@ -12,6 +12,12 @@ const testo = n => n <= 7 ? '1.290 €'.slice(0, n) : 'Magazzino commerciale nuo
 const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco' && Array.isArray(c.voce) ? Array.from({ length: c.max }, (x, i) => c.voce.map((v, j) => lungo(v, (es && (es[i] || es[0]) || [])[j]))) :
   c.tipo === 'elenco' ? Array.from({ length: c.max }, (x, i) => lungo(c.voce, es && (es[i] || es[0]))) : c.tipo === 'coppia' ? c.voce.map(v => lungo(v)) : es;
 
+// scene con le opzioni facoltative (2026-12-26), con i testi piu lunghi ammessi: non stanno nell esempio del catalogo e senza questi casi nessuno le misura
+const righe = (n, x) => Array.from({ length: n }, (y, i) => [testo(18), i === n - 1 ? x : testo(18)]);
+const VARIANTI = { tabella: { fascia: { colonne: [testo(18), testo(18)], righe: righe(5, ''), vuota: [4, 1], scritta: testo(40), fascia: true }, risposta: { vuota: undefined, scritta: undefined, colonne: [testo(18), testo(18)], righe: righe(5, '1.290€'), riempie: [4, 1], risposta: true } },
+  misura: { tira: { prima: undefined, voce2: undefined, voce: testo(12), valore: '11.190 €', fumetto: testo(28), esito: testo(32), tira: true } },
+  capi: { valori: { domanda: undefined, risposta: undefined, trovati: undefined, voce: testo(12), valori: [testo(10), testo(10), ''] }, regola: { domanda: undefined, risposta: undefined, trovati: undefined, regola: [[testo(16), testo(10)], [testo(16), testo(10)]] } },
+  corsa: { sbaglia: { corsie: [[testo(22), testo(28), true], [testo(22), testo(28), false]], sbaglia: true } } };
 const FORMATI = process.env.FORMATI ? process.env.FORMATI.split(',') : ['reel', 'reel45', 'tiktok', 'largo', 'colonna'];   // FORMATI=reel,tiktok per girarne solo alcuni, insieme agli altri
 
 (async () => {
@@ -20,12 +26,14 @@ const FORMATI = process.env.FORMATI ? process.env.FORMATI.split(',') : ['reel', 
   const caratteri = M.font(as);
   try {
     const p = await b.newPage(); await p.setViewport({ width: 1080, height: 1920 });
-    for (const formato of FORMATI) for (const posto of ['copertina', 'punto']) for (const t of Object.keys(tipi).filter(t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0)) for (const misura of ['corti', 'lunghi']) {
+    for (const formato of FORMATI) for (const posto of ['copertina', 'punto']) for (const t of Object.keys(tipi).filter(t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0)) for (const misura of ['corti', 'lunghi'].concat(formato === 'colonna' ? [] : Object.keys(VARIANTI[t] || {}))) {
       const W = formato === 'largo' || formato === 'colonna', col = formato === 'colonna'; if (W && posto === 'copertina' || col && ['confronto', 'frase', 'errore', 'tabella'].indexOf(t) < 0) continue;
       const G = W ? { H: 1080 } : H.GEO[formato], ap = posto === 'copertina', r = W ? { x: 120, y: 190, w: col ? 1340 : 1680, h: 728 } : { x: G.sx, y: ap ? G.copTop : G.moTop, w: G.dx - G.sx, h: ap ? G.moCop : G.moH }, es = tipi[t].esempio, s = Object.assign(W ? { larga: true } : {}, es, col ? { stretta: true } : null);
       if (misura === 'lunghi') Object.keys(tipi[t].campi).forEach(k => { const c = tipi[t].campi[k]; if (!c.facoltativo || es[k] !== undefined) s[k] = lungo(c, es[k]); });
       if (t === 'tabella') { s.esempio = true; if (misura === 'lunghi') { s.colonne = [testo(18), testo(18)]; s.righe = Array.from({ length: 5 }, (x, i) => [testo(18), i === 2 ? '' : testo(18)]); s.vuota = [2, 1]; } }
+      const va = VARIANTI[t] && VARIANTI[t][misura]; if (va) Object.keys(va).forEach(k => { if (va[k] === undefined) delete s[k]; else s[k] = va[k]; });
       if (t === 'liste' && misura === 'lunghi') s.righe.forEach((q, i) => { if (i % 2) q[2] = '1.190€'; });
+      if (t === 'misura' && misura === 'lunghi') s.prima = '11.190 €';
       if (t === 'accesso' && misura === 'lunghi') s.voci[0][1] = s.nostro;
       if (col && t === 'confronto') s.canali = s.canali.map(v => [v[0].slice(0, 12), v[1]]);   // oltre 12 caratteri lungo/mostra.js non usa la colonna
       const male = M.controllaScena(s); if (male.length) { n++; ko++; console.log('KO  ' + t + ' ' + misura + ': dati della prova sbagliati, ' + male.join('; ')); continue; }
@@ -41,8 +49,8 @@ const FORMATI = process.env.FORMATI ? process.env.FORMATI.split(',') : ['reel', 
         // dentro un riquadro nessun testo sopra un altro, scritta o no (26/12: Magazzino sopra Giacenza in 16:9); quelli nascosti in attesa non contano
         const vede = e => { for (let x = e; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).opacity === '0') return false; return true; };
         if (stretto) tutti.forEach((a, i) => tutti.slice(i + 1).forEach(c => { const k = a.e.closest('.mo-c'); if (!k || k !== c.e.closest('.mo-c') || a.e === c.e || !vede(a.e) || !vede(c.e)) return; const dx = Math.min(a.r, c.r) - Math.max(a.l, c.l), dy = Math.min(a.b, c.b) - Math.max(a.t, c.t); if (dx > 4 && dy > 10) tocca.push(a.s + ' sopra ' + c.s + ' (' + Math.round(dx) + ' x ' + Math.round(dy) + ')'); }));
-        // nessun testo oltre il bordo del suo riquadro (26/12: flusso)
-        tutti.forEach(a => { const k = a.e.closest('.mo-c'); if (!k || !vede(a.e)) return; const g = k.getBoundingClientRect(), z = Math.max(g.left - a.l, a.r - g.right, g.top - a.t, a.b - g.bottom); if (z > 0) tocca.push(a.s + ' fuori dal riquadro di ' + Math.round(z)); });
+        // nessun testo oltre il bordo del suo riquadro (26/12: flusso); mo-k segna le fasce, i fumetti e la carta di misura, e li si misura anche il testo che deve ancora comparire
+        tutti.forEach(a => { const k = a.e.closest('.mo-c, .mo-k'); if (!k || !vede(a.e) && !k.classList.contains('mo-k')) return; const g = k.getBoundingClientRect(), z = Math.max(g.left - a.l, a.r - g.right, g.top - a.t, a.b - g.bottom); if (z > 0) tocca.push(a.s + ' fuori dal riquadro di ' + Math.round(z)); });
         return { righe: io.length, tocca };
       }, r, true);
       const ok = q.righe === (con ? 1 : 0) && !q.tocca.length; n++; if (!ok) ko++; console.log((ok ? 'ok  ' : 'KO  ') + [formato, posto, t, misura].join(' ') + (ok ? '' : ': ' + (q.righe !== (con ? 1 : 0) ? q.righe + ' righe; ' : '') + q.tocca.join('; ')));

@@ -181,7 +181,7 @@ function miniatura(cop) {
   if (ft < DOMANDA_MIN || fn < NOME_MIN || !fp) return null;
   const st = 'letter-spacing:-.02em;white-space:nowrap;', logo = '<img src="assets/logo.png" style="position:absolute;left:519px;top:618px;width:242px;clip-path:polygon(0 0, 100% 0, 100% 65%, 24.81% 65%, 24.81% 100%, 0 100%);">';   // cuore intero e KORE77, senza il motto (illeggibile a 168 px)
   return `<div class="fill" style="background:${C.fondo};"></div><div class="mo-t" style="position:absolute;left:0;top:${18 + Math.round((118 - ft) / 2)}px;width:1280px;text-align:center;color:${C.avorio};font-size:${ft}px;line-height:1;${st}">${esc(cop.miniatura)}</div>` +
-    `<div class="mo" style="left:402px;top:140px;">${capo(s.disegno, 476, C)}</div>` +
+    `<div class="mo" style="left:402px;top:140px;">${capo(s.disegno, 476, C, 'miniatura')}</div>` +
     s.canali.map((v, j) => `<div class="mo-t" style="position:absolute;left:${posti[j][0]}px;top:${posti[j][1]}px;width:408px;height:200px;box-sizing:border-box;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:${C.pieno};color:${C.suPieno};transform:rotate(${posti[j][2]}deg);"><div style="font-size:${fn}px;line-height:1.05;${st}">${esc(v[0])}</div><div style="font-size:${fp}px;line-height:1;${st}">${esc(v[1])}</div></div>`).join('') + logo;
 }
 module.exports = { colonne, fineImmagini, ingressi, miniatura, scegli, scritte, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
