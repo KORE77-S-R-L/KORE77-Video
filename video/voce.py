@@ -20,14 +20,16 @@ riletti da Whisper; sotto SOGLIA il paracadute, cosi non esce mai una frase sbag
 Parole imparate (2026-12-22): quando una frase e bocciata, voce.json porta anche parole: [...] con le parole straniere sbagliate
 in tutti i tentativi (confronto fra testo e trascrizione); K-Hub le aggiunge da solo alle parole da evitare nel parlato.
 """
-import sys, os, re, json, difflib, unicodedata, subprocess, shutil, wave, math, struct, time
+import sys, os, re, json, difflib, unicodedata, subprocess, shutil, wave, math, struct, time, array
 
 SOGLIA = 0.9
 PULIZIA = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
 # silenzi tolti in testa e in coda tenendone 40 ms, poi volume e dissolvenze di 10 ms: senza, una frase poteva cominciare o finire
 # di colpo su un suono (bordi fino a -10 dBFS contro -23 al massimo nelle registrazioni vere di Dino, misura del 23/12)
 TAGLIO = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04'
-RIFINITURA = (PULIZIA + ',' + TAGLIO + ',areverse,' + TAGLIO + ',areverse,loudnorm=I=-16:TP=-1.5'
+# silenceremove, nel punto in cui finiscono i 40 ms tenuti, infila un campione vecchio e ripete quello prima (26/12): un salto dentro la
+# voce, che riporta() toglie dopo ogni taglio. Per questo la rifinitura e in tre passaggi, fra uno e l altro in virgola mobile
+RIFINITURA = (PULIZIA + ',' + TAGLIO, 'areverse,' + TAGLIO, 'areverse,loudnorm=I=-16:TP=-1.5'
               + ',afade=t=in:d=0.01,areverse,afade=t=in:d=0.01,areverse')
 
 
@@ -353,8 +355,26 @@ def scatti_mix_ko(video, uscita, ini, clip, tempo):
     raise Paracadute(f'scatto della voce nel montaggio di {video} ({max(x[1] for x in sm):.1f} dB)')
 
 
+def riporta(y, sr, canali=1):
+    """Toglie il campione estraneo e il doppione che silenceremove lascia a 40 ms dall inizio (stesso schema con ffmpeg 6.1.1 e 8.1.4).
+    Con meno di 40 ms di silenzio l estraneo e uno zero, nel punto in cui parte la voce. Solo se il difetto e davvero li (campioni
+    prima e dopo l estraneo identici): altrimenti y torna com e, anche il giorno che ffmpeg corregge il filtro."""
+    k, n = int(0.04 * sr), len(y) // canali; c = lambda i: y[i * canali:(i + 1) * canali]; zero = array.array('f', [0.0] * canali)
+    if n > k and c(k - 2) == c(k) != c(k - 1): p = k - 1
+    else: p = next((i for i in range(1, min(k, n) - 1) if c(i) == zero and c(i - 1) == c(i + 1) != zero), None)
+    return y if p is None else y[:p * canali] + y[(p + 2) * canali:]
+
+
 def rifinisci(src, out):
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', RIFINITURA, '-ar', '48000', '-c:a', 'pcm_s16le', out], check=True)
+    sr, canali = map(int, subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate,channels',
+                                          '-of', 'csv=p=0', src], capture_output=True, text=True, check=True).stdout.strip().split(',')[:2])
+    grezzo = ['-f', 'f32le', '-ar', str(sr), '-ac', str(canali)]; ingresso, y = ['-i', src], None
+    for filtro in RIFINITURA[:2]:
+        p = subprocess.run(['ffmpeg', '-v', 'error'] + ingresso + ['-af', filtro] + grezzo + ['-'], input=y, stdout=subprocess.PIPE, check=True)
+        x = array.array('f'); x.frombytes(p.stdout); y = riporta(x, sr, canali).tobytes(); ingresso = grezzo + ['-i', '-']
+    subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ingresso + ['-af', RIFINITURA[2], '-ar', '48000', '-c:a', 'pcm_s16le', out], input=y, check=True)
+
+
 # pronunce scelte da Dino a orecchio (prove del 21-22/12); le parole si cercano intere, senza distinguere maiuscole;
 # prodotti K-: la K si legge chèi (Dino, 22/12)
 DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
@@ -1170,6 +1190,7 @@ def prova_bordi():
     """Una clip che comincia e finisce di colpo su un suono: dopo la rifinitura i bordi stanno a -23 dBFS o sotto (23/12)."""
     if not shutil.which('ffmpeg'):
         print('prova dei bordi: saltata, manca ffmpeg', flush=True); return
+    prova_riporta()
     sr = 24000
     with wave.open('/tmp/bordo.wav', 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
@@ -1180,6 +1201,39 @@ def prova_bordi():
     dopo, sec = _bordi('/tmp/bordo-r.wav')
     assert max(dopo) <= -23 and sec > 0.9, (dopo, sec)
     print(f'prova dei bordi: ok (da {max(prima):.0f} a {max(dopo):.0f} dBFS)', flush=True)
+
+
+def prova_riporta():
+    """Il salto a 40 ms dai bordi (26/12): suono con campioni tutti diversi, il risultato dei due tagli deve essere un tratto continuo
+    dell originale, campione per campione. Con il taglio di prima il tratto si spezza."""
+    import random
+    g = random.Random(26); filtro = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04'   # testo fisso: il filtro del 26/12
+    def taglia(x, sr, ripara):
+        for verso in ('', 'areverse,'):
+            f = ['-f', 'f32le', '-ar', str(sr), '-ac', '1']
+            p = subprocess.run(['ffmpeg', '-v', 'error'] + f + ['-i', '-', '-af', verso + filtro] + f + ['-'], input=x.tobytes(), stdout=subprocess.PIPE, check=True)
+            x = array.array('f'); x.frombytes(p.stdout); y = riporta(x, sr); tolti.append(len(y) != len(x)); x = y if ripara else x
+        return x[::-1]
+    def continuo(y, x):   # senza silenzio attorno il filtro mette uno zero prima della voce: innocuo, la dissolvenza parte da li
+        while y[0] == 0.0: y = y[1:]
+        while y[-1] == 0.0: y = y[:-1]
+        i = x.index(y[0]); return y == x[i:i + len(y)]
+    salti = casi = doppi = 0; tolti = []
+    for sr in (16000, 24000, 48000):
+        for prima, dopo in ((0.3, 0.3), (0.9, 0.06), (0.04, 0.5), (0.02, 0.005), (0.0, 0.0)):
+            x = array.array('f', [g.uniform(-3e-4, 3e-4) for _ in range(int(prima * sr))] + [g.uniform(-0.3, 0.3) for _ in range(int(0.4 * sr))]
+                            + [g.uniform(-3e-4, 3e-4) for _ in range(int(dopo * sr))])
+            oggi, y = taglia(x, sr, False), taglia(x, sr, True); casi += 1; salti += not continuo(oggi, x); doppi += all(tolti[-2:])
+            assert continuo(y, x), ('la presa tagliata non e un tratto continuo', sr, prima, dopo)
+            assert abs(len(y) - len(oggi)) <= 4 and len(y) >= 0.39 * sr, ('durata', sr, prima, dopo, len(oggi), len(y))
+    sano = array.array('f', [g.uniform(-0.3, 0.3) for _ in range(4000)]); k = 960
+    assert riporta(sano, 24000) == sano and riporta(sano[:500], 24000) == sano[:500], 'tocca una presa senza difetto'
+    assert riporta(array.array('f', [0.0] * 4000), 24000) == array.array('f', [0.0] * 4000), 'tocca il silenzio digitale'
+    rotto = sano[:k - 1] + array.array('f', [0.5]) + sano[k - 2:k - 1] + sano[k - 1:]
+    assert riporta(rotto, 24000) == sano, 'il difetto resta'
+    corto = sano[:300] + array.array('f', [0.0]) + sano[299:]; assert riporta(corto, 24000) == sano, 'il difetto resta con poco silenzio'
+    st = array.array('f', [v for p in zip(rotto, rotto) for v in p]); assert riporta(st, 24000, 2) == array.array('f', [v for p in zip(sano, sano) for v in p]), 'stereo'
+    print(f'prova del salto a 40 ms: ok ({casi} casi continui, con il taglio di prima {salti} spezzati, {doppi} in testa e in coda)', flush=True)
 
 
 def prova_scatti_bordi():
