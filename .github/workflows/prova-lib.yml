@@ -21,8 +21,7 @@ jobs:
       - name: Prove
         run: |
           python video/voce.py --prova
-          python tutorial/prova_voce.py
           printf x > /tmp/tenuto.flac; bash tutorial/installa_voce.sh; rm -f /tmp/tenuto.flac
           python video/voce.py --prova
           grep -A1 '^bash tutorial/installa_voce.sh' tutorial/ripara.sh
-          python tutorial/prova_voce.py; python tutorial/prova_dino.py; echo PROVE FINITE
+          python3 tutorial/prova_voce.py; python3 tutorial/prova_dino.py; echo PROVE FINITE
