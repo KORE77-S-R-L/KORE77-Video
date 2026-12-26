@@ -30,7 +30,7 @@
    "regole": ["lavoro e attesa: [quanto, cosa]","giorni uguali all attesa scritta, ore uguali al lavoro scritto"],
    "esempio": {"tipo":"attesa","richiesta":"Una modifica al catalogo","lavoro":["2 ore","di sviluppo"],"attesa":["2 settimane","di attesa"],"giorni":14,"ore":2}
   },
-  "capi": {"serve":"una domanda cerca tre capi uguali: le schede dicono perche ne trova solo alcuni","evita":"se il testo non parla di schede o attributi del prodotto","apertura":true,"campi":{"esempio":{"tipo":"vero"},"disegno":{"tipo":"scelta","valori":["blazer blu"]},"domanda":{"tipo":"testo","max":28},"risposta":{"tipo":"testo","max":24}},"regole":["trovati: da 1 a 3 indici da 0, i capi che restano accesi; con domanda e risposta","oppure voce (12) e valori: 3 da 10 caratteri, vuoto dove il campo manca; prima: i 3 valori che scattano nei nuovi","oppure regola da sola: due righe [voce 16, valore 10]","fermi: true con trovati, senza altro: solo per la chiusura dei reel a fondi pieni"],"esempio":{"tipo":"capi","esempio":true,"disegno":"blazer blu","domanda":"Cerco un blazer blu","risposta":"Ne ho trovato uno.","trovati":[0]}},
+  "capi": {"serve":"una domanda cerca tre capi uguali: le schede dicono perche ne trova solo alcuni","evita":"se il testo non parla di schede o attributi del prodotto","apertura":true,"campi":{"esempio":{"tipo":"vero"},"disegno":{"tipo":"scelta","valori":["blazer blu","blazer navy"]},"domanda":{"tipo":"testo","max":28},"risposta":{"tipo":"testo","max":24},"assente":{"tipo":"testo","max":12,"facoltativo":true}},"regole":["trovati: da 1 a 3 indici da 0, i capi che restano accesi; con domanda e, se non si trovano tutti, risposta oppure assente","oppure voce (12) e valori: 3 da 10 caratteri, vuoto dove il campo manca; prima: i 3 valori che scattano nei nuovi","oppure regola da sola: due righe [voce 16, valore 10]","fermi: true con trovati, senza altro: solo per la chiusura dei reel a fondi pieni"],"esempio":{"tipo":"capi","esempio":true,"disegno":"blazer blu","domanda":"Cerco un blazer blu","risposta":"Ne ho trovato uno.","trovati":[0]}},
   "codice": {
    "serve": "codice scritto in fretta o da un assistente che nasconde un problema",
    "evita": "per temi senza sviluppo; il codice deve essere plausibile per chi programma",
@@ -52,7 +52,7 @@
    "campi": {
     "esempio": {"tipo":"vero"},
     "capo": {"tipo":"testo","max":18},
-    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "disegno": {"tipo":"scelta","valori":["blazer blu","blazer navy"]},
     "canali": {"tipo":"elenco","min":2,"max":4,"voce":[{"tipo":"testo","max":14},{"tipo":"testo","max":7}]},
     "giusto": {"tipo":"indice","di":"canali","facoltativo":true}
    },
@@ -169,7 +169,7 @@
    "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
-    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "disegno": {"tipo":"scelta","valori":["blazer blu","blazer navy"]},
     "voce": {"tipo":"testo","max":12},
     "prima": {"tipo":"testo","max":8,"facoltativo":true},
     "valore": {"tipo":"testo","max":8},
@@ -187,7 +187,7 @@
    "campi": {
     "esempio": {"tipo":"vero"},
     "capo": {"tipo":"testo","max":18},
-    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "disegno": {"tipo":"scelta","valori":["blazer blu","blazer navy"]},
     "taglia": {"tipo":"testo","max":4},
     "pezzi": {"tipo":"intero","min":1,"max":9},
     "canali": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":14}},
@@ -215,7 +215,7 @@
    "campi": {
     "esempio": {"tipo":"vero"},
     "capo": {"tipo":"testo","max":18},
-    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "disegno": {"tipo":"scelta","valori":["blazer blu","blazer navy"]},
     "canali": {"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":14}},
     "pieno": {"tipo":"testo","max":7},
     "sconto": {"tipo":"testo","max":7},

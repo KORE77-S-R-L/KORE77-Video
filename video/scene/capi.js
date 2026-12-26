@@ -1,5 +1,5 @@
 /** capi: tre capi uguali sempre in scena; una domanda li cerca, le schede dicono perche ne trova solo alcuni (2026-12-26, struttura "controprova").
- *  { esempio, disegno, e almeno uno fra: domanda + risposta + trovati (da 0 a 2: quali capi restano accesi, tutti o alcuni);
+ *  { esempio, disegno, e almeno uno fra: domanda + trovati (da 0 a 2: quali capi restano accesi, tutti o alcuni) con risposta (24, facoltativa se si trovano tutti) oppure assente (12: la scritta rossa sotto i capi non trovati, che allora non rimpiccioliscono);
  *    voce + valori (il cartellino di ogni capo; un valore vuoto e il campo che manca, bordo rosso) con prima (facoltativo: i valori di prima, che scattano nei nuovi) e vocePrima (facoltativa: il nome del campo prima dello scatto);
  *    regola: [[voce, valore], [voce, valore]] scritta sotto i capi, che si rimpiccioliscono }.
  *  fermi: true con trovati: solo i capi gia trovati, per la chiusura.
@@ -19,7 +19,7 @@ module.exports = {
     if (s.fermi !== undefined && !(s.fermi === true && s.domanda == null && s.valori == null && s.regola == null)) ko.push('fermi: solo true, con trovati e nient altro');
     if (s.domanda == null && s.valori == null && s.regola == null && !s.fermi) ko.push('serve domanda, valori, regola o fermi');
     if (s.domanda != null || s.risposta != null || s.trovati != null || s.fermi) {
-      if (!s.fermi) { t('domanda', 28); t('risposta', 24); }
+      if (!s.fermi) { t('domanda', 28); if (s.risposta != null) t('risposta', 24); if (s.assente != null) t('assente', 12); if (s.risposta == null && s.assente == null && (s.trovati || []).length !== 3) ko.push('se non si trovano tutti serve risposta o assente'); if (s.assente != null && (s.valori != null || (s.trovati || []).length === 3)) ko.push('assente: solo senza valori e con un capo non trovato'); }
       if (!Array.isArray(s.trovati) || !s.trovati.length || s.trovati.length > 3 || new Set(s.trovati).size !== s.trovati.length || s.trovati.some(x => [0, 1, 2].indexOf(x) < 0)) ko.push('trovati: da 1 a 3 indici diversi da 0 a 2');
     }
     if (s.valori != null || s.prima != null || s.voce != null) {
@@ -35,7 +35,7 @@ module.exports = {
   },
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), g = 18, w = (b.w - 2 * g) / 3;
-    const hd = s.domanda ? 92 : 0, hr = s.risposta ? 92 : 0, hv = s.valori ? 128 : 0, he = 56;
+    const hd = s.domanda ? 92 : 0, hr = s.risposta ? 92 : 0, hv = s.valori ? 128 : s.assente ? 78 : 0, he = 56;
     const y0 = b.y + (hd ? hd + 20 : 0), H = b.h - (hd ? hd + 20 : 0) - (hr ? hr + 20 : 0) - he, px = Math.round(s.regola ? Math.min(w - 24, H * 0.3) : Math.min(w - 24, H - hv - 26)), hq = s.regola ? Math.min(190, (H - px - 48) / 2) : 0, alto = y0 + Math.max(0, (H - px - (s.regola ? 48 + 2 * hq : hv + 26)) / 2), yv = alto + px + 26;
     const X = j => b.x + j * (w + g), t0 = quando(0, 0.35), t1 = s.domanda ? quando(1, s.prima ? 1.55 : 0.2) : 0, passa = 0.9 * c.k, esito = t1 + passa + 0.12, t2 = s.domanda ? Math.max(esito + 0.45, quando(2, s.prima ? 3 : 1.6)) : 0, r0 = w - 8;
     // la gruccia oscilla dal primo fotogramma: i capi non sono mai fermi
@@ -57,15 +57,19 @@ module.exports = {
         const ora = t1 + passa * j / 3;   // la ricerca: il capo guardato si alza, gli altri aspettano
         ['k', 'c'].forEach(e => { to(e + j, { y: -18, duration: 0.1, ease: 'power2.out' }, ora); to(e + j, { y: 0, duration: 0.12, ease: 'power2.in' }, ora + passa / 3 - 0.02); });
         if (s.trovati.indexOf(j) >= 0) verde(j, esito + j * 0.1);
-        else ['k', 'c'].forEach(e => to(e + j, { scale: 0.86, duration: 0.28, ease: 'power2.out' }, esito));
+        else if (s.assente) {   // il capo non si rimpicciolisce: la scritta deve leggersi dal telefono
+          box('m' + j, X(j) + 4, alto - 12, r0, px + 24, 'mo', 'box-sizing:border-box;border-radius:22px;border:8px solid #B23A2A;');
+          box('n' + j, X(j) + 4, yv, r0, 70, 'mo mo-f mo-t', `border-radius:16px;background:#B23A2A;color:#fff;white-space:nowrap;font-size:${riga(s.assente, r0 - 20, 46, 0.62)}px;`, esc(s.assente));
+          tw('m' + j, { opacity: 0 }, { opacity: 1, duration: 0.2 }, esito + j * 0.1); tw('n' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.25, ease: 'back.out(1.6)' }, esito + j * 0.1); ev('errore', 'n' + j);
+        } else ['k', 'c'].forEach(e => to(e + j, { scale: 0.86, duration: 0.28, ease: 'power2.out' }, esito));
       });
       // la ricerca: una cornice oro che si ferma su un capo alla volta e salta di netto al successivo, senza passaggi: gli esiti arrivano dopo
       box('l', b.x + 4, alto - 30, r0, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;border:8px solid #C9A962;opacity:0;`);
       tw('l', { opacity: 0 }, { opacity: 1, duration: 0.05 }, t1); ev('spostamento', 'l');
       [1, 2].forEach(j => to('l', { x: r2(X(j) - b.x), duration: 0.01 }, t1 + passa * j / 3));
       to('l', { opacity: 0, duration: 0.05 }, t1 + passa - 0.05);
-      box('r', b.x, b.y + b.h - he - hr, b.w, hr, 'mo mo-f mo-t', `border-radius:30px;border-bottom-right-radius:6px;box-sizing:border-box;border:4px solid ${s.trovati.length === 3 ? C.ok : C.ko};background:${C.carta};color:${C.avorio};font-size:${riga(s.risposta, b.w - 70, 52, 0.62)}px;opacity:0;`, esc(s.risposta));
-      tw('r', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'back.out(1.4)' }, t2); ev('messaggio', 'r');
+      if (s.risposta) { box('r', b.x, b.y + b.h - he - hr, b.w, hr, 'mo mo-f mo-t', `border-radius:30px;border-bottom-right-radius:6px;box-sizing:border-box;border:4px solid ${s.trovati.length === 3 ? C.ok : C.ko};background:${C.carta};color:${C.avorio};font-size:${riga(s.risposta, b.w - 70, 52, 0.62)}px;opacity:0;`, esc(s.risposta));
+      tw('r', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'back.out(1.4)' }, t2); ev('messaggio', 'r'); }
     }
     if (s.valori) {
       const f = s.valori.concat(s.prima || []).reduce((m, x) => Math.min(m, riga(x, w - 28, 44, 0.64)), 44);

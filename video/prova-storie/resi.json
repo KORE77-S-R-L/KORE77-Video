@@ -28,7 +28,7 @@
    "fumetto": "\"Questa mi tira sul petto\"",
    "esito": "Rimborsata. E la prossima?",
    "esempio": true,
-   "disegno": "blazer blu"
+   "disegno": "blazer navy"
   },
   "punti": [
    {
@@ -44,7 +44,7 @@
     "voce2": "In vendita",
     "valore": "50 cm",
     "esempio": true,
-    "disegno": "blazer blu"
+    "disegno": "blazer navy"
    },
    {
     "tipo": "propaga",
@@ -71,7 +71,7 @@
    "chiusura": {
     "tipo": "misura",
     "esempio": true,
-    "disegno": "blazer blu",
+    "disegno": "blazer navy",
     "voce": "In scheda",
     "prima": "52 cm",
     "valore": "50 cm"

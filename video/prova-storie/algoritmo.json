@@ -24,18 +24,18 @@
   "copertina": {
    "tipo": "capi",
    "esempio": true,
-   "disegno": "blazer blu",
+   "disegno": "blazer navy",
    "domanda": "Cerco un blazer blu",
-   "risposta": "Ne ho trovato uno.",
    "trovati": [
     0
-   ]
+   ],
+   "assente": "Non trovato"
   },
   "punti": [
    {
     "tipo": "capi",
     "esempio": true,
-    "disegno": "blazer blu",
+    "disegno": "blazer navy",
     "voce": "Colore",
     "valori": [
      "Blu notte",
@@ -46,7 +46,7 @@
    {
     "tipo": "capi",
     "esempio": true,
-    "disegno": "blazer blu",
+    "disegno": "blazer navy",
     "regola": [
      [
       "Colore base",
@@ -61,9 +61,8 @@
    {
     "tipo": "capi",
     "esempio": true,
-    "disegno": "blazer blu",
+    "disegno": "blazer navy",
     "domanda": "Cerco un blazer blu",
-    "risposta": "Ne ho trovati tre.",
     "trovati": [
      0,
      1,
@@ -85,16 +84,16 @@
   ],
   "pieno": {
    "fondi": [
-    "oro",
     "avorio",
     "notte",
+    "avorio",
     "oro",
     "notte"
    ],
    "chiusura": {
     "tipo": "capi",
     "esempio": true,
-    "disegno": "blazer blu",
+    "disegno": "blazer navy",
     "trovati": [
      0,
      1,
