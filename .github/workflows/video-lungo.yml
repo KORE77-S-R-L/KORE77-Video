@@ -93,6 +93,7 @@ jobs:
           test "$r" != 0; test ! -e /tmp/rip-prova/voti-r0.json; test ! -e /tmp/tenuto.flac; test ! -e /tmp/rif.flac; echo "prova della riparazione: chiavi mancanti, saltata (uscita $r) e passo avanti"
           # scatti nati nel mix o nella codifica (24/12, Orchestratore): click in una frase e su una giuntura colti, mix vero dell esempio senza falsi allarmi
           python tutorial/scatti_mix.py --prova
+          /tmp/va/bin/python tutorial/bordi.py --prova   # 26/12: nell ambiente del job audio, dove si misurano i bordi delle prese
           # gradini della musica (24/12, audit): le frasi dell esempio con 4 e 10 dB in piu, musica piu bassa di tanto sotto di loro e volume uguale
           python tutorial/audio.py --prova; python tutorial/sotto_musica.py --prova; python tutorial/sotto_musica.py --prova-sopra
           N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']) // 2)")
@@ -348,6 +349,7 @@ jobs:
           T0=$(date +%s)   # durata del passo nel log (audit 24/12: margine sul timeout di 110 minuti)
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/k /tmp/km /tmp/kt; unset CV CM TK
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          python tutorial/bordi.py frasi || echo "bordi delle prese: non misurati (errore)"   # 26/12: impulso a 40 ms dai bordi, solo informativo
           for m in $(python3 -c "import json; print(' '.join(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km
