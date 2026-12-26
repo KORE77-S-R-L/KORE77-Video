@@ -2,7 +2,7 @@
 Uso: python3 blender/risorse.py cartella. Scrive cartella/FONTI.md con pagina, autore e licenza di ognuna."""
 import json, os, sys, hashlib, urllib.request
 OUT = sys.argv[1]
-RIS = [('steel_frame_shelves_01', 'blend', '2k'), ('hangar_concrete_floor', 'tex', '2k'), ('white_plaster_02', 'tex', '2k'), ('studio_small_08', 'hdri', '2k')]
+RIS = [('steel_frame_shelves_01', 'blend', '2k'), ('hangar_concrete_floor', 'tex', '2k'), ('white_plaster_02', 'tex', '2k'), ('studio_small_08', 'hdri', '2k')] if len(sys.argv) < 3 else [('oak_veneer_01', 'tex', '2k'), ('studio_small_08', 'hdri', '2k')]
 def leggi(u):
     return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'scene-test/1.0'}), timeout=60).read()
 def salva(v, p):
