@@ -26,6 +26,14 @@ const clip = (f, s) => { const p = path.join(base, f); execFileSync(FF, ['-nostd
 const prove = [
   ['senza mostra: nessun file nuovo e nessuna immagine della libreria', () => { const m = monta(cop0); assert.ok(m.ripieghi === null && m.scaletta === null && !/mo-c|id="m0-/.test(m.html) && /id="barra"/.test(m.html)); }],
   ['mostra valido: immagini al posto del tipo di sempre, ingressi in ordine nella scaletta', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); const m = monta(c); assert.deepStrictEqual(m.ripieghi, []); assert.strictEqual(m.scaletta.length, 1); const q = m.scaletta[0].ingressi; assert.ok(q.length >= 4 && q.every((x, i) => !i || x > q[i - 1]), String(q)); assert.ok(/id="m0-0"/.test(m.html) && !/id="s0"/.test(m.html) && !/id="barra"/.test(m.html)); }],
+  ['"Numeri di esempio" una volta sola, sulla prima immagine con numeri inventati, anche se la prima scena non si monta', () => {
+    const conta = h => [(h.match(/numeri&nbsp;di&nbsp;esempio/gi) || []).length, (h.replace(/numeri&nbsp;di&nbsp;esempio/gi, '').match(/(>|, )esempio(, |(?=<))/g) || []).length];
+    const c = copia(cop0), m1 = c.scene.findIndex((s, i) => i && s.frasi && s.frasi.length > 3), conf = () => { const q = mostra(); q[0].tempi = [[1], [2], [3], [4]]; return q; };
+    c.scene[0].mostra = mostra(); c.scene[m1].mostra = conf(); const h = monta(c); assert.deepStrictEqual(h.ripieghi, []); assert.deepStrictEqual(conta(h.html), [1, 0]);
+    assert.ok(/numeri&nbsp;di/i.test(h.html.split('<div id="m' + m1 + '-0"')[0]), 'sulla prima');
+    delete c.scene[0].mostra[0].scena.capo; const g = monta(c); assert.strictEqual(g.ripieghi.length, 1); assert.deepStrictEqual(conta(g.html), [1, 0], 'la prima scena non si monta: la scritta passa alla seconda');
+    c.scene[0].mostra = [{ da: [1], tempi: [[1]], scena: { tipo: 'frase', testo: 'Nessuno lo ha deciso' } }]; delete c.scene[m1].mostra; assert.deepStrictEqual(conta(monta(c).html), [0, 0]);
+  }],
   ['campo mancante: torna il tipo di sempre, il video esce', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); delete c.scene[0].mostra[0].scena.capo; const m = monta(c); assert.strictEqual(m.ripieghi[0].tipo, 'scena'); assert.ok(/capo manca/.test(m.ripieghi[0].motivo.join()), m.ripieghi[0].motivo.join()); assert.ok(/id="s0"/.test(m.html) && !/id="m0-0"/.test(m.html)); }],
   ['parola che la voce non dice: torna il tipo di sempre', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); c.scene[0].mostra[0].tempi[1] = [2, 'zucchine']; const m = monta(c); assert.ok(/non trovato nella voce/.test(m.ripieghi[0].motivo.join())); assert.ok(/id="s0"/.test(m.html)); }],
   ...[['tempo dopo la fine dell immagine', m => { m[0].tempi[3] = [cop0.scene[0].frasi.length]; m.push({ da: [cop0.scene[0].frasi.length], tempi: [[cop0.scene[0].frasi.length]], scena: { tipo: 'frase', testo: 'Nessuno lo ha deciso' } }); }, /arriva quando l immagine e finita/],

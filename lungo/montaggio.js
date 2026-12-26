@@ -145,7 +145,7 @@ function main() {
   tw('#glow', { x: -380, y: -120 }, { x: 380, y: 120, duration: T.dur, ease: 'sine.inOut' }, 0);
   tw('#griglia', { backgroundPositionY: '0px' }, { backgroundPositionY: '80px', duration: T.dur, ease: 'none' }, 0);
 
-  const mo = MO.scegli(cop, T), conMostra = Object.keys(mo.ok).length > 0, tema = cop.tema || 'notte', scaletta = [], colonna = MO.colonne(cop, mo), parti = [];
+  const mo = MO.scegli(cop, T), conMostra = Object.keys(mo.ok).length > 0, tema = cop.tema || 'notte', scaletta = [], colonna = MO.colonne(cop, mo), scritte = MO.scritte(cop, mo.ok), parti = [];
   if (conMostra) MO.font(assets);
   let nf = 0, capitolo = null;
   const capitoli = [{ t: 0, titolo: 'Introduzione' }];
@@ -163,7 +163,7 @@ function main() {
     const fineSc = i < cop.scene.length - 1 ? T.scene[i + 1].start : sc.start + sc.dur, ultima = F[F.length - 1];
     // finale con le immagini: restano fino a marchio e indirizzo, che entrano con l ultima parola (il cuore dura 3 s e non 4)
     const marchio = mo.ok[i] && s.tipo === 'finale' ? MO.fineImmagini(cop, T, i) : null;
-    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(sc.start), a: r2(marchio || fineSc) }); if (marchio == null) return; }
+    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, scritte, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(sc.start), a: r2(marchio || fineSc) }); if (marchio == null) return; }
     let h = '';
     if (media[i] && s.tipo !== 'capitolo' && s.tipo !== 'finale') {
       h += `<img class="foto" id="${id}-fo" src="${media[i]}"><div class="velo"></div>`;

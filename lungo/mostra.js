@@ -84,6 +84,17 @@ function scegli(cop, T) {
   return { ok, ripieghi };
 }
 
+/**
+ * "Numeri di esempio" una volta sola per video, sulla prima immagine con un numero inventato (Dino, 2026-12-26): la stessa regola dei reel
+ * (M.scritte). Contano solo le scene che si montano davvero (ok di scegli). Torna { 'scena-immagine': 'si' | 'no' }, da 0.
+ */
+function scritte(cop, ok) {
+  const l = [], out = {};
+  cop.scene.forEach((s, i) => { if (ok[i]) s.mostra.forEach((x, k) => l.push([`${i}-${k}`, Object.assign({ larga: true }, x.scena)])); });
+  if (l.length) M.scritte({ copertina: l[0][1], punti: l.slice(1).map(x => x[1]) }).forEach((q, j) => { out[l[j][0]] = q; });
+  return out;
+}
+
 /** Durata in secondi di una clip leggibile per intero (si decodifica l ultimo secondo: un file troncato si ferma li); 0 se rotta. */
 function durataClip(f) {
   try {
@@ -149,7 +160,7 @@ function disegna(o) {
     const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:${o.colonna ? corpoTitolo(x.titolo) : 68}px;white-space:nowrap;${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(x.titolo)}</div>` : '';
     if (tit) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
     const prima = tl.length;
-    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5 })}</div>`);
+    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5, scritta: o.scritte[`${i}-${k}`] })}</div>`);
     scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
 }
@@ -173,4 +184,4 @@ function miniatura(cop) {
     `<div class="mo" style="left:402px;top:140px;">${capo(s.disegno, 476, C)}</div>` +
     s.canali.map((v, j) => `<div class="mo-t" style="position:absolute;left:${posti[j][0]}px;top:${posti[j][1]}px;width:408px;height:200px;box-sizing:border-box;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:${C.pieno};color:${C.suPieno};transform:rotate(${posti[j][2]}deg);"><div style="font-size:${fn}px;line-height:1.05;${st}">${esc(v[0])}</div><div style="font-size:${fp}px;line-height:1;${st}">${esc(v[1])}</div></div>`).join('') + logo;
 }
-module.exports = { colonne, fineImmagini, ingressi, miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
+module.exports = { colonne, fineImmagini, ingressi, miniatura, scegli, scritte, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };

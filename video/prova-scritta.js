@@ -1,7 +1,7 @@
 /**
  * Prova della scritta "Numeri di esempio": NODE_PATH=<node_modules con gsap e puppeteer-core> node video/prova-scritta.js [cartella con hf-reel.js] [cartella per le immagini]
  * La scritta e larga il doppio di "esempio" (2026-12-26): in ogni tipo di scena che la porta, nei tre formati, in copertina e nei punti, con i testi
- * dell esempio e con i piu lunghi ammessi dal catalogo, non tocca altri testi, resta nel suo riquadro e nella scena, e non scende sotto i 32 px.
+ * dell esempio e con i piu lunghi ammessi dal catalogo, e nei video lunghi in 16:9, anche accanto alla colonna del volto (lungo/mostra.js), non tocca altri testi, resta nel suo riquadro e nella scena, e non scende sotto i 32 px.
  * Serve Chrome (HYPERFRAMES_BROWSER_PATH).
  */
 'use strict';
@@ -18,17 +18,18 @@ const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco'
   const caratteri = M.font(as);
   try {
     const p = await b.newPage(); await p.setViewport({ width: 1080, height: 1920 });
-    for (const formato of ['reel', 'reel45', 'tiktok']) for (const posto of ['copertina', 'punto']) for (const t of Object.keys(tipi)) for (const misura of ['corti', 'lunghi']) {
-      const G = H.GEO[formato], ap = posto === 'copertina', r = { x: G.sx, y: ap ? G.copTop : G.moTop, w: G.dx - G.sx, h: ap ? G.moCop : G.moH }, es = tipi[t].esempio, s = Object.assign({}, es);
+    for (const formato of ['reel', 'reel45', 'tiktok', 'largo', 'colonna']) for (const posto of ['copertina', 'punto']) for (const t of Object.keys(tipi)) for (const misura of ['corti', 'lunghi']) {
+      const W = formato === 'largo' || formato === 'colonna', col = formato === 'colonna'; if (W && posto === 'copertina' || col && ['confronto', 'frase', 'errore', 'tabella'].indexOf(t) < 0) continue;
+      const G = W ? { H: 1080 } : H.GEO[formato], ap = posto === 'copertina', r = W ? { x: 120, y: 190, w: col ? 1340 : 1680, h: 728 } : { x: G.sx, y: ap ? G.copTop : G.moTop, w: G.dx - G.sx, h: ap ? G.moCop : G.moH }, es = tipi[t].esempio, s = Object.assign(W ? { larga: true } : {}, es, col ? { stretta: true } : null);
       if (misura === 'lunghi') Object.keys(tipi[t].campi).forEach(k => { const c = tipi[t].campi[k]; if (!c.facoltativo || es[k] !== undefined) s[k] = lungo(c, es[k]); });
       if (t === 'tabella') { s.esempio = true; if (misura === 'lunghi') { s.colonne = [testo(18), testo(18)]; s.righe = Array.from({ length: 5 }, (x, i) => [testo(18), i === 2 ? '' : testo(18)]); s.vuota = [2, 1]; } }
       if (t === 'liste' && misura === 'lunghi') s.righe.forEach((q, i) => { if (i % 2) q[2] = '1.190€'; });
       if (t === 'accesso' && misura === 'lunghi') s.voci[0][1] = s.nostro;
       const male = M.controllaScena(s); if (male.length) { n++; ko++; console.log('KO  ' + t + ' ' + misura + ': dati della prova sbagliati, ' + male.join('; ')); continue; }
-      const html = M.scena('p', s, r, 0, 4.5, [], false, { apre: ap, scritta: 'si' }); if (!/numeri&nbsp;di/i.test(html)) continue;
+      const html = M.scena('p', s, r, 0, 4.5, [], false, { apre: ap, scritta: 'si', scala: W ? 1.5 : 1 }); if (!/numeri&nbsp;di/i.test(html)) continue;
       visti.add(t);
-      fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${caratteri}*{margin:0}body{width:1080px;height:${G.H}px;background:#0F172A;position:relative;overflow:hidden}${M.css('notte')}</style>${html}`);
-      await p.goto(require('url').pathToFileURL(f).href); await p.evaluate(() => document.fonts.ready);
+      fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${caratteri}*{margin:0}body{width:${W ? 1920 : 1080}px;height:${G.H}px;background:#0F172A;position:relative;overflow:hidden}${M.css('notte')}</style>${html}`);
+      await p.setViewport({ width: W ? 1920 : 1080, height: W ? 1080 : 1920 }); await p.goto(require('url').pathToFileURL(f).href); await p.evaluate(() => document.fonts.ready);
       const q = await p.evaluate(r => {
         const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), tutti = []; let x;
         while ((x = w.nextNode())) if (x.textContent.trim()) { const g = document.createRange(); g.selectNodeContents(x); [...g.getClientRects()].forEach(c => tutti.push({ e: x.parentElement, s: x.textContent.trim(), l: c.left, r: c.right, t: c.top, b: c.bottom })); }
@@ -38,7 +39,7 @@ const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco'
         return { righe: io.length, tocca };
       }, r);
       const ok = q.righe === 1 && !q.tocca.length; n++; if (!ok) ko++; console.log((ok ? 'ok  ' : 'KO  ') + [formato, posto, t, misura].join(' ') + (ok ? '' : ': ' + (q.righe !== 1 ? q.righe + ' righe; ' : '') + q.tocca.join('; ')));
-      if (foto) await p.screenshot({ path: path.join(foto, [t, formato, posto, misura].join('-') + '.png'), clip: { x: 0, y: r.y - 20, width: 1080, height: r.h + 40 } });
+      if (foto) await p.screenshot({ path: path.join(foto, [t, formato, posto, misura].join('-') + '.png'), clip: { x: 0, y: r.y - 20, width: W ? 1920 : 1080, height: r.h + 40 } });
     }
   } finally { await b.close(); }
   if (visti.size < 10) { ko++; console.log('KO  scene con la scritta: solo ' + visti.size); }
