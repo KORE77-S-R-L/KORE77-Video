@@ -92,7 +92,7 @@ function reel(d, o) {
   const ST = Object.assign({}, STILE0, rc.stile || {});
   const colonna = b => `<div class="ra" style="left:${W / 2 - 60}px;top:-200px;width:120px;height:${b + 200}px;background:linear-gradient(90deg,rgba(201,169,98,0) 0%,rgba(201,169,98,0.30) 50%,rgba(201,169,98,0) 100%);"></div><div class="ra" style="left:${W / 2 - 5}px;top:-200px;width:10px;height:${b + 200}px;background:${ORO};"></div>`;
   // la scritta che i numeri sono inventati sta una volta sola, dove compare il primo numero (Dino, 2026-12-26): -1 il biglietto, 0-2 i punti, null nessuna
-  const cifra = x => /\d/.test(JSON.stringify(x)), og = rc.oggetto, ES = og.esempio && cifra([og.valore, og.stato, rc.blocco.esito]) ? -1 : (() => { const i = rc.punti.findIndex(s => s.esempio && (s.pezzo === 'conto' || cifra(s))); return i >= 0 ? i : null; })();
+  const cifra = x => /\d/.test(JSON.stringify(x)), og = rc.oggetto, ES = og.esempio && cifra([og.valore, og.stato, rc.blocco.esito, rc.apertura && rc.apertura.valori || '']) ? -1 : (() => { const i = rc.punti.findIndex(s => s.esempio && (s.pezzo === 'conto' || cifra(s))); return i >= 0 ? i : null; })();
   const NUMERI = ES === null ? '' : 'Numeri di esempio';   // senza numeri inventati non serve
   const esempio = (st, col) => `<div class="ra ra-i ra-es" style="font-size:${PICCOLO}px;line-height:1;white-space:nowrap;color:${col};${st}">${NUMERI}</div>`;
 
@@ -109,7 +109,7 @@ function reel(d, o) {
 
   // 1) blocco: l oggetto prova tre volte e non passa, poi la camera entra nel simbolo. Il CSS e gia il primo fotogramma: serve uguale per l anello.
   // Tre aperture diverse per composizione, colore di partenza e movimento; tutto fra 240 e 1680 px, dove taglia la griglia di Instagram
-  const KX = W / 2, orlo = basso ? Y1 : scuro ? Y1 : 1660, colpi = (rc.apertura ? [0.36, 0.36 + 1.5 * p, 0.36 + 3 * p] : [0.36, 0.36 + 4 * p, 0.36 + 7 * p]).filter(t => t < R.COP - 0.75);
+  const KX = W / 2, orlo = basso ? Y1 : scuro ? Y1 : 1660, colpi = (rc.apertura && rc.apertura.tipo === 'schermi' ? [0.36, 0.36 + 1.5 * p, 0.36 + 3 * p] : [0.36, 0.36 + 4 * p, 0.36 + 7 * p]).filter(t => t < R.COP - 0.75);
   const titolo = (yo, limite, P) => { const yt = yo + OCC + 18, po = misura(d.occhiello || '', L - 20 - (ES === -1 ? 400 : 0), OCC, PICCOLO, 'm', 1).pt; let c, mt = basso ? 90 : 98; do { c = misura(d.titolo, L, mt, 50, 'm', 4); mt = c.pt - 2; } while (mt >= 50 && yt + c.n * c.pt * 1.06 > limite);
     return `<div class="ra ra-m" style="left:${X}px;top:${yo}px;font-size:${po}px;white-space:nowrap;color:${P.acc};">${esc(d.occhiello || '')}</div>${ES === -1 ? esempio(`right:${W - X - L}px;top:${yo + 6}px;`, P.testo) : ''}<div class="ra ra-m ra-b" style="left:${X}px;top:${yt}px;width:${L}px;font-size:${c.pt}px;color:${P.tit};">${esc(d.titolo)}</div>`; };
   const trema = t => [-7, 6, -3, 0].forEach((r, i) => to('.u-sim', { rotation: r, transformOrigin: '50% 40%', duration: 0.07 }, t + i * 0.07));
