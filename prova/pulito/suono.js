@@ -15,8 +15,8 @@
  * dinamica, picco e toni devono restare nei valori di quei tre (MISURE, BANDE); strumenti, accordi e parametri non possono cambiare
  * (IMPRONTA). Se la dinamica e fuori, una sola correzione piano dei livelli, effetti e fondo insieme, fra -1,5 e +1,5 dB. Se poi resta
  * fuori solo un tono, una sola correzione larga e dolce, uguale per effetti e fondo, quanto basta a rientrare (TIMBRO: al massimo 2 dB
- * sugli alti, 1,5 su medi e bassi). Se la tonalita e gli accordi di sempre non passano senza correzioni si
- * provano altre quattro combinazioni dello stesso elenco, in ordine fisso: ci si ferma alla prima pulita, se no vince quella corretta di meno. I limiti non si allargano mai. Questi valori dicono che il suono e simile a quelli approvati, non che sia bello.
+ * sugli alti, 1,5 su medi e bassi). Se la tonalita e gli accordi di sempre non passano senza correggere i toni si
+ * provano altre quattro combinazioni dello stesso elenco, in ordine fisso: ci si ferma alla prima con i toni giusti, se no vince quella corretta di meno. I limiti non si allargano mai. Questi valori dicono che il suono e simile a quelli approvati, non che sia bello.
  */
 'use strict';
 const fs = require('fs');
@@ -333,9 +333,9 @@ function crea(video, tempi, uscita) {
       }
       const corretto = timbro.some(Boolean), male = fuori(r, stacco).concat(r ? stonati(toni) : []);
       if (male.length) { scarti.push(nome + ' ' + male.join(', ') + (livelli ? ' (dinamica prima ' + prima + ')' : '') + (corretto ? ' (toni prima ' + toniPrima.join(' ') + ')' : '')); if (prima > MISURE.lraMax * 2) alta = f / e; continue; }
-      const c = { nome, m, equilibrio: e + ':' + f, presenza, piano: deboli.length, stacco, toni, toniPrima, timbro, livelli, prima, peso: livelli + Math.max(...timbro.map(Math.abs)), wav: path.join(dir, 'c' + buone.length + '.wav') };
+      const c = { nome, m, equilibrio: e + ':' + f, presenza, piano: deboli.length, stacco, toni, toniPrima, timbro, livelli, prima, peso: Math.max(...timbro.map(Math.abs)) + livelli / 1000, wav: path.join(dir, 'c' + buone.length + '.wav') };
       fs.copyFileSync(fw, c.wav);
-      if (!c.peso) { const fatto = esce(c); if (fatto) return fatto; continue; }   // gia nello stile senza toccare niente: e questa
+      if (!corretto) { const fatto = esce(c); if (fatto) return fatto; continue; }   // toni gia nello stile: e questa, come prima della correzione dei toni (stesso file)
       buone.push(c);
      }
     }
