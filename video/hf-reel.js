@@ -70,6 +70,8 @@ function ritmo(m, durata, nAltre) {
   const na = Math.max(0, Math.min(5, Math.floor(Number(nAltre) || 0)));
   R.ALTRA = na ? nb(ALTRA) : 0; R.RAF = r2(na * R.ALTRA);   // sequenza rapida tra i 3 punti e la chiusura
   R.C0 = r2(R.COP + 3 * R.PUNTO + R.RAF); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + B.CODA) * 10) / 10;
+  // il breve usciva a meta del secondo battito del cuore (Dino, 2026-12-26): la coda arriva almeno alla fine del secondo battito: chi ci stava gia resta identico
+  R.DUR = Math.max(R.DUR, Math.ceil((battitiCuore(R.FINE, R.BATTITO)[1] + 0.5 + 0.6) * 10 - 1e-6) / 10);
   if (!ok) return m ? m.da : 0;
   const da = Number(m.da) || 0;
   return r2(bt >= da ? bt - Math.floor((bt - da) / p) * p : bt + Math.ceil((da - bt) / p) * p);   // il battito piu vicino dopo "da"

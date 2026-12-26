@@ -25,6 +25,12 @@ if (process.argv[3]) {
   fs.writeFileSync(path.join(dir, 'durate.json'), JSON.stringify(fuori)); process.exit(0);
 }
 
+// il cuore finale: il secondo battito finisce prima che torni l apertura, con ogni musica del catalogo e ogni durata (Dino, 2026-12-26)
+{ const H = require(path.join(qui, 'hf-reel.js')), mus = path.join(__dirname, 'musica'), ko = [];
+  const brani = [null].concat(fs.readdirSync(mus).filter(f => /\.json$/.test(f)).map(f => JSON.parse(fs.readFileSync(path.join(mus, f), 'utf8'))).filter(m => m.bpm));
+  let n = 0; ['breve', 'standard'].forEach(d => brani.forEach(m => { H.ritmo(m, d, 0); const fine = H.battitiCuore(H.R.FINE, H.R.BATTITO)[1] + 0.5; n++; if (fine > H.R.DUR - 0.6 + 0.005) ko.push(d + ' ' + (m ? m.bpm : 'senza musica') + ': il secondo battito finisce a ' + fine.toFixed(2) + ', il cuore esce a ' + (H.R.DUR - 0.6).toFixed(2)); }));
+  if (n < 20 || ko.length) { console.log('KO cuore finale:' + String.fromCharCode(10) + ko.join(String.fromCharCode(10))); process.exit(1); } console.log('cuore finale: ' + n + ' casi, due battiti interi'); }
+
 (async () => {
   const { execFileSync } = require('child_process'), b = await require('puppeteer-core').launch({ executablePath: chrome, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-lcd-text'] });
   let ko = 0, n = 0;
