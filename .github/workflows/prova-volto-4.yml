@@ -94,23 +94,24 @@ jobs:
           printf "%s" "$K" > /tmp/k; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/m.enc | tar -C /tmp/a -xf -; rm -f /tmp/k /tmp/m.enc /tmp/m.b64
           ffmpeg -v error -y -i /tmp/a/voce.m4a /tmp/a/voce.wav
           ffmpeg -v error -y -i /tmp/a/netcomm.mp4 -vf "crop=300:360:90:138,scale=600:-2:flags=lanczos" -c:v libx264 -crf 8 -c:a aac -b:a 128k /tmp/a/vera.mp4
-          ffmpeg -v error -y -i /tmp/a/vera.mp4 -itsoffset 0.2 -i /tmp/a/vera.mp4 -map 0:v -map 1:a -c:v copy -c:a aac /tmp/a/ritardata.mp4
-      - name: La misura vale solo se distingue il video vero da quello ritardato
+      - name: La misura vale solo se sul video vero trova lo scarto giusto
         timeout-minutes: 8
-        run: python -W ignore volto4/guida4.py misura /tmp/a/vera.mp4 /tmp/a/ritardata.mp4 2>&1 | grep -a "^misura\|Error"
+        run: python -W ignore volto4/guida4.py tempo /tmp/a/vera.mp4 2>&1 | grep -a "^tempo\|Error"
       - name: Clip
         timeout-minutes: 35
         run: |
           set -euo pipefail; IMP=$(jq -c .imp volto4/lancio.json); DA=$(jq -r .da volto4/lancio.json)
           ffmpeg -v error -y -ss "$DA" -t 5 -i /tmp/a/netcomm.mp4 -an -vf "crop=300:360:90:138,hqdn3d=1:1:3:3" -c:v libx264 -crf 6 /tmp/a/g.mp4
           python -W ignore volto4/guida4.py ripresa /tmp/a/g.mp4 /tmp/a/voce.wav /tmp/c "$IMP" 2>&1 | { grep -avE "^(I0|W0|INFO)" || true; }
-          python -W ignore volto4/guida4.py misura /tmp/c/*.mp4 2>&1 | grep -a "^misura\|Error"
+          python -W ignore volto4/guida4.py misura /tmp/a/vera.mp4 /tmp/c/*.mp4 2>&1 | grep -a "^misura\|Error"
+          python -W ignore volto4/guida4.py tempo /tmp/a/vera.mp4 /tmp/c/*.mp4 2>&1 | grep -a "^tempo\|Error"
+          ffmpeg -v error -y -ss "$DA" -t 3.5 -i /tmp/a/netcomm.mp4 -vf "crop=300:282:90:138,scale=960:902:flags=lanczos" -c:v libx264 -crf 12 -c:a aac /tmp/c/originale.mp4
       - name: Fogli dei fotogrammi
         if: always()
         run: |
           cd /tmp/c; for f in *.mp4; do n=${f%.mp4}
           ffmpeg -v error -y -i "$f" -vf "fps=2.5,scale=480:-2,tile=4x3" -frames:v 1 -q:v 2 "$n-foglio.jpg" || true
-          ffmpeg -v error -y -ss 1 -i "$f" -vf "crop=480:400:240:560,tile=5x5" -frames:v 1 -q:v 2 "$n-bocca.jpg" || true; done; ls
+          ffmpeg -v error -y -ss 1 -i "$f" -vf "crop=480:340:240:560,tile=5x5" -frames:v 1 -q:v 2 "$n-bocca.jpg" || true; done; ls
       - name: Cifra
         if: always()
         run: |

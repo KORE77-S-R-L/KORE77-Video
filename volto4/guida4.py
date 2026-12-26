@@ -72,13 +72,46 @@ def vivo(foto, voce, num, out, imp="{}"):
     f = V.grana(f, foto); V.scrivi(corpo(f, dx, dy), voce, out, 30)
 
 
-def pulisci(f, lato=(960, 1080), x=0, w=300):
-    """Ripresa vera ingrandita al quadro finale. Il velo blu e viola va via: pelle riportata al colore della fronte, il resto a un neutro caldo."""
+def pulisci(f, lato=(960, 902), x=0, w=300):
+    """Ripresa vera ingrandita al quadro finale, colori suoi. Il quadro finisce sopra il velo viola; quel poco che resta su giacca e camicia si spegne piano. Pelle e barba non si toccano."""
     h = round(w * lato[1] / lato[0]); f = cv2.resize(f[:h, x:x + w], lato, interpolation=cv2.INTER_LANCZOS4); y = cv2.cvtColor(f, cv2.COLOR_BGR2YCrCb).astype(np.float32)
-    b = cv2.GaussianBlur(y, (0, 0), 5); p = np.clip((b[..., 1] - 135.5) / 4, 0, 1); p = cv2.GaussianBlur(p, (0, 0), 2)   # pelle: Cr da 141 in su, stoffe e muro fino a 135
-    s = np.clip((b[..., 2] - 113) / 6, 0, 1) * p; y[..., 2] -= s * (b[..., 2] - 112); y[..., 1] += s * np.clip(149 - b[..., 1], -3, 8)
-    q = 0.9 * (1 - p); y[..., 1] += q * (130 - b[..., 1]); y[..., 2] += q * (123.5 - b[..., 2])
+    b = cv2.GaussianBlur(y, (0, 0), 14); s = 0.8 * np.clip((b[..., 2] - 128.5) / 6, 0, 1); y[..., 1] += s * (129.5 - b[..., 1]); y[..., 2] += s * (126.5 - b[..., 2])
     return cv2.cvtColor(y.clip(0, 255).astype(np.uint8), cv2.COLOR_YCrCb2BGR)
+
+
+def vere(m, foto, modo, voce):
+    """Labbra con l ampiezza vera di Dino: niente aperture piu grandi delle sue, posa di riposo quasi tutta sua."""
+    import librosa
+    y, sr = librosa.load(voce, sr=16000); e = librosa.feature.rms(y=y, frame_length=1024, hop_length=640)[0]; su = np.where(e > 0.06 * e.max())[0]; da, a = su[0] / 25, su[-1] / 25
+    base, tetto = dict(vera=(0.35, 1.8), ampia=(0.48, 2.4))[modo]; g = np.stack([x["exp"].reshape(21, 3)[V.LAB] for x in m]).astype(np.float32); s = foto.reshape(21, 3)[V.LAB]; c = g.mean(0)
+    v = (g - c) * np.clip(V.VERE / np.maximum(g.std(0), 1e-4), base, 1.2); L = tetto * V.VERE + 5e-4; v = L * np.tanh(v / L); q = np.arange(len(m)) / 25
+    w = np.clip(np.minimum((q - da + 0.13) / 0.15, (a + 0.30 - q) / 0.28), 0, 1); w = (w * w * (3 - 2 * w))[:, None, None]
+    d = np.zeros((len(m), 21, 3), np.float32); d[:, V.LAB] = (c + 0.75 * (s - c) + v - s) * w; print("voce da", round(da, 2), "a", round(a, 2)); return d
+
+
+def tempo(vera, *clip):
+    """Labbra a tempo: dalla ripresa vera si impara come il suono muove le sue labbra, poi si cerca lo scarto migliore. Vale solo se sulla ripresa vera, su pezzi mai visti, lo trova a zero."""
+    import librosa
+    from ampixa_talkinghead.detector import FaceLandmarks
+    F = FaceLandmarks()
+    def leggi(v):
+        o = []
+        for x in V.leggi(v):
+            m = F.mesh(cv2.cvtColor(x, cv2.COLOR_BGR2RGB)); h, w = x.shape[:2]; d = lambda i, j: float(np.hypot((m[i, 0] - m[j, 0]) * w, (m[i, 1] - m[j, 1]) * h)); o.append([np.nan] * 2 if m is None else [d(13, 14) / d(33, 263), d(78, 308) / d(33, 263)])
+        o = np.array(o); o = np.where(np.isnan(o), np.nanmedian(o, 0), o); y, sr = librosa.load(v, sr=16000); a = np.log(librosa.feature.melspectrogram(y=y, sr=sr, n_fft=1024, hop_length=640, n_mels=24) + 1e-6).T
+        n = min(len(o), len(a)); o, a = o[:n], a[:n]; o = o - cv2.GaussianBlur(o.astype(np.float32), (1, 0), sigmaX=0.01, sigmaY=25, borderType=cv2.BORDER_REPLICATE); a = (a - a.mean(0)) / (a.std(0) + 1e-3)
+        return o, np.concatenate([np.roll(a, s, 0) for s in range(-3, 4)], 1)
+    def impara(A, o): return np.linalg.solve(A.T @ A + 300 * np.eye(A.shape[1]), A.T @ ((o - o.mean(0)) / (o.std(0) + 1e-6)))
+    def curva(p, o):
+        k = {}
+        for s in range(-10, 11): x, y = p[max(0, -s):len(p) - max(0, s)], o[max(0, s):len(o) + min(0, s)]; k[s] = float(np.mean([np.corrcoef(x[:, c], y[:, c])[0, 1] for c in range(2)]))
+        return k
+    o, A = leggi(vera); n = len(o); p = np.zeros_like(o); b = np.array_split(np.arange(n), 6)
+    for q in b: t = np.setdiff1d(np.arange(n), np.arange(q[0] - 12, q[-1] + 13)); p[q] = A[q] @ impara(A[t], o[t])
+    di = lambda k: f"migliore {max(k, key=k.get)} ({max(k.values()):.2f}) a zero {k[0]:.2f} a +5 {k[5]:.2f} a -5 {k[-5]:.2f}"
+    print("tempo vera", di(curva(p, o)), flush=True); z = [max(k, key=k.get) for k in (curva(p[i:i + 88], o[i:i + 88]) for i in range(0, n - 88, 44))]; print("tempo vera, finestre di 3,5 s: scarti", z, flush=True)
+    print("tempo vera con voce in ritardo di 200 ms", di(curva(np.roll(p, 5, 0)[5:], o[5:])), flush=True); W = impara(A, o)
+    for v in clip: q, B = leggi(v); print("tempo", v.rsplit("/", 1)[-1], di(curva(B @ W, q)), flush=True)
 
 
 def ripresa(clip, voce, cartella, imp="{}"):
@@ -94,7 +127,7 @@ def ripresa(clip, voce, cartella, imp="{}"):
     altri = [i for i in range(21) if i not in V.LAB + OCCHI + SOPRA]
     def ms(self, *a):
         m = ms0(self, *a); n = len(m); X = np.array([x["exp"] for x in self.info["x_s_info_lst"]], np.float32).reshape(-1, 21, 3); rif = np.median(X, 0)
-        b, _ = V.labbra(m, rif.reshape(1, 63), S["modo"], 25); b = b.reshape(n, 21, 3)
+        b = vere(m, rif, S["modo"], voce)
         for x in m[1:]: e = x["exp"].reshape(21, 3).copy(); e[V.LAB] = m[0]["exp"].reshape(21, 3)[V.LAB]; x["exp"] = e.reshape(x["exp"].shape)
         for i in range(n): r = rif - X[A._mirror_index(i, len(X))]; b[i, V.LAB] += r[V.LAB]; b[i, altri] += P["ferma"] * r[altri]
         su = np.clip(X[:, 1, 1] - X[:, 2, 1] + 0.020, 0, None); su = cv2.GaussianBlur(su.reshape(-1, 1), (0, 0), 3, borderType=cv2.BORDER_REPLICATE).ravel()   # fronte distesa nei primi 3,5 s: da -20 a -25
@@ -134,4 +167,4 @@ def misura(*video):
         print("misura", v.rsplit("/", 1)[-1], "labbra media", o.mean().round(3), "massimo", o.max().round(3), "| accordo", round(k[s], 2), "ritardo labbra", s, "| a zero", round(k[0], 2), "| occhi mediana", np.nanmedian(e).round(3), "sotto meta", int((e < 0.5 * np.nanmedian(e)).sum()), flush=True)
 
 
-if __name__ == "__main__": dict(sfondo=sfondo, numeri=numeri, vivo=vivo, ripresa=ripresa, misura=misura)[sys.argv[1]](*sys.argv[2:])
+if __name__ == "__main__": dict(sfondo=sfondo, numeri=numeri, vivo=vivo, ripresa=ripresa, misura=misura, tempo=tempo)[sys.argv[1]](*sys.argv[2:])
