@@ -55,7 +55,7 @@ function reel(d, o) {
   const testo = (k, s, y, h, c) => zona(k, y, h, 'pi-t', `font-size:${misura(s, L, h, 54, 40, INTER, 1.28)}px;color:${c};`, esc(s), true);
   // "esempio" solo nella copertina: la scritta delle altre scene resta al suo posto ma vuota
   const muta = h => h.replace(/>(\s*)esempio(\s*)</g, '><');
-  const disegno = (id, s, y, h, a, D, f, fermo, apre) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, eventi: fermo ? null : eventi, apre }) + '</div>';
+  const disegno = (id, s, y, h, a, D, f, fermo, apre) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + (id === 'cop-mo' || id === 'rit-mo' ? x => x : muta)(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, eventi: fermo ? null : eventi, apre })) + '</div>';
 
   const tempi = [0, R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE];
   // apertura: gia tutta leggibile al primo fotogramma, uguale a quella che torna alla fine

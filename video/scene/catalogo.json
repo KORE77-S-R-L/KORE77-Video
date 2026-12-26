@@ -30,7 +30,7 @@
    "regole": ["lavoro e attesa: [quanto, cosa]","giorni uguali all attesa scritta, ore uguali al lavoro scritto"],
    "esempio": {"tipo":"attesa","richiesta":"Una modifica al catalogo","lavoro":["2 ore","di sviluppo"],"attesa":["2 settimane","di attesa"],"giorni":14,"ore":2}
   },
-  "capi": {"serve":"una domanda cerca tre capi uguali: le schede dicono perche ne trova solo alcuni","evita":"se il testo non parla di schede o attributi del prodotto","apertura":true,"campi":{"esempio":{"tipo":"vero"},"disegno":{"tipo":"scelta","valori":["blazer blu"]},"domanda":{"tipo":"testo","max":28},"risposta":{"tipo":"testo","max":24}},"regole":["trovati: da 1 a 3 indici da 0, i capi che restano accesi; con domanda e risposta","oppure voce (12) e valori: 3 da 10 caratteri, vuoto dove il campo manca; prima: i 3 valori che scattano nei nuovi","oppure regola da sola: due righe [voce 16, valore 10]"],"esempio":{"tipo":"capi","esempio":true,"disegno":"blazer blu","domanda":"Cerco un blazer blu","risposta":"Ne ho trovato uno.","trovati":[0]}},
+  "capi": {"serve":"una domanda cerca tre capi uguali: le schede dicono perche ne trova solo alcuni","evita":"se il testo non parla di schede o attributi del prodotto","apertura":true,"campi":{"esempio":{"tipo":"vero"},"disegno":{"tipo":"scelta","valori":["blazer blu"]},"domanda":{"tipo":"testo","max":28},"risposta":{"tipo":"testo","max":24}},"regole":["trovati: da 1 a 3 indici da 0, i capi che restano accesi; con domanda e risposta","oppure voce (12) e valori: 3 da 10 caratteri, vuoto dove il campo manca; prima: i 3 valori che scattano nei nuovi","oppure regola da sola: due righe [voce 16, valore 10]","fermi: true con trovati, senza altro: solo per la chiusura dei reel a fondi pieni"],"esempio":{"tipo":"capi","esempio":true,"disegno":"blazer blu","domanda":"Cerco un blazer blu","risposta":"Ne ho trovato uno.","trovati":[0]}},
   "codice": {
    "serve": "codice scritto in fretta o da un assistente che nasconde un problema",
    "evita": "per temi senza sviluppo; il codice deve essere plausibile per chi programma",
@@ -67,7 +67,7 @@
     "evento": {"tipo":"testo","max":28},
     "corsie": {"tipo":"elenco","min":2,"max":2,"voce":[{"tipo":"testo","max":22},{"tipo":"testo","max":22},{"tipo":"scelta","valori":[true,false]}]}
    },
-   "regole": ["corsie: [chi, esito, arriva]; una arriva e una no"],
+   "regole": ["corsie: [chi, esito, arriva]; una arriva e una no","sbaglia: true quando anche l altra arriva in fondo, ma con un risultato sbagliato"],
    "esempio": {"tipo":"corsa","evento":"Urgenza del venerdì","corsie":[["Team interno","Online",true],["Solo fornitore","In attesa",false]]}
   },
   "errore": {
@@ -163,6 +163,23 @@
    "regole": ["messaggi: [noi o loro, testo]","nome generico, mai un cliente o un fornitore vero"],
    "esempio": {"tipo":"messaggi","nome":"Agenzia","messaggi":[["noi","Una modifica al catalogo"],["noi","È urgente, oggi si può?"],["loro","Vi mandiamo un preventivo"]],"esito":"Due settimane dopo: ancora fermi"}
   },
+  "misura": {
+   "serve": "una misura del capo sbagliata nella scheda e quella vera, con il metro sul petto",
+   "evita": "se il testo non parla di taglie, misure o vestibilita",
+   "apertura": true,
+   "campi": {
+    "esempio": {"tipo":"vero"},
+    "disegno": {"tipo":"scelta","valori":["blazer blu"]},
+    "voce": {"tipo":"testo","max":12},
+    "prima": {"tipo":"testo","max":8,"facoltativo":true},
+    "valore": {"tipo":"testo","max":8},
+    "voce2": {"tipo":"testo","max":12,"facoltativo":true},
+    "fumetto": {"tipo":"testo","max":28,"facoltativo":true},
+    "esito": {"tipo":"testo","max":28,"facoltativo":true}
+   },
+   "regole": ["prima: il valore sbagliato, barrato; valore: quello giusto, sempre diverso","voce2: il nome del valore giusto, solo con prima"],
+   "esempio": {"tipo":"misura","esempio":true,"disegno":"blazer blu","voce":"In scheda","prima":"52 cm","voce2":"In vendita","valore":"50 cm"}
+  },
   "ordini": {
    "serve": "lo stesso ultimo pezzo venduto due volte",
    "evita": "se il tema non sono giacenze o ordini",
@@ -223,7 +240,7 @@
     "ferma": {"tipo":"indice","di":"canali","facoltativo":true},
     "nota": {"tipo":"testo","max":40}
    },
-   "regole": ["canali: nome, oppure [nome, prezzo di prima]","ferma: canale che non riceve il cambio, contando da 0"],
+   "regole": ["canali: nome, oppure [nome, prezzo di prima]","ferma: canale che non riceve il cambio, contando da 0","notaGrande: true quando la nota e la cosa piu utile da leggere"],
    "esempio": {"tipo":"propaga","esempio":true,"fonte":"Gestionale","prima":"175 €","dopo":"189 €","canali":["Sito","Marketplace"],"ferma":1,"nota":"Il marketplace resta indietro"}
   },
   "strati": {
@@ -249,7 +266,7 @@
     "scritta": {"tipo":"testo","max":40,"facoltativo":true,"con":"vuota"},
     "esempio": {"tipo":"vero","facoltativo":true}
    },
-   "regole": ["una casella per colonna in ogni riga, mai segnaposto","caratteri per casella: 18 con 2 colonne, 11 con 3, 8 con 4","vuota: [riga, colonna] da lasciare vuota, contando da 0, mai la prima colonna; vuole scritta","esempio: true quando i dati non vengono dal testo","larga, riempie e scritta da 50 solo nei video lunghi"],
+   "regole": ["una casella per colonna in ogni riga, mai segnaposto","caratteri per casella: 18 con 2 colonne, 11 con 3, 8 con 4","vuota: [riga, colonna] da lasciare vuota, contando da 0, mai la prima colonna; vuole scritta","esempio: true quando i dati non vengono dal testo","larga, riempie e scritta da 50 solo nei video lunghi","risposta: true con riempie sull ultima riga e 2 colonne: quella riga si stacca dai dati"],
    "esempio": {"tipo":"tabella","colonne":["Decisione","Chi decide"],"righe":[["Prezzi","Commerciale"],["Catalogo","Prodotto"],["Go-live",""]],"vuota":[2,1],"scritta":"Qui il progetto si ferma","esempio":true},
    "perColonne": {"2":18,"3":11,"4":8}
   }

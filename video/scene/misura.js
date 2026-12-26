@@ -7,7 +7,7 @@ const { tempi, esempio } = require('./disegni/tempi.js');
 const NOTTE = '#0F172A', KO = '#B23A2A', OK = '#2F8A50', ORO = '#8A6A1F';   // sul cartoncino chiaro, uguali in tutti i temi
 function vicino(c, s) {
   const { ev, id, b, C, box, tw, entra, to, riga, esc } = c, quando = tempi(c, s), hf = s.fumetto ? 104 : 0, he = s.esito ? 104 : 0, h = b.h - 56 - (hf ? hf + 18 : 0) - (he ? he + 18 : 0);
-  const px = Math.min(h * 1.25, b.w * 0.78), q = px / 200, x0 = -px * 0.06, y0 = Math.max((h - px) / 2, -px * 0.05), xc = x0 + px * 0.86 + 34, wc = b.w - xc - 30, t = quando(0, 0.3), t2 = Math.max(t + 0.7, quando(1, 1.3));
+  const px = Math.min(h * 1.25, b.w * 0.78), q = px / 200, x0 = -px * 0.2, y0 = Math.max((h - px) / 2, -px * 0.05), xc = x0 + px * 0.97 + 26, wc = b.w - xc - 30, t = quando(0, 0.3), t2 = Math.max(t + 0.7, quando(1, 1.3));
   const f = riga(s.valore, wc, 120, 0.68), riga1 = (k, y, hh, pt, col, x, op) => `<div class="mo mo-t" id="${id}-${k}" style="left:${xc}px;top:${y}px;width:${wc}px;height:${hh}px;white-space:nowrap;transform-origin:0% 50%;font-size:${pt}px;color:${col};${op ? 'opacity:0;' : ''}">${esc(x)}</div>`;
   const fv = Math.min(riga(s.voce, wc, 48, 0.66), s.voce2 ? riga(s.voce2, wc, 48, 0.66) : 48), yv = h * (s.prima ? 0.14 : 0.3), yg = s.prima ? h * 0.54 : yv + 64;
   box('k', b.x, b.y, b.w, h, 'mo', `overflow:hidden;border-radius:30px;background:#FFFCF5;box-shadow:0 20px 50px ${C.ombra};`,
