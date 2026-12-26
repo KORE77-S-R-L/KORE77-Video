@@ -271,7 +271,7 @@ function breve(s, max) {
 
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
-  if (d.racconto) return RA.reel(d, { R, W, H, X: G.sx, L: G.dx - G.sx, Y0: H < 1600 ? 64 : 250, Y1: H < 1600 ? 1286 : TT ? 1440 : 1480, scuro: TT, ev: TTM ? EVENTI : null, finale, T: TT ? TEMI.notte : TEMI.avorio, ANELLO, invito: profilo(d) ? 'Segui KORE77' : 'Leggi su kore77.com' });
+  if (d.racconto) return RA.reel(d, { R, W, H, X: G.sx, L: G.dx - G.sx, Y0: H < 1600 ? 64 : 250, Y1: H < 1600 ? 1286 : TT ? 1440 : 1480, scuro: TT, ev: TTM ? EVENTI : null, finale, T: TT ? TEMI.notte : TEMI.avorio, ANELLO, invito: profilo(d) || TT ? 'Segui KORE77' : 'Leggi su kore77.com' });
   if (d.mostra && d.mostra.pieno) return PI.reel(d, { R, W, H, M, ANELLO, X: G.sx, L: G.dx - G.sx, Y0: H < 1600 ? 64 : 250, Y1: H < 1600 ? 1286 : TT ? 1440 : 1480, battiti: battitiCuore(R.FINE, R.BATTITO), fine: TEMI[d.modello] || TEMI.notte, cuoreFondo: TEMI.avorio.finale, tiktok: TT, eventi: EVENTI });
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const fotoX = w => w <= L ? SX : FX;   // riquadro stretto: in riga con testo e logo (nel 4:5 le foto larghe sporgono dalla colonna)
