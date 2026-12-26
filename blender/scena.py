@@ -33,7 +33,7 @@ def cartone(k):                              # cartone nuovo: fibra fine, onda a
     r = n.new('ShaderNodeTexNoise'); r.inputs['Scale'].default_value = 120; r.inputs['Detail'].default_value = 6; r.inputs['Roughness'].default_value = 0.72
     s = n.new('ShaderNodeMapping'); s.inputs['Scale'].default_value = (1, 1, 1.7); t.links.new(co.outputs['Object'], s.inputs[0]); t.links.new(s.outputs[0], r.inputs['Vector'])
     f = n.new('ShaderNodeValToRGB'); base = random.uniform(0.92, 1.08); e = f.color_ramp.elements
-    c0, c1 = lin('AE8759'), lin('BC966A'); e[0].position, e[1].position = 0.25, 0.75
+    c0, c1 = [lin(q) for q in (('A98A66', 'B79B78'), ('9C7D5B', 'AB8E6B'), ('B79C7A', 'C4AC8C'), ('8F6F4E', '9D7F5E'), ('AD9272', 'BBA384'), ('A2866A', 'B09779'))[k % 6]] if PULITA else (lin('AE8759'), lin('BC966A')); e[0].position, e[1].position = 0.25, 0.75
     e[0].color = [min(1, x * base) for x in c0[:3]] + [1]; e[1].color = [min(1, x * base) for x in c1[:3]] + [1]
     t.links.new(r.outputs[0], f.inputs[0]); t.links.new(f.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.82; b.inputs['Specular IOR Level'].default_value = 0.25
     w = n.new('ShaderNodeTexWave'); w.bands_direction = 'X'; w.inputs['Scale'].default_value = 52; t.links.new(co.outputs['Object'], w.inputs['Vector'])
@@ -50,7 +50,7 @@ NASTRO, FESSURA, CARTA, ORO = nastro(), liscio('fessura', '2A1D10', 1, 0), lisci
 def immagine(nome, file, spec=0.5):                            # etichette inventate (ordine, capo, taglia, quantita); i codici non si leggono: provati con un lettore
     m, t, b = mat(nome); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'etichette', file))
     t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; b.inputs['Specular IOR Level'].default_value = spec; return m
-ETI = [immagine('et%d' % k, ('v%02d.png' if PULITA else 'e%02d.png') % k) for k in range(16)]; random.shuffle(ETI); GIRO = [0]
+ETI = [immagine('et%d' % k, ('w%02d.png' if PULITA else 'e%02d.png') % k) for k in range(16)]; random.shuffle(ETI); GIRO = [0]
 
 # ---------- oggetti ----------
 def ogg(nome, bm, m):
@@ -63,12 +63,33 @@ def foglio(nome, w, h, m):                   # rettangolo verticale rivolto vers
     bm = bmesh.new(); v = [bm.verts.new((x * w / 2, 0, z * h / 2)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; f = bm.faces.new(v); u = bm.loops.layers.uv.new()
     for l, c in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[u].uv = c
     return ogg(nome, bm, m)
+def segno(nome):                             # simbolo stampato: inchiostro consumato, trasparente dove non c e
+    m, t, b = mat(nome); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'etichette', nome + '.png')); t.links.new(i.outputs[0], b.inputs['Base Color']); t.links.new(i.outputs[1], b.inputs['Alpha']); b.inputs['Roughness'].default_value = 0.85; return m
+if PULITA:
+    from mathutils import noise
+    noise.seed_set(7); _cubo, SEGNO, RS = cubo, [0], random.Random(31); SEGNI = [segno('segno_alto'), segno('segno_fragile')]
+    def cubo(nome, w, d, h, m, sm=0.0):      # pacchi segnati: facce appena incavate, spigoli e angoli schiacciati
+        if nome != 'pacco': return _cubo(nome, w, d, h, m, sm)
+        SEGNO[0] += 3.7; q = SEGNO[0]; bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(w, d, h), verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.004, segments=2, profile=0.6, affect='EDGES'); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=14, use_grid_fill=True)
+        for v in bm.verts:
+            x, y, z = v.co.x / w * 2, v.co.y / d * 2, v.co.z / h * 2; bordo = sorted((abs(x), abs(y), abs(z)))[1]; n = noise.noise(Vector((v.co.x * 9 + q, v.co.y * 9, v.co.z * 9)))
+            g = -0.0016 * abs(n) * (1 - bordo ** 6) - (0.009 * max(0, noise.noise(Vector((x * 1.3 + q, y * 1.3, z * 1.3))) - 0.05) if bordo > 0.93 else 0)
+            if z > -0.97: v.co += Vector((x, y, z)).normalized() * g
+        o = ogg(nome, bm, m)
+        for f in o.data.polygons: f.use_smooth = True
+        o.data.set_sharp_from_angle(angle=math.radians(35)); return o
+def mano(co, f, forza=1.0):                  # camera tenuta a mano: movimento minimo e lento, mai a scatti
+    t = f / FPS * 0.9; n = [noise.noise(Vector((t, 7.7 * k, 3.1))) for k in range(5)]; co.location += Vector((n[0], n[1] * 0.4, n[2])) * 0.0045 * forza
+    from mathutils import Euler
+    co.rotation_quaternion = co.rotation_quaternion @ Euler((n[3] * 0.0032 * forza, n[4] * 0.0032 * forza, n[0] * 0.0022 * forza)).to_quaternion()
 def pacco(x, y, z, w, d, h, gira, eti=True):
     c = cubo('pacco', w, d, h, random.choice(CART), 0.0035); c.location = (x, y, z + h / 2 + 0.0005); c.rotation_euler.z = gira
     def su(o, p): o.parent = c; o.location = p
     su(cubo('fessura', 0.0022, d * 0.985, 0.0008, FESSURA), (0, 0, h / 2)); su(cubo('nastro', 0.05, d + 0.0008, 0.0006, NASTRO), (0, 0, h / 2 + 0.0004))
     giu = min(RN.uniform(0.06, 0.1), h * 0.42); su(cubo('nastro', 0.05, 0.0006, giu, NASTRO), (RN.uniform(-0.002, 0.002), -d / 2 - 0.0003, h / 2 - giu / 2))
     if eti: lw = min(0.135, w * 0.62); GIRO[0] += 1; e = foglio('eti', lw, lw * 2 / 3, ETI[GIRO[0] % 16]); su(e, (random.choice((-1, 1)) * (w / 2 - lw / 2 - 0.02), -d / 2 - 0.0008, -h * 0.12)); e.rotation_euler.y = random.uniform(-0.03, 0.03)
+    if PULITA and h > 0.15 and w > 0.2 and RS.random() < 0.6: q = foglio('segno', 0.062, 0.062, RS.choice(SEGNI)); su(q, ((-1 if not eti or e.location.x > 0 else 1) * (w / 2 - 0.055), -d / 2 - 0.0007, h / 2 - 0.055 - RS.uniform(0, 0.02)))
+    if PULITA and eti: s = RS.uniform(0.78, 1.12); e.scale = (s, 1, s); e.rotation_euler.y = RS.uniform(-0.07, 0.07); e.location.z += RS.uniform(-0.01, 0.03)
 with bpy.data.libraries.load(os.path.join(RIS, 'steel_frame_shelves_01', 'steel_frame_shelves_01.blend')) as (da, a): a.objects = da.objects
 pezzi = [o for o in a.objects if o and o.type == 'MESH']; mat_inv = []
 for o in pezzi: sc.collection.objects.link(o)
@@ -98,7 +119,7 @@ for k in range(-2, 3):
                 if x < cx - VUOTO / 2 and x + w > cx - VUOTO / 2 - 0.12: w = cx - VUOTO / 2 - x
                 if abs(x + 0.001 - (cx - VUOTO / 2)) < 0.01: x = cx + VUOTO / 2; continue
                 if w < 0.14: x += w; continue
-            d = random.uniform(0.28, 0.36); y = cy - prof / 2 + d / 2 + random.uniform(0.035, 0.06)
+            d = random.uniform(0.28, 0.36); y = cy - prof / 2 + d / 2 + (random.uniform(0.02, 0.11) if PULITA else random.uniform(0.035, 0.06))
             pacco(x + w / 2, y, mn.z + z, w - 0.014, d, h, random.uniform(-0.025, 0.025))
             if h < lim * 0.45 and random.random() < 0.55: pacco(x + w / 2, y + 0.01, mn.z + z + h, w * 0.8, d * 0.9, min(0.13, lim - h), random.uniform(-0.05, 0.05), False)
             x += w
@@ -122,13 +143,17 @@ def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, loc
 piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z), (0, 0, 0)); piano('muro', 14, 6, da_foto('white_plaster_02', 0.5, 'E9DFCB'), (cx, cy + prof / 2 + 0.12, mn.z + 3), (math.pi / 2, 0, 0))
 
 MURO = bpy.context.object
+if PULITA:
+    for q in MURO.data.materials[0].node_tree.nodes:
+        if q.type == 'NORMAL_MAP': q.inputs[0].default_value = 0.12
+        if q.type == 'MIX': q.inputs[7].default_value = lin('B9BFC2')
 # ---------- luce ----------
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(os.path.join(RIS, 'studio_small_08.hdr'))
 t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = 0.35
 MIRA = Vector((cx, cy - prof / 2 + 0.1, mn.z + fini[CEN] + luce_h * 0.45))
 LUCI = []
 def area(pos, mira, pot, lato, col, vista=True):
-    L = bpy.data.lights.new('l', 'AREA'); L.energy = pot; L.size = lato; L.color = lin(col)[:3]; LUCI.append((L, pot)); o = bpy.data.objects.new('l', L); sc.collection.objects.link(o); o.visible_camera = vista; o.location = pos; o.rotation_euler = (mira - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+    L = bpy.data.lights.new('l', 'AREA'); L.energy = pot; L.size = lato; L.color = lin({'FFF1DC': 'F1F4F6', 'FFE6BC': 'F6F1E8', 'FFEBCB': 'F1F1EE', 'FFEFD6': 'F3F1EC'}.get(col, col) if PULITA else col)[:3]; LUCI.append((L, pot)); o = bpy.data.objects.new('l', L); sc.collection.objects.link(o); o.visible_camera = vista; o.location = pos; o.rotation_euler = (mira - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
 area((cx - 1.9, cy - 2.6, mn.z + 3.1), MIRA, 135, 2.4, 'FFF1DC'); area((cx + 2.4, cy - 2.2, mn.z + 1.6), MIRA, 28, 2.2, 'DCE6F2')
 area((cx, cy - prof / 2 - 0.35, mn.z + fini[CEN] + luce_h + 0.75), MIRA + Vector((0, 0.08, -0.15)), 6, 0.25, 'FFE6BC')      # luce raccolta sul posto vuoto
 
@@ -153,6 +178,7 @@ for f in range(N):
 for f in range(N):
     k = dolce((f / FPS + 0.5) / (FERMA + 0.5)); m = MIRA + Vector((-0.17 * (1 - k), 0, 0.03 * (1 - k)))   # il posto vuoto si vede gia dal primo fotogramma
     q = deriva(f / FPS); giu = Vector((0, 0, -0.0135 * q)); m += giu; co.location = MIRA + giu + Vector((0.03 * q, 0.105 * q, -0.004 * q)) + Vector((-0.62 * (1 - k), -2.62 * (1 - k) - 2.05 * k, 0.22 * (1 - k) + 0.10 * k)); co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (m - co.location).length
+    if PULITA: co.location += Vector((-0.78, 0.13, 0.05)); co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (m - co.location).length; cam.dof.aperture_fstop = 2.4; mano(co, f)      # di tre quarti, con poca profondita di campo
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f); cam.dof.keyframe_insert('focus_distance', frame=f)
 
 # ---------- resa ----------
