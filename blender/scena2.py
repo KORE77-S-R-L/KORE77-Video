@@ -141,7 +141,7 @@ def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 for f in range(N):
     t = f / FPS; k = 0.52 * dolce((t + 0.30) / 1.60) + 0.48 * t / DUR; per.rotation_euler = (-math.radians(107) * sale(t) * giu(t), 0, 0); per.keyframe_insert('rotation_euler', index=0, frame=f)
     K.value = max(0, dolce((sale(t) - 0.18) / 0.82) + (0.05 * math.exp(-5 * (t - APERTO)) * math.sin(11 * (t - APERTO)) if t > APERTO else 0))
-    K.value *= 1 - dolce((t - CHIUDE - 0.10) / 0.40); K.keyframe_insert('value', frame=f)      # la velina esce e rientra insieme al coperchio
+    K.value *= 1 - dolce((t - CHIUDE - 0.16) / 0.52); K.keyframe_insert('value', frame=f)      # la velina esce e rientra insieme al coperchio
     pi, dist = math.radians(25 + 14 * k), 0.93 - 0.11 * k; m = Vector((0, 0, 0.085)); gx = math.radians(-11 + 17 * k)
     z = dolce((t - CHIUDE - 0.10) / (DUR - 0.10 - CHIUDE - 0.10)); m = m.lerp(Vector((0, -D / 2, 0.046)), z); gx *= 1 - z; pi += (math.radians(13) - pi) * z; dist += (0.60 - dist) * z      # alla fine l etichetta e dritta e ferma: da li parte il biglietto
     co.location = m + Vector((math.sin(gx) * math.cos(pi), -math.cos(gx) * math.cos(pi), math.sin(pi))) * dist; co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y')

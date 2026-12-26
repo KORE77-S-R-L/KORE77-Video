@@ -71,8 +71,8 @@ jobs:
             node blender/monta2.js fuori/veloce fuori/veloce.mp4; node blender/monta2.js fuori/veloce fuori/veloce-riga.mp4 riga
           elif [ "$PASSO" = lembi2 ]; then mkdir -p fuori; python3 blender/risorse.py ris 2
             sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null; node blender/etichette2.js
-            PY=scena2 prova lembi --risorse ris --campioni 10 --scala 50 --quadri 8,10,12,14,17,20,30,72,75,78,80,82,84,87
-            ffmpeg -v error -pattern_type glob -i 'fuori/lembi/q*.png' -vf 'crop=iw:ih*0.62:0:0,tile=7x2' -frames:v 1 -q:v 3 fuori/lembi.jpg
+            PY=scena2 prova lembi --risorse ris --campioni 10 --scala 50 --quadri 8,10,12,14,17,24,72,74,76,78,80,82,84,86,88,91
+            ffmpeg -v error -pattern_type glob -i 'fuori/lembi/q*.png' -vf 'crop=iw:ih*0.62:0:0,tile=8x2' -frames:v 1 -q:v 3 fuori/lembi.jpg
           elif [ "$PASSO" = prove ]; then mkdir -p fuori; python3 blender/risorse.py ris
             PY=scena prova scena --risorse ris --campioni 16 --scala 60 --quadri 67,78,95,120,171
           elif [ "$PASSO" = chiusura2 ]; then prova chiusura2 --motore cycles --campioni 24 --veloce --avorio --mov 1.2 --svelto 0.5 --scritta 1.02 --centro --da-a 66,113
