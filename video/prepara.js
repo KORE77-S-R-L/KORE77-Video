@@ -19,8 +19,11 @@ const RACCONTO = require('./racconto/index.js');
 // testi e dati delle scene: niente caratteri di controllo, lunghezze e profondita limitate
 const pulisciDati = (v, max = 60) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, max) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(x => pulisciDati(x, max)) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k], max); return o; }, {}) : '';
 
-// copertine di kore77.com o foto di Pixabay copiate da K-Hub su Drive (indirizzo pubblico lh3, K-Hub - Social Foto.gs)
+// copertine di kore77.com o foto di Pixabay copiate da K-Hub su Drive (indirizzo pubblico lh3, K-Hub - Social Foto.gs),
+// oppure foto libere di questo repository (video/foto, fonte e licenza in FONTI.md) al commit intero: il contenuto non puo cambiare
+const FOTO_REPO_RE = /^https:\/\/raw\.githubusercontent\.com\/KORE77-S-R-L\/KORE77-Video\/[0-9a-f]{40}\/video\/foto\/[a-z0-9-]{1,80}\.jpg$/;
 const FOTO_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_-]+-og\.jpg|lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{20,80})$/;
+const fotoOk = u => FOTO_RE.test(u) || FOTO_REPO_RE.test(u);
 const LOGO = 'https://www.kore77.com/images/KORE77_footer.png';
 const CUORE = 'https://www.kore77.com/images/KORE77_logo.png';
 const MODELLI = ['notte', 'avorio', 'editoriale'];
@@ -177,7 +180,9 @@ function testo(v, max, nome) {
   return s;
 }
 async function scarica(url, file) {
-  const r = await fetch(url, { redirect: 'follow' });
+  const repo = FOTO_REPO_RE.test(url), leggi = () => fetch(url, { redirect: repo ? 'error' : 'follow' });   // dal repository mai un rinvio a un altro sito
+  let r = await leggi();
+  for (let i = 1; repo && i <= 3 && (r.status === 429 || r.status >= 500); i++) { await new Promise(ok => setTimeout(ok, i * 10000)); r = await leggi(); }   // GitHub limita gli indirizzi condivisi
   if (!r.ok) errore('download non riuscito: ' + url + ' (HTTP ' + r.status + ')');
   const b = Buffer.from(await r.arrayBuffer());
   if (b.length < 1000 || b.length > 15 * 1024 * 1024) errore('file inatteso da ' + url + ' (' + b.length + ' byte)');
@@ -226,7 +231,7 @@ async function main() {
   const foto = String(d.foto || '');
   // senza foto (2026-12-11): ammesso solo per il reel solo testo, la storia resta l immagine di K-Hub
   const senzaFoto = !foto && d.solo === 'reel' && d.regia && d.regia.formato === 'testo';
-  if (!senzaFoto && !FOTO_RE.test(foto)) errore('foto non valida: solo le copertine di kore77.com o le foto di K-Hub su Drive');
+  if (!senzaFoto && !fotoOk(foto)) errore('foto non valida: solo le copertine di kore77.com, le foto di K-Hub su Drive o quelle di video/foto');
   const mov = Number(d.movimento);
   const dati = {
     id,
@@ -342,6 +347,12 @@ function prova() {
   SCENE.TIPI.forEach(t => assert.ok(SCENE.controlla(rotta({ tipo: t })).length, 'scena vuota da scartare: ' + t));
   [null, 'testo', 7, []].forEach(x => assert.ok(SCENE.controlla(rotta(x)).length));
   [undefined, null, {}, { mostra: 1 }, { mostra: { copertina: buona, punti: [buona] } }].forEach(x => assert.ok(SCENE.controlla(x).length));
+  // foto ammesse (2026-12-26): copertine del sito, Drive e video/foto di questo repository al commit intero, niente altro
+  const c40 = 'a10a2ce'.padEnd(40, '0'), repo = 'https://raw.githubusercontent.com/KORE77-S-R-L/KORE77-Video/';
+  ['https://www.kore77.com/images/blog/covers/1-1-og.jpg', 'https://lh3.googleusercontent.com/d/' + 'A'.repeat(33), repo + c40 + '/video/foto/giacca-grigia.jpg'].forEach(u => assert.ok(fotoOk(u), 'da ammettere: ' + u));
+  ['main/video/foto/a.jpg', 'a10a2ce/video/foto/a.jpg', c40 + '/video/foto/../prepara.jpg', c40 + '/video/foto/x/a.jpg', c40 + '/video/a.jpg', c40 + '/video/foto/a.png', c40 + '/video/foto/a.jpg?x=1', c40 + '/video/foto/a.jpg#x', c40.toUpperCase() + '/video/foto/a.jpg', c40 + '/video/foto/a.jpg\n']
+    .forEach(p => assert.ok(!fotoOk(repo + p), 'da rifiutare: ' + p));
+  ['https://raw.githubusercontent.com/altri/KORE77-Video/' + c40 + '/video/foto/a.jpg', 'http' + repo.slice(5) + c40 + '/video/foto/a.jpg', 'https://upload.wikimedia.org/a.jpg'].forEach(u => assert.ok(!fotoOk(u), 'da rifiutare: ' + u));
   console.log('prepara.js: prova ok');
 }
 if (require.main === module) { if (process.argv[2] === '--prova') prova(); else main().catch(e => errore(e.message)); }
