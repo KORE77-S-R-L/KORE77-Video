@@ -16,3 +16,10 @@ Indirizzo da usare: raw.githubusercontent.com con il commit intero di main (vide
 - Licenza: Licenza Unsplash (https://unsplash.com/license), letta il 26/12/2026
 - Ritaglio 1200 x 628, senza dati EXIF
 - sha256: a36f21b6bb2cceedad69f76246196506d4da9e77011d8f428ca4a42e66d0932b
+
+## commessa-tablet.jpg
+- Pagina: https://unsplash.com/photos/WdYKJQvBF2o
+- Autore: Vitaly Gariev, pubblicata il 22/7/2025
+- Licenza: Licenza Unsplash (https://unsplash.com/license), letta il 26/12/2026
+- Ritaglio 1200 x 628, senza dati EXIF
+- sha256: c23af9accb314cd553afd6edac8faea98fecc68d63fae85ae58635d673d59260
