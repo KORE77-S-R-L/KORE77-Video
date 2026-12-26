@@ -36,7 +36,7 @@ jobs:
   resa:
     if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta' && inputs.passo != 'fogli2' && inputs.passo != 'ora' && inputs.passo != 'riprese'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.passo == 'rulliera' && 15 || 60 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
