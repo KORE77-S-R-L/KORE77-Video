@@ -91,7 +91,7 @@ function reel(d, o) {
       `<div class="ra ra-m" style="left:46px;top:${r2(78 + (rig - 78 - v) / 2)}px;font-size:${v}px;line-height:1;white-space:nowrap;color:${NOTTE};">${esc(b.valore)}</div>`) + (mis && mis.parte === 'b1' ? '' : stato(b.stato, GRIGIO, k + '-via') + stato(esito, col, k + '-fine')) + '</div>'; };
 
   // ombra sul basso delle scene chiare, solo scuro: la descrizione di TikTok e bianca
-  const ombra = scuro ? `<div class="ra" style="left:0;top:${Y1}px;width:${W}px;height:${H - Y1}px;background:linear-gradient(180deg,rgba(8,13,26,0) 0%,rgba(8,13,26,0.72) 45%);"></div>` : '';
+  const ombra = scuro ? `<div class="ra" style="left:0;top:${Y1}px;width:${W}px;height:${H - Y1}px;background:linear-gradient(180deg,rgba(74,54,8,0) 0%,rgba(74,54,8,0.5) 35%,rgba(74,54,8,0.8) 100%);"></div>` : '';
 
   // 1) blocco: l oggetto prova tre volte e non passa, poi la camera entra nel simbolo. Il CSS e gia il primo fotogramma: serve uguale per l anello.
   // Tre aperture diverse per composizione, colore di partenza e movimento; tutto fra 240 e 1680 px, dove taglia la griglia di Instagram
