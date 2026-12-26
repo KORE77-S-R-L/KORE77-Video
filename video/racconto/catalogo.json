@@ -281,7 +281,7 @@
     },
     "giusto": {
      "tipo": "testo",
-     "max": 40
+     "max": 44
     },
     "nota": {
      "tipo": "testo",
@@ -297,6 +297,66 @@
     "pezzo": "errore",
     "sbagliato": "Non sappiamo farlo",
     "giusto": "Non abbiamo le credenziali"
+   }
+  },
+  "tabella": {
+   "serve": "due dati gia noti e il terzo che si ricava, vuoto finche non arriva: per un conto o un confronto che nessuno ha fatto",
+   "campi": {
+    "colonne": {
+     "tipo": "elenco",
+     "min": 2,
+     "max": 2,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 16
+      },
+      {
+       "tipo": "testo",
+       "max": 12
+      }
+     ]
+    },
+    "righe": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 3,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 18
+      },
+      {
+       "tipo": "testo",
+       "max": 9
+      }
+     ]
+    }
+   },
+   "regole": [
+    "colonne: [che cosa, di chi o quando]",
+    "righe: [cosa, valore]; la terza si riempie per ultima e deve tornare con le prime due"
+   ],
+   "esempio": {
+    "pezzo": "tabella",
+    "colonne": [
+     "In un giorno",
+     "Chat AI"
+    ],
+    "righe": [
+     [
+      "Costo",
+      "20 €"
+     ],
+     [
+      "Ordini dalla chat",
+      "8"
+     ],
+     [
+      "Costo per ordine",
+      "2,50 €"
+     ]
+    ]
    }
   }
  },

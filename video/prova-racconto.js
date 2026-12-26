@@ -11,7 +11,7 @@ const MINIMO = 40, copia = x => JSON.parse(JSON.stringify(x));
 const PAROLE = 'magazzino commerciale ordini prodotto campagna gestionale marketing dati nuovo cambiamento'.split(' ');
 const lungo = n => { let s = '', i = n; while (s.length < n) { const w = PAROLE[i++ % PAROLE.length]; s += (s ? ' ' : '') + (s.length + w.length + 1 > n ? 'commerciale'.slice(0, Math.max(1, n - s.length - 1)) : w); } s = s.slice(0, n).trim(); return s + 'o'.repeat(n - s.length); };
 const una = n => 'Commercializzazione'.slice(0, n);
-const ORDINI = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0], [0, 1, 3], [3, 0, 1], [1, 3, 0], [2, 3, 1], [4, 0, 2], [1, 4, 0], [2, 1, 4]], T = cat.testi, P = cat.parti, Z = cat.pezzi;
+const ORDINI = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0], [0, 1, 3], [3, 0, 1], [1, 3, 0], [2, 3, 1], [4, 0, 2], [1, 4, 0], [2, 1, 4], [5, 0, 4], [0, 5, 1], [4, 2, 5]], T = cat.testi, P = cat.parti, Z = cat.pezzi;
 // stili che coprono ogni coppia pezzo-fondo-posizione, ogni apertura, uscita, camera e arrivo: a ogni caso quello che ne aggiunge di piu
 function stili(casi) {
   const S = RA.SCELTE, visti = new Set(), tutti = [], arrivo = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
@@ -24,7 +24,8 @@ function dati(massimo, ordine, simbolo, stile) {
     { pezzo: 'conto', esempio: true, nostro: u(Z.conto.campi.nostro, 'Voi'), voci: giro(i => [t(Z.conto.campi.voci.voce[0], 'CRM'), i ? u(Z.conto.campi.voci.voce[1], 'Voi').replace(/.$/, 'x') : u(Z.conto.campi.nostro, 'Voi')]) },
     { pezzo: 'lista', esempio: true, righe: [0, 1, 2].map(q => [u(Z.lista.campi.righe.voce[0], 'Dati'), t(Z.lista.campi.righe.voce[1], 'No')].concat(q ? [] : [t(Z.lista.campi.righe.voce[2], 'Si').replace(/.$/, 'x')])) },
     { pezzo: 'pagina', esempio: true, campi: [0, 1, 2].map(() => [u(Z.pagina.campi.campi.voce[0], 'Peso'), u(Z.pagina.campi.campi.voce[1], '1 kg'), u(Z.pagina.campi.campi.voce[2], 'PIM')]) },
-    { pezzo: 'errore', sbagliato: t(Z.errore.campi.sbagliato, 'No'), giusto: t(Z.errore.campi.giusto, 'Si'), ...(massimo ? { nota: t(Z.errore.campi.nota, 'Nota') } : {}) }];
+    { pezzo: 'errore', sbagliato: t(Z.errore.campi.sbagliato, 'No'), giusto: t(Z.errore.campi.giusto, 'Si'), ...(massimo ? { nota: t(Z.errore.campi.nota, 'Nota') } : {}) },
+    { pezzo: 'tabella', esempio: true, colonne: [0, 1].map(q => t(Z.tabella.campi.colonne.voce[q], 'Voce')), righe: [0, 1, 2].map(() => [t(Z.tabella.campi.righe.voce[0], 'Resi'), massimo ? '1.234,56€' : '8']) }];
   return { id: 'prova', modello: 'avorio', titolo: t(T.titolo, 'Titolo'), occhiello: t(T.occhiello, 'Prova'), chiusuraTitolo: t(T.chiusuraTitolo, 'Fine'), chiusuraTesto: t(T.chiusuraTesto, 'Testo.'), punti: [0, 1, 2].map(() => ({ titolo: t(T['punti.titolo'], 'Punto'), testo: t(T['punti.testo'], 'Testo.') })),
     logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), musica: false,
     racconto: { oggetto: { nome: t(P.oggetto.campi.nome, 'Reso').slice(0, 18), valore: u(P.oggetto.campi.valore, '7'), stato: t(P.oggetto.campi.stato, 'In viaggio'), esempio: true }, blocco: { simbolo, esito: t(P.blocco.campi.esito, 'Fermo') }, punti: ordine.map(i => pezzi[i]), arrivo: { esito: t(P.arrivo.campi.esito, 'Qui') }, ...(stile ? { stile } : {}) } };
@@ -35,7 +36,7 @@ if (process.argv[2] === 'pagine') {
   const H = require('./hf-reel.js'), [, , , formato, dir] = process.argv, fuori = {};
   H.formatoProva(formato);
   const casi = []; [0, 1, 2].forEach(g => ORDINI.forEach((o, i) => casi.push({ ordine: o, massimo: (i + g) % 2 === 0, simbolo: cat.parti.blocco.campi.simbolo.valori[(i + g) % 3] }))); const st = stili(casi);
-  casi.forEach((c, i) => { const s = i ? st[i] : undefined, d = dati(c.massimo, c.ordine, c.simbolo, s), id = i + '-' + c.ordine.join('') + (c.massimo ? '-lunghi' : '-corti') + (s ? '-' + s.apertura + '-' + s.arrivo : ''), ko = RA.controlla(d); if (ko.length) throw new Error(ko.join('; ')); H.progetto(d, path.join(dir, id), 'reel'); fuori[id] = { R: Object.assign({}, H.R), stile: s || RA.STILE0, pezzi: d.racconto.punti.map(x => x.pezzo) }; });
+  casi.forEach((c, i) => { const s = i ? st[i] : undefined, d = dati(c.massimo, c.ordine, c.simbolo, s), id = i + '-' + c.ordine.join('') + (c.massimo ? '-lunghi' : '-corti') + (s ? '-' + s.apertura + '-' + s.arrivo : ''), ko = (() => { if (i >= casi.length - 4) d.racconto.apertura = { tipo: 'blocco', tessere: c.massimo ? ['Commerciale1', 'Magazzino123', 'Contabilita1'] : ['CRM', 'ERP', 'PIM'], nota: c.massimo ? 'Commerciale e magazzino1' : 'Uno' }; return RA.controlla(d); })(); if (ko.length) throw new Error(ko.join('; ')); H.progetto(d, path.join(dir, id), 'reel'); fuori[id] = { R: Object.assign({}, H.R), stile: s || RA.STILE0, pezzi: d.racconto.punti.map(x => x.pezzo) }; });
   fs.writeFileSync(path.join(dir, 'casi.json'), JSON.stringify(fuori));
   // ripresa continua: titolo accanto al lucchetto su una riga, su due, e con le parole piu lunghe che regge
   const continui = {}; ['Fatevi dare', "Fatevi dare dall'agenzia", "Fatevi consegnare dal fornitore", "Fatevi dare dall'agenzia"].forEach((s, i) => { const d = dati(false, [0, 1, 2], 'lucchetto'); d.id = 'collaudo-continuo-' + i; d.racconto.oggetto = { nome: 'Ordine', valore: '1042', stato: 'Verso il gestionale', esempio: true }; d.racconto.blocco.esito = 'Non è nel gestionale'; d.racconto.arrivo.esito = 'Arrivato';
@@ -55,6 +56,8 @@ let n = 0, ko = 0; const esito = (ok, s) => { n++; if (!ok) ko++; if (!ok || pro
   Z.conto.campi.voci.voce.forEach((c, i) => prova('conto.voci ' + i, c.max, (d, v) => { d.racconto.punti[1].voci[2][i] = v; if (i) { d.racconto.punti[1].voci[1][1] = 'Altri'; } }));
   Z.lista.campi.righe.voce.forEach((c, i) => prova('lista.righe ' + i, c.max, (d, v) => { d.racconto.punti[2].righe[0][i] = v; }));
   Z.pagina.campi.campi.voce.forEach((c, i) => prova('pagina.campi ' + i, c.max, (d, v) => { d.racconto.punti[2] = { pezzo: 'pagina', campi: [['Peso', '1', 'PIM'], ['Peso', '1', 'PIM'], ['Peso', '1', 'PIM']] }; d.racconto.punti[2].campi[1][i] = v; }));
+  { const tb = f => (d, v) => { const x = { pezzo: 'tabella', colonne: ['A', 'B'], righe: [['a', '1'], ['b', '2'], ['c', '3']] }; f(x, v); d.racconto.punti[2] = x; }; Z.tabella.campi.colonne.voce.forEach((c, i) => prova('tabella.colonne ' + i, c.max, tb((x, v) => { x.colonne[i] = v; }))); Z.tabella.campi.righe.voce.forEach((c, i) => prova('tabella.righe ' + i, c.max, tb((x, v) => { x.righe[2][i] = v; }))); }
+  prova('apertura.nota', 24, (d, v) => { d.racconto.apertura = { tipo: 'blocco', tessere: ['A', 'B', 'C'], nota: v }; }); prova('apertura.tessere', 12, (d, v) => { d.racconto.apertura = { tipo: 'blocco', tessere: ['A', v, 'C'], nota: 'N' }; });
   ['sbagliato', 'giusto', 'nota'].forEach(q => prova('errore.' + q, Z.errore.campi[q].max, (d, v) => { d.racconto.punti[2] = Object.assign({ pezzo: 'errore', sbagliato: 'No', giusto: 'Si' }, { [q]: v }); }));
   esito(cat.parti.blocco.campi.simbolo.valori.join() === RA.SIMBOLI.join() && Object.keys(Z).join() === RA.PEZZI.join(), 'simboli e pezzi del catalogo');
   const vicino = Object.assign({}, RA.STILE0);
