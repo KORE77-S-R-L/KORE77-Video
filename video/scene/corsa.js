@@ -11,8 +11,8 @@ module.exports = {
   disegna(c, s) {
     const { ev, b, k, C, box, tw, to, riga, esc } = c;
     const testa = 84, hc = (b.h - testa) / 2, R = 34;
-    box('t', b.x, b.y, b.w - 150, testa, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.evento, b.w - 170, 42, 0.62)}px;`, esc(s.evento));
-    box('e', b.x + b.w - 150, b.y, 150, testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
+    box('t', b.x, b.y, b.w - c.nota(150), testa, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.evento, b.w - c.nota(150) - 20, 42, 0.62)}px;`, esc(s.evento));
+    box('e', b.x + b.w - c.nota(150), b.y, c.nota(150), testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
     s.corsie.forEach((v, j) => {
       const y = b.y + testa + j * hc, yb = y + hc * 0.52, si = v[2] === true, col = si ? C.ok : C.ko, q = si ? 1 : 0.24, L = b.w - 2 * R;
       box('n' + j, b.x, yb - R - 78, b.w, 60, 'mo mo-t', `font-size:${riga(v[0], b.w - 20, 48, 0.62)}px;`, esc(v[0]));

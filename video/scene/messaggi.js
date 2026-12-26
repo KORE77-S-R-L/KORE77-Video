@@ -12,7 +12,7 @@ module.exports = {
     const n = s.messaggi.length, testa = 92, piede = 96, passo = (b.h - testa - piede - 24) / n, hm = Math.min(96, passo - 16);
     let g = `<div class="mo" style="left:0;top:0;width:100%;height:${testa}px;background:${C.carta2};"></div>` +
       `<div class="mo mo-f mo-l" style="left:32px;top:18px;width:56px;height:56px;border-radius:50%;background:${C.pieno};color:${C.suPieno};font-size:32px;">${esc(String(s.nome)[0])}</div>` +
-      `<div class="mo mo-t" style="left:108px;top:26px;font-size:36px;">${esc(s.nome)}</div><div class="mo" style="right:32px;top:28px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>`;
+      `<div class="mo mo-t" style="left:108px;top:26px;font-size:${c.numeri ? r2(Math.max(28, Math.min(36, (b.w - 108 - 32 - 24 - c.nota(120)) / (String(s.nome).length * 0.62)))) + 'px;white-space:nowrap' : '36px'};">${esc(s.nome)}</div><div class="mo" style="right:32px;top:28px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>`;
     s.messaggi.forEach((m, j) => {
       const mio = m[0] === 'noi', w = Math.round(b.w * 0.8), f = riga(m[1], w - 72, 40, 0.53);
       g += `<div class="mo" id="${c.id}-m${j}" style="${mio ? 'right' : 'left'}:32px;top:${r2(testa + 14 + j * passo + (passo - hm) / 2)}px;height:${r2(hm)}px;padding:0 34px;display:flex;align-items:center;white-space:nowrap;border-radius:30px;` +

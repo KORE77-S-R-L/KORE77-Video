@@ -43,3 +43,6 @@ jobs:
 
       - name: Bordi, la foto resta intera durante l avvicinamento
         run: node video/prova-bordi.js
+
+      - name: Numeri di esempio, la scritta non tocca altri testi
+        run: node video/prova-scritta.js
