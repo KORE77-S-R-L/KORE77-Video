@@ -1,5 +1,5 @@
 {
- "scatola": {"file":"scena2.py","ris":"2","da":0,"a":150,"opz":"--durata 5 --chiude 3.85 --chiuso 4.72"},
+ "scatola": {"file":"scena2.py","ris":"2","da":0,"a":150,"opz":"--durata 5 --chiude 90 --chiuso 91"},
  "scaffale": {"file":"scena.py","ris":"","da":51,"a":201,"opz":"--durata 6.7"},
  "rulliera-ferma": {"file":"scena3.py","ris":"","da":0,"a":150,"opz":"--durata 5 --mossa ferma"},
  "rulliera-passa": {"file":"scena3.py","ris":"","da":0,"a":150,"opz":"--durata 5 --mossa passa"}
