@@ -6,7 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 RIS, OUT = os.path.abspath(arg('risorse', 'ris')), os.path.abspath(arg('out', 'fuori')); QUI = os.path.dirname(os.path.abspath(__file__))
-FPS, DUR = 30, float(arg('durata', '3.6')); N = round(DUR * FPS); APRE, APERTO = 0.20, 0.80      # il coperchio si alza fra questi secondi
+FPS, DUR = 30, float(arg('durata', '3.3')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 0.85, float(arg('chiude', '2.35')), float(arg('chiude', '2.35')) + 0.5      # il coperchio si alza fra questi secondi
 random.seed(41); os.makedirs(OUT, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -57,11 +57,15 @@ for x in (-1, 1): cubo('cop_l', SP, LD, LH, NOTTE, (x * (LW - SP) / 2, -LD / 2, 
 cubo('cop_t', LW - 2 * SP, SP, LH, NOTTE, (0, -LD + SP / 2, -LH / 2), per)
 cubo('cerniera_c', W - 0.001, 0.012, 0.0012, NOTTE, (0, D / 2 + 0.0015, H - 0.0002))
 def molla(x): return 0 if x <= 0 else 1 - math.exp(-5.2 * x) * (math.cos(5.6 * x) + 0.9 * math.sin(5.6 * x)) if x < 4 else 1
+def giu(t):                                  # il coperchio si richiude: cade svelto e si posa con un colpo piccolo
+    x = (t - CHIUDE) / (CHIUSO - CHIUDE)
+    if x <= 0: return 1
+    return 1 - x ** 2.2 if x < 1 else 0.016 * math.exp(-14 * (t - CHIUSO)) * abs(math.sin(24 * (t - CHIUSO)))
 def sale(t):                                 # parte in dolcezza, arriva svelto, un piccolo rimbalzo quando si ferma
     x = (t - APRE) / (APERTO - APRE)
     if x <= 0: return 0
     if x < 1: return x * x * (2.6 - 1.6 * x) if x < 0.0 else (x * x * (3 - 2 * x))
-    s = t - APERTO; return 1 + 0.030 * math.exp(-6 * s) * math.sin(15 * s)
+    s = t - APERTO; return 1 + 0.018 * math.exp(-6 * s) * math.sin(12 * s)
 # velina: un foglio che riveste la scatola e sporge dai bordi, con pieghe dritte come la carta vera
 NX, NY = 230, 320; PG = [(random.uniform(0, math.pi), random.uniform(0, 1), f, a) for f, a in [(11, .0036)] * 3 + [(23, .0024)] * 5 + [(47, .0013)] * 6]
 def tri(x): x = x % 1; return abs(x * 2 - 1) * 2 - 1
@@ -134,16 +138,17 @@ cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; c
 cam.dof.use_dof = True; cam.dof.aperture_fstop = 5.6; co.rotation_mode = 'QUATERNION'
 def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 for f in range(N):
-    t = f / FPS; k = 0.66 * dolce((t + 0.30) / 1.60) + 0.34 * t / DUR; per.rotation_euler = (-math.radians(107) * sale(t), 0, 0); per.keyframe_insert('rotation_euler', index=0, frame=f)
-    K.value = 0 if t < APRE + 0.10 else min(1.12, max(0, molla((t - APRE - 0.10) * 1.5))); K.keyframe_insert('value', frame=f)
-    pi, dist = math.radians(25 + 14 * k), 0.93 - 0.11 * k; m = Vector((0, 0.0 + 0.0 * k, 0.085)); gx = math.radians(-11 + 17 * k)
+    t = f / FPS; k = 0.52 * dolce((t + 0.30) / 1.60) + 0.48 * t / DUR; per.rotation_euler = (-math.radians(107) * sale(t) * giu(t), 0, 0); per.keyframe_insert('rotation_euler', index=0, frame=f)
+    K.value = max(0, dolce((sale(t) - 0.18) / 0.82) + (0.05 * math.exp(-5 * (t - APERTO)) * math.sin(11 * (t - APERTO)) if t > APERTO else 0))      # la velina esce insieme al coperchio; K.value *= 1 - dolce((t - CHIUDE - 0.12) / 0.30); K.keyframe_insert('value', frame=f)
+    pi, dist = math.radians(25 + 14 * k), 0.93 - 0.11 * k; m = Vector((0, 0, 0.085)); gx = math.radians(-11 + 17 * k)
+    z = dolce((t - CHIUDE - 0.05) / (DUR - 0.10 - CHIUDE - 0.05)); m = m.lerp(Vector((0, -D / 2, 0.046)), z); gx *= 1 - z; pi += (math.radians(13) - pi) * z; dist += (0.60 - dist) * z      # alla fine l etichetta e dritta e ferma: da li parte il biglietto
     co.location = m + Vector((math.sin(gx) * math.cos(pi), -math.cos(gx) * math.cos(pi), math.sin(pi))) * dist; co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y')
-    cam.dof.focus_distance = (co.location - Vector((0, -0.05, 0.09))).length
+    cam.dof.focus_distance = (co.location - Vector((0, -0.05, 0.09)).lerp(Vector((0, -D / 2, 0.046)), z)).length
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f); cam.dof.keyframe_insert('focus_distance', frame=f)
 
 # ---------- resa ----------
 r = sc.render; r.resolution_x, r.resolution_y, r.fps = 1080, 1920, FPS; r.use_motion_blur = True; r.motion_blur_shutter = 0.45; r.resolution_percentage = int(arg('scala', '100')); r.use_persistent_data = True
-r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.dither_intensity = 1; r.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.samples = int(arg('campioni', '24')); c.use_adaptive_sampling = True; c.adaptive_threshold = 0.03
+r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.dither_intensity = 1; r.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; r.threads_mode = 'FIXED' if '--fili' in A else 'AUTO'; r.threads = int(arg('fili', '4')); c.samples = int(arg('campioni', '24')); c.use_adaptive_sampling = True; c.adaptive_threshold = 0.03
 c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 3; c.caustics_reflective = c.caustics_refractive = False; c.use_animated_seed = False
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = float(arg('esposizione', '0.28'))
 def px(p): v = world_to_camera_view(sc, co, Vector(p)); return [round(v.x * 1080), round((1 - v.y) * 1920)]
@@ -151,8 +156,13 @@ PQ = []
 for f in range(N):
     sc.frame_set(f); bpy.context.view_layer.update(); PQ.append([px(o.matrix_world @ v.co) for o in (RT, ET) for v in o.data.vertices] + [px((0, -D / 2, 0)), px((-W / 2, D / 2, H)), px((W / 2, D / 2, H))])
 json.dump(PQ, open(os.path.join(OUT, 'posizioni.json'), 'w'))
+json.dump({'fotogramma': N - 1, 'etichetta': PQ[-1][4:8], 'ferma da': next(f for f in range(N) if all(q[4:8] == PQ[-1][4:8] for q in PQ[f:]))}, open(os.path.join(OUT, 'etichetta.json'), 'w'))
 for f in (0, N // 3, N - 1): print('SCAFF px', f, PQ[f])
+if '--ritmo' in A:                          # solo per il ritmo: resa veloce senza luci ne ombre morbide
+    r.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'TEXTURE'; sh.show_cavity = True; sh.show_shadows = True; r.use_motion_blur = False; sc.view_settings.look = 'None'; sc.view_settings.view_transform = 'Standard'
 tempi = {}
 for f in (list(range(*[int(x) for x in arg('da-a', '').split(',')])) if '--da-a' in A else [min(N - 1, int(x)) for x in arg('quadri', '0').split(',')]):
-    s = time.time(); sc.frame_set(f); r.filepath = os.path.join(OUT, 'q%04d.png' % f); bpy.ops.render.render(write_still=True); tempi[f] = round(time.time() - s, 2); print('TEMPO scena2', f, tempi[f], flush=True)
+    fin = os.path.join(OUT, 'q%04d.png' % f)
+    if os.path.exists(fin) and os.path.getsize(fin) > 0: continue
+    s = time.time(); sc.frame_set(f); r.filepath = os.path.join(OUT, 'parziale.png'); bpy.ops.render.render(write_still=True); os.replace(r.filepath, fin); tempi[f] = round(time.time() - s, 2); print('TEMPO scena2', f, tempi[f], flush=True)
 json.dump(tempi, open(os.path.join(OUT, 'tempi.json'), 'w'))
