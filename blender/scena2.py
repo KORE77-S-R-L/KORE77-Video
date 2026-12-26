@@ -77,13 +77,14 @@ def incavo(x, y):                            # due impronte lunghe, dove stavano
     q = 0
     for c in (-0.046, 0.046): d = math.hypot((x - c) / 0.036, max(0, abs(y - 0.02) - 0.085) / 0.036); q = max(q, 1 - min(1, d) ** 2.5)
     return q
+LIBERO = 0.092                               # i lembi piegati si fermano prima del cartellino (mezzo cartellino 0.078): se no gli mordono i bordi mentre la scatola si apre e si chiude
 def asse(s, mezzo, sporge, aperta):          # fondo, parete, poi il lembo: piegato in dentro a scatola chiusa, aperto in fuori dopo
     k = abs(s); g = 1 if s > 0 else -1; alto = H - 0.052
     if k < FO: return g * k / FO * (mezzo - 0.004), 0.0
     a = (k - FO) / (1 - FO) * (alto + sporge)
     if a < alto: return g * (mezzo - 0.004 + 0.004 * a / alto), a
     f = a - alto
-    if not aperta: return g * (mezzo - 0.004 - f * 0.95), alto - 0.008
+    if not aperta: return g * max(mezzo - 0.004 - f * 0.95, min(mezzo - 0.006, LIBERO)), alto - 0.008
     th = math.radians(28) + min(1, f / 0.03) * math.radians(38); return g * (mezzo + 0.001 + f * math.sin(th)), alto + 0.003 + f * math.cos(th)
 def vel(aperta):
     pt = []
