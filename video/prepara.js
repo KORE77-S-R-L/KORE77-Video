@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const SCENE = require('./scene');
+const SCENE = require('./scene'), NUMERI = require('./numeri');
 const RACCONTO = require('./racconto/index.js');
 // testi e dati delle scene: niente caratteri di controllo, lunghezze e profondita limitate
 const pulisciDati = (v, max = 60) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, max) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(x => pulisciDati(x, max)) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k], max); return o; }, {}) : '';
@@ -304,6 +304,12 @@ async function main() {
   }
   if (racconto) dati.racconto = racconto;
   else if (koRacconto.length) { ripiego = 'racconto non valido: ' + koRacconto.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'racconto', motivo: koRacconto.join('; ') })); }
+  // reel a numeri (2026-12-26, video/numeri): stesse regole, dati puliti e controllati; se non reggono il reel resta quello di sempre
+  if (!scaletta && !dati.scene && !dati.mostra && !dati.racconto && reel && d.cifre && typeof d.cifre === 'object') {
+    let c = null, ko;
+    try { c = pulisciDati(d.cifre, 90); ko = NUMERI.controlla(c); } catch (e) { ko = ['controllo del reel a numeri non riuscito']; }
+    if (ko.length) { ripiego = 'reel a numeri non valido: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'cifre', motivo: ko.join('; ') })); } else dati.cifre = c;
+  }
   if (!senzaFoto) await scarica(foto, path.join(lavoro, 'sorgente-foto.jpg'));
   await scarica(LOGO, path.join(lavoro, 'sorgente-logo.png'));
   await scarica(CUORE, path.join(lavoro, 'sorgente-cuore.png'));
@@ -315,8 +321,8 @@ async function main() {
   fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
   // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
-  const senzaVoce = (!!dati.mostra || !!dati.racconto) && !!(d.voce && typeof d.voce === 'object');
-  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.racconto ? 'racconto' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
+  const senzaVoce = (!!dati.mostra || !!dati.racconto || !!dati.cifre) && !!(d.voce && typeof d.voce === 'object');
+  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.racconto ? 'racconto' : dati.cifre ? 'cifre' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
   const voce = reel && !scaletta && !senzaVoce ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
   // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo
