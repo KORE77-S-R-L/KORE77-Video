@@ -12,6 +12,9 @@ on:
       insieme:
         description: 'parti in parallelo del render finale'
         default: '1'
+      ripresa:
+        description: 'riprese: nome in blender/riprese.json'
+        default: ''
       da_run:
         description: 'monta: run da cui prendere i fotogrammi gia calcolati'
         default: ''
@@ -31,7 +34,7 @@ env:
 
 jobs:
   resa:
-    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta' && inputs.passo != 'fogli2' && inputs.passo != 'ora'
+    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta' && inputs.passo != 'fogli2' && inputs.passo != 'ora' && inputs.passo != 'riprese'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -203,3 +206,46 @@ jobs:
           cp parti/finale-0/posizioni.json pronto/; md5sum pronto/*.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: pronto, path: pronto, retention-days: 3 }
+  # libreria delle riprese 3D: una ripresa intera in 6 parti, poi un filmato solo e la JPG di riserva
+  riprese:
+    if: github.event_name == 'workflow_dispatch' && inputs.passo == 'riprese'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, max-parallel: "${{ fromJSON(inputs.insieme) }}", matrix: { p: [0, 1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: b.tar.xz, key: "blender-${{ env.SHA }}" }
+      - env: { NOME: "${{ inputs.ripresa }}", P: "${{ matrix.p }}" }
+        run: |
+          F="release/Blender4.5/blender-$VER-linux-x64.tar.xz"
+          [ -f b.tar.xz ] || curl -fsSL --retry 3 -o b.tar.xz "https://download.blender.org/$F" || curl -fsSL --retry 3 -o b.tar.xz "https://mirrors.dotsrc.org/blender/$F"
+          echo "$SHA  b.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bl" && tar -xf b.tar.xz -C "$RUNNER_TEMP/bl" --strip-components=1
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgl1-mesa-dri > /dev/null
+          v() { python3 -c "import json,sys; print(json.load(open('blender/riprese.json'))[sys.argv[1]][sys.argv[2]])" "$NOME" "$1"; }
+          FILE=$(v file); RI=$(v ris); OPZ=$(v opz); DA0=$(v da); A0=$(v a); L=$(( (A0 - DA0 + 5) / 6 )); DA=$(( DA0 + P * L )); A=$(( DA + L > A0 ? A0 : DA + L ))
+          python3 blender/risorse.py ris $RI && mkdir -p fuori && cp ris/FONTI.md fuori/
+          "$RUNNER_TEMP/bl/blender" -b --factory-startup --python-exit-code 1 -P "blender/$FILE" -- --risorse ris --pulita --campioni 16 --out fuori $OPZ --da-a $DA,$A | grep -E "TEMPO|VELINA|Error|RIPIANI"
+          [ "$(ls fuori/q*.png | wc -l)" = $(( A - DA )) ]
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "ripresa-${{ matrix.p }}", path: fuori, retention-days: 3 }
+  unione-riprese:
+    needs: riprese
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - env: { GH_TOKEN: "${{ github.token }}", NOME: "${{ inputs.ripresa }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p parti tutti pronto; gh run download "$GITHUB_RUN_ID" -R $GITHUB_REPOSITORY -p 'ripresa-*' -D parti
+          for p in 0 1 2 3 4 5; do cmp parti/ripresa-0/posizioni.json parti/ripresa-$p/posizioni.json; mv parti/ripresa-$p/q*.png tutti/; done
+          DA=$(python3 -c "import json,sys; print(json.load(open('blender/riprese.json'))[sys.argv[1]]['da'])" "$NOME"); [ "$(ls tutti/q*.png | wc -l)" = 150 ]
+          ffmpeg -v error -framerate 30 -start_number $DA -i tutti/q%04d.png -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart pronto/$NOME.mp4
+          ffmpeg -v error -framerate 30 -start_number $DA -i tutti/q%04d.png -c:v libx264 -preset slow -crf 10 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 pronto/$NOME-originale.mp4
+          for i in 0 30 60 90 120 149; do cp tutti/q$(printf %04d $((DA + i))).png pronto/; done
+          ffmpeg -v error -framerate 30 -start_number $DA -i tutti/q%04d.png -vf "select='not(mod(n,10))',scale=270:-1,tile=8x2" -frames:v 1 -q:v 3 pronto/tavola.jpg
+          cp parti/ripresa-0/posizioni.json parti/ripresa-0/FONTI.md pronto/; ls -la pronto
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: ripresa-pronta, path: pronto, retention-days: 3 }
