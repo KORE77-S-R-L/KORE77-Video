@@ -10,13 +10,11 @@ const mix = (a, b, k) => a + (b - a) * k;
 const FONDI = { notte: { f: 'radial-gradient(900px 1100px at 50% 24%,#24365C 0%,#0F172A 70%)', tit: AVORIO, sotto: '#D5DCE7', acc: ORO, riga: 'rgba(255,255,255,0.06)', bordo: 'rgba(201,169,98,0.4)' },
   avorio: { f: 'linear-gradient(180deg,#FFF9EA 0%,#F6EEDD 34%,#E6D9BB 100%)', tit: NOTTE, sotto: '#3B4A54', acc: SCURO, riga: '#FFFCF5', bordo: 'rgba(138,106,31,0.35)' } };
 const ass = (x, y, w, st, h) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;${st || ''}">${h || ''}</div>`;
-const scarpa = c => `<svg viewBox="0 0 150 58" style="width:100%"><path d="M4 8Q14 13 34 11L58 6L70 4Q84 16 104 25Q138 34 145 41Q147 47 142 50L6 50L4 48Z M6 50V54H36V50 M4 44H143 M64 14L73 9M71 20L80 15M79 25L88 20" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const ETI = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'etichetta-41.png')).toString('base64');   // la stessa immagine della scatola 3D: nello stacco 41 e scarpa non cambiano
 /** Etichetta della scatola: parte dove la lascia la scena 3D (etichetta.json: 294-792 x 369-673) e in 0,5 s diventa piccola, poi non si muove piu. */
 function etichetta(t, G) {
-  const k = dolce(t / 0.45), w = mix(498, 252 * G.k, k), x = mix(294, X * G.k + G.dx, k), y = mix(369, 250 * G.k + G.dy, k), s = w / 498;
-  return `<div style="position:absolute;left:${x}px;top:${y}px;width:498px;height:304px;transform-origin:0 0;transform:scale(${s});background:#F4F0EA;border-radius:4px;box-shadow:0 14px 34px rgba(6,10,20,${0.38 * k})">
-  <div style="position:absolute;left:30px;top:26px;font:700 30px Inter;letter-spacing:.06em;color:#17191F">NUMERO</div><div style="position:absolute;left:28px;top:62px;font:800 150px/1 Inter;letter-spacing:-.03em;color:#17191F">41</div>
-  <div style="position:absolute;left:272px;top:118px;width:196px">${scarpa('#17191F')}</div><div style="position:absolute;left:28px;top:268px;width:440px;height:3px;background:#17191F"></div></div>`;
+  const k = dolce(t / 0.45), w = mix(503, 252 * G.k, k), x = mix(289, X * G.k + G.dx, k), y = mix(369, 250 * G.k + G.dy, k), s = w / 498;
+  return `<img src="${ETI}" style="position:absolute;left:${x}px;top:${y}px;width:498px;height:304px;transform-origin:0 0;transform:scale(${s});border-radius:4px;box-shadow:0 14px 34px rgba(6,10,20,${0.38 * k});filter:brightness(${mix(0.72, 1, k)})">`;      // parte con la luce della scena, poi si schiarisce
 }
 /** Contaminuti: caselle fisse, le cifre scorrono in verticale. m = minuti, anche con la virgola. */
 const { larghezza } = require('./larghezza.js'), FM = __dirname + '/font/Montserrat-ExtraBold.otf';
