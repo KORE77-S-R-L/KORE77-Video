@@ -165,7 +165,7 @@ function reel(d, o) {
 
   // parti comuni dei punti: logo cosi com e sul fondo (blu e avorio), titolo e testo in alto o in basso; torna la zona libera per il contenuto [a, b]
   const logo = (k, P) => P.logo ? `<img class="ra ${k}-logo ra-logo" src="assets/logo.png" alt="" style="left:${X}px;top:${Y0 + 2}px;width:236px;">` : '';
-  const zona = (i, k, P, s, sotto) => { const pos = ST.posizioni[i], q = d.punti[i], t = misura(q.titolo, L, 104, 64, 'm', 2), x = misura(q.testo, L, 50, TESTO, 'i', 2), ht = t.n * t.pt * 1.06, hx = x.n * x.pt * 1.3, giu = pos === 'basso' && s.pezzo !== 'candidati', YT = Y0 + (P.logo ? 96 : i === ES || i === ESN ? (giu ? 92 : 66) : 14);   // candidati ha la sua frase in fondo: il titolo sta sempre in alto
+  const zona = (i, k, P, s, sotto) => { const pos = ST.posizioni[i], q = d.punti[i], t = misura(q.titolo, L, 104, 64, 'm', 2), x = misura(q.testo, L, 50, TESTO, 'i', 2), ht = t.n * t.pt * 1.06, hx = x.n * x.pt * 1.3, giu = pos === 'basso' && s.pezzo !== 'candidati', YT = Y0 + (P.logo ? 96 : i === ES || i === ESN ? (giu ? 92 : 78) : 14);   // candidati ha la sua frase in fondo: il titolo sta sempre in alto
     const yt = giu ? Y1 - ht - 14 - hx : YT, yx = giu || !sotto ? yt + ht + 14 : Y1 - hx;
     return { giu, a: giu ? YT : r2(sotto ? yt + ht + 20 : yx + hx + 26), b: giu ? r2(yt - 40) : sotto ? r2(yx - 24) : Y1, yx, frase: q.testo,
       html: logo(k, P) + (i === ES || i === ESN ? esempio(`right:${W - X - L}px;top:${Y0 + 17}px;`, P.testo).replace('ra ra-i', 'ra ra-i ' + k + '-es') : '') + `<div class="ra ra-m ra-b ${k}-t" style="left:${X}px;top:${r2(yt)}px;width:${L}px;font-size:${t.pt}px;color:${P.tit};">${esc(q.titolo)}</div>`,
