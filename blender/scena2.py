@@ -6,7 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 RIS, OUT = os.path.abspath(arg('risorse', 'ris')), os.path.abspath(arg('out', 'fuori')); QUI = os.path.dirname(os.path.abspath(__file__))
-FPS, DUR = 30, float(arg('durata', '3.3')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 0.85, float(arg('chiude', '2.35')), float(arg('chiude', '2.35')) + 0.5      # il coperchio si alza fra questi secondi
+FPS, DUR = 30, float(arg('durata', '3.4')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 0.85, float(arg('chiude', '2.5')), float(arg('chiude', '2.5')) + 0.62      # il coperchio si alza fra questi secondi
 random.seed(41); os.makedirs(OUT, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -57,10 +57,10 @@ for x in (-1, 1): cubo('cop_l', SP, LD, LH, NOTTE, (x * (LW - SP) / 2, -LD / 2, 
 cubo('cop_t', LW - 2 * SP, SP, LH, NOTTE, (0, -LD + SP / 2, -LH / 2), per)
 cubo('cerniera_c', W - 0.001, 0.012, 0.0012, NOTTE, (0, D / 2 + 0.0015, H - 0.0002))
 def molla(x): return 0 if x <= 0 else 1 - math.exp(-5.2 * x) * (math.cos(5.6 * x) + 0.9 * math.sin(5.6 * x)) if x < 4 else 1
-def giu(t):                                  # il coperchio si richiude: cade svelto e si posa con un colpo piccolo
+def giu(t):                                  # il coperchio si richiude: scende piano e si appoggia, non cade
     x = (t - CHIUDE) / (CHIUSO - CHIUDE)
     if x <= 0: return 1
-    return 1 - x ** 2.2 if x < 1 else 0.016 * math.exp(-14 * (t - CHIUSO)) * abs(math.sin(24 * (t - CHIUSO)))
+    return 1 - x * x * (3 - 2 * x) if x < 1 else 0
 def sale(t):                                 # parte in dolcezza, arriva svelto, un piccolo rimbalzo quando si ferma
     x = (t - APRE) / (APERTO - APRE)
     if x <= 0: return 0
@@ -139,9 +139,9 @@ cam.dof.use_dof = True; cam.dof.aperture_fstop = 5.6; co.rotation_mode = 'QUATER
 def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 for f in range(N):
     t = f / FPS; k = 0.52 * dolce((t + 0.30) / 1.60) + 0.48 * t / DUR; per.rotation_euler = (-math.radians(107) * sale(t) * giu(t), 0, 0); per.keyframe_insert('rotation_euler', index=0, frame=f)
-    K.value = max(0, dolce((sale(t) - 0.18) / 0.82) + (0.05 * math.exp(-5 * (t - APERTO)) * math.sin(11 * (t - APERTO)) if t > APERTO else 0))      # la velina esce insieme al coperchio; K.value *= 1 - dolce((t - CHIUDE - 0.12) / 0.30); K.keyframe_insert('value', frame=f)
+    K.value = max(0, dolce((sale(t) - 0.18) / 0.82) + (0.05 * math.exp(-5 * (t - APERTO)) * math.sin(11 * (t - APERTO)) if t > APERTO else 0))      # la velina esce insieme al coperchio; K.value *= 1 - dolce((t - CHIUDE - 0.10) / 0.40); K.keyframe_insert('value', frame=f)
     pi, dist = math.radians(25 + 14 * k), 0.93 - 0.11 * k; m = Vector((0, 0, 0.085)); gx = math.radians(-11 + 17 * k)
-    z = dolce((t - CHIUDE - 0.05) / (DUR - 0.10 - CHIUDE - 0.05)); m = m.lerp(Vector((0, -D / 2, 0.046)), z); gx *= 1 - z; pi += (math.radians(13) - pi) * z; dist += (0.60 - dist) * z      # alla fine l etichetta e dritta e ferma: da li parte il biglietto
+    z = dolce((t - CHIUDE - 0.10) / (DUR - 0.10 - CHIUDE - 0.10)); m = m.lerp(Vector((0, -D / 2, 0.046)), z); gx *= 1 - z; pi += (math.radians(13) - pi) * z; dist += (0.60 - dist) * z      # alla fine l etichetta e dritta e ferma: da li parte il biglietto
     co.location = m + Vector((math.sin(gx) * math.cos(pi), -math.cos(gx) * math.cos(pi), math.sin(pi))) * dist; co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y')
     cam.dof.focus_distance = (co.location - Vector((0, -0.05, 0.09)).lerp(Vector((0, -D / 2, 0.046)), z)).length
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f); cam.dof.keyframe_insert('focus_distance', frame=f)
