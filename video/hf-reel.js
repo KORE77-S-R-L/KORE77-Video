@@ -481,7 +481,14 @@ function musica(d, assets) {
   const { scegliMusica } = require('./storia.js');
   const m = scegliMusica(d);
   if (!m.file) return null;
-  fs.copyFileSync(m.file, path.join(assets, 'musica.mp3'));
+  const meta = 125.75;   // solo per i reel gia approvati con questo ritmo: la musica nuova si porta agli stessi battiti, le immagini non cambiano
+  if (!m.bpm || Math.abs(m.bpm / meta - 1) > 0.07) throw new Error('musica con un ritmo troppo diverso: ' + m.nome + ' ' + m.bpm);
+  if (m.bpm === meta) fs.copyFileSync(m.file, path.join(assets, 'musica.mp3'));
+  else {
+    const k = meta / m.bpm;
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', m.file, '-af', 'atempo=' + k.toFixed(6), '-c:a', 'libmp3lame', '-b:a', '320k', path.join(assets, 'musica.mp3')], { stdio: 'inherit' });
+    m.da = m.da / k; m.battito = m.battito / k; m.bpm = meta; console.log('musica', m.nome, 'portata a', meta, 'battiti, velocita', k.toFixed(3));
+  }
   return m;
 }
 
