@@ -40,3 +40,6 @@ jobs:
 
       - name: Anello, ultimo fotogramma uguale al primo
         run: node video/prova-anello.js
+
+      - name: Bordi, la foto resta intera durante l avvicinamento
+        run: node video/prova-bordi.js

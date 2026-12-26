@@ -13,7 +13,8 @@
  *   altre: per 'foto', da 2 a 5 foto in piu (momento della squadra, 2026-12-20): sequenza rapida a tempo di musica dopo le 3 scene
  * Inquadratura: la foto si vede intera dentro il riquadro, oppure ritagliata solo fuori dal riquadro del soggetto; lo spazio che
  * resta lo riempie la stessa foto sfocata e scurita (come le copertine del sito, scripts/blog-covers.mjs). Movimento: un solo
- * avvicinamento lento (4%) per scena, entrate dei testi parola per parola, dissolvenze.
+ * avvicinamento lento (4%) per scena, entrate dei testi parola per parola, dissolvenze. Si avvicina tutto il riquadro, da un po
+ * piu piccolo alla misura piena, e non la foto dentro il riquadro: loghi e scritte vicini al bordo restano interi (2026-12-26).
  */
 'use strict';
 const fs = require('fs');
@@ -210,13 +211,17 @@ function parole(testo, cls) {
   return String(testo || '').split(/\s+/).filter(Boolean).map(p => `<span class="pm"><span class="pi ${cls || ''}">${esc(p)}</span></span>`).join(' ');
 }
 
-/** Riquadro con la foto: fondo sfocato, foto inquadrata e strato per l avvicinamento. */
-function riquadroFoto(id, f, b, x, y, w, h, raggio) {
+const PARTE = 0.96, PARTE_ST = 0.95;   // misura del riquadro all inizio dell avvicinamento, nel reel e nella storia: finisce sempre a 1
+/** Avvicinamento: cresce il riquadro intero, fino alla sua misura. La foto dentro resta ferma, quindi l avvicinamento non taglia nulla in piu. */
+const avvicina = (id, da, durata, a) => `tl.fromTo('#${id}-c', { scale: ${da} }, { scale: 1, duration: ${durata}, ease: 'none' }, ${a});`;
+/** Riquadro con la foto: fondo sfocato e foto inquadrata, dentro lo strato dell avvicinamento (cresce: per le foto a tutto schermo si avvicina la foto). */
+function riquadroFoto(id, f, b, x, y, w, h, raggio, cresce) {
   const q = inquadra(f.dim, b, w, h);
-  return `<div class="ph" id="${id}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${raggio}px;">` +
+  const r = `<div class="ph" id="${id}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${raggio}px;">` +
     `<img class="ph-sf" id="${id}-sf" src="${f.sfocata}" alt="">` +
     `<div class="ph-z" id="${id}-z" style="transform-origin:${q.ox}px ${q.oy}px;">` +
     `<img class="ph-img" src="${f.file}" alt="" style="left:${q.left}px;top:${q.top}px;width:${q.width}px;height:${q.height}px;"></div></div>`;
+  return cresce ? `<div class="ph-c" id="${id}-c" style="transform-origin:${r2(x + w / 2)}px ${r2(y + h / 2)}px;">${r}</div>` : r;
 }
 
 function css(T) {
@@ -226,6 +231,7 @@ function css(T) {
   #root { position: relative; width: ${W}px; height: ${H}px; overflow: hidden; font-family: Inter, sans-serif; }
   .fill { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; }
   .ph { position: absolute; overflow: hidden; background: ${T.fondo}; box-shadow: 0 24px 60px rgba(0,0,0,0.28); }
+  .ph-c { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; }
   .ph-sf { position: absolute; left: -4%; top: -4%; width: 108%; height: 108%; object-fit: cover; opacity: 0.9; }
   .ph-z { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .ph-img { position: absolute; }
@@ -288,11 +294,11 @@ function reel(d, assets) {
     // foto bassa (16:9): il blocco foto e testi scende verso il centro della zona sicura invece di lasciare vuota la meta in basso
     const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, FW, G.copFoto) : { w: FW, h: altezzaRiquadro(cop, d.fotoBox, FW, G.copFoto) };
     const fh = mis.h, fw = mis.w, fx = fotoX(fw), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
-    h += riquadroFoto('cop-ph', cop, d.fotoBox, fx, y0, fw, fh, 20);
+    h += riquadroFoto('cop-ph', cop, d.fotoBox, fx, y0, fw, fh, 20, true);
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
     h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     // ritorno (2026-12-19): la stessa apertura com e nel primo fotogramma, per l ultimo istante del reel (vedi anello)
-    ritorno = riquadroFoto('rit-ph', cop, d.fotoBox, fx, y0, fw, fh, 20) +
+    ritorno = riquadroFoto('rit-ph', cop, d.fotoBox, fx, y0, fw, fh, 20, true) +
       `<div class="riga" id="rit-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>` +
       `<div class="occ" id="rit-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = y0 + fh + 118;
@@ -314,9 +320,9 @@ function reel(d, assets) {
     `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(sot)}</div></div>`;
   clip('s-cop', 0, R.COP, h, '', 2);
   if (cop) {
-    // attacco (2026-12-19): la foto c e gia nel primo fotogramma (chi scorre decide in un secondo e mezzo), arriva con un leggero scatto
-    tl.push(`tl.fromTo('#cop-ph', { opacity: 0.55, y: 18, scale: 1.03 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
-    tl.push(`tl.fromTo('#cop-ph-z', { scale: 1 }, { scale: 1.04, duration: ${R.COP}, ease: 'none' }, 0);`);
+    // attacco (2026-12-19): la foto c e gia nel primo fotogramma (chi scorre decide in un secondo e mezzo), sale di poco mentre il riquadro comincia a crescere
+    tl.push(`tl.fromTo('#cop-ph', { opacity: 0.55, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0);`);
+    tl.push(avvicina('cop-ph', PARTE, R.COP, 0));
     // profondita a piani (2026-12-19): il fondo sfocato si allontana piano e scivola al contrario della foto, i testi restano fermi
     tl.push(`tl.fromTo('#fondo-sf', { scale: 1.12, y: -30 }, { scale: 1, y: 30, duration: ${r2(R.DUR - ANELLO)}, ease: 'none' }, 0);`);
     tl.push(`tl.fromTo('#cop-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.COP}, ease: 'none' }, 0);`);
@@ -349,7 +355,7 @@ function reel(d, assets) {
     let y0;
     if (conFoto) {
       const mis = SENZA_FASCE() ? misuraRiquadro(conFoto, p.box, FW, G.fH) : { w: FW, h: G.fH };
-      x += riquadroFoto(id + '-ph', conFoto, p.box, fotoX(mis.w), G.fTop, mis.w, mis.h, 20);
+      x += riquadroFoto(id + '-ph', conFoto, p.box, fotoX(mis.w), G.fTop, mis.w, mis.h, 20, true);
       y0 = G.fTesto - (G.fH - mis.h);   // il testo segue la foto
     } else if (ms) {
       x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello, eventi: EVENTI })}</div>`;
@@ -365,7 +371,7 @@ function reel(d, assets) {
     clip('s-' + id, a, b, x, '', 2);
     if (conFoto) {
       tl.push(`tl.fromTo('#${id}-ph', { opacity: 0, clipPath: 'inset(0 0 100% 0 round 20px)' }, { opacity: 1, clipPath: 'inset(0 0 0% 0 round 20px)', duration: 0.8, ease: 'power3.out' }, ${r2(a)});`);
-      tl.push(`tl.fromTo('#${id}-ph-z', { scale: 1 }, { scale: 1.04, duration: ${R.PUNTO}, ease: 'none' }, ${r2(a)});`);
+      tl.push(avvicina(id + '-ph', PARTE, R.PUNTO, r2(a)));
       tl.push(`tl.fromTo('#${id}-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(a)});`);   // fondo del riquadro al contrario: profondita
     }
     if (!ms) tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
@@ -413,7 +419,7 @@ function reel(d, assets) {
 function anello(el, tl, ritorno, foto) {
   const a = r2(R.DUR - ANELLO);
   el.push(`<div id="s-rit" class="clip" data-start="${a}" data-duration="${ANELLO}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">${ritorno}</div>`);
-  if (foto) tl.push(`tl.set('#rit-ph', { opacity: 0.55, y: 18, scale: 1.03 }, 0); tl.set('#rit-ph-sf', { scale: 1.1 }, 0);`);
+  if (foto) tl.push(`tl.set('#rit-ph', { opacity: 0.55, y: 18 }, 0); tl.set('#rit-ph-sf', { scale: 1.1 }, 0); tl.set('#rit-ph-c', { scale: ${PARTE} }, 0);`);
   tl.push(`tl.set('#rit-riga', { scaleX: 0.3 }, 0); tl.set('#rit-occ', { opacity: 0.6, y: 8 }, 0);`);
   // il fondo torna dov era all inizio: la foto sfocata o, nel formato testo, l alone oro
   tl.push(foto ? `tl.to('#fondo-sf', { scale: 1.12, y: -30, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});` : `tl.to('#glow', { x: 0, y: 0, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
@@ -445,15 +451,15 @@ function storia(d, assets) {
   const titPt = corpo(String(d.titolo || '').toUpperCase(), L, 66, 46, 0.72, 4), sotPt = corpo(d.sottotitolo, L, 34, 28, 0.53, 3);
   // riquadro con le proporzioni della foto, come nel reel: riga e testi la seguono e, con una foto bassa, il blocco scende verso il centro
   const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, L, 700) : { w: L, h: 700 }, yF = 250 + Math.round((700 - mis.h) * 0.65), yB = yF + mis.h;
-  let h = riquadroFoto('st-ph', cop, d.fotoBox, 80, yF, mis.w, mis.h, 20);
+  let h = riquadroFoto('st-ph', cop, d.fotoBox, 80, yF, mis.w, mis.h, 20, true);
   h += `<div class="riga" id="st-riga" style="left:80px;top:${yB + 50}px;width:120px;"></div>`;
   h += `<div class="occ" id="st-occ" style="left:80px;top:${yB + 80}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
   h += `<div class="col" style="left:80px;top:${yB + 136}px;width:${L}px;"><div class="tit" id="st-tit" style="width:${L}px;font-size:${titPt}px;">${parole(String(d.titolo || '').toUpperCase())}</div>` +
     `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;">${esc(d.sottotitolo)}</div></div>`;
   h += `<div class="btn" id="st-b" style="left:${(W - 640) / 2}px;top:1590px;width:640px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`;
   el.push(`<div id="s-st" class="clip" data-start="0" data-duration="${r2(S.FINE + 0.6)}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:2;">${h}</div>`);
-  tl.push(`tl.fromTo('#st-ph', { opacity: 0.55, y: 18, scale: 1.03 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0);`);   // attacco: la foto c e dal primo fotogramma
-  tl.push(`tl.fromTo('#st-ph-z', { scale: 1 }, { scale: 1.05, duration: ${S.FINE}, ease: 'none' }, 0);`);
+  tl.push(`tl.fromTo('#st-ph', { opacity: 0.55, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0);`);   // attacco: la foto c e dal primo fotogramma
+  tl.push(avvicina('st-ph', PARTE_ST, S.FINE, 0));
   tl.push(`tl.fromTo('#st-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${S.FINE}, ease: 'none' }, 0);`);   // profondita a piani, come nel reel
   tl.push(`tl.fromTo('#st-riga', { scaleX: 0.3 }, { scaleX: 1, duration: 0.5, ease: 'power3.out' }, 0);`);
   tl.push(`tl.fromTo('#st-occ', { opacity: 0.6, y: 8 }, { opacity: 1, y: 0, duration: 0.35 }, 0);`);
