@@ -3,7 +3,7 @@ const {execFileSync:x}=require('child_process'),fs=require('fs');const [dir,out]
 const n=fs.readdirSync(dir).filter(f=>/^q\d{4}\.png$/.test(f)).length,uno=n<20;
 const W=1080,H=1920,b=Buffer.alloc(W*H*4);for(let y=0;y<H;y++){const u=Math.max(0,Math.min(1,(y-1010)/200)),k=u*u*(3-2*u);for(let i=0;i<W;i++){const o=(y*W+i)*4;b[o]=12;b[o+1]=14;b[o+2]=22;b[o+3]=Math.round(255*.80*k)}}fs.writeFileSync('g.raw',b);
 x('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1080x1920','-i','g.raw','-frames:v','1','-update','1','g.png']);
-const S=1.4,G=[['SUL SITO RISULTA','DISPONIBILE'],['CHI HA RAGIONE,','IL SITO O LA CASSA?']];G.flat().forEach((t,i)=>fs.writeFileSync(`t${i}.txt`,t));fs.writeFileSync('e.txt','Esempio');fs.writeFileSync('o.txt','E-COMMERCE MODA'.split('').join('\u200a'));
+const S=1.4,G=[['SUL SITO RISULTA','DISPONIBILE'],['E CHI LO DICE','AL CLIENTE?']];G.flat().forEach((t,i)=>fs.writeFileSync(`t${i}.txt`,t));fs.writeFileSync('e.txt','Esempio');fs.writeFileSync('o.txt','E-COMMERCE MODA'.split('').join('\u200a'));
 const T=(f,file,s,c,Y,al)=>`drawtext=fontfile=${F+f}:textfile=${file}:fontsize=${s}:fontcolor=${c}:x=72:y=${Y}${al||''}`;
 const filtro=tt=>'[0:v]scale=1080:1920:flags=lanczos[q];[1:v]format=rgba[g];[q][g]overlay=0:0,drawbox=x=72:y=1128:w=120:h=4:color=0xE3C987:t=fill,'+[T('Montserrat-Bold.otf','o.txt',46,'0xE3C987','1196-ascent'),
  ...[0,1].map(i=>T('Montserrat-ExtraBold.otf',`t${i}.txt`,72,'0xFFFBF4',`${1284+i*80}-ascent`,`:alpha='1-min(1\\,max(0\\,(${tt}-${S})/0.12))'`)),

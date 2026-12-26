@@ -89,7 +89,9 @@ def vel(aperta):
             x, zx = asse(s, MX, lx, aperta); y, zy = asse(v, MY, ly if v < 0 else 0.004, aperta and v < 0); z = 0.052 + max(zx, zy); p = spiega(x, y + zx * 0.8); dentro = 1 - min(1, max(zx, zy) / 0.05)
             z += p * (1.7 if max(zx, zy) < 0.05 else 0.7) - 0.030 * incavo(x, y) * dentro; lembo = 0.45 if max(zx, zy) > H - 0.050 else 1; x -= (1 if s > 0 else -1) * abs(p) * 1.1 * (1 - dentro) * lembo; y -= (1 if v > 0 else -1) * abs(p) * 0.9 * (1 - dentro) * lembo
             q = y + 0.022                        # la velina fa da leggio al cartellino: gli sta appoggiata dietro
-            if -0.030 < q < 0.080 and dentro > 0: z = max(z, 0.0835 + (q * 1.11 if q < 0.024 else 0.0266 - (q - 0.024)) - max(0, abs(x) - 0.066) * 1.6 + p * 0.5)
+            if dentro > 0:                       # davanti e ai lati scende dolce e mossa: niente spigoli dritti che sembrano un blocco
+                lento = noise.noise(Vector((x * 17, y * 17, 9.1))); su = 0.0265 if q > 0.024 else q * 1.11 if q > -0.012 else -0.0133 + (q + 0.012) * 0.75
+                z = max(z, 0.0830 + su - max(0, q - 0.024) * 0.9 - max(0, abs(x) - 0.050 - 0.014 * lento) * 1.0 + p * 0.5 + (0.008 * lento - 0.004 if q < -0.020 else 0))
             if not aperta: z = min(z, H - 0.004)
             fuori = abs(x) > MX or abs(y) > MY
             if fuori and z < H + 0.0025:
@@ -106,7 +108,8 @@ for p in VE.data.polygons: p.use_smooth = True
 VE.data.set_sharp_from_angle(angle=math.radians(17))
 # cartellino rosso appoggiato sulla velina, inclinato verso chi guarda
 CP = bpy.data.objects.new('cp', None); sc.collection.objects.link(CP); CP.location = (0.002, -0.022, 0.090); CP.rotation_euler = (math.radians(-42), math.radians(-3.5), 0)
-cubo('rosso', 0.156, 0.0014, 0.068, carta('rossa', '8A261B', 0.6), (0, 0, 0), CP, 0.0004); RT = foglio('rosso_t', 0.1552, 0.0674, immagine('rosso_t', 's2_rosso.png', 0.05), (0, -0.0009, 0), CP)
+SCON = arg('cartello', 'rosso') == 'scontrino'; CH = 0.0936 if SCON else 0.068; CZ = 0.012 if SCON else 0      # lo scontrino e piu alto: sale di 12 mm lungo il suo piano
+cubo('rosso', 0.156, 0.0004 if SCON else 0.0014, CH, carta('bianca', 'FCFAF5', 0.6) if SCON else carta('rossa', '8A261B', 0.6), (0, 0, CZ), CP, 0.0001 if SCON else 0.0004); RT = foglio('rosso_t', 0.1556, CH - 0.0004, immagine('rosso_t', 's2_scontrino.png' if SCON else 's2_rosso.png', 0.05), (0, -0.0009, CZ), CP)
 # piano d appoggio e parete di scatole dietro, fuori fuoco
 def piano(nome, w, h, m, pos, rot=(0, 0, 0)): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m); return o
 LEGNO = da_foto(tinta='A98F7C', nome=arg('legno', 'walnut_veneer'), scala=2.6, gira=math.pi / 2); piano('banco', 3.2, 1.7, LEGNO, (0, -0.25, 0))
