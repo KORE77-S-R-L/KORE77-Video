@@ -84,7 +84,7 @@ def vere(m, foto, modo, voce, chiusa, P):
     """Labbra con l ampiezza vera di Dino: niente aperture piu grandi delle sue, posa di riposo quasi tutta sua."""
     import librosa
     y, sr = librosa.load(voce, sr=16000); e = librosa.feature.rms(y=y, frame_length=1024, hop_length=640)[0]; su = np.where(e > 0.06 * e.max())[0]; da, a = su[0] / 25, su[-1] / 25
-    base, tetto = dict(vera=(0.28, 1.15), ampia=(0.48, 2.4))[modo]; g = np.stack([x["exp"].reshape(21, 3)[V.LAB] for x in m]).astype(np.float32); s = foto.reshape(21, 3)[V.LAB]; c = g.mean(0)
+    base, tetto = dict(vera=(0.28, 0.8), ampia=(0.48, 2.4))[modo]; g = np.stack([x["exp"].reshape(21, 3)[V.LAB] for x in m]).astype(np.float32); s = foto.reshape(21, 3)[V.LAB]; c = g.mean(0)
     v = (g - c) * np.clip(V.VERE / np.maximum(g.std(0), 1e-4), base, 1.2); L = tetto * V.VERE + 5e-4; v = L * np.tanh(v / L); q = np.arange(len(m)) / 25
     w = np.clip(np.minimum((q - da + 0.13) / 0.15, (a + 0.30 - q) / 0.28), 0, 1); w = (w * w * (3 - 2 * w))[:, None, None]
     u = c + 0.92 * (s - c) + v; k = P["anticipo"]; u = np.concatenate([u[k:], np.repeat(u[-1:], k, 0)]) if k else u   # labbra un poco prima del suono, come nel parlato vero
