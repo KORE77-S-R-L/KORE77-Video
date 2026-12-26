@@ -15,7 +15,10 @@ def db(x): return 20 * np.log10(np.sqrt(np.mean(np.square(x))) + 1e-9)
 def soglia(c, m):
     if not c: ko.append(m)
 T = json.load(open(os.path.join(mix_d, 'tempi.json')))
-N = len(T['frasi']); clip = [os.path.join(frasi_d, f'f-{i}.wav') for i in range(N)]
+N = len(T['frasi'])
+import completa as CO   # 26/12 (Orchestratore): mai un video con la voce assente o incompleta
+cop = json.load(open(cop_f, encoding='utf-8')); CO.ferma_se_diverse(CO.frasi_del_copione(cop), N)   # subito: con frasi in piu la misura cadrebbe senza dire il motivo
+clip = [os.path.join(frasi_d, f'f-{i}.wav') for i in range(N)]
 sint = [wav16(f) for f in clip]
 voti = {}
 for f in sorted(os.listdir(frasi_d)):   # voti-r* (frasi riparate nel job audio, 24/12) dopo quelli del job della voce
@@ -115,6 +118,11 @@ soglia(np.isnan(fondo_tr) or fondo_tr <= -46.6, f'fondo della traccia {fondo_tr:
 soglia(bak_tr >= 3.5, f'BAK medio {bak_tr:.2f} < 3,5')
 # voce sopra la musica, frase per frase, sui due rami del mix prima del volume finale (come nei reel)
 vv, mm = leggi48(os.path.join(mix_d, 'voce-sola.wav')), leggi48(os.path.join(mix_d, 'musica.wav')) if os.path.exists(os.path.join(mix_d, 'musica.wav')) else None
+# 26/12: nessuna frase muta, bloccante; prima una frase muta usciva dal minimo qui sotto
+passo = 4800
+voce_s = [sum(db(vv[k:k + passo]) > CO.VOCE_DB for k in range(int(f['start'] * 48000), int((f['start'] + f['dur']) * 48000) - passo + 1, passo)) / 10 for f in T['frasi']]
+L(CO.minimo(voce_s))
+for x in CO.problemi(CO.frasi_del_copione(cop), N, voce_s): soglia(False, x)
 sopra = []
 if mm is not None:
     for f in T['frasi']:
@@ -128,7 +136,7 @@ if mm is not None:
 from faster_whisper import WhisperModel
 import sotto_musica as SM   # taglio della frase riletta: lo stesso del job audio e della voce (24/12)
 wm = WhisperModel('medium', device='cpu', compute_type='int8')
-cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
+testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
 V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
 vm = []
 for j, f in enumerate(T['frasi']):
