@@ -83,6 +83,14 @@ jobs:
         id: dati
         run: node video/prepara.js --prova && node video/prepara.js
 
+      # consegna privata (2026-12-26, video/consegna.js): solo se K-Hub manda gli indirizzi cifrati nei dati. I video vanno nel Drive
+      # privato e nell artefatto resta foglietto.json; se manca la chiave ci si ferma qui, mai la consegna in chiaro.
+      - name: Consegna privata, controllo
+        if: steps.dati.outputs.consegna == 'true'
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node video/consegna.js controlla
+
       - name: Playwright (video del sito)
         if: steps.dati.outputs.sito == 'true'
         run: |
@@ -257,7 +265,27 @@ jobs:
           if [ -f reel-tt.mp4 ]; then D=$(dur reel-tt.mp4); for s in 1.5 $(at $D 0.4); do ffmpeg -v error -y -ss "$s" -i reel-tt.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
           ls -la verifica-*.jpg || true
 
+      - name: Consegna privata
+        if: steps.dati.outputs.consegna == 'true'
+        timeout-minutes: 15
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: |
+          rm -f resto.zip; zip -q resto.zip $(ls reel-tt-suono.json reel-tt.tempi.json voce.json regia.json copertina.json controllo-*.jpg verifica-*.jpg 2> /dev/null) || echo "resto.zip non fatto"
+          node video/consegna.js invia .
+
+      - name: Foglietto della consegna privata
+        if: ${{ !cancelled() && steps.dati.outputs.consegna == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.dati.outputs.artefatto }}
+          path: foglietto.json
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
       - name: Artefatto
+        if: steps.dati.outputs.consegna != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.dati.outputs.artefatto }}

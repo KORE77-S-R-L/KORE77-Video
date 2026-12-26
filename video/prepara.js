@@ -327,7 +327,7 @@ async function main() {
   // recupero orario di K-Hub non lo prende; collaudo.guasto ('modello' o 'chiave') simula il guasto e mostra il paracadute vero
   const collaudo = /^collaudo-/.test(id);
   const guasto = collaudo && d.collaudo && ['modello', 'chiave'].indexOf(d.collaudo.guasto) >= 0 ? d.collaudo.guasto : '';
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=' + (collaudo ? id : 'storia-' + id) + '\nguasto=' + guasto + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\nvoce=' + (voce ? 'true' : 'false') + '\n');
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=' + (collaudo ? id : 'storia-' + id) + '\nguasto=' + guasto + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\nvoce=' + (voce ? 'true' : 'false') + (d.consegna !== undefined ? '\nconsegna=true' : '') + '\n');   // consegna privata (2026-12-26): anche se malfatta, niente artefatto in chiaro
   console.log('dati pronti per ' + id + (scaletta ? ' con il video del sito' : dati.scene ? ' con il racconto per immagini' : reel ? ' con il reel' : '') + (soloReel ? ', solo il reel' : '') + ' (' + dati.modello + ', movimento ' + dati.movimento + ', font ' + path.basename(dati.fontTitolo) + ' e ' + path.basename(dati.fontTesto) + ')');
 }
 /** Prova senza rete: node video/prepara.js --prova (motivi del paracadute della voce, mai i testi nel motivo). */

@@ -1,0 +1,53 @@
+name: Prova della consegna privata
+
+# Collaudo della consegna privata (video/consegna.js) con un file finto: nessuna voce, nessun volto. K-Hub apre il caricamento e manda gli
+# indirizzi cifrati; qui nascono otto video di prova da 12-14 MB, vanno nel Drive privato e su GitHub resta il foglietto. K-Hub confronta
+# byte e impronta (consegnaPrivataCollaudoEsito). Al push solo la prova senza rete.
+on:
+  push:
+    paths: ['video/consegna.js', '.github/workflows/consegna-prova.yml']
+  workflow_dispatch:
+    inputs:
+      dati:
+        description: 'Dati di K-Hub in JSON: id e consegna (indirizzi cifrati)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consegna-prova-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Prova senza rete
+        run: node video/consegna.js --prova
+      - name: Controllo della chiave
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node video/consegna.js controlla
+      - name: File finto e consegna
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: |
+          m=12; for n in storia reel reel-45 reel-tt reel-tt-suono reel-voce reel-45-voce reel-tt-voce; do head -c ${m}000000 /dev/urandom > $n.mp4; m=$((m < 14 ? m + 1 : 12)); done
+          echo prova > nota.json; zip -q resto.zip nota.json
+          node video/consegna.js invia .
+      - name: Foglietto
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: collaudo-consegna
+          path: foglietto.json
+          retention-days: 1
+          if-no-files-found: error
