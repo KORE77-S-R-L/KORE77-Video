@@ -55,7 +55,10 @@ def main(tutta, base, mod, voce, cart):
     lib, buoni = serie([pulisci(x) for x in G]) if len(G) < 300 else serie(pulisci(x) for x in G); qa, _ = serie(A[:n]); qb, _ = serie(B[:n])
     fermi, u = [P[z] for z in (33, 263, 2, 98, 327, 1)], []   # labbra un fotogramma prima, senza spostare la testa
     for t in range(n): s = min(t + 1, n - 1); M = cv2.estimateAffinePartial2D(qa[s][fermi], qa[t][fermi])[0]; u.append(cv2.transform(qb[s][None], M)[0].astype(np.float32))
-    qb = np.array(u); L = np.array([forma(q) for q in lib]); T = np.array([forma(q) for q in qb]); T[:, 82:] = np.array([forma(q) for q in qa])[:, 82:]
+    qb = np.array(u)
+    for t in range(n):   # labbro di sopra vicino alla sua altezza naturale: la bocca si sposta tutta insieme, l apertura non cambia
+        d = [cv2.transform(qa[s][None, 11:20], cv2.estimateAffinePartial2D(qa[s][fermi], qa[t][fermi])[0])[0].mean(0) for s in range(max(t - 10, 0), min(t + 11, n), 2)]; qb[t][:40] += 0.6 * (np.mean(d, 0) - qb[t][11:20].mean(0))
+    L = np.array([forma(q) for q in lib]); T = np.array([forma(q) for q in qb]); T[:, 82:] = np.array([forma(q) for q in qa])[:, 82:]
     passo = np.abs(np.diff(lib, axis=0)).mean((1, 2)); buoni[1:] &= passo < 25   # via i cambi di inquadratura
     k, c = scegli(T, L, buoni); st = [t for t in range(1, n) if k[t] - k[t - 1] not in (0, 1, 2)]; print("veri, fotogrammi veri", int(buoni.sum()), "su", len(G), "| tratti", len(st) + 1, "stacchi ai fotogrammi", st, "| diversi", len(set(k)), flush=True)
     print("veri, apertura voluta e trovata, scarto medio", round(float(np.abs(T[:, 80] - L[k, 80]).mean()), 3), "massimo", round(float(np.abs(T[:, 80] - L[k, 80]).max()), 3), flush=True)
