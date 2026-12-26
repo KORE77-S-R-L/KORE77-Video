@@ -31,6 +31,13 @@ if (process.argv[3]) {
   let n = 0; ['breve', 'standard'].forEach(d => brani.forEach(m => { H.ritmo(m, d, 0); const fine = H.battitiCuore(H.R.FINE, H.R.BATTITO)[1] + 0.5; n++; if (fine > H.R.DUR - 0.6 + 0.005) ko.push(d + ' ' + (m ? m.bpm : 'senza musica') + ': il secondo battito finisce a ' + fine.toFixed(2) + ', il cuore esce a ' + (H.R.DUR - 0.6).toFixed(2)); }));
   if (n < 20 || ko.length) { console.log('KO cuore finale:' + String.fromCharCode(10) + ko.join(String.fromCharCode(10))); process.exit(1); } console.log('cuore finale: ' + n + ' casi, due battiti interi'); }
 
+// "Numeri di esempio" una volta sola per reel, dove c e il primo numero inventato (Dino, 2026-12-26): ogni scena del catalogo in ogni posto
+{ const M = require(path.join(qui, 'scene')), ko = [], senza = { tipo: 'errore', sbagliato: 'Prima lo strumento', giusto: 'Prima la strategia' }, R4 = { x: 130, y: 80, w: 820, h: 560 }; let n = 0, viste = 0;
+  const conta = m => { const q = M.scritte(m); return [m.copertina].concat(m.punti).map((s, i) => (M.scena('p', s, R4, 0, 4.5, [], false, { scritta: q[i] }).match(/esempio(?!\.)/gi) || []).length); };
+  Object.keys(tipi).forEach(t => { const s = Object.assign({ tipo: t }, tipi[t].esempio), prima = (M.scena('p', s, R4, 0, 4.5, [], false, {}).match(/esempio(?!\.)/g) || []).length;
+    [[s, s, s, s], [senza, s, s, senza], [senza, senza, senza, s]].forEach((q, j) => { const c = conta({ copertina: q[0], punti: q.slice(1) }), tot = c.reduce((x, y) => x + y, 0), cifre = /\d/.test(JSON.stringify(Object.values(Object.assign({}, s, { vuota: null, giusto: null, accesa: null, ferma: null, allarme: null })))); n++; viste += tot; if (tot > 1 || prima && cifre && tot !== 1 || (!prima || !cifre) && tot) ko.push(t + ' caso ' + j + ': scritta ' + tot + ' volte ' + c); }); });
+  if (!viste || ko.length) { console.log('KO numeri di esempio:' + String.fromCharCode(10) + ko.join(String.fromCharCode(10))); process.exit(1); } console.log('numeri di esempio: ' + n + ' casi, mai piu di una volta'); }
+
 (async () => {
   const { execFileSync } = require('child_process'), b = await require('puppeteer-core').launch({ executablePath: chrome, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-lcd-text'] });
   let ko = 0, n = 0;

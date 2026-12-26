@@ -307,8 +307,8 @@ function reel(d, assets) {
   } else if (mo) {
     const b = { x: SX, y: G.copTop, w: L, h: G.moCop }, y1 = G.copTop + G.moCop;
     const sotto = p => `<div class="riga" id="${p}-riga" style="left:${SX}px;top:${y1 + 42}px;width:120px;"></div><div class="occ" id="${p}-occ" style="left:${SX}px;top:${y1 + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
-    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello, eventi: EVENTI, apre: true }) + sotto('cop');
-    ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello, apre: true }) + sotto('rit');
+    h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello, eventi: EVENTI, apre: true, scritta: M.scritte(mo)[0] }) + sotto('cop');
+    ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello, apre: true, scritta: M.scritte(mo)[0] }) + sotto('rit');
     yT = y1 + 118;
   } else {
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
@@ -360,7 +360,7 @@ function reel(d, assets) {
       x += riquadroFoto(id + '-ph', conFoto, p.box, fotoX(mis.w), G.fTop, mis.w, mis.h, 20, true);
       y0 = G.fTesto - (G.fH - mis.h);   // il testo segue la foto
     } else if (ms) {
-      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello, eventi: EVENTI })}</div>`;
+      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello, eventi: EVENTI, scritta: M.scritte(mo)[k + 1] })}</div>`;
       y0 = G.moTop + G.moH + 44;
     } else y0 = G.pTop;
     const nPt = conFoto ? 64 : G.num;

@@ -39,6 +39,18 @@ const css = tema => { const C = TEMI[tema] || NOTTE; return `
   .mo-f { display: flex; align-items: center; justify-content: center; text-align: center; }
 `; };
 
+/**
+ * "Numeri di esempio" una volta sola per reel, dove compare il primo numero inventato; nelle altre scene e dove non ci sono numeri niente (Dino,
+ * 2026-12-26). Torna copertina e punti: 'si' o 'no'. Senza o.scritta (schede, video lunghi) la scena resta quella di sempre.
+ */
+function scritte(m) {
+  const cifre = v => typeof v === 'number' ? true : typeof v === 'string' ? /\d/.test(v) : !!v && typeof v === 'object' && Object.keys(v).some(k => ['tipo', 'disegno', 'vuota', 'tempi', 'giusto', 'accesa', 'ferma', 'allarme'].indexOf(k) < 0 && cifre(v[k]));
+  const l = [m.copertina].concat(m.punti), marca = l.map(s => /esempio(?!\.)/.test(scena('p', s, { x: 130, y: 80, w: 820, h: 560 }, 0, 4.5, [], false, {}))), i = l.findIndex((s, j) => marca[j] && cifre(s));
+  return l.map((s, j) => j === i ? 'si' : 'no');
+}
+const ETICHETTA = /(>|, )esempio(, |(?=<))/g;
+function etichetta(h, q) { let n = 0; return h.replace(ETICHETTA, (x, a, b) => q === 'si' && !n++ ? a + (a === '>' ? 'Numeri' : 'numeri') + '&nbsp;di&nbsp;esempio' + b : a === '>' ? '>' : ''); }
+
 /** Disegna la scena. fermo: ogni elemento resta come nel primo fotogramma, con i valori di partenza delle animazioni (ritorno del reel ad anello, prova-anello.js). o: { tema, scala, eventi, apre }; eventi: elenco da riempire con { t, tipo } per il suono; apre: la scena apre il reel, il primo fotogramma non deve essere vuoto. */
 function scena(id, s, b, a, D, tl, fermo, o) {
   const q = o || {}, z = Number(q.scala) > 0 ? Number(q.scala) : 1, m = SCENE[s.tipo];
@@ -60,6 +72,7 @@ function scena(id, s, b, a, D, tl, fermo, o) {
     box: (e, x, y, w, h, cls, stile, html) => { c.html += `<div id="${id}-${e}" class="${cls}" style="left:${r2(x)}px;top:${r2(y)}px;width:${r2(w)}px;height:${r2(h)}px;${stile || ''}">${html || ''}</div>`; }
   };
   m.disegna(c, s);
+  if (q.scritta) c.html = etichetta(c.html, q.scritta);
   if (!fermo && Array.isArray(q.eventi)) q.eventi.push(...EV.ordina(ev, a, D));
   return z === 1 ? c.html : `<div style="position:absolute;left:0;top:0;transform:scale(${z});transform-origin:0 0;">${c.html}</div>`;
 }
@@ -83,4 +96,4 @@ function controlla(d) {
   return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s).map(x => 'scena ' + i + ': ' + x)), []);
 }
 
-module.exports = { scena, css, font, controlla, controllaScena, TIPI: Object.keys(SCENE), TEMI };
+module.exports = { scena, scritte, css, font, controlla, controllaScena, TIPI: Object.keys(SCENE), TEMI };
