@@ -19,7 +19,7 @@ module.exports = {
     // nome e prezzo in fila se ci stanno, misurati con il font vero; se no il prezzo va sotto il nome, in tutte le righe
     const wu = w - (b.w - fondo(c, s)), sotto = s.canali.some(v => vera(v[0], fn, 't') + vera(v[1], fp, 't') > wu - 6 - 68 - 16), gn = Math.min(entro(lungo, wu - 74, 46, 't'), Math.max(32, Math.round(h * 0.3))), gp = Math.min(fp, Math.max(32, Math.round(h * 0.38)));
     const nome = sotto ? `top:0;height:50%;display:flex;align-items:flex-end;white-space:nowrap;font-size:${gn}px;` : `top:0;height:100%;display:flex;align-items:center;font-size:${fn}px;`, prezzo = sotto ? `left:34px;top:52%;font-size:${gp}px;` : `right:34px;top:0;height:100%;display:flex;align-items:center;font-size:${fp}px;`;
-    box('capo', b.x, b.y, cw, b.h, 'mo-c', nasc, `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:${r2((b.h - 130 - px) / 2)}px;">${capo(s.disegno, px, C)}</div>` +
+    box('capo', b.x, b.y, cw, b.h, 'mo-c', nasc, `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:${r2((b.h - 130 - px) / 2)}px;">${capo(s.disegno, px, C, c.id)}</div>` +
       `<div class="mo mo-t" style="left:0;width:100%;text-align:center;bottom:72px;font-size:${riga(s.capo, cw - 40, 42, 0.64)}px;">${esc(s.capo)}</div><div class="mo" style="left:0;width:100%;text-align:center;bottom:24px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>`);
     entra('capo', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0);
     s.canali.forEach((v, j) => {
