@@ -204,7 +204,7 @@ jobs:
           cp lungo/palco/sito-lento.html prog/index.html; echo '{"name":"palco","private":true,"type":"module"}' > prog/package.json
           S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa: $(( $(date +%s) - S )) s"
           ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
-          for t in 2 25.0 27 28.9 37.2 37.8 38.5 39.0 39.6 39.9 40.2 40.6 44.6 45.2 45.6 46.6 47.4 48.95 49.4 50.3 108.8 109.15 109.6 110.4 110.6 110.8 111.0 111.5 112 113 114.5 115.65 116.0; do ffmpeg -v error -y -ss $t -i muto.mp4 -frames:v 1 -vf scale=640:-2 -q:v 4 quadri/$t.jpg; done
+          for t in 2 25.0 27 28.9 37.2 37.8 38.5 39.0 39.6 39.9 40.2 40.6 44.6 45.2 45.6 46.6 47.4 48.95 49.4 50.3 108.8 109.15 109.6 110.4 110.6 110.8 111.0 111.5 111.8 112 112.1 112.2 112.3 112.4 112.6 113 114.5 115.65 116.0 116.5 117 117.5; do ffmpeg -v error -y -ss $t -i muto.mp4 -frames:v 1 -vf scale=640:-2 -q:v 4 quadri/$t.jpg; done
           node lungo/palco.js controlla muto.mp4 219.24
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
