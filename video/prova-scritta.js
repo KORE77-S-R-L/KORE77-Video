@@ -25,6 +25,7 @@ const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco'
       if (t === 'tabella') { s.esempio = true; if (misura === 'lunghi') { s.colonne = [testo(18), testo(18)]; s.righe = Array.from({ length: 5 }, (x, i) => [testo(18), i === 2 ? '' : testo(18)]); s.vuota = [2, 1]; } }
       if (t === 'liste' && misura === 'lunghi') s.righe.forEach((q, i) => { if (i % 2) q[2] = '1.190€'; });
       if (t === 'accesso' && misura === 'lunghi') s.voci[0][1] = s.nostro;
+      if (col && t === 'confronto') s.canali = s.canali.map(v => [v[0].slice(0, 12), v[1]]);   // oltre 12 caratteri lungo/mostra.js non usa la colonna
       const male = M.controllaScena(s); if (male.length) { n++; ko++; console.log('KO  ' + t + ' ' + misura + ': dati della prova sbagliati, ' + male.join('; ')); continue; }
       const html = M.scena('p', s, r, 0, 4.5, [], false, { apre: ap, scritta: 'si', scala: W ? 1.5 : 1 }); if (!/numeri&nbsp;di/i.test(html)) continue;
       visti.add(t);
@@ -40,7 +41,7 @@ const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco'
         const vede = e => { for (let x = e; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).opacity === '0') return false; return true; };
         if (stretto) tutti.forEach((a, i) => tutti.slice(i + 1).forEach(c => { const k = a.e.closest('.mo-c'); if (!k || k !== c.e.closest('.mo-c') || a.e === c.e || !vede(a.e) || !vede(c.e)) return; const dx = Math.min(a.r, c.r) - Math.max(a.l, c.l), dy = Math.min(a.b, c.b) - Math.max(a.t, c.t); if (dx > 4 && dy > 10) tocca.push(a.s + ' sopra ' + c.s + ' (' + Math.round(dx) + ' x ' + Math.round(dy) + ')'); }));
         return { righe: io.length, tocca };
-      }, r, W && misura === 'corti');
+      }, r, W);
       const ok = q.righe === 1 && !q.tocca.length; n++; if (!ok) ko++; console.log((ok ? 'ok  ' : 'KO  ') + [formato, posto, t, misura].join(' ') + (ok ? '' : ': ' + (q.righe !== 1 ? q.righe + ' righe; ' : '') + q.tocca.join('; ')));
       if (foto) await p.screenshot({ path: path.join(foto, [t, formato, posto, misura].join('-') + '.png'), clip: { x: 0, y: r.y - 20, width: W ? 1920 : 1080, height: r.h + 40 } });
     }

@@ -32,7 +32,9 @@ const prove = [
     c.scene[0].mostra = mostra(); c.scene[m1].mostra = conf(); const h = monta(c); assert.deepStrictEqual(h.ripieghi, []); assert.deepStrictEqual(conta(h.html), [1, 0]);
     assert.ok(/numeri&nbsp;di/i.test(h.html.split('<div id="m' + m1 + '-0"')[0]), 'sulla prima');
     delete c.scene[0].mostra[0].scena.capo; const g = monta(c); assert.strictEqual(g.ripieghi.length, 1); assert.deepStrictEqual(conta(g.html), [1, 0], 'la prima scena non si monta: la scritta passa alla seconda');
-    c.scene[0].mostra = [{ da: [1], tempi: [[1]], scena: { tipo: 'frase', testo: 'Nessuno lo ha deciso' } }]; delete c.scene[m1].mostra; assert.deepStrictEqual(conta(monta(c).html), [0, 0]);
+    c.scene[0].mostra = [{ da: [1], tempi: [[1]], scena: { tipo: 'frase', testo: 'Nessuno lo ha deciso' } }]; const p = monta(c); assert.deepStrictEqual([p.ripieghi, conta(p.html)], [[], [1, 0]]);
+    assert.ok(/numeri&nbsp;di/i.test(p.html.split('<div id="m' + m1 + '-0"')[1]) && !/numeri&nbsp;di/i.test(p.html.split('<div id="m' + m1 + '-0"')[0]), 'la prima scena si monta ma non ha numeri: la scritta sta sulla seconda');
+    delete c.scene[m1].mostra; assert.deepStrictEqual(conta(monta(c).html), [0, 0]);
   }],
   ['campo mancante: torna il tipo di sempre, il video esce', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); delete c.scene[0].mostra[0].scena.capo; const m = monta(c); assert.strictEqual(m.ripieghi[0].tipo, 'scena'); assert.ok(/capo manca/.test(m.ripieghi[0].motivo.join()), m.ripieghi[0].motivo.join()); assert.ok(/id="s0"/.test(m.html) && !/id="m0-0"/.test(m.html)); }],
   ['parola che la voce non dice: torna il tipo di sempre', () => { const c = copia(cop0); c.scene[0].mostra = mostra(); c.scene[0].mostra[0].tempi[1] = [2, 'zucchine']; const m = monta(c); assert.ok(/non trovato nella voce/.test(m.ripieghi[0].motivo.join())); assert.ok(/id="s0"/.test(m.html)); }],
