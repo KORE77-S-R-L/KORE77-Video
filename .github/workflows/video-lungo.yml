@@ -555,9 +555,18 @@ jobs:
           ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
           node lungo/controllo-video.js muto.mp4 || true
           if [ -n "$PALCO" ]; then node lungo/palco.js controlla muto.mp4 "$(node -p "require('./tempi.json').frasi.at(-1).voce[1]")"; fi   # ferma il video
+          # labbra: il riquadro del video finito contro la ripresa. La frase scritta in ko/ la riconosce K-Hub, che richiede il video una volta senza estratti
+          if [ "$(node -p "require('./scelta.json').veri")" = true ]; then node lungo/estratti.js immagini muto.mp4 lavoro/copione.json tempi.json "$VERI_DIR" || { rm -rf veri muto.mp4; mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: immagine' > ko/montaggio.txt; exit 1; }; fi
           rm -rf veri
           cp prog/capitoli.json prog/capitoli.txt prog/sottotitoli.srt .
           ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: ko-montaggio
+          path: ko
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Cifra per il job finale
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}
@@ -653,7 +662,7 @@ jobs:
         run: |
           set -o pipefail
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
-          node lungo/estratti.js video uscita/video.mp4 frasi mix/tempi.json || { mkdir -p ko; echo 'frase vera fuori sincrono nel video finito' > ko/finale.txt; exit 1; }   # 27/12
+          node lungo/estratti.js video uscita/video.mp4 frasi mix/tempi.json || { mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: suono' > ko/finale.txt; exit 1; }   # 27/12
           cp mix/voti-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav

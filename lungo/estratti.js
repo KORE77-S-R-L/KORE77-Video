@@ -6,13 +6,14 @@
  *   node lungo/estratti.js verifica mix/ frasi/ uscita.json esclusi.json              livello, fondo, sincronia nel mix; segna gli esclusi
  *   node lungo/estratti.js copione copione.json tempi.json                            testi veri al posto di quelli della voce (per le misure)
  *   node lungo/estratti.js video video.mp4 frasi/ tempi.json                          sincronia sul video finito: uscita 1 se non torna
+ *   node lungo/estratti.js immagini muto.mp4 copione.json tempi.json veri/         labbra: la ripresa sta nel video allo stesso istante; uscita 1 se no
  *   node lungo/estratti.js nota misura.json copione.json tempi.json esclusi.json scelta.json   campo veri di misura.json, per K-Hub
  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const VE = require('./veri.js');
-const LIVELLO_DB = 1, SCARTO_MS = 40, SOMIGLIA = 0.5, FONDO_DB = -50, SOPRA_DB = 6, CERCA_S = 0.25, FINESTRA_S = 0.7;
+const LIVELLO_DB = 1, SCARTO_MS = 40, SOMIGLIA = 0.5, FONDO_DB = -50, SOPRA_DB = 6, CERCA_S = 0.25, FINESTRA_S = 0.7, DIVERSA = 20;   // DIVERSA: scarto medio dei grigi, su 255
 const ff = a => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y'].concat(a), { maxBuffer: 1 << 30 });
 const jl = f => JSON.parse(fs.readFileSync(f, 'utf8')), js = (f, x) => fs.writeFileSync(f, JSON.stringify(x, null, 1)), db = x => 20 * Math.log10(x + 1e-9);
 /** Campioni mono fra -1 e 1; da e t in secondi. */
@@ -59,9 +60,9 @@ function metti(copF, frasi, veri, esclF, uscF) {
     if (no[x.id]) return;
     if (!/^[A-Za-z0-9_-]{1,20}$/.test(x.id) || !(x.n >= 1 && x.n <= tutte.length) || !x.e.testo || !x.e.fonte) return fuori(x, 'dati non validi');
     if (visti[x.id] || visti[x.n]) return fuori(x, 'ripetuto');
-    const f = path.join(veri, x.id + '.mp4'), m = fs.existsSync(f) ? VE.leggi(f) : null;
-    if (!m) return fuori(x, 'ripresa assente o non leggibile');
-    if (m.w < 960 || m.h < 1080) return fuori(x, `ripresa di ${m.w}x${m.h}`);
+    if (!VE.fonteOk(x.id, x.e.fonte)) return fuori(x, 'fonte senza il nome di Dino e il luogo');
+    const f = path.join(veri, x.id + '.mp4'), m = fs.existsSync(f) ? VE.leggi(f) : null, dif = VE.difetto(m);
+    if (dif) return fuori(x, dif);
     if (!(Math.abs(m.d - Number(x.e.durata)) <= VE.SCARTO)) return fuori(x, `ripresa di ${m.d.toFixed(2)} s, in elenco ${x.e.durata}`);
     visti[x.id] = visti[x.n] = true; ok.push(Object.assign(x, { f, m }));
   });
@@ -81,6 +82,24 @@ function metti(copF, frasi, veri, esclF, uscF) {
   });
   js(esclF, no); js(uscF, pronti.map(x => ({ n: x.n, id: x.id, sha256: crypto.createHash('sha256').update(fs.readFileSync(x.f)).digest('hex'), mira: x.mira })));
   js(path.join(path.dirname(uscF), 'copione-veri.json'), testi(cop, pronti));
+}
+/** Fotogrammi in grigio 80x90 di un file; filtro: ritaglio del riquadro o niente. */
+function foto(f, filtro, da, t) { const b = ff([].concat(da != null ? ['-ss', da.toFixed(4)] : [], ['-i', f], t ? ['-t', t.toFixed(4)] : [], ['-an', '-vf', filtro + 'scale=80:90:flags=area,format=gray', '-f', 'rawvideo', '-'])), n = 7200, out = []; for (let i = 0; i + n <= b.length; i += n) out.push(b.subarray(i, i + n)); return out; }
+const diff2 = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return s / a.length; };
+/** Labbra (audit, 26/12): in tre punti della frase, 5 fotogrammi l uno, il riquadro del video deve somigliare di piu alla ripresa dello stesso istante che a
+ *  quella di prima o di dopo. Il montaggio va a 30 al secondo, la ripresa a 25: scarto ammesso un fotogramma. Vuoto se va bene. */
+function immagine(video, ripresa, start, d) {
+  const Q = VE.RIQUADRO, FV = 30, FR = 25, C = foto(ripresa, `fps=${FR},`), k0 = Math.ceil(start * FV - 1e-6);
+  const V = foto(video, `fps=${FV},crop=${Q.w}:${Q.h}:${Q.x}:${Q.y},`, (k0 - 0.5) / FV, d), male = [];
+  [0.15, 0.5, 0.8].forEach((p, i) => {
+    const j0 = Math.floor(p * V.length), err = {};
+    for (let ms = -200; ms <= 200; ms += 20) { let s = 0, n = 0; for (let j = j0; j < j0 + 5 && j < V.length; j++) { const c = C[Math.floor(((k0 + j) / FV - start + ms / 1000) * FR + 1e-6)]; if (c) { s += diff2(V[j], c); n++; } } if (n >= 4) err[ms] = s / n; }
+    const tutti = Object.keys(err).map(Number); if (tutti.length < 5) return male.push('punto ' + (i + 1) + ' non leggibile');
+    const meglio = tutti.reduce((a, b) => err[b] < err[a] ? b : a), vicino = Math.min(...tutti.filter(m => Math.abs(m) <= SCARTO_MS).map(m => err[m]));
+    if (Math.sqrt(vicino) > DIVERSA) male.push(`punto ${i + 1}: nel riquadro non c e la ripresa`);
+    else if (vicino > err[meglio] * 1.1 + 0.05) male.push(`punto ${i + 1}: immagine fuori di ${meglio} ms`);
+  });
+  return male.join(', ');
 }
 /** Copione con le parole vere di Dino nelle frasi scambiate: le misure rileggono quelle. */
 function testi(cop, messi) { const c = JSON.parse(JSON.stringify(cop)), per = {}; messi.forEach(x => { per[x.n] = x.id; }); chiesti(cop).forEach(x => { if (per[x.n] === x.id) c.scene[x.scena].frasi[Number(x.e.frase)] = VE.frase(x.e.testo); }); return c; }
@@ -110,8 +129,9 @@ if (require.main === module) {
   if (c === 'metti') metti(...a);
   else if (c === 'verifica') process.exit(verifica(...a) ? 1 : 0);
   else if (c === 'copione') js(a[0], testi(jl(a[0]), jl(a[1]).veri || []));
-  else if (c === 'video') { const T = jl(a[2]), ko = (T.veri || []).map(x => [x, sincronia(path.join(a[1], `f-${x.n - 1}.wav`), a[0], T.frasi[x.n - 1].start)]).filter(x => x[1]); ko.forEach(([x, m]) => console.log(`frase ${x.n}: volto e voce di Dino ${m}`)); process.exit(ko.length ? 1 : 0); }
+  else if (c === 'video') { const T = jl(a[2]), inizi = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,start_time', '-of', 'json', a[0]], { encoding: 'utf8' })).streams.map(s => Number(s.start_time) || 0), sf = Math.max(...inizi) - Math.min(...inizi), ko = (T.veri || []).map(x => [x, sincronia(path.join(a[1], `f-${x.n - 1}.wav`), a[0], T.frasi[x.n - 1].start)]).filter(x => x[1]); ko.forEach(([x, m]) => console.log(`frase ${x.n}: voce di Dino, ${m}`)); const st = (T.veri || []).length && sf * 1000 > SCARTO_MS; if (st) console.log(`immagine e suono del video partono a ${Math.round(sf * 1000)} ms di distanza`); process.exit(ko.length || st ? 1 : 0); }
+  else if (c === 'immagini') { const T = jl(a[2]), ko = VE.scegli(jl(a[1]), T, a[3]).ok.map(x => [x, immagine(a[0], x.file, x.f.start, x.d)]); ko.forEach(([x, m]) => console.log(`frase ${x.n}: volto di Dino, ${m || 'immagine al suo posto'}`)); process.exit(ko.length === (T.veri || []).length && ko.every(x => !x[1]) ? 0 : 1); }
   else if (c === 'nota') nota(...a);
-  else { console.error('uso: metti | verifica | copione | video | nota'); process.exit(2); }
+  else { console.error('uso: metti | verifica | copione | immagini | video | nota'); process.exit(2); }
 }
-module.exports = { chiesti, sincronia, sposta, testi, livello, fondo };
+module.exports = { chiesti, immagine, sincronia, sposta, testi, livello, fondo };
