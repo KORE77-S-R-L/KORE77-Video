@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('./scene');
+const PI = require('./pieno.js');   // reel a fondi pieni, solo se i dati lo chiedono
 
 const W = 1080, FPS = 30;
 let H = 1920;
@@ -259,6 +260,7 @@ function breve(s, max) {
 
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
+  if (d.mostra && d.mostra.pieno) return PI.reel(d, { R, W, H, M, ANELLO, X: G.sx, L: G.dx - G.sx, Y0: H < 1600 ? 64 : 250, Y1: H < 1600 ? 1286 : TT ? 1440 : 1480, battiti: battitiCuore(R.FINE, R.BATTITO), fine: TEMI[d.modello] || TEMI.notte, cuoreFondo: TT ? TEMI.notte.fondo : TEMI.avorio.finale, eventi: EVENTI });
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const fotoX = w => w <= L ? SX : FX;   // riquadro stretto: in riga con testo e logo (nel 4:5 le foto larghe sporgono dalla colonna)
   const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
@@ -492,7 +494,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' + (d.mostra.pieno ? PI.css(M) : '') : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
@@ -528,6 +530,7 @@ function main() {
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
     if (d.mostra) { const ko = M.controlla(d); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
+    if (d.mostra && d.mostra.pieno) { const ko = d.scene ? ['ci sono le foto'] : PI.controlla(d, M); if (ko.length) { console.log('fondi pieni scartati, scene di sempre: ' + ko.join('; ')); delete d.mostra.pieno; } }
     TTM = TT && !!d.mostra && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');

@@ -2,20 +2,24 @@
  *  { esempio, disegno, e almeno uno fra: domanda + risposta + trovati (da 0 a 2: quali capi restano accesi, tutti o alcuni);
  *    voce + valori (il cartellino di ogni capo; un valore vuoto e il campo che manca, bordo rosso) con prima (facoltativo: i valori di prima, che scattano nei nuovi) e vocePrima (facoltativa: il nome del campo prima dello scatto);
  *    regola: [[voce, valore], [voce, valore]] scritta sotto i capi, che si rimpiccioliscono }.
- *  Chi non e trovato si spegne ma resta del suo colore, mai grigio. tempi (facoltativo, secondi): cartellini, luce, risposta. */
+ *  fermi: true con trovati: solo i capi gia trovati, per la chiusura.
+ *  Ogni capo sta sul suo cartoncino chiaro, cosi il blu si legge su qualunque fondo. La ricerca li passa tutti e tre, poi compaiono gli esiti: chi e
+ *  trovato ha cornice verde, spunta e cresce; chi non lo e rimpicciolisce ma resta del suo colore, mai grigio e mai trasparente. tempi (facoltativo, secondi): cartellini, luce, risposta. */
 'use strict';
 const { capo, CAPI } = require('./disegni/capo.js');
 const { tempi, esempio } = require('./disegni/tempi.js');
 const { stringhe } = require('./disegni/spazio.js');
+const VERDE = '#2F8A50';   // sul cartoncino chiaro, uguale in tutti i temi
 const tre = (v, vuoti) => Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'string' && x.length <= 10 && (vuoti || x));
 module.exports = {
   tipo: 'capi',
   controlla(s, t, ko) {
     esempio(s, ko);
     if (CAPI.indexOf(s.disegno) < 0) ko.push('disegno sconosciuto');
-    if (s.domanda == null && s.valori == null && s.regola == null) ko.push('serve domanda, valori o regola');
-    if (s.domanda != null || s.risposta != null || s.trovati != null) {
-      t('domanda', 28); t('risposta', 24);
+    if (s.fermi !== undefined && !(s.fermi === true && s.domanda == null && s.valori == null && s.regola == null)) ko.push('fermi: solo true, con trovati e nient altro');
+    if (s.domanda == null && s.valori == null && s.regola == null && !s.fermi) ko.push('serve domanda, valori, regola o fermi');
+    if (s.domanda != null || s.risposta != null || s.trovati != null || s.fermi) {
+      if (!s.fermi) { t('domanda', 28); t('risposta', 24); }
       if (!Array.isArray(s.trovati) || !s.trovati.length || s.trovati.length > 3 || new Set(s.trovati).size !== s.trovati.length || s.trovati.some(x => [0, 1, 2].indexOf(x) < 0)) ko.push('trovati: da 1 a 3 indici diversi da 0 a 2');
     }
     if (s.valori != null || s.prima != null || s.voce != null) {
@@ -31,28 +35,35 @@ module.exports = {
   },
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), g = 18, w = (b.w - 2 * g) / 3;
-    const hd = s.domanda ? 92 : 0, hr = s.risposta ? 92 : 0, hv = s.valori ? 128 : 0, he = 40;
+    const hd = s.domanda ? 92 : 0, hr = s.risposta ? 92 : 0, hv = s.valori ? 128 : 0, he = 56;
     const y0 = b.y + (hd ? hd + 20 : 0), H = b.h - (hd ? hd + 20 : 0) - (hr ? hr + 20 : 0) - he, px = Math.round(s.regola ? Math.min(w - 24, H * 0.3) : Math.min(w - 24, H - hv - 26)), hq = s.regola ? Math.min(190, (H - px - 48) / 2) : 0, alto = y0 + Math.max(0, (H - px - (s.regola ? 48 + 2 * hq : hv + 26)) / 2), yv = alto + px + 26;
-    const X = j => b.x + j * (w + g), t0 = quando(0, 0.35), t1 = s.domanda ? quando(1, s.prima ? 1.7 : 0.25) : 0, passa = 1.1 * c.k, t2 = s.domanda ? Math.max(t1 + passa + 0.1, quando(2, s.prima ? 3 : 1.7)) : 0, spento = 0.32;
+    const X = j => b.x + j * (w + g), t0 = quando(0, 0.35), t1 = s.domanda ? quando(1, s.prima ? 1.55 : 0.2) : 0, passa = 0.9 * c.k, esito = t1 + passa + 0.12, t2 = s.domanda ? Math.max(esito + 0.45, quando(2, s.prima ? 3 : 1.6)) : 0, r0 = w - 8;
     // la gruccia oscilla dal primo fotogramma: i capi non sono mai fermi
     [0, 1, 2].forEach(j => {
+      box('k' + j, X(j) + 4, alto - 12, r0, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;background:#FFFCF5;box-shadow:0 14px 34px ${C.ombra};`);
       box('c' + j, X(j) + (w - px) / 2, alto, px, px, 'mo', `transform-origin:50% 0;`, capo(s.disegno, px, C));
       tw('c' + j, { rotation: j % 2 ? 2.4 : -2.4 }, { rotation: 0, duration: 1.2 * c.k, ease: 'back.out(3)' }, j * 0.05);
     });
+    const verde = (j, ora, gia) => {   // cornice, spunta e capo piu grande, tutto insieme
+      box('a' + j, X(j) + 4, alto - 12, r0, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;border:8px solid ${VERDE};`, `<svg style="position:absolute;right:-6px;top:-6px;" width="66" height="66" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="${VERDE}"/><path d="M15 27l8 8 15-17" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+      tw('a' + j, gia ? { opacity: 1, scale: 0.97 } : { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1.04, duration: 0.28, ease: 'back.out(2)' }, ora); to('k' + j, { scale: 1.04, duration: 0.28, ease: 'back.out(2)' }, ora);
+      if (!gia) ev('conferma', 'a' + j);
+    };
+    if (s.fermi) s.trovati.forEach((j, i) => verde(j, 0.1 + i * 0.08, true));
     if (s.domanda) {
       box('d', b.x, b.y, b.w, hd, 'mo mo-f', `border-radius:30px;border-bottom-left-radius:6px;background:${C.pieno};color:${C.suPieno};font-family:Inter,sans-serif;font-weight:700;font-size:${riga(s.domanda, b.w - 70, 50, 0.56)}px;`, esc(s.domanda));
       if (!entra('d', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 0)) ev('messaggio', 'd');
       [0, 1, 2].forEach(j => {
-        const ora = t1 + passa * (j + 0.7) / 3, si = s.trovati.indexOf(j) >= 0;
-        box('a' + j, X(j), alto - 12, w, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;border:6px solid ${C.ok};opacity:0;`);
-        if (si) { tw('a' + j, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'back.out(1.6)' }, ora); ev('conferma', 'a' + j); }
-        else to('c' + j, { opacity: spento, duration: 0.3 }, ora);
+        const ora = t1 + passa * j / 3;   // la ricerca: il capo guardato si alza, gli altri aspettano
+        ['k', 'c'].forEach(e => { to(e + j, { y: -18, duration: 0.1, ease: 'power2.out' }, ora); to(e + j, { y: 0, duration: 0.12, ease: 'power2.in' }, ora + passa / 3 - 0.02); });
+        if (s.trovati.indexOf(j) >= 0) verde(j, esito + j * 0.1);
+        else ['k', 'c'].forEach(e => to(e + j, { scale: 0.86, duration: 0.28, ease: 'power2.out' }, esito));
       });
-      // la ricerca: una cornice oro che si ferma su un capo alla volta e lascia l esito quando passa oltre
-      box('l', b.x, alto - 12, w, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;border:6px solid ${C.pieno};opacity:0;`);
-      tw('l', { opacity: 0 }, { opacity: 1, duration: 0.12 }, t1); ev('spostamento', 'l');
-      [1, 2].forEach(j => to('l', { x: r2(X(j) - b.x), duration: 0.18 * c.k, ease: 'power2.inOut' }, t1 + passa * j / 3 - 0.09 * c.k));
-      to('l', { opacity: 0, duration: 0.12 }, t1 + passa);
+      // la ricerca: una cornice oro che si ferma su un capo alla volta e salta di netto al successivo, senza passaggi: gli esiti arrivano dopo
+      box('l', b.x + 4, alto - 30, r0, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;border:8px solid #C9A962;opacity:0;`);
+      tw('l', { opacity: 0 }, { opacity: 1, duration: 0.05 }, t1); ev('spostamento', 'l');
+      [1, 2].forEach(j => to('l', { x: r2(X(j) - b.x), duration: 0.01 }, t1 + passa * j / 3));
+      to('l', { opacity: 0, duration: 0.05 }, t1 + passa - 0.05);
       box('r', b.x, b.y + b.h - he - hr, b.w, hr, 'mo mo-f mo-t', `border-radius:30px;border-bottom-right-radius:6px;box-sizing:border-box;border:4px solid ${s.trovati.length === 3 ? C.ok : C.ko};background:${C.carta};color:${C.avorio};font-size:${riga(s.risposta, b.w - 70, 52, 0.62)}px;opacity:0;`, esc(s.risposta));
       tw('r', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'back.out(1.4)' }, t2); ev('messaggio', 'r');
     }
@@ -78,6 +89,6 @@ module.exports = {
         tw('q' + j, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: 'back.out(1.4)' }, quando(0, 0.3) + j * 1.1 * c.k); ev(j ? 'comparsa' : 'conferma', 'q' + j);
       });
     }
-    box('es', b.x, b.y + b.h - he + 4, b.w, 36, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:36px;color:${C.testo};`, 'esempio');
+    box('es', b.x, b.y + b.h - 36, b.w, 36, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:36px;color:${C.testo};`, 'esempio');
   }
 };

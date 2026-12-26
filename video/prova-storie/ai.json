@@ -19,7 +19,7 @@
   }
  ],
  "chiusuraTitolo": "Non sapeva dell'ordine già fatto",
- "chiusuraTesto": "Scegliete una richiesta e scrivete i dati che le servono.",
+ "chiusuraTesto": "Scegliete una richiesta e scrivete quali dati servono.",
  "mostra": {
   "copertina": {
    "tipo": "corsa",
@@ -52,7 +52,7 @@
      ],
      [
       "noi",
-      "Quante 42 riordino?"
+      "Quanti ne riordino?"
      ],
      [
       "loro",
@@ -119,7 +119,16 @@
     ],
     "risposta": true
    }
-  ]
+  ],
+  "pieno": {
+   "fondi": [
+    "notte",
+    "avorio",
+    "oro",
+    "avorio",
+    "notte"
+   ]
+  }
  },
  "solo": "reel",
  "tiktok": true

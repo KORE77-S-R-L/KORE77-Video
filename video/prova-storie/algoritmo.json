@@ -11,7 +11,7 @@
   },
   {
    "titolo": "Decidete un colore base",
-   "testo": "Senza, la scheda non va online."
+   "testo": "Se manca, la scheda non va online."
   },
   {
    "titolo": "Stessa domanda, tre blazer",
@@ -82,7 +82,27 @@
     ],
     "vocePrima": "Colore"
    }
-  ]
+  ],
+  "pieno": {
+   "fondi": [
+    "oro",
+    "avorio",
+    "notte",
+    "oro",
+    "notte"
+   ],
+   "chiusura": {
+    "tipo": "capi",
+    "esempio": true,
+    "disegno": "blazer blu",
+    "trovati": [
+     0,
+     1,
+     2
+    ],
+    "fermi": true
+   }
+  }
  },
  "solo": "reel",
  "tiktok": true

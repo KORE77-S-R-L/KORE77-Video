@@ -16,7 +16,9 @@ const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g,
 const vela = rgb => al => `rgba(${rgb},${al})`;
 const NOTTE = { fondo: '#0F172A', carta: '#1B2944', carta2: '#111B30', bordo: 'rgba(201,169,98,0.45)', oro: '#C9A962', pieno: '#C9A962', suPieno: '#0F172A', avorio: '#F6EEDD', testo: '#B9C4D4', ko: '#E9806F', suKo: '#0F172A', ok: '#8CC492', velaKo: vela('233,128,111'), velaTesto: vela('185,196,212'), ombra: 'rgba(0,0,0,0.35)' };
 const CHIARO = { fondo: '#F6EEDD', carta: '#FFFCF5', carta2: '#EFE4CC', bordo: 'rgba(138,106,31,0.45)', oro: '#8A6A1F', pieno: '#C9A962', suPieno: '#1F2A30', avorio: '#2E3B44', testo: '#3B4A54', ko: '#B23A2A', suKo: '#FFFFFF', ok: '#2F7345', velaKo: vela('178,58,42'), velaTesto: vela('59,74,84'), ombra: 'rgba(80,60,20,0.16)' };
-const TEMI = { notte: NOTTE, avorio: CHIARO, editoriale: CHIARO };
+// oro: fondo oro pieno dei reel a fondi pieni (video/pieno.js)
+const SULL_ORO = { fondo: '#C9A962', carta: '#FFFCF5', carta2: '#F6EEDD', bordo: 'rgba(15,23,42,0.35)', oro: '#5E4510', pieno: '#0F172A', suPieno: '#F6EEDD', avorio: '#0F172A', testo: '#2A2411', ko: '#A32B1C', suKo: '#FFFFFF', ok: '#1F6B3C', velaKo: vela('163,43,28'), velaTesto: vela('42,36,17'), ombra: 'rgba(60,40,0,0.28)' };
+const TEMI = { oro: SULL_ORO, notte: NOTTE, avorio: CHIARO, editoriale: CHIARO };
 const EV = require('./disegni/eventi.js');
 const SCENE = Object.create(null);   // senza prototipo: un tipo come constructor non esiste
 fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'index.js').sort().forEach(f => { const m = require('./' + f); SCENE[m.tipo] = m; });
