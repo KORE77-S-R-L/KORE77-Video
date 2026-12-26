@@ -40,6 +40,9 @@ function prepara(dati) {
     else scartate++;   // dato sporco: la parola si scarta e il video va avanti (audit, 24/12)
   }
   if (scartate) console.log('conferme di Dino scartate (non valide o senza grafia nel dizionario): ' + scartate);
+  // 25/12: prese gia pronte in un altro run di questo repository (artefatto frasi-pronte): la voce non si rifa, il resto e le misure uguali
+  const da = dati.frasi_da == null ? '' : String(dati.frasi_da);
+  if (da && !/^[1-9][0-9]{5,19}$/.test(da)) ko.push('frasi_da non valido (numero del run)');
   const media = [];
   const m = dati.media && typeof dati.media === 'object' ? dati.media : {};
   for (const k of Object.keys(m)) {
@@ -50,7 +53,7 @@ function prepara(dati) {
     validi.forEach((scelta, c) => media.push({ scena: n, candidato: c + 1, tipo: scelta.tipo, url: String(scelta.url), id: scelta.id, autore: String(scelta.autore || ''), pagina: PIXABAY.test(String(scelta.pagina || '')) ? String(scelta.pagina) : '' }));
   }
   if (ko.length) return { ko };
-  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, copione: Object.assign({}, cop, { diz, dino }), media };
+  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: Object.assign({}, cop, { diz, dino }), media };
 }
 
 function main() {
@@ -69,7 +72,7 @@ function main() {
   fs.writeFileSync(path.join(dir, 'copione.json'), JSON.stringify(p.copione, null, 1));
   fs.writeFileSync(path.join(dir, 'media.tsv'), p.media.map(x => `${x.scena}\t${x.candidato}\t${x.tipo}\t${x.url}`).join('\n') + (p.media.length ? '\n' : ''));
   fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, candidato: x.candidato, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
-  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\n`);
+  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n`);
   const fr = [].concat(...p.copione.scene.map(s => s.frasi || []));
   console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}`);
 }
