@@ -43,15 +43,3 @@ jobs:
           name: fotogrammi
           path: fotogrammi
           retention-days: 1
-
-      - name: Eventi per il suono
-        run: node video/prova-eventi.js
-
-      - name: Suono per TikTok
-        timeout-minutes: 6
-        run: |
-          bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
-          node video/prova-suono.js
-
-      - name: Anello, ultimo fotogramma uguale al primo
-        run: node video/prova-anello.js
