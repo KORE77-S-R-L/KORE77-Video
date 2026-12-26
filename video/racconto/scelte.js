@@ -46,7 +46,7 @@ function controlla(d) {
       ['apertura', 'camera', 'arrivo'].forEach(q => { if (s[q] !== undefined && SCELTE[q].indexOf(s[q]) < 0) ko.push('stile: ' + q + ' sconosciuta'); });
       ['fondi', 'posizioni', 'uscite'].forEach(q => { if (s[q] !== undefined && !(Array.isArray(s[q]) && s[q].length === 3 && s[q].every(v => SCELTE[q].indexOf(v) >= 0))) ko.push('stile: ' + q + ' vuole 3 valori fra ' + SCELTE[q].join(', ')); });
       const f = s.fondi || STILE0.fondi; if (Array.isArray(f) && (f[0] === f[1] || f[1] === f[2] || f[2] === FONDO_ARRIVO[s.arrivo || STILE0.arrivo])) ko.push('stile: due scene di seguito sullo stesso fondo'); } }
-    if (r.tiktok !== undefined) t(r.tiktok, 'chiusuraTesto', 64, 'tiktok: ');
+    if (r.tiktok !== undefined) t(r.tiktok, 'chiusuraTesto', 60, 'tiktok: ');
     if (new Set(r.punti.map(x => x && x.pezzo)).size < 3) ko.push('punti: ogni pezzo una volta sola');
     r.punti.forEach((s, i) => { const w = 'punto ' + (i + 1) + ': ', q = (d.punti || [])[i], lista = (v, a, b) => Array.isArray(v) && v.length >= a && v.length <= b;
       t(q, 'titolo', 38, w); t(q, 'testo', 64, w);
