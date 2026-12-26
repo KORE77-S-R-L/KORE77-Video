@@ -1,0 +1,83 @@
+/** capi: tre capi uguali sempre in scena; una domanda li cerca, le schede dicono perche ne trova solo alcuni (2026-12-26, struttura "controprova").
+ *  { esempio, disegno, e almeno uno fra: domanda + risposta + trovati (da 0 a 2: quali capi restano accesi, tutti o alcuni);
+ *    voce + valori (il cartellino di ogni capo; un valore vuoto e il campo che manca, bordo rosso) con prima (facoltativo: i valori di prima, che scattano nei nuovi) e vocePrima (facoltativa: il nome del campo prima dello scatto);
+ *    regola: [[voce, valore], [voce, valore]] scritta sotto i capi, che si rimpiccioliscono }.
+ *  Chi non e trovato si spegne ma resta del suo colore, mai grigio. tempi (facoltativo, secondi): cartellini, luce, risposta. */
+'use strict';
+const { capo, CAPI } = require('./disegni/capo.js');
+const { tempi, esempio } = require('./disegni/tempi.js');
+const { stringhe } = require('./disegni/spazio.js');
+const tre = (v, vuoti) => Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'string' && x.length <= 10 && (vuoti || x));
+module.exports = {
+  tipo: 'capi',
+  controlla(s, t, ko) {
+    esempio(s, ko);
+    if (CAPI.indexOf(s.disegno) < 0) ko.push('disegno sconosciuto');
+    if (s.domanda == null && s.valori == null && s.regola == null) ko.push('serve domanda, valori o regola');
+    if (s.domanda != null || s.risposta != null || s.trovati != null) {
+      t('domanda', 28); t('risposta', 24);
+      if (!Array.isArray(s.trovati) || !s.trovati.length || s.trovati.length > 3 || new Set(s.trovati).size !== s.trovati.length || s.trovati.some(x => [0, 1, 2].indexOf(x) < 0)) ko.push('trovati: da 1 a 3 indici diversi da 0 a 2');
+    }
+    if (s.valori != null || s.prima != null || s.voce != null) {
+      t('voce', 12);
+      if (!tre(s.valori, s.prima == null)) ko.push('valori: 3 da 10 caratteri, vuoti solo senza prima');
+      if (s.vocePrima != null) { t('vocePrima', 12); if (s.prima == null) ko.push('vocePrima solo con prima'); }
+      if (s.prima != null && !tre(s.prima, true)) ko.push('prima: 3 da 10 caratteri');
+    }
+    if (s.regola != null) {
+      if (!Array.isArray(s.regola) || s.regola.length !== 2 || !s.regola.every(r => stringhe(r, [16, 10]))) ko.push('regola: 2 righe [voce 16, valore 10]');
+      if (s.domanda != null || s.valori != null) ko.push('regola da sola, senza domanda e senza valori');
+    }
+  },
+  disegna(c, s) {
+    const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), g = 18, w = (b.w - 2 * g) / 3;
+    const hd = s.domanda ? 92 : 0, hr = s.risposta ? 92 : 0, hv = s.valori ? 128 : 0, he = 40;
+    const y0 = b.y + (hd ? hd + 20 : 0), H = b.h - (hd ? hd + 20 : 0) - (hr ? hr + 20 : 0) - he, px = Math.round(s.regola ? Math.min(w - 24, H * 0.3) : Math.min(w - 24, H - hv - 26)), hq = s.regola ? Math.min(190, (H - px - 48) / 2) : 0, alto = y0 + Math.max(0, (H - px - (s.regola ? 48 + 2 * hq : hv + 26)) / 2), yv = alto + px + 26;
+    const X = j => b.x + j * (w + g), t0 = quando(0, 0.35), t1 = s.domanda ? quando(1, s.prima ? 1.7 : 0.25) : 0, passa = 1.1 * c.k, t2 = s.domanda ? Math.max(t1 + passa + 0.1, quando(2, s.prima ? 3 : 1.7)) : 0, spento = 0.32;
+    // la gruccia oscilla dal primo fotogramma: i capi non sono mai fermi
+    [0, 1, 2].forEach(j => {
+      box('c' + j, X(j) + (w - px) / 2, alto, px, px, 'mo', `transform-origin:50% 0;`, capo(s.disegno, px, C));
+      tw('c' + j, { rotation: j % 2 ? 2.4 : -2.4 }, { rotation: 0, duration: 1.2 * c.k, ease: 'back.out(3)' }, j * 0.05);
+    });
+    if (s.domanda) {
+      box('d', b.x, b.y, b.w, hd, 'mo mo-f', `border-radius:30px;border-bottom-left-radius:6px;background:${C.pieno};color:${C.suPieno};font-family:Inter,sans-serif;font-weight:700;font-size:${riga(s.domanda, b.w - 70, 50, 0.56)}px;`, esc(s.domanda));
+      if (!entra('d', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 0)) ev('messaggio', 'd');
+      [0, 1, 2].forEach(j => {
+        const ora = t1 + passa * (j + 0.7) / 3, si = s.trovati.indexOf(j) >= 0;
+        box('a' + j, X(j), alto - 12, w, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;border:6px solid ${C.ok};opacity:0;`);
+        if (si) { tw('a' + j, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'back.out(1.6)' }, ora); ev('conferma', 'a' + j); }
+        else to('c' + j, { opacity: spento, duration: 0.3 }, ora);
+      });
+      // la ricerca: una cornice oro che si ferma su un capo alla volta e lascia l esito quando passa oltre
+      box('l', b.x, alto - 12, w, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;border:6px solid ${C.pieno};opacity:0;`);
+      tw('l', { opacity: 0 }, { opacity: 1, duration: 0.12 }, t1); ev('spostamento', 'l');
+      [1, 2].forEach(j => to('l', { x: r2(X(j) - b.x), duration: 0.18 * c.k, ease: 'power2.inOut' }, t1 + passa * j / 3 - 0.09 * c.k));
+      to('l', { opacity: 0, duration: 0.12 }, t1 + passa);
+      box('r', b.x, b.y + b.h - he - hr, b.w, hr, 'mo mo-f mo-t', `border-radius:30px;border-bottom-right-radius:6px;box-sizing:border-box;border:4px solid ${s.trovati.length === 3 ? C.ok : C.ko};background:${C.carta};color:${C.avorio};font-size:${riga(s.risposta, b.w - 70, 52, 0.62)}px;opacity:0;`, esc(s.risposta));
+      tw('r', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'back.out(1.4)' }, t2); ev('messaggio', 'r');
+    }
+    if (s.valori) {
+      const f = s.valori.concat(s.prima || []).reduce((m, x) => Math.min(m, riga(x, w - 28, 44, 0.64)), 44);
+      const scritta = (k, x, op) => `<div class="mo mo-t mo-f" id="${id}-${k}" style="left:0;top:50px;width:100%;height:66px;font-size:${f}px;${op ? 'opacity:0;' : ''}">${esc(x)}</div>`;
+      s.valori.forEach((v, j) => {
+        const da = s.prima ? s.prima[j] : v, vuoto = !da, t = t0 + (s.prima ? 0.12 * j : 0.55 * j * c.k);
+        box('v' + j, X(j), yv, w, hv, 'mo-c', `box-sizing:border-box;border-radius:14px;${vuoto ? `border:5px dashed ${C.ko};` : ''}`, `<div class="mo mo-l" style="left:0;top:14px;width:100%;text-align:center;font-size:32px;">${s.vocePrima ? `<span id="${id}-w${j}">${esc(s.vocePrima)}</span><span id="${id}-u${j}" style="position:absolute;left:0;width:100%;opacity:0;">${esc(s.voce)}</span>` : esc(s.voce)}</div>` + scritta('p' + j, da) + (s.prima ? scritta('n' + j, v, true) : ''));
+        if (s.prima) {   // scatto secco: il valore vecchio sparisce prima che compaia il nuovo
+          entra('v' + j, { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0);
+          to('p' + j, { opacity: 0, duration: 0.05 }, t + 0.6 * c.k); tw('n' + j, { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.18, ease: 'power3.out' }, t + 0.6 * c.k + 0.06); ev('conferma', 'n' + j);
+          if (s.vocePrima) { to('w' + j, { opacity: 0, duration: 0.05 }, t + 0.6 * c.k); to('u' + j, { opacity: 1, duration: 0.12 }, t + 0.6 * c.k + 0.06); }
+          if (vuoto) { box('z' + j, X(j), yv, w, hv, 'mo', `box-sizing:border-box;border-radius:14px;border:5px solid ${C.ok};opacity:0;`); to('z' + j, { opacity: 1, duration: 0.15 }, t + 0.6 * c.k + 0.06); }   // il campo compilato non resta tratteggiato
+          else to('v' + j, { borderColor: C.ok, duration: 0.15 }, t + 0.6 * c.k + 0.06);
+        } else { tw('v' + j, { opacity: 0, rotationY: 90 }, { opacity: 1, rotationY: 0, duration: 0.3, ease: 'power2.out' }, t); ev(vuoto ? 'errore' : 'comparsa', 'v' + j); }
+      });
+    }
+    if (s.regola) {
+      const f = riga(s.regola[0][0].length >= s.regola[1][0].length ? s.regola[0][0] : s.regola[1][0], b.w * 0.54, 46, 0.62), yq = alto + px + 24;
+      s.regola.forEach((v, j) => {
+        box('q' + j, b.x + 20, yq + j * (hq + 24), b.w - 40, hq, 'mo-c', `box-sizing:border-box;${j ? '' : `border:5px solid ${C.ok};`}`, `<div class="mo mo-l" style="left:34px;top:0;height:100%;display:flex;align-items:center;font-size:${f}px;">${esc(v[0])}</div><div class="mo mo-t" style="right:34px;top:0;height:100%;display:flex;align-items:center;font-size:${riga(v[1], b.w * 0.32, j ? 50 : 76, 0.64)}px;">${esc(v[1])}</div>`);
+        tw('q' + j, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: 'back.out(1.4)' }, quando(0, 0.3) + j * 1.1 * c.k); ev(j ? 'comparsa' : 'conferma', 'q' + j);
+      });
+    }
+    box('es', b.x, b.y + b.h - he + 4, b.w, 36, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:36px;color:${C.testo};`, 'esempio');
+  }
+};
