@@ -271,6 +271,33 @@
      ]
     ]
    }
+  },
+  "errore": {
+   "serve": "una frase che si sente dire spesso, sbarrata, e sotto quello che serve davvero. Corregge un'idea, non da torto a una persona",
+   "campi": {
+    "sbagliato": {
+     "tipo": "testo",
+     "max": 34
+    },
+    "giusto": {
+     "tipo": "testo",
+     "max": 40
+    },
+    "nota": {
+     "tipo": "testo",
+     "max": 40,
+     "facoltativo": true
+    }
+   },
+   "regole": [
+    "la frase giusta risponde a quella sbagliata, con parole che l'articolo sostiene",
+    "la nota solo se aggiunge qualcosa al testo del punto"
+   ],
+   "esempio": {
+    "pezzo": "errore",
+    "sbagliato": "Non sappiamo farlo",
+    "giusto": "Non abbiamo le credenziali"
+   }
   }
  },
  "stile": {

@@ -3,7 +3,7 @@
  * parola, in K-Hub - Social Racconto.gs (un test ferma il rilascio se cambia una sola delle due): i dati si controllano prima del montaggio.
  */
 'use strict';
-const SIMBOLI = ['lucchetto', 'scheda', 'presa', 'capo', 'scontrino', 'report', 'tesserino', 'tabella'], PEZZI = ['richieste', 'conto', 'lista', 'pagina'];
+const SIMBOLI = ['lucchetto', 'scheda', 'presa', 'capo', 'scontrino', 'report', 'tesserino', 'tabella'], PEZZI = ['richieste', 'conto', 'lista', 'pagina', 'errore'];
 const SCELTE = { apertura: ['parete', 'coda', 'strappo'], fondi: ['notte', 'avorio', 'oro'], posizioni: ['alto', 'basso'], uscite: ['affonda', 'sale', 'apre', 'lato'], camera: ['avanti', 'indietro', 'lato'], arrivo: ['cade', 'scorre', 'timbro'] };
 const STILE0 = { apertura: 'parete', fondi: ['oro', 'notte', 'avorio'], posizioni: ['alto', 'alto', 'alto'], uscite: ['affonda', 'sale', 'apre'], camera: 'avanti', arrivo: 'cade' };
 const FONDO_ARRIVO = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
@@ -48,6 +48,7 @@ function controlla(d) {
       else if (s.pezzo === 'richieste') { if (!lista(s.voci, 3, 4) || !s.voci.every(v => typeof v === 'string' && v.trim() && v.length <= 34)) ko.push(w + 'voci: da 3 a 4, massimo 34 caratteri'); }
       else if (s.pezzo === 'conto') { if (!lista(s.voci, 3, 4) || !s.voci.every(v => riga(v, [13, 10]))) ko.push(w + 'voci: da 3 a 4, [cosa 13, chi 10]'); else if ((s.nostro === undefined) === (s.vuoto === undefined)) ko.push(w + 'conto: o nostro o vuoto, uno solo'); else { const c = s.voci.filter(v => v[1] === (s.nostro === undefined ? s.vuoto : s.nostro)).length; if (!c || c === s.voci.length) ko.push(w + 'nostro o vuoto: uno dei "chi", non tutti'); } }
       else if (s.pezzo === 'pagina') { if (!lista(s.campi, 3, 3) || !s.campi.every(v => riga(v, [8, 9, 10]))) ko.push(w + 'campi: 3, [campo 8, valore 9, fonte 10]'); else if (s.campi.some(v => /^color/i.test(v[0]) && !/blu/i.test(v[1]))) ko.push(w + 'campi: il capo si colora di blu, il colore deve essere un blu'); }
+      else if (s.pezzo === 'errore') { [['sbagliato', 34], ['giusto', 40]].concat(s.nota === undefined ? [] : [['nota', 40]]).forEach(([q, max]) => t(s, q, max, w)); }
       else if (!lista(s.righe, 3, 3) || !riga(s.righe[0], [11, 16, 16]) || !s.righe.slice(1).every(v => riga(v, [11, 16]))) ko.push(w + 'righe: la prima [cosa 11, prima 16, dopo 16], le altre due [cosa 11, prima 16]');
       else if (s.righe[0][1] === s.righe[0][2]) ko.push(w + 'righe: dopo la spunta lo stato deve cambiare'); });
   } catch (e) { ko.push('dati che il racconto non riesce a leggere'); }
