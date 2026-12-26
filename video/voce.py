@@ -79,6 +79,10 @@ NON_MISURATA = 'somiglianza non misurata'   # motivo a parte (K-Hub: guasto dell
 # circa 3 volte su 10, con 6 il 2-4%. Solo per una frase ancora sotto SOMIGLIANZA_MIN dopo le prese normali e solo entro
 # PRESE_MINUTI dall avvio (una presa dura circa 72 s nel runner; il passo della voce si ferma a 35 minuti)
 PRESE_PIU, PRESE_MINUTI, AVVIO = 3, 18, [None]
+# pausa prima del "no" che chiude una frase (26/12, audit; confronto dei motori: con la sola virgola 1 presa buona su 8, 48 su 61 nelle altre
+# frasi). Soglie della prova del 26/12: silenzio da 80 a 600 ms e volume del "no" da -8 a +10 dB sulla parola prima. Una presa fuori non vale:
+# fino a PRESE_NO prese in piu, sempre entro PRESE_MINUTI; se non ne passa nessuna il reel esce con la sola musica, mai con una presa scartata
+NO_PAUSA, NO_VOLUME, PRESE_NO = (80, 600), (-8.0, 10.0), 9
 REEL = [False]   # regole del 25/12 solo per i reel (main le accende): i video lunghi usano genera() con i loro criteri
 SIM = {'f': None}   # somiglianza alla voce vera (ECAPA): None se non disponibile, e la scelta della presa resta quella di prima
 
@@ -424,6 +428,40 @@ def stacca_no(t):
     return NO_FINALE.sub(lambda m: m.group(0) if m.group(2).lower() in NO_LEGATO else m.group(1) + m.group(2) + ',' + m.group(3), t)
 
 
+NO_STACCATO = re.compile(r",\s+no(?=[.!…]|\s*$)", re.I)
+
+
+def no_isolati(testo):
+    """Quali "no" della frase stanno da soli dopo la virgola (scritta o messa da stacca_no), e quanti "no" ha in tutto. Il "sì" non si
+    misura: le soglie vengono solo da prove sul "no"."""
+    t = stacca_no(testo); soli = {m.end() for m in NO_STACCATO.finditer(t)}
+    tutti = [m.end() for m in re.finditer(r'\bno\b', t, re.I)]
+    return [i for i, e in enumerate(tutti) if e in soli], len(tutti)
+
+
+def misura_no(f, wm, testo):
+    """Per ogni "no" isolato: ms di silenzio prima (15 dB sotto la parola prima) e dB del "no" contro la parola prima. Stesso conto del
+    confronto dei motori del 26/12. None se Whisper non trova la parola: la presa non vale. Un "no" finale sentito male e l ultima parola."""
+    import numpy as np, librosa
+    W = [(p.word, p.start, p.end) for s in wm.transcribe(f, language='it', beam_size=5, word_timestamps=True)[0] for p in (s.words or [])]
+    quali, quanti = no_isolati(testo); dove = [i for i, p in enumerate(W) if norm(p[0]) == ['no']]
+    if len(dove) == quanti: dove = [dove[i] for i in quali]
+    elif quali == [quanti - 1] and re.search(r'\bno\W*$', testo, re.I): dove = [len(W) - 1]
+    else: return None
+    if not dove or min(dove) < 1: return None
+    x = librosa.load(f, sr=16000, mono=True)[0]; db = 20 * np.log10(librosa.feature.rms(y=x, frame_length=320, hop_length=160)[0] + 1e-7)
+    p90 = lambda a, b: float(np.percentile(db[int(a * 100):max(int(b * 100), int(a * 100) + 1)], 90)); esce = []
+    for i in dove:
+        (_, a, b), (_, c, d) = W[i - 1:i + 1]; q, n = p90(a, b), p90(c, d); m = k = 0
+        for v in db[int((a + b) * 50):int((c + d) * 50)]: k = k + 1 if v <= q - 15 else 0; m = max(m, k)
+        esce.append((m * 10, round(n - q, 1)))
+    return esce
+
+
+def no_buono(m):
+    return bool(m) and all(NO_PAUSA[0] <= p <= NO_PAUSA[1] and NO_VOLUME[0] <= d <= NO_VOLUME[1] for p, d in m)
+
+
 def pron(t):
     t = stacca_no(t)
     for a, b in DIZ:
@@ -606,9 +644,11 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
         out = f'/tmp/voce-{nome}-{i}.wav'
         if solo is not None and i != solo: clip.append(out); continue
         migliore, sbagli, scatti, sporche, fini, grave = None, None, 0, 0, [], False
-        for k in range(tentativi + (PRESE_PIU if REEL[0] and solo is None else 0)):
-            if k == tentativi and altra_presa(migliore, grave): print(f'{nome} frase {i + 1}: {"parola mancante o in piu" if grave else "ancora poco somigliante"}, fino a {PRESE_PIU} prese in piu', flush=True)
-            if k >= tentativi and not altra_presa(migliore, grave): k -= 1; break
+        col_no, senza_pausa, mis_no = REEL[0] and bool(no_isolati(testo)[0]), 0, {}
+        for k in range(tentativi + (PRESE_NO if col_no else PRESE_PIU if REEL[0] and solo is None else 0)):   # col no anche nella ripresa per la musica
+            serve_no = col_no and migliore is not None and migliore[0] < SOGLIA   # nessuna presa buona con il "no" staccato
+            if k == tentativi and altra_presa(migliore, grave or serve_no): print(f'{nome} frase {i + 1}: {"nessuna presa buona con il no staccato" if serve_no else "parola mancante o in piu" if grave else "ancora poco somigliante"}, fino a {PRESE_NO if serve_no else PRESE_PIU} prese in piu', flush=True)
+            if k >= tentativi and (not altra_presa(migliore, grave or serve_no) or (k >= tentativi + PRESE_PIU and not serve_no and migliore is not None)): k -= 1; break
             w = m.generate(pron(testo), language_id='it', audio_prompt_path='/tmp/rif.wav', exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
             if presa_vuota(w, m.sr): print(f'{nome} frase {i + 1} tentativo {k + 1}: presa vuota, scartata', flush=True); continue   # 23/12 notte: EOS forzato, prima crash
             ta.save('/tmp/f.wav', w, m.sr)
@@ -623,6 +663,12 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             sentito = ' '.join(s.text for s in wm.transcribe(f'/tmp/r{k}.wav', language='it', beam_size=5)[0])
             v = voto(testo, sentito); gr = manca_grave(testo, sentito) if REEL[0] else None
             if gr: v = min(v, SOGLIA - 0.01)   # 25/12 (audit): bocciata anche sopra 0,90
+            if col_no:   # 26/12 (audit): qui la presa vale solo con la lettura piena, la pausa e il volume del "no" (regola del confronto)
+                try: mn = misura_no(f'/tmp/r{k}.wav', wm, testo)
+                except Exception as e: mn = None; print('no non misurato,', type(e).__name__, flush=True)
+                mis_no[k] = mn; senza_pausa += 0 if no_buono(mn) else 1
+                print(f'{nome} frase {i + 1} tentativo {k + 1}: ' + ('no non trovato' if not mn else ', '.join(f'no dopo {p} ms, {d:+.1f} dB' for p, d in mn)) + ('' if no_buono(mn) else ', presa non valida'), flush=True)
+                if v < 0.97 or not no_buono(mn): v = min(v, SOGLIA - 0.01)
             SCATTI['max'] = sc if SCATTI['max'] is None else max(SCATTI['max'], sc)
             try: bo = scatto_bordi(f'/tmp/r{k}.wav')   # solo diagnosi: bordi della presa nel log, anche se poi scatta il paracadute
             except Exception: bo = None
@@ -654,18 +700,21 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
             print(f'{nome} frase {i + 1}: fine della presa scelta {migliore[5]:.1f} dB, prese con la fine sotto {FINE_MAX:.0f}: {bas} su {len(fini)}'
                   + ('' if bas else f', fine alta tenuta {migliore[5]:.1f} dB'), flush=True)
         esito_f = dict({'voto': round(migliore[0], 2), 'tentativi': k + 1, 'scatto': round(migliore[2], 1)}, **({'somiglianza': round(migliore[3], 3)} if migliore[3] is not None else {}),
-                       **({'fine': round(migliore[5], 1)} if migliore[5] is not None else {}),
+                       **({'fine': round(migliore[5], 1)} if migliore[5] is not None else {}), **({'no': mis_no[migliore[1]]} if mis_no.get(migliore[1]) else {}),
                        **({'coda': migliore[4]} if migliore[4] else {}), **({'coda_rifatte': sporche - (1 if migliore[4] else 0)} if sporche - (1 if migliore[4] else 0) else {}))
         avviso_coda(migliore, i, nome)
         if nome == 'reel' and solo is None: FRASI.append(esito_f)
         if migliore[0] < SOGLIA and scatti == k + 1:
             raise Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
+        if migliore[0] < SOGLIA and senza_pausa and not sbagli:   # il testo e letto giusto, manca lo stacco; una parola straniera sempre sbagliata resta il motivo
+            raise Paracadute(f'frase {i + 1} di {nome}: nessuna presa buona con il no staccato, {k + 1} tentativi')
         if migliore[0] < SOGLIA:
             raise Paracadute(f'frase {i + 1} di {nome} non capita ({migliore[0]:.2f})', sbagli)
         presa = f'/tmp/r{migliore[1]}.wav'
         if migliore[5] is not None and migliore[5] >= FINE_MAX:   # 25/12 (audit): la presa scelta ha la fine alta, seconda strada
             try:
                 presa, riga, ms, ft = coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)
+                if col_no and presa != f'/tmp/r{migliore[1]}.wav' and not no_buono(misura_no(presa, wm, testo)): raise ValueError('no')   # il taglio non deve toccare il "no"
                 if riga: print(f'{nome} frase {i + 1}: {riga}', flush=True)
                 if presa != f'/tmp/r{migliore[1]}.wav': esito_f.update(fine=round(ft, 1), taglio_ms=ms)
             except Exception as e: presa = f'/tmp/r{migliore[1]}.wav'; print('coda non tagliata,', type(e).__name__, flush=True)
@@ -1311,7 +1360,7 @@ def prova_scatto_fine():
     src = inspect.getsource(genera)
     assert 'meglio((v, k, sc, sim, ec, fi[0] if fi else None), migliore)' in src, 'genera senza la fine nella scelta'
     assert 'fine alta tenuta' in src and "'fine': round(migliore[5], 1)" in src, 'genera senza la fine nel log o nell esito'
-    assert src.count('m.generate(') == 1 and 'for k in range(tentativi + (PRESE_PIU if REEL[0] and solo is None else 0)):' in src, 'tentativi in piu per la fine'
+    assert src.count('m.generate(') == 1 and 'for k in range(tentativi + (PRESE_NO if col_no else PRESE_PIU if REEL[0] and solo is None else 0)):' in src, 'tentativi in piu per la fine'
     assert 'if v >= 0.97 and (sim is None or sim >= SOMIGLIANZA_MIN) and not ec: break' in src, 'cambiata la fine dei tentativi'
     assert 'coda_tagliata(presa, migliore[5], migliore[0], migliore[3], testo, wm)' in src and 'if migliore[5] is not None and migliore[5] >= FINE_MAX:' in src, 'genera senza la seconda strada'
     assert 'shutil.copyfile(presa, out)' in src, 'genera copia la presa intera anche dopo il taglio'
@@ -1586,6 +1635,68 @@ def prova_voto_finita():
     print('prova del voto sulla presa finita: ok', flush=True)
 
 
+def prova_no():
+    """Pausa e volume del "no" (26/12, audit): quali frasi, la misura su un suono fatto apposta, e genera() con il tetto di prese."""
+    import types
+    f, g = 'Un ordine bloccato a Natale si nota, una novità spostata a gennaio no.', 'Le novità aspettano, la stabilità resta.'
+    for t, atteso in ((f, ([0], 1)), (f.replace(' no.', ', no.'), ([0], 1)), ('No al buio: le novità aspettano, la stabilità no', ([1], 2)), ('Il vostro ecommerce no. Il magazzino resta aperto.', ([0], 1)),
+                      (g, ([], 0)), ('Rispondiamo sempre, anche quando la risposta è no.', ([], 1)), ('Il listino cambia ogni giorno, no?', ([], 1)), ('La vetrina può aspettare, il magazzino sì.', ([], 0))):
+        assert no_isolati(t) == atteso, (t, no_isolati(t))
+    # le otto prese del confronto (run 51939176759) e le due approvate da Dino (run 51929854208): (voto, pausa, volume, buona)
+    for v, p, d, buona in ((1, 0, 3.7, 0), (1, 30, -21.4, 0), (1, 0, 1.2, 0), (1, 30, -12.2, 0), (1, 110, 3.5, 1), (.92, 80, .7, 0), (1, 100, 11.0, 0), (.89, 120, -5.7, 0), (1, 160, 1.5, 1), (1, 170, -2.3, 1)):
+        assert (v >= 0.97 and no_buono([(p, d)])) == bool(buona), (v, p, d)
+    assert not no_buono(None) and not no_buono([]) and not no_buono([(110, float('nan'))]) and not no_buono([(110, 0.0), (0, 0.0)])
+    P = lambda *w: types.SimpleNamespace(transcribe=lambda *a, **k: ([types.SimpleNamespace(text='', words=[types.SimpleNamespace(word=x, start=a, end=b) for x, a, b in w])], None))
+    try: import numpy as np, librosa, soundfile as sf  # noqa: F401
+    except ImportError: print('prova del no, misura: saltata, mancano le librerie', flush=True)
+    else:
+        def suono(ms, db, a=0.2):
+            n = lambda s: int(16000 * s); y = lambda s, k: k * np.sin(2 * np.pi * 220 * np.arange(n(s)) / 16000)
+            sf.write('/tmp/no.wav', np.concatenate([y(0.5, a), np.zeros(n(ms / 1000)), y(0.3, a * 10 ** (db / 20)), np.zeros(n(0.05))]), 16000); e = 0.5 + ms / 1000
+            return misura_no('/tmp/no.wav', P((' gennaio', 0.0, 0.5), (' no.', e, e + 0.3)), 'Si sposta tutto a gennaio no.')
+        for ms, db, buona in ((0, 0, False), (40, 0, False), (120, 0, True), (300, -5, True), (120, -12, False), (120, 12, False), (900, 0, False)):
+            m = suono(ms, db, 0.1); assert abs(m[0][0] - ms) <= 25 and abs(m[0][1] - db) < 1 and no_buono(m) == buona, ('misura del no', ms, db, m)
+        assert misura_no('/tmp/no.wav', P((' gennaio', 0.0, 0.5), (' nove', 0.6, 0.8)), 'Tutto a gennaio no.') is not None   # finale sentito male: l ultima parola
+        assert misura_no('/tmp/no.wav', P((' solo', 0.0, 0.5)), 'A gennaio no. Il sito resta aperto.') is None and misura_no('/tmp/no.wav', P(), f) is None
+        os.remove('/tmp/no.wav')
+    class Onda:
+        squeeze = lambda self, n: self
+        detach = cpu = lambda self: self
+        numpy = lambda self: [0.0] * 10
+        __len__ = lambda self: 10
+    fatte, copie, chieste = [], [], []
+    class Modello:
+        sr = 24000
+        def generate(self, *a, **k): fatte.append(1); return Onda()
+    num = lambda x: int(re.search(r'r(\d+)\.wav$', x).group(1))
+    finti = {'presa_vuota': lambda w, sr: False, 'pulisci_bordi': lambda x, sr, fine: x, 'rifinisci': lambda a, b: None, 'scatto': lambda x: (10.0, 0), 'scatto_bordi': lambda x: None, 'scatto_fine': lambda x, *a: None,
+             'coda': lambda x, wm: None, 'eccesso_coda': lambda c: 0.0, 'misura_no': None, 'shutil': types.SimpleNamespace(copyfile=lambda a, b: copie.append(a))}
+    vero, sim, scatti, avvio, reel = {k: globals()[k] for k in finti}, SIM['f'], dict(SCATTI), AVVIO[0], REEL[0]; mod = {k: sys.modules.get(k) for k in ('torch', 'torchaudio')}
+    try:
+        globals().update(finti); sys.modules['torch'], sys.modules['torchaudio'] = types.ModuleType('torch'), types.SimpleNamespace(save=lambda *a: None)
+        male_, bene, tardi = (30, 0.0), (110, 0.0), PRESE_MINUTI * 60 + 1
+        storto = f.replace('ordine', 'orgine')
+        # caso, frase, reel, secondi passati, prima presa col no buono, lettura delle prese prima, somiglianza, sola frase, prese fatte, presa usata
+        for caso, t, r, passati, buona, letta, s, solo, prese, usata in (('buona subito', f, True, 0, 0, f, 0.7, None, 1, 0), ('buona alla nona', f, True, 0, 8, f, 0.7, None, 9, 8), ('mai', f, True, 0, 99, f, 0.7, None, 12, None),
+                ('mai, tempo finito', f, True, tardi, 99, f, 0.7, None, 3, None), ('lettura non piena', f, True, 0, 0, storto, 0.7, None, 12, None), ('buona ma poco somigliante', f, True, 0, 0, f, 0.5, None, 6, 0),
+                ('frase senza no', g, True, 0, 99, g, 0.7, None, 1, 0), ('video lungo', f, False, 0, 99, f, 0.7, None, 1, 0), ('ripresa per la musica, buona alla quarta', f, True, 0, 3, f, 0.7, 0, 4, 3),
+                ('ripresa, mai', f, True, 0, 99, f, 0.7, 0, 10, None), ('ripresa, tempo finito', f, True, tardi, 99, f, 0.7, 0, 1, None), ('ripresa, frase senza no', g, True, 0, 99, g.replace('resta', 'cade'), 0.7, 0, 1, None)):
+            fatte.clear(); copie.clear(); chieste.clear(); REEL[0] = r; AVVIO[0] = time.monotonic() - passati; SIM['f'] = lambda x: s
+            globals()['misura_no'] = lambda x, wm, t: chieste.append(x) or [bene if num(x) >= buona else male_]
+            wm = types.SimpleNamespace(transcribe=lambda x, **k: ([types.SimpleNamespace(text=letta, words=[])], None)); motivo = ''
+            try: genera(Modello(), wm, [t], 'prova', solo=solo, tentativi=1 if solo is not None else 3)
+            except Paracadute as e: motivo = str(e); assert not e.parole, caso
+            assert (len(fatte), copie) == (prese, [] if usata is None else [f'/tmp/r{usata}.wav']), ('prese del no', caso, len(fatte), copie, motivo)
+            assert bool(motivo) == (usata is None) and ('no staccato' in motivo) == (usata is None and caso != 'lettura non piena' and t is f), (caso, motivo)
+            assert bool(chieste) == (r and t is f), ('misura fuori posto', caso)
+    finally:
+        globals().update(vero); SIM['f'] = sim; SCATTI.update(scatti); REEL[0] = reel; AVVIO[0] = avvio
+        for k, x in mod.items():
+            if x is None: sys.modules.pop(k, None)
+            else: sys.modules[k] = x
+    print('prova della pausa del no: ok', flush=True)
+
+
 def prova_presa_vuota():
     """genera() con un modello finto che da solo prese vuote: Paracadute (frase non capita), mai ValueError (23/12 notte)."""
     import types
@@ -1805,7 +1916,7 @@ def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voc
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_somiglianza_reel, prova_bordi, prova_scatti)); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):
