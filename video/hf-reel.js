@@ -269,11 +269,15 @@ function breve(s, max) {
 function reelNumeri(d) {
   const T = TEMI.avorio, p = R.BATTITO, nb = x => p ? r2(Math.ceil(x / p - 0.25) * p) : x, area = TT ? { top: 250, fine: 1430 } : H === 1350 ? { top: 80, fine: 1270 } : { top: 250, fine: 1450 };
   const v = NUM.scene(d.cifre, { W, H, sx: G.sx, w: G.dx - G.sx, top: area.top, fine: area.fine, corpo, parole, tempi: NUM.TEMPI.map(nb), invito: TT ? '' : profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM' });
-  R.COP = v.tagli[0]; R.C0 = v.tagli[3]; R.FINE = v.fine; R.DUR = Math.round((R.FINE + R0.CODA) * 10) / 10;
+  R.COP = v.tagli[0]; R.C0 = v.tagli[3]; R.FINE = v.fine;
+  // il cuore esce almeno 0,7 s dopo l inizio del secondo battito
+  R.DUR = Math.ceil(Math.max(R.FINE + R0.CODA, battitiCuore(R.FINE, p)[1] + 0.7 + ANELLO) * 10 - 0.001) / 10;
   finale(v.el, v.tl, Object.assign({}, T, { fondo: T.finale }), R.FINE, R.DUR, p);
   const a = r2(R.DUR - ANELLO);
   v.el.push(`<div id="s-rit" class="clip" data-start="${a}" data-duration="${ANELLO}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">${v.ritorno}</div>`);
-  v.tl.push(`tl.to('#fine-velo', { opacity: 0, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
+  // prima esce il cuore, poi torna l apertura: sui numeri grandi i due non devono mai sovrapporsi
+  v.tl[v.tl.length - 1] = `tl.to('#cuore', { opacity: 0, duration: 0.2, ease: 'none' }, ${a});`;
+  v.tl.push(`tl.to('#fine-velo', { opacity: 0, duration: ${r2(ANELLO - 0.22)}, ease: 'power1.inOut' }, ${r2(a + 0.22)});`);
   if (TT) EVENTI.push(...v.eventi);
   return { el: [`<div class="fill" style="background:${T.fondo};"></div>`].concat(v.el), tl: v.tl, dur: R.DUR, T, mostra: false, numeri: true, tagli: v.tagli };
 }
