@@ -19,7 +19,7 @@ def cilindro(nome, r, l, m, asse='X', lati=40):
 R, PASSO, LAR, ALTO = 0.025, 0.066, 0.50, 0.80      # raggio, distanza fra i rulli, larghezza utile, quota su cui poggiano i pacchi
 Y0, Y1 = -0.95, 8.0; y = Y0
 while y < Y1:
-    o = cilindro('rullo', R, LAR, random.choice(RULLI)); o.location = (0, y, ALTO - R - random.uniform(0, 0.0012)); o.rotation_euler.x = random.uniform(0, 6.28)
+    o = cilindro('rullo', R, LAR, random.choice(RULLI)); o.location = (0, y, ALTO - R - random.uniform(0, 0.0012))
     for x in (-1, 1): p = cilindro('perno', 0.007, 0.05, GOMMA, 'X', 16); p.location = (x * (LAR / 2 + 0.02), y, ALTO - R)
     y += PASSO
 for x in (-1, 1):
@@ -35,7 +35,7 @@ cv = cilindro('cavo', 0.006, 6.5, GOMMA, 'Z', 12); cv.rotation_euler = (math.pi 
 # spia sulla sponda: spenta, poi rossa (ferma) o verde (passa)
 def spia(h):
     m, t, b = mat('spia'); b.inputs['Base Color'].default_value = lin(h); b.inputs['Roughness'].default_value = 0.25; b.inputs['Emission Color'].default_value = lin(h); b.inputs['Emission Strength'].default_value = 0; return m, b
-SM, SB = spia('D0220F' if MOSSA == 'ferma' else '1FA04B'); XS, YS = -(LAR / 2 + 0.03), 0.30
+SM, SB = spia('C4140A' if MOSSA == 'ferma' else '1FA04B'); XS, YS = -(LAR / 2 + 0.03), 0.30
 for h, r, z, m in ((0.17, 0.011, 0.115, SPONDA), (0.014, 0.034, 0.205, GOMMA), (0.062, 0.030, 0.243, SM), (0.010, 0.032, 0.279, GOMMA)): c = cilindro('spia', r, h, m, 'Z'); c.location = (XS, YS, ALTO + z)
 SL = bpy.data.lights.new('spia', 'POINT'); SL.color = lin('FF2A12' if MOSSA == 'ferma' else '38E070')[:3]; SL.shadow_soft_size = 0.03; so = bpy.data.objects.new('spia_l', SL); sc.collection.objects.link(so); so.location = (XS + 0.05, YS - 0.05, ALTO + 0.245)
 
@@ -47,7 +47,7 @@ def cubo(nome, w, d, h, m, sm=0.0):
     SEGNO[0] += 3.7; q = SEGNO[0]; bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(w, d, h), verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.004, segments=2, profile=0.6, affect='EDGES'); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=14, use_grid_fill=True)
     for v in bm.verts:                       # facce appena bombate, spigoli e angoli un po schiacciati
         x, y, z = v.co.x / w * 2, v.co.y / d * 2, v.co.z / h * 2; bordo = sorted((abs(x), abs(y), abs(z)))[1]; n = noise.noise(Vector((v.co.x * 9 + q, v.co.y * 9, v.co.z * 9)))
-        g = 0.0035 * n * (1 - bordo ** 6) - (0.0055 * max(0, noise.noise(Vector((x * 1.3 + q, y * 1.3, z * 1.3))) - 0.1) if bordo > 0.93 else 0)
+        g = -0.0016 * abs(n) * (1 - bordo ** 6) - (0.0055 * max(0, noise.noise(Vector((x * 1.3 + q, y * 1.3, z * 1.3))) - 0.1) if bordo > 0.93 else 0)
         if z > -0.97: v.co += Vector((x, y, z)).normalized() * g
     o = ogg(nome, bm, m)
     for p in o.data.polygons: p.use_smooth = True
@@ -76,7 +76,7 @@ def posto(i, yf, f):
     return yf + 0.006 * math.exp(-9 * q) * math.sin(22 * q)
 for f in range(N):
     for i, (c, yf) in enumerate(PAC): c.location.y = posto(i, yf, f); c.keyframe_insert('location', index=1, frame=f)
-    k = max(0, min(1, (f / FPS - (STOP + 0.06 if MOSSA == 'ferma' else 0.35)) / 0.07)); SB.inputs['Emission Strength'].default_value = (2.2 if MOSSA == 'ferma' else 2.6) * k; SB.inputs['Emission Strength'].keyframe_insert('default_value', frame=f); SL.energy = 0.9 * k; SL.keyframe_insert('energy', frame=f)
+    k = max(0, min(1, (f / FPS - (STOP + 0.06 if MOSSA == 'ferma' else 0.35)) / 0.07)); SB.inputs['Emission Strength'].default_value = (0.9 if MOSSA == 'ferma' else 1.6) * k; SB.inputs['Emission Strength'].keyframe_insert('default_value', frame=f); SL.energy = 0.9 * k; SL.keyframe_insert('energy', frame=f)
 
 if MOSSA == 'ferma':
     LAMA = _cubo('lama', LAR - 0.06, 0.008, 0.14, liscio('gialla', 'D79A12', 0.5), 0.003)
