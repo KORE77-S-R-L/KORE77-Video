@@ -105,10 +105,11 @@
     "ponte": {"tipo":"testo","max":5},
     "a": {"tipo":"testo","max":12},
     "aDato": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":10},"facoltativo":true},
+    "aDopo": {"tipo":"testo","max":14,"facoltativo":true,"con":"aDato"},
     "guasto": {"tipo":"testo","max":16},
     "domanda": {"tipo":"testo","max":26}
    },
-   "regole": ["aDato: [voce, valore]"],
+   "regole": ["aDato: [voce, valore]","aDopo (14 caratteri, facoltativo): lo stato che si legge al posto del valore dopo il guasto, per esempio In attesa; senza si legge un punto interrogativo. Con aDopo la voce di aDato arriva a 14 caratteri"],
    "esempio": {"tipo":"flusso","da":"Sito","daDato":"Ordine 1042","ponte":"API","a":"Magazzino","aDato":["Giacenza","0"],"guasto":"Non risponde","domanda":"Chi se ne accorge?"}
   },
   "frase": {

@@ -4,7 +4,7 @@ name: Prove delle scene
 # fotogramma uguale al primo per ogni tipo di scena (video/prova-anello.js). Nessun segreto, solo dati di esempio del catalogo.
 on:
   push:
-    paths: ['video/scene/**', 'video/hf-reel.js', 'video/suono.js', 'video/prova-*.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml']
+    paths: ['video/scene/**', 'video/racconto/**', 'video/font/**', 'lungo/larghezza.js', 'video/hf-reel.js', 'video/suono.js', 'video/prova-*.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml']
   workflow_dispatch:
 
 permissions:
@@ -40,6 +40,19 @@ jobs:
 
       - name: Anello, ultimo fotogramma uguale al primo
         run: node video/prova-anello.js
+
+      - name: Reel a racconto, limiti dei testi, ogni ordine dei pezzi e anello
+        env:
+          SCHEDE: schede
+        run: node video/prova-racconto.js
+
+      - name: Fogli da guardare
+        if: always() && hashFiles('schede/*.jpg') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: schede-racconto
+          path: schede
+          retention-days: 3
 
       - name: Bordi, la foto resta intera durante l avvicinamento
         run: node video/prova-bordi.js

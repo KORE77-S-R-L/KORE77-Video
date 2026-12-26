@@ -1,0 +1,336 @@
+{
+ "nota": "Reel a racconto (video/racconto/index.js) per chi scrive i dati: un oggetto parte, si blocca, tre punti lo sbloccano, arriva. Ogni testo ha il suo massimo; i limiti li decide il codice e video/prova-racconto.js controlla che siano questi. Se un dato non va, il reel resta quello di sempre. SPENTO: si usa solo se i dati hanno racconto.",
+ "serve": "un articolo con un problema concreto (qualcosa che non arriva, non torna, resta fermo) e tre passi per risolverlo",
+ "evita": "momenti della squadra, notizie, opinioni senza un oggetto: li non c e niente che viaggia",
+ "regole": [
+  "i tre pezzi dei punti in qualsiasi ordine, uno per tipo",
+  "l oggetto e una cosa sola e riconoscibile, la stessa all inizio e alla fine",
+  "esempio: true su ogni pezzo con numeri, nomi o stati che non vengono dal testo",
+  "esito del blocco e esito dell arrivo si rispondono: Non arriva / Arrivato",
+  "mai nomi di clienti o fornitori veri",
+  "l occhiello dice il tema (Autonomia digitale), mai la stessa cosa del titolo"
+ ],
+ "testi": {
+  "titolo": {
+   "tipo": "testo",
+   "max": 72
+  },
+  "occhiello": {
+   "tipo": "testo",
+   "max": 30
+  },
+  "punti.titolo": {
+   "tipo": "testo",
+   "max": 38
+  },
+  "punti.testo": {
+   "tipo": "testo",
+   "max": 64
+  },
+  "chiusuraTitolo": {
+   "tipo": "testo",
+   "max": 40
+  },
+  "chiusuraTesto": {
+   "tipo": "testo",
+   "max": 64
+  }
+ },
+ "parti": {
+  "oggetto": {
+   "serve": "il biglietto che viaggia: un ordine, una scheda prodotto, un reso, una giacenza",
+   "campi": {
+    "nome": {
+     "tipo": "testo",
+     "max": 18
+    },
+    "valore": {
+     "tipo": "testo",
+     "max": 10
+    },
+    "stato": {
+     "tipo": "testo",
+     "max": 24
+    }
+   },
+   "esempio": {
+    "nome": "Ordine",
+    "valore": "1042",
+    "stato": "Verso il gestionale",
+    "esempio": true
+   }
+  },
+  "blocco": {
+   "serve": "l apertura: l oggetto sbatte contro il simbolo, chiuso, e la camera ci entra. lucchetto: accessi, permessi, dipendenze; scheda: dati di prodotto che mancano, una scheda con il capo solo a contorno; presa: collegamenti e integrazioni; capo: un prodotto di moda e i suoi numeri; scontrino: un costo; report: lo stesso numero che non torna; tesserino: una persona e il suo ruolo; tabella: una casella rimasta vuota",
+   "campi": {
+    "simbolo": {
+     "tipo": "scelta",
+     "valori": [
+      "lucchetto",
+      "scheda",
+      "presa",
+
+      "capo",
+
+      "scontrino",
+
+      "report",
+      "tesserino",
+      "tabella"
+     ]
+    },
+    "esito": {
+     "tipo": "testo",
+     "max": 20
+    }
+   },
+   "esempio": {
+    "simbolo": "lucchetto",
+    "esito": "Non arriva"
+   }
+  },
+  "arrivo": {
+   "serve": "la fine: l oggetto passa",
+   "campi": {
+    "esito": {
+     "tipo": "testo",
+     "max": 20
+    }
+   },
+   "esempio": {
+    "esito": "Arrivato"
+   }
+  }
+ },
+ "pezzi": {
+  "richieste": {
+   "serve": "da 3 a 4 cose che arrivano una sull altra: urgenze, richieste, obiettivi diversi",
+   "campi": {
+    "voci": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 4,
+     "voce": {
+      "tipo": "testo",
+      "max": 34
+     }
+    }
+   },
+   "esempio": {
+    "pezzo": "richieste",
+    "voci": [
+     "Prezzi da cambiare in blocco",
+     "Log dell'ordine da leggere",
+     "Una funzione per la campagna"
+    ]
+   }
+  },
+  "conto": {
+   "serve": "chi segue che cosa, con il numero grande. nostro: si contano le voci di uno solo (1 su 4 le fate voi); vuoto: si contano tutte tranne quelle senza nessuno (2 su 3 hanno un responsabile). Il titolo del punto dice che cosa si conta",
+   "campi": {
+    "nostro": {
+     "tipo": "testo",
+     "max": 10
+    },
+    "voci": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 4,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 13
+      },
+      {
+       "tipo": "testo",
+       "max": 10
+      }
+     ]
+    },
+    "vuoto": {
+     "tipo": "testo",
+     "max": 10
+    }
+   },
+   "regole": [
+    "nostro oppure vuoto, mai tutti e due: uguale a uno dei chi, non a tutti",
+    "con nostro gli altri sono in grigio, nessuno e un errore; con vuoto chi manca e in rosso: rileggere la frase sotto e controllare che dica lo stesso"
+   ],
+   "esempio": {
+    "pezzo": "conto",
+    "nostro": "Voi",
+    "esempio": true,
+    "voci": [
+     [
+      "Prezzi",
+      "Voi"
+     ],
+     [
+      "Giacenze",
+      "Agenzia"
+     ],
+     [
+      "Log ordine",
+      "Agenzia"
+     ]
+    ]
+   }
+  },
+  "lista": {
+   "serve": "tre cose da fare: la prima si spunta e apre il simbolo, le altre due restano aperte perche tocca a chi guarda. La prima e quella che sblocca la storia",
+   "campi": {
+    "righe": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 3,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 11
+      },
+      {
+       "tipo": "testo",
+       "max": 16
+      },
+      {
+       "tipo": "testo",
+       "max": 16
+      }
+     ]
+    }
+   },
+   "regole": [
+    "la prima riga: [cosa, stato prima, stato dopo], diversi e concordati con la cosa",
+    "le altre due: solo [cosa, stato prima]",
+    "mai pagina e lista che dicono la stessa cosa"
+   ],
+   "esempio": {
+    "pezzo": "lista",
+    "righe": [
+     [
+      "Accesso",
+      "Da ottenere",
+      "Ottenuto"
+     ],
+     [
+      "Competenza",
+      "Da trasferire"
+     ],
+     [
+      "Documento",
+      "Da scrivere"
+     ]
+    ]
+   }
+  },
+  "pagina": {
+   "serve": "solo se l oggetto e un prodotto: la sua scheda si completa, ogni dato arriva dal sistema che lo conosce. Il primo campo e il dato che mancava in apertura",
+   "campi": {
+    "campi": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 3,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 8
+      },
+      {
+       "tipo": "testo",
+       "max": 9
+      },
+      {
+       "tipo": "testo",
+       "max": 10
+      }
+     ]
+    }
+   },
+   "regole": [
+    "campi: [campo, valore, da dove arriva]",
+    "il capo disegnato si colora di blu: se un campo e il colore, il valore e un blu"
+   ],
+   "esempio": {
+    "pezzo": "pagina",
+    "esempio": true,
+    "campi": [
+     [
+      "Colore",
+      "Blu notte",
+      "PIM"
+     ],
+     [
+      "Prezzo",
+      "189 €",
+      "Gestionale"
+     ],
+     [
+      "Taglie",
+      "46 - 54",
+      "Magazzino"
+     ]
+    ]
+   }
+  },
+  "errore": {
+   "serve": "una frase che si sente dire spesso, sbarrata, e sotto quello che serve davvero. Corregge un'idea, non da torto a una persona",
+   "campi": {
+    "sbagliato": {
+     "tipo": "testo",
+     "max": 34
+    },
+    "giusto": {
+     "tipo": "testo",
+     "max": 40
+    },
+    "nota": {
+     "tipo": "testo",
+     "max": 40,
+     "facoltativo": true
+    }
+   },
+   "regole": [
+    "la frase giusta risponde a quella sbagliata, con parole che l'articolo sostiene",
+    "la nota solo se aggiunge qualcosa al testo del punto"
+   ],
+   "esempio": {
+    "pezzo": "errore",
+    "sbagliato": "Non sappiamo farlo",
+    "giusto": "Non abbiamo le credenziali"
+   }
+  }
+ },
+ "stile": {
+  "nota": "come si presenta il reel. Non lo sceglie chi scrive: lo calcola scegliStile() guardando gli ultimi tre reel, perche due reel di seguito non sembrino lo stesso modello. Mai la stessa apertura, lo stesso simbolo, lo stesso ordine dei pezzi o lo stesso arrivo del reel prima",
+  "apertura": {
+   "parete": "il biglietto cade tre volte su una parete chiusa",
+   "coda": "il biglietto spinge verso l alto contro il simbolo e dietro si forma la coda",
+   "strappo": "un biglietto grande si strappa e in mezzo compare il simbolo"
+  },
+  "fondi": [
+   "notte",
+   "avorio",
+   "oro"
+  ],
+  "posizioni": [
+   "alto",
+   "basso"
+  ],
+  "uscite": [
+   "affonda",
+   "sale",
+   "apre",
+   "lato"
+  ],
+  "camera": [
+   "avanti",
+   "indietro",
+   "lato"
+  ],
+  "arrivo": {
+   "cade": "dall alto, sul blu",
+   "scorre": "da sinistra sulle rotaie, sull avorio",
+   "timbro": "si posa davanti e prende il timbro, sull oro"
+  }
+ }
+}
