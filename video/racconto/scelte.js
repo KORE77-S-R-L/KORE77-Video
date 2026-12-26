@@ -34,7 +34,7 @@ function controlla(d) {
     t(r.oggetto, 'nome', 18, 'oggetto: '); t(r.oggetto, 'valore', 10, 'oggetto: '); t(r.oggetto, 'stato', 24, 'oggetto: ');
     if (r.oggetto.esempio !== undefined && typeof r.oggetto.esempio !== 'boolean') ko.push('oggetto: esempio e un si o no');
     if (SIMBOLI.indexOf(r.blocco.simbolo) < 0) ko.push('blocco: simbolo sconosciuto');
-    t(r.blocco, 'esito', 20, 'blocco: '); t(r.arrivo, 'esito', 20, 'arrivo: ');
+    t(r.blocco, 'esito', 20, 'blocco: '); t(r.arrivo, 'esito', 20, 'arrivo: '); if (r.arrivo.pausa !== undefined && r.arrivo.pausa !== true) ko.push('arrivo: pausa solo true');
     if (r.stile !== undefined) { const s = r.stile; if (!s || typeof s !== 'object') ko.push('stile: non e un oggetto'); else {
       ['apertura', 'camera', 'arrivo'].forEach(q => { if (s[q] !== undefined && SCELTE[q].indexOf(s[q]) < 0) ko.push('stile: ' + q + ' sconosciuta'); });
       ['fondi', 'posizioni', 'uscite'].forEach(q => { if (s[q] !== undefined && !(Array.isArray(s[q]) && s[q].length === 3 && s[q].every(v => SCELTE[q].indexOf(v) >= 0))) ko.push('stile: ' + q + ' vuole 3 valori fra ' + SCELTE[q].join(', ')); });

@@ -6,7 +6,7 @@
  *   blocco: apertura, l oggetto sbatte su una parete chiusa e la camera entra nel simbolo { simbolo, esito }
  *   punti, tre in qualsiasi ordine e mai due uguali: richieste (arrivano verso chi guarda), conto (chi puo farlo, con il numero grande), lista (la prima si spunta e apre
  *   il simbolo, le altre restano da fare), pagina (la scheda prodotto che si completa, ogni dato dalla sua fonte)
- *   arrivo: l oggetto arriva { esito }
+ *   arrivo: l oggetto arriva { esito, pausa }; pausa: true = un battito in cui tutto si ferma prima dell esito, poi titolo e testo (2026-12-26)
  *   stile: come si presenta { apertura, fondi, posizioni, uscite, camera, arrivo }; senza, quello di STILE0. Lo sceglie scegliStile() guardando gli ultimi reel:
  *   la varieta riguarda tutto il reel (Orchestratore, 2026-12-25), non solo l apertura.
  * Titolo, occhiello, titoli e testi dei punti e chiusura sono quelli di sempre (d.titolo, d.punti...), con limiti piu stretti.
@@ -70,6 +70,10 @@ function reel(d, o) {
   // arrivo con l elenco da salvare (rc.arrivo.lista, solo nei collaudi): tre battiti passano dai primi due punti all arrivo, che va letto con calma
   const elenco = /^collaudo-/.test(d.id || '') && Array.isArray(rc.arrivo.lista) && rc.arrivo.lista.length >= 3 && rc.arrivo.lista.length <= 5 ? rc.arrivo.lista.map(String) : null;
   if (elenco) { R.TAGLI = [r2(R.COP + R.PUNTO - 2 * p), r2(R.COP + 2 * R.PUNTO - 3 * p)]; R.C0 = r2(R.COP + 3 * R.PUNTO - 3 * p); }
+  // pausa prima dell esito: tutto quello che viene dopo l atterraggio si sposta di un battito, titolo e testo entrano dopo. La chiusura si allunga di due
+  // battiti, cosi restano leggibili quanto prima. 0 = come sempre
+  const Q = rc.arrivo.pausa === true && !elenco ? r2(p) : 0;
+  if (Q) { R.FINE = r2(R.FINE + 2 * p); R.DUR = Math.round((R.DUR + 2 * p) * 10) / 10; }
   const C0 = R.C0, ora = i => !elenco ? r2(R.COP + i * R.PUNTO) : [R.COP].concat(R.TAGLI, C0)[i], sim = rc.blocco.simbolo;
   const ft = (s, da, al, t) => tl.push(`tl.fromTo('${s}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(t)});`);
   const to = (s, al, t) => tl.push(`tl.to('${s}', ${JSON.stringify(al)}, ${r2(t)});`);
@@ -234,14 +238,14 @@ function reel(d, o) {
   if (ult === 'sale') ft('.k-w', { y: H + 100 }, { y: 0, duration: 0.5, ease: 'power3.out' }, C0 - 0.12); if (ult === 'lato') ft('.k-w', { x: W + 40 }, { x: 0, duration: 0.5, ease: 'power3.inOut' }, C0 - 0.2);
   if (elenco) { ft('.k-el', { x: -W - 60 }, { x: 0, duration: 0.5, ease: 'power3.out' }, C0 + 0.05);
     elenco.forEach((v, j) => { const t = C0 + (j + 2) * p * 1.5; ft('.k-eq' + j, { opacity: 0, scale: 0.5, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, duration: 0.22, ease: 'back.out(2)' }, t); to('.k-es' + j, { opacity: 1, duration: 0.02 }, t + 0.07); to('.k-es' + j, { strokeDashoffset: 0, duration: 0.22, ease: 'power2.out' }, t + 0.08); evento(t, 'conferma'); }); }
-  if (elenco) { /* la scheda ha gia i suoi movimenti */ } else if (AR === 'cade') { ft('.k-b', { y: -H * 0.5, rotation: -5 }, { y: 0, rotation: 0, duration: 0.55, ease: 'power3.out' }, C0 + 0.1); ft('.k-arc', { y: 420 }, { y: 0, duration: 0.7, ease: 'power3.out' }, C0 + 0.6); }
+  if (elenco) { /* la scheda ha gia i suoi movimenti */ } else if (AR === 'cade') { ft('.k-b', { y: -H * 0.5, rotation: -5 }, { y: 0, rotation: 0, duration: 0.55, ease: 'power3.out' }, C0 + 0.1); ft('.k-arc', { y: 420 }, { y: 0, duration: 0.7, ease: 'power3.out' }, C0 + 0.6 + Q); }
   if (AR === 'scorre' && !elenco) { ft('.k-riga', { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: 'power2.out' }, C0 + 0.05); ft('.k-b', { x: -W - 60 }, { x: 0, duration: 0.55, ease: 'power3.out' }, C0 + 0.15); }
-  if (AR === 'timbro' && !elenco) { ft('.k-b', { scale: 1.7, opacity: 0, rotation: 5 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.5, ease: 'power3.out' }, C0 + 0.1); ft('.k-tim', { scale: 2.6, opacity: 0, rotation: 24, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, rotation: -10, duration: 0.24, ease: 'power3.in' }, C0 + 0.62); }
-  if (!elenco) { to('.k-b-via', { opacity: 0, duration: 0.1 }, C0 + 0.68); ft('.k-b-fine', { opacity: 0, scale: 1.5, transformOrigin: '0% 50%' }, { opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(2)' }, C0 + 0.72); evento(C0 + 0.74, 'conferma'); }
-  ft('.k-t', { opacity: 0, y: 80 }, { opacity: 1, y: 0, duration: 0.42, ease: 'power3.out' }, C0 + 0.25); ft('.k-x', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, C0 + 0.5); ft('.k-p', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.8)' }, C0 + 0.8);
+  if (AR === 'timbro' && !elenco) { ft('.k-b', { scale: 1.7, opacity: 0, rotation: 5 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.5, ease: 'power3.out' }, C0 + 0.1); ft('.k-tim', { scale: 2.6, opacity: 0, rotation: 24, transformOrigin: '50% 50%' }, { scale: 1, opacity: 1, rotation: -10, duration: 0.24, ease: 'power3.in' }, C0 + 0.62 + Q); }
+  if (!elenco) { to('.k-b-via', { opacity: 0, duration: 0.1 }, C0 + 0.68 + Q); ft('.k-b-fine', { opacity: 0, scale: 1.5, transformOrigin: '0% 50%' }, { opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(2)' }, C0 + 0.72 + Q); evento(C0 + 0.74 + Q, 'conferma'); }
+  ft('.k-t', { opacity: 0, y: 80 }, { opacity: 1, y: 0, duration: 0.42, ease: 'power3.out' }, Q ? C0 + 0.75 + Q : C0 + 0.25); ft('.k-x', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, Q ? C0 + 0.95 + Q : C0 + 0.5); ft('.k-p', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.8)' }, Q ? C0 + 1.25 + Q : C0 + 0.8);
   // dopo l arrivo la camera continua ad avanzare piano, come nei punti: il cartello finale non resta mai fermo
-  ft('.k-w', { scale: 1 }, { scale: 1.03, transformOrigin: '50% 42%', duration: r2(R.FINE - C0 - 0.4), ease: 'none' }, C0 + 0.8);
-  if (PA.logo) ft('.k-logo', { opacity: 0 }, { opacity: 1, duration: 0.3 }, C0 + 0.75);   // dopo che il biglietto si e fermato: non gli passa mai sopra
+  ft('.k-w', { scale: 1 }, { scale: 1.03, transformOrigin: '50% 42%', duration: r2(R.FINE - C0 - 0.4 - Q), ease: 'none' }, C0 + 0.8 + Q);
+  if (PA.logo) ft('.k-logo', { opacity: 0 }, { opacity: 1, duration: 0.3 }, C0 + 0.75 + Q);   // dopo che il biglietto si e fermato: non gli passa mai sopra
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO, R.DUR - ANELLO - 0.34); el[el.length - 1] = el[el.length - 1].replace('z-index:4;', 'z-index:20;');
   const ar = r2(R.DUR - ANELLO); clip('s-rit', ar, R.DUR, copertina('rit'), 12, 6); to('#fine-velo', { opacity: 0, duration: ANELLO, ease: 'power1.inOut' }, ar);
