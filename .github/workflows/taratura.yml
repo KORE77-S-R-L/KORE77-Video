@@ -24,9 +24,6 @@ concurrency:
   group: taratura-voce
   cancel-in-progress: false
 
-env:
-  DATI: ${{ github.event.inputs.dati || toJSON(github.event.client_payload) }}
-
 jobs:
   # dati e chiave controllati una volta, prima di accendere i job delle parole
   prepara:
@@ -41,13 +38,14 @@ jobs:
       - name: Dati
         id: dati
         run: |
-          printf '%s' "$DATI" > /tmp/dati.json
+          /usr/bin/python3 -I -S video/evento.py /tmp/dati.json
           ID=$(python3 -c "import json, re; i = str(json.load(open('/tmp/dati.json')).get('id') or ''); print(i if re.fullmatch(r'taratura-[a-z0-9-]{1,51}', i) else 'taratura-senza-id')")
           echo "artefatto=$ID" >> "$GITHUB_OUTPUT"
           echo '{"esito": "errore", "motivo": "taratura non partita"}' > esito.json
           python3 video/taratura.py --prova
           /usr/bin/python3 -I -S video/cifra.py --prova
           /usr/bin/python3 -I -S video/unisci.py --prova
+          /usr/bin/python3 -I -S video/evento.py --prova
           # indici delle parole per la matrice; dati non validi: esito di errore subito, senza job delle parole
           python3 video/indici.py --prova
           python3 video/indici.py /tmp/dati.json > /tmp/indici
@@ -93,7 +91,7 @@ jobs:
 
       - name: Dati
         run: |
-          printf '%s' "$DATI" > /tmp/dati.json
+          /usr/bin/python3 -I -S video/evento.py /tmp/dati.json
           echo '{"esito": "errore", "motivo": "taratura non partita"}' > esito.json
 
       # riserva (2026-12-23): ffmpeg statico fissato per versione e sha256, in cache; si usa solo se apt non risponde (video/ffmpeg.sh)
@@ -181,7 +179,7 @@ jobs:
         env:
           ID: ${{ needs.prepara.outputs.artefatto }}
         run: |
-          printf '%s' "$DATI" > /tmp/dati.json
+          /usr/bin/python3 -I -S video/evento.py /tmp/dati.json
           mkdir -p /tmp/parti
           /usr/bin/python3 -I -S video/unisci.py /tmp/dati.json /tmp/parti "$ID"
 

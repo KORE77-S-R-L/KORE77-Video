@@ -29,6 +29,8 @@ function problemi(nome, testo) {
   Object.keys(A.artefatti).filter(k => !visti.has(k)).forEach(k => ko.push('artefatto non trovato: ' + k));
   passi.filter(p => /uses: *actions\/cache/.test(p)).forEach(p => { if (!A.cache.includes(riga(p, 'path'))) ko.push('cache non prevista: ' + riga(p, 'path')); });
   // la chiave della voce si apre solo con la consegna privata
+  // i dati del lancio mai in una variabile: GitHub le stampa nel log pubblico (2026-12-27)
+  if (/^ *[A-Z_]+: .*(inputs\.dati|toJSON\(github\.event)/m.test(testo)) ko.push('dati del lancio in una variabile, visibili nel log');
   if (A.chiaveConConsegna) passi.filter(p => /secrets\.VOCE_/.test(p)).forEach(p => { if (!/&& steps\.dati\.outputs\.consegna == 'true'$/.test(riga(p, 'if'))) ko.push('chiave della voce senza consegna privata'); });
   if ((testo.match(/actions\/(upload-artifact|cache)/g) || []).length !== passi.filter(p => /uses: *actions\/(upload-artifact|cache)/.test(p)).length) ko.push('un passo non si legge');
   return ko;
@@ -46,5 +48,6 @@ const y = leggi('video.yml'), voce = '            voce.json\n', guasti = {
 CON_VOCE.forEach(v => { guasti['torna ' + v] = y.replace(voce, voce + '            ' + v + '\n'); });
 const tar = leggi('taratura.yml'), chiaro = tar.split('tar-*.mp3.enc\n          retention').join('tar-*.mp3\n          retention');
 esito(chiaro !== tar && problemi('taratura.yml', chiaro).length === 2, 'si accorge: parole della taratura in chiaro, nei due artefatti');
+const nelLog = tar.replace('\njobs:\n', '\nenv:\n  DATI: ${{ github.event.inputs.dati }}\njobs:\n'); esito(nelLog !== tar && problemi('taratura.yml', nelLog).length > 0, 'si accorge: parole della taratura nel log');
 Object.keys(guasti).forEach(g => esito(guasti[g] !== y && problemi('video.yml', guasti[g]).length > 0, 'si accorge: ' + g));
 console.log(`${n - male}/${n}`); process.exit(male ? 1 : 0);
