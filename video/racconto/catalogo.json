@@ -271,7 +271,56 @@
      ]
     ]
    }
-  }
+  },
+    "schermi": {
+      "serve": "tre persone guardano lo stesso dato e vedono tre valori diversi; accanto a ogni schermo, chi e e come conta",
+      "campi": {
+        "schermi": {
+          "tipo": "elenco",
+          "min": 3,
+          "max": 3,
+          "voce": [
+            {
+              "tipo": "testo",
+              "max": 10
+            },
+            {
+              "tipo": "testo",
+              "max": 5
+            },
+            {
+              "tipo": "testo",
+              "max": 24
+            }
+          ]
+        }
+      },
+      "regole": [
+        "i valori sono gli stessi dell apertura, nello stesso ordine",
+        "apertura (facoltativa): { tipo: \"schermi\", voce (26), valori: 3 da 5 caratteri }, i tre schermi sotto il titolo",
+        "arrivo (facoltativo): { tipo: \"schermi in uno\", esito: \"96, per tutti\" }, i tre si uniscono in uno; pausa: true li tiene fermi e in silenzio un battito prima"
+      ],
+      "esempio": {
+        "pezzo": "schermi",
+        "schermi": [
+          [
+            "Buyer",
+            "120",
+            "Con annulli e resi"
+          ],
+          [
+            "IT",
+            "108",
+            "Senza annulli"
+          ],
+          [
+            "Finance",
+            "96",
+            "Senza annulli e resi"
+          ]
+        ]
+      }
+    }
  },
  "stile": {
   "nota": "come si presenta il reel. Non lo sceglie chi scrive: lo calcola scegliStile() guardando gli ultimi tre reel, perche due reel di seguito non sembrino lo stesso modello. Mai la stessa apertura, lo stesso simbolo, lo stesso ordine dei pezzi o lo stesso arrivo del reel prima",
