@@ -120,8 +120,20 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      - name: Collaudo della consegna cifrata (file finto, nessuna voce)
+        run: |
+          bash -n lungo/consegna.sh
+          bash lungo/consegna.sh --prova
+          if [ -f lungo/consegna.pub ]; then mkdir -p /tmp/cf; ffmpeg -v error -y -f lavfi -i testsrc=size=640x360:rate=30:duration=2 /tmp/cf/video.mp4; bash lungo/consegna.sh /tmp/cf prova-consegna; cat prova-consegna/parti.json; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('prova-consegna/parti.json') != ''
+        with:
+          name: prova-consegna
+          path: prova-consegna
+          retention-days: 1
       - name: Prepara e montaggio dell esempio
         run: |
+          node --check lungo/palco.js; node lungo/palco.js prova
           node --check lungo/prepara.js; node --check lungo/montaggio.js; node --check lungo/mostra.js; node --check lungo/controllo.js
           node tutorial/controlla_catene.js --prova; node tutorial/controlla_catene.js .github/workflows/video-lungo.yml   # && a meta passo (24/12)
           # scatto a 25 solo nei video lunghi (23/12, audit): il processo dei reel resta a 30 e solo voce_tutorial.py lo cambia
@@ -159,6 +171,48 @@ jobs:
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
 
+  # 26/12: la pagina animata resa e controllata sul runner senza nessuna voce, solo sul ramo del secondo video
+  prova-palco:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/secondo-video'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa font
+      - name: HyperFrames
+        run: |
+          mkdir -p /tmp/hf; cd /tmp/hf; npm init -y > /dev/null; npm i --no-audit --no-fund hyperframes@0.10.33 gsap@3.15.0 > /dev/null
+          echo "HYPERFRAMES_BIN=/tmp/hf/node_modules/.bin/hyperframes" >> "$GITHUB_ENV"
+          echo "HYPERFRAMES_NO_TELEMETRY=1" >> "$GITHUB_ENV"
+          echo "DO_NOT_TRACK=1" >> "$GITHUB_ENV"
+          echo "HYPERFRAMES_BROWSER_PATH=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+          echo "NODE_PATH=/tmp/hf/node_modules" >> "$GITHUB_ENV"
+          echo "GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js" >> "$GITHUB_ENV"
+      - name: Resa muta e controlli
+        timeout-minutes: 60
+        run: |
+          mkdir -p prog/assets quadri; cp tutorial/assets/logo.png video/font/*.otf prog/assets/; cp "$GSAP" prog/assets/gsap.min.js
+          cp lungo/palco/sito-lento.html prog/index.html; echo '{"name":"palco","private":true,"type":"module"}' > prog/package.json
+          S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa: $(( $(date +%s) - S )) s"
+          ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
+          for t in 2 8 12 20 30 40 55 70 85 95 106 117 125 135 145 152 163 175 185 195 202 210 216 222 93.70 93.80 93.90 94.10 104.70 105.10 106.00 106.30 107.50 107.67 107.70 107.73 107.80 107.95 117.00 117.10 117.40 117.43 117.47 117.50 117.60; do ffmpeg -v error -y -ss $t -i muto.mp4 -frames:v 1 -vf scale=640:-2 -q:v 4 quadri/$t.jpg; done
+          node lungo/palco.js controlla muto.mp4 218.74
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: quadri-palco
+          path: quadri
+          retention-days: 1
+
   prepara:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -166,6 +220,7 @@ jobs:
     outputs:
       id: ${{ steps.dati.outputs.id }}
       tono: ${{ steps.dati.outputs.tono }}
+      frasi_da: ${{ steps.dati.outputs.frasi_da }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -233,7 +288,7 @@ jobs:
 
   voce:
     needs: prepara
-    if: github.event_name == 'workflow_dispatch'   # 24/12, audit: mai su push o PR (segreti e voce), anche se prepara non gira
+    if: github.event_name == 'workflow_dispatch' && needs.prepara.outputs.frasi_da == ''   # frasi_da (25/12): prese gia pronte in un altro run, la voce non si rifa. 24/12, audit: mai su push o PR (segreti e voce), anche se prepara non gira
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -311,7 +366,11 @@ jobs:
 
   audio:
     needs: [prepara, voce]   # prepara: il tono della voce per la riparazione (24/12)
-    if: github.event_name == 'workflow_dispatch'
+    # voce saltata solo con frasi_da (25/12): senza !cancelled() un lavoro saltato farebbe saltare anche i seguenti
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && (needs.voce.result == 'success' || (needs.voce.result == 'skipped' && needs.prepara.outputs.frasi_da != '')) }}
+    permissions:
+      contents: read
+      actions: read   # le prese di un altro run di questo repository (frasi_da)
     runs-on: ubuntu-24.04
     timeout-minutes: 110   # 24/12: gradini della musica (fino a 3 mix e misure in piu); piu Whisper sulle frasi con la musica sotto, una o due volte; riparazione di al massimo 4 frasi (librerie della voce, prese, un mix nuovo)
     steps:
@@ -328,9 +387,17 @@ jobs:
           name: lavoro
           path: lavoro
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.frasi_da == ''
         with:
           pattern: voce-*
           merge-multiple: true
+      # 25/12: rimontaggio con le prese gia controllate (stessi file voce-<n>.enc, cifrati), se una frase sola va rifatta; misure uguali
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.frasi_da != ''
+        with:
+          name: frasi-pronte
+          run-id: ${{ needs.prepara.outputs.frasi_da }}
+          github-token: ${{ github.token }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.11'
@@ -382,6 +449,8 @@ jobs:
           V=$(cat mix/voce.txt 2>/dev/null || true)
           python tutorial/giunture.py lavoro/copione.json frasi mix/mire.txt "$V" || { echo "giunture: non misurate (errore), nessuna riparazione"; : > mix/mire.txt; }
           M=$(cat mix/mire.txt)
+          # 26/12: con i tempi fissi (copione.inizi) le prese sono quelle ascoltate e approvate: mai rifatte qui, si segnalano e basta
+          if [ -n "$M" ] && python3 -c "import json, sys; sys.exit(0 if json.load(open('lavoro/copione.json', encoding='utf-8')).get('inizi') else 1)"; then echo "tempi fissi: nessuna presa rifatta, frasi segnalate: $M"; M=""; fi
           cp mix/lette.json /tmp/frasi0/cadute-mix.json 2>/dev/null || true   # 25/12: parole lette male nel mix prima della riparazione
           if [ -n "$M" ]; then
             rm -rf /tmp/rip
@@ -434,7 +503,7 @@ jobs:
 
   montaggio:
     needs: audio
-    if: github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.audio.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -470,11 +539,14 @@ jobs:
         run: |
           node lungo/montaggio.js lavoro/copione.json tempi.json prog
           node lungo/controllo.js prog/scaletta.json prog/ripieghi.json "$(node -p "require('./tempi.json').dur")" || true   # solo numeri nel log per ora: non ferma il run (25/12)
+          PALCO=$(node -p "require('./lavoro/copione.json').palco || ''")
+          if [ -n "$PALCO" ]; then node lungo/palco.js monta lavoro/copione.json tempi.json prog; fi   # 26/12: una pagina sola animata
           node lungo/montaggio.js lavoro/copione.json tempi.json mini miniatura
           S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa del video: $(( $(date +%s) - S )) s"
           $HYPERFRAMES_BIN render mini -o "$PWD/mini.mp4" --fps 30 --quality delivery --quiet
           ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
           node lungo/controllo-video.js muto.mp4 || true
+          if [ -n "$PALCO" ]; then node lungo/palco.js controlla muto.mp4 "$(node -p "require('./tempi.json').frasi.at(-1).voce[1]")"; fi   # ferma il video
           cp prog/capitoli.json prog/capitoli.txt prog/sottotitoli.srt .
           ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
       - name: Cifra per il job finale
@@ -493,7 +565,7 @@ jobs:
 
   finale:
     needs: [prepara, montaggio]
-    if: github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && needs.montaggio.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -592,13 +664,23 @@ jobs:
           python3 -c "import json; c = json.load(open('lavoro/copione.json', encoding='utf-8'))['scene']; t = json.load(open('/tmp/tempi.json'))['scene']; k = [j for j, x in enumerate(c) if x['tipo'] not in ('titolo', 'capitolo', 'finale')]; cap = [j for j, x in enumerate(c) if x['tipo'] == 'capitolo']; sc = [0] + cap[:1] + k[:1] + k[len(k) // 2:len(k) // 2 + 1] + [len(c) - 1]; sc = sorted(set(sc)); print(' '.join('%.2f' % (t[j]['start'] + 0.7 * t[j]['dur']) for j in sc))" > /tmp/punti
           n=0; for p in $(cat /tmp/punti); do n=$((n + 1)); ffmpeg -v error -y -ss $p -i uscita/video.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 uscita/verifica-$n.jpg; done
           ls -la uscita/verifica-*.jpg
+          if [ -f lungo/consegna.pub ]; then bash lungo/consegna.sh uscita consegna; cat consegna/parti.json; exit 0; fi   # 25/12: cifrato, mai le parti in chiaro
           mkdir -p parti; split -b 16777216 -d -a 2 --numeric-suffixes=1 uscita/video.mp4 parti/p
           n=$(ls parti | wc -l); [ "$n" -le 10 ] || { echo "video di $n parti, oltre 10 (160 MiB)"; exit 1; }
           for i in $(seq 1 $n); do mkdir -p parti/$i; mv parti/p$(printf %02d $i) parti/$i/parte; done
           python3 -c "import json, os, hashlib; f = 'uscita/video.mp4'; h = hashlib.sha256(open(f, 'rb').read()).hexdigest(); json.dump({'n': $n, 'byte': os.path.getsize(f), 'sha256': h, 'parte_byte': 16777216}, open('uscita/parti.json', 'w'), indent=1)"
           rm -f uscita/video.mp4
           cat uscita/parti.json; ls -la uscita parti/*
+      # nome che K-Hub non cerca: si apre a mano con la chiave privata
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('lungo/consegna.pub') != ''
+        with:
+          name: consegna-cifrata
+          path: consegna
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: hashFiles('lungo/consegna.pub') == ''
         with:
           name: video-lungo-${{ needs.prepara.outputs.id }}
           path: uscita
@@ -706,7 +788,7 @@ jobs:
           merge-multiple: true
       - name: Esito NON PASSA
         env:
-          R: "prepara=${{ needs.prepara.result }} voce=${{ needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
+          R: "prepara=${{ needs.prepara.result }} voce=${{ needs.prepara.outputs.frasi_da != '' && needs.voce.result == 'skipped' && 'success' || needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
         run: |
           mkdir -p esito
           python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); fr = next((json.load(open(f, encoding='utf-8')) for f in ('ko/riparate-finale.json', 'ko/riparate-audio.json') if os.path.exists(f)), []); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {}), **({'frasi_riparate': fr} if fr else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
