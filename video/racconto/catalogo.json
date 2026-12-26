@@ -336,7 +336,8 @@
    },
    "regole": [
     "colonne: [che cosa, di chi o quando]",
-    "righe: [cosa, valore]; la terza si riempie per ultima e deve tornare con le prime due"
+    "righe: [cosa, valore]; la terza si riempie per ultima e deve tornare con le prime due",
+    "aperta: true (facoltativo) quando il risultato e una domanda da valutare: l ultima riga e blu e oro invece di verde"
    ],
    "esempio": {
     "pezzo": "tabella",
