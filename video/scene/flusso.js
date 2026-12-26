@@ -23,9 +23,10 @@ module.exports = {
     box('b', x2, y, cw, ch, 'mo-c', '', `<div class="mo mo-t" style="left:32px;top:30px;width:${cw - 60}px;font-size:${riga(s.a, cw - 64, 44, 0.64)}px;">${esc(s.a)}</div>${cella}`);
     if (s.aDato && !W) box('es', x2, y + ch + 8, cw, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');   // in verticale sotto il riquadro: accanto al nome si sovrapponeva
     box('p', cx - dw / 2, ym - 44, dw, 88, 'mo mo-f mo-l', `border-radius:44px;border:4px solid ${C.oro};background:${C.fondo};color:${C.avorio};font-size:40px;`, esc(s.ponte));
-    box('g', cx - 230, y + ch + 22, 460, 56, 'mo mo-f mo-l', `color:${C.ko};font-size:${riga(s.guasto, 440, 46, 0.62)}px;opacity:0;`, esc(s.guasto));
+    const giu = c.numeri && s.aDato && !W ? 30 : 0;   // la scritta lunga arriva sopra il guasto: scende sotto
+    box('g', cx - 230, y + ch + 22 + giu, 460, 56, 'mo mo-f mo-l', `color:${C.ko};font-size:${riga(s.guasto, 440, 46, 0.62)}px;opacity:0;`, esc(s.guasto));
     box('x', cx + dw / 2 + 2, ym - 30, L / 2 - dw / 2 - 4, 60, 'mo mo-f mo-t', `color:${C.ko};font-size:52px;opacity:0;`, '&times;');
-    const yq = y + ch + 100, hq = b.y + b.h - yq;
+    const yq = y + ch + 100 + giu, hq = b.y + b.h - yq;
     const om = `<svg class="mo" style="left:44px;top:${r2(hq / 2 - 62)}px;" width="124" height="124" viewBox="0 0 124 124" fill="none" stroke="${C.oro}" stroke-width="5" stroke-dasharray="11 9"><circle cx="62" cy="62" r="57"/><circle cx="62" cy="48" r="19"/><path d="M27 100c5-22 19-31 35-31s30 9 35 31"/></svg>`;
     box('q', b.x, yq, b.w, hq, 'mo-c', `border-style:dashed;border-color:${C.oro};`, om + `<div class="mo mo-t" style="left:206px;top:0;width:${b.w - 240}px;height:100%;display:flex;align-items:center;font-size:${riga(s.domanda, b.w - 250, 62, 0.62)}px;">${esc(s.domanda)}</div>`);
     if (!entra('a', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, 0.05)) ev('comparsa', 'a');

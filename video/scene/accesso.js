@@ -15,8 +15,8 @@ module.exports = {
   disegna(c, s) {
     const { ev, b, D, k, C, box, tw, to, riga, esc, r2 } = c;
     const n = s.voci.length, testa = 100, piede = 112, hr = (b.h - testa - piede) / n, wp = Math.round(b.w * 0.38);
-    box('t', b.x, b.y, b.w - 160, testa, 'mo mo-t', `display:flex;align-items:center;font-size:${riga(s.titolo, b.w - 180, 48, 0.62)}px;`, esc(s.titolo));
-    box('ee', b.x + b.w - 160, b.y, 160, testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
+    box('t', b.x, b.y, b.w - c.nota(160), testa, 'mo mo-t', `display:flex;align-items:center;font-size:${riga(s.titolo, b.w - c.nota(160) - 20, 48, 0.62)}px;`, esc(s.titolo));
+    box('ee', b.x + b.w - c.nota(160), b.y, c.nota(160), testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
     const lung = s.voci.reduce((m, v) => (String(v[0]).length > m.length ? String(v[0]) : m), ''), lc = s.voci.reduce((m, v) => (String(v[1]).length > m.length ? String(v[1]) : m), String(s.torna || ''));
     const lucchetto = (nome, ap) => ap ? `<svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="${C.suKo}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" style="margin-right:16px;flex:none;"><path d="M4 22l9 10L30 10"/></svg><span>${esc(nome)}</span>` : `<svg width="34" height="40" viewBox="0 0 34 40" fill="none" stroke="${C.suKo}" stroke-width="5" style="margin-right:16px;flex:none;"><rect x="3" y="17" width="28" height="20" rx="4" fill="${C.suKo}"/><path d="M9 17v-6a8 8 0 0 1 16 0v6"/></svg><span>${esc(nome)}</span>`;
     const fv = riga(lung, b.w - wp - 40, 50, 0.62), hp = Math.min(84, hr - 20);
