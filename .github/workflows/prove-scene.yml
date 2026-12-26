@@ -32,10 +32,14 @@ jobs:
       - name: Eventi per il suono
         run: node video/prova-eventi.js
 
+      # un passo suo: la copia di riserva entra nel PATH solo dal passo dopo
+      - name: ffmpeg
+        timeout-minutes: 8
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh riserva
+
       - name: Suono per TikTok
         timeout-minutes: 14
         run: |
-          bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
           node video/prova-tempo-suono.js
           node video/prova-suono.js
 
