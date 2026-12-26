@@ -15,7 +15,7 @@ module.exports = {
   },
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), W = largo(c), canali = s.canali.map(v => (Array.isArray(v) ? v : [v, s.prima])), n = canali.length, hn = 84, H = b.h - hn - 24, gap = 22, h = (H - gap * (n - 1)) / n;
-    const fw = Math.round(b.w * (W ? 0.3 : 0.34)), cw = Math.round(b.w * (W ? 0.5 : 0.42)), x2 = b.x + b.w - cw, L = x2 - b.x - fw, ym = b.y + H / 2, hf = W ? H : 260;
+    const fw = Math.max(c.numeri ? 312 : 0, Math.round(b.w * (W ? 0.3 : 0.34))), cw = Math.round(b.w * (W ? 0.5 : 0.42)), x2 = b.x + b.w - cw, L = x2 - b.x - fw, ym = b.y + H / 2, hf = W ? H : 260;
     const t0 = quando(0, 0.9), t1 = Math.max(t0 + 0.7, quando(1, 1.6)), t2 = quando(2, 2.9), fp = riga('0000000', fw - 50, 84, 0.62);
     // nome a sinistra e prezzo a destra sulla stessa riga dove c e spazio, se no uno sotto l altro
     const lungo = canali.reduce((m, q) => (q[0].length > m.length ? q[0] : m), ''), fc = riga(lungo, W ? cw * 0.56 - 34 : cw - 60, 46, 0.64), fv = W ? Math.min(68, riga('0000000', cw * 0.44 - 34, 68, 0.62)) : 60;
