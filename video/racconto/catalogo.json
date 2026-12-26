@@ -17,7 +17,8 @@
   },
   "occhiello": {
    "tipo": "testo",
-   "max": 30
+   "max": 30,
+   "nota": "massimo 18 caratteri se ci sono numeri di esempio nell apertura"
   },
   "punti.titolo": {
    "tipo": "testo",
@@ -69,11 +70,8 @@
       "lucchetto",
       "scheda",
       "presa",
-
       "capo",
-
       "scontrino",
-
       "report",
       "tesserino",
       "tabella"
@@ -281,7 +279,7 @@
     },
     "giusto": {
      "tipo": "testo",
-     "max": 40
+     "max": 44
     },
     "nota": {
      "tipo": "testo",
@@ -297,6 +295,146 @@
     "pezzo": "errore",
     "sbagliato": "Non sappiamo farlo",
     "giusto": "Non abbiamo le credenziali"
+   }
+  },
+  "tabella": {
+   "serve": "due dati gia noti e il terzo che si ricava, vuoto finche non arriva: per un conto o un confronto che nessuno ha fatto",
+   "campi": {
+    "colonne": {
+     "tipo": "elenco",
+     "min": 2,
+     "max": 2,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 16
+      },
+      {
+       "tipo": "testo",
+       "max": 12
+      }
+     ]
+    },
+    "righe": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 3,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 18
+      },
+      {
+       "tipo": "testo",
+       "max": 9
+      }
+     ]
+    }
+   },
+   "regole": [
+    "colonne: [che cosa, di chi o quando]",
+    "righe: [cosa, valore]; la terza si riempie per ultima e deve tornare con le prime due"
+   ],
+   "esempio": {
+    "pezzo": "tabella",
+    "colonne": [
+     "In un giorno",
+     "Chat AI"
+    ],
+    "righe": [
+     [
+      "Costo",
+      "20 €"
+     ],
+     [
+      "Ordini dalla chat",
+      "8"
+     ],
+     [
+      "Costo per ordine",
+      "2,50 €"
+     ]
+    ]
+   }
+  },
+  "schermi": {
+   "serve": "tre persone guardano lo stesso dato e vedono tre valori diversi; accanto a ogni schermo, chi e e come conta",
+   "campi": {
+    "schermi": {
+     "tipo": "elenco",
+     "min": 3,
+     "max": 3,
+     "voce": [
+      {
+       "tipo": "testo",
+       "max": 10
+      },
+      {
+       "tipo": "testo",
+       "max": 5
+      },
+      {
+       "tipo": "testo",
+       "max": 24
+      }
+     ]
+    }
+   },
+   "regole": [
+    "i valori sono gli stessi dell apertura, nello stesso ordine",
+    "apertura (facoltativa): { tipo: \"schermi\", voce (26), valori: 3 da 5 caratteri }, i tre schermi sotto il titolo",
+    "arrivo (facoltativo): { tipo: \"schermi in uno\", esito: \"96, per tutti\" }, i tre si uniscono in uno; pausa: true li tiene fermi e in silenzio un battito prima"
+   ],
+   "esempio": {
+    "pezzo": "schermi",
+    "schermi": [
+     [
+      "Buyer",
+      "120",
+      "Con annulli e resi"
+     ],
+     [
+      "IT",
+      "108",
+      "Senza annulli"
+     ],
+     [
+      "Finance",
+      "96",
+      "Senza annulli e resi"
+     ]
+    ]
+   }
+  },
+  "candidati": {
+   "serve": "una scelta fra due persone: chi guida parla, i due rispondono in modo diverso",
+   "campi": {
+    "capo": {
+     "tipo": "testo",
+     "max": 28
+    },
+    "risposte": {
+     "tipo": "elenco",
+     "min": 2,
+     "max": 2,
+     "voce": {
+      "tipo": "testo",
+      "max": 28
+     }
+    }
+   },
+   "regole": [
+    "vuole apertura: { tipo: \"candidati\", posto (22), candidati: 2 da 22 caratteri, promosso: 0 o 1, timbro (12) }",
+    "arrivo (facoltativo): { tipo: \"candidati\", posto (22), esito (12) }, il timbro cade sull altro",
+    "la risposta scomoda e un fatto che si controlla, non un parere; nessuno dei due e un cattivo"
+   ],
+   "esempio": {
+    "pezzo": "candidati",
+    "capo": "Andiamo online venerdì.",
+    "risposte": [
+     "Mancano ancora i prezzi.",
+     "Perfetto, venerdì."
+    ]
    }
   }
  },
