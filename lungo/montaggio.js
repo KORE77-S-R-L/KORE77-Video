@@ -301,7 +301,7 @@ function main() {
   if (!conMostra) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
   if (!conMostra) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:92;">`);
 
-  const ve = VE.scegli(cop, T, path.join(qui, 'veri'));   // frasi vere di Dino: solo dove l audio e gia il suo
+  const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri'));   // frasi vere di Dino: solo dove l audio e gia il suo
   ve.ok.forEach(x => VE.disegna(x, { C, W, H, esc, corpo, el, tl, assets })); mo.ripieghi.push(...ve.ripieghi);
   if (ve.ok.length) console.log('riprese di Dino: ' + ve.ok.map(x => `${x.e.id} alla frase ${x.n}`).join(', '));
   if (conMostra || mo.ripieghi.length) {
@@ -316,7 +316,7 @@ function main() {
   fs.writeFileSync(path.join(dir, 'capitoli.json'), JSON.stringify({ validi, capitoli: capitoli.map(c => ({ t: r2(c.t), titolo: c.titolo })) }));
   fs.writeFileSync(path.join(dir, 'capitoli.txt'), capitoli.map(c => `${mmss(c.t)} ${c.titolo}`).join('\n') + '\n');
   const tutte = [].concat(...cop.scene.map(s => s.frasi || []));
-  ve.ok.forEach(x => { tutte[x.n - 1] = x.e.testo; });   // nei sottotitoli le parole che dice lui
+  ve.ok.forEach(x => { tutte[x.n - 1] = VE.frase(x.e.testo); });   // nei sottotitoli le parole che dice lui
   const ts = t => { const ms = Math.round(t * 1000); return `${String(Math.floor(ms / 3600000)).padStart(2, '0')}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
   fs.writeFileSync(path.join(dir, 'sottotitoli.srt'), T.frasi.map((f, k) => `${k + 1}\n${ts(f.start)} --> ${ts(f.start + f.dur)}\n${tutte[k]}\n`).join('\n'));
   console.log('progetto', dir, r2(T.dur) + ' s', cop.scene.length + ' scene', capitoli.length + ' capitoli', validi ? '' : '(capitoli non validi per YouTube)');

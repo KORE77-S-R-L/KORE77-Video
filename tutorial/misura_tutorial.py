@@ -16,6 +16,13 @@ def soglia(c, m):
     if not c: ko.append(m)
 T = json.load(open(os.path.join(mix_d, 'tempi.json')))
 N = len(T['frasi'])
+# frasi vere di Dino (27/12, lungo/estratti.js): registrate, non create. Le misure nate per la voce ricreata qui segnalano e basta, e non entrano nelle medie;
+# parole con la musica, voce presente, scatti del mix e volume del video restano bloccanti anche per loro
+VERI = {x['n'] - 1 for x in T.get('veri', [])}
+def soglia_v(i, c, m):
+    if i in VERI: c or att.append(m + ' (frase vera di Dino)')
+    else: soglia(c, m)
+def sue(x): return [v for i, v in enumerate(x) if i not in VERI] or list(x)   # solo la voce ricreata
 import completa as CO   # 26/12 (Orchestratore): mai un video con la voce assente o incompleta
 cop = json.load(open(cop_f, encoding='utf-8')); CO.ferma_se_diverse(CO.frasi_del_copione(cop), N)   # subito: con frasi in piu la misura cadrebbe senza dire il motivo
 clip = [os.path.join(frasi_d, f'f-{i}.wav') for i in range(N)]
@@ -42,7 +49,7 @@ utm = torch.hub.load('tarepan/SpeechMOS:v1.2.0', 'utmos22_strong', trust_repo=Tr
 def u(x): return float(utm(torch.tensor(x).unsqueeze(0), SR).item())
 ut = [u(x) for x in sint]
 rob = []
-for f in clip[:6]:   # negativo: la stessa voce resa robotica deve stare molto sotto
+for f in sue(clip)[:6]:   # negativo: la stessa voce resa robotica deve stare molto sotto
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-af', "atempo=1.3,afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,loudnorm=I=-16:TP=-1.5", '/tmp/rob.wav'], check=True)
     rob.append(u(wav16('/tmp/rob.wav')))
 sys.path.insert(0, '/tmp/dnsmos'); import dnsmos_local as D
@@ -84,16 +91,16 @@ for i in range(N):
     righe.append(dict(n=i + 1, sec=round(m['sec'], 2), voto=voti.get(i), som=round(som[i], 3), utmos=round(ut[i], 2), fondo=round(fo, 1),
                       bordo=round(m['bordo'], 1), coda=round(m['coda'], 1), click=round(m['click'], 1)))
     L(f'frase {i + 1} ({m["sec"]:.1f}s): Whisper {voti.get(i, 0):.2f} somiglianza {som[i]:.3f} UTMOS {ut[i]:.2f} fondo {fo:.1f} bordo {m["bordo"]:.1f} coda {m["coda"]:.1f} click {m["click"]:.1f}dB a {m["t"]:.2f}s')
-    soglia(voti.get(i, 0) >= V.SOGLIA, f'frase {i + 1} pronuncia: Whisper {voti.get(i, 0):.2f} < 0,90')
-    soglia(som[i] >= 0.48, f'frase {i + 1} somiglianza {som[i]:.3f} < 0,48')
+    soglia_v(i, voti.get(i, 0) >= V.SOGLIA, f'frase {i + 1} pronuncia: Whisper {voti.get(i, 0):.2f} < 0,90')
+    soglia_v(i, som[i] >= 0.48, f'frase {i + 1} somiglianza {som[i]:.3f} < 0,48')
     if som[i] < 0.547: att.append(f'frase {i + 1} meno somigliante ({som[i]:.3f})')
     att.extend(da_ascoltare_click(i + 1, m.get('click'), m.get('t')))
-    soglia(ut[i] >= max(rob) + 0.5, f'frase {i + 1} UTMOS {ut[i]:.2f} < robotico max + 0,5 ({max(rob) + 0.5:.2f})')
-    soglia(np.isnan(fo) or fo <= -42, f'frase {i + 1} fondo {fo:.1f} > -42 dBFS')
-    soglia(m['bordo'] <= -23, f'frase {i + 1} bordo {m["bordo"]:.1f} > -23 dBFS')
+    soglia_v(i, ut[i] >= max(rob) + 0.5, f'frase {i + 1} UTMOS {ut[i]:.2f} < robotico max + 0,5 ({max(rob) + 0.5:.2f})')
+    soglia_v(i, np.isnan(fo) or fo <= -42, f'frase {i + 1} fondo {fo:.1f} > -42 dBFS')
+    soglia_v(i, m['bordo'] <= -23, f'frase {i + 1} bordo {m["bordo"]:.1f} > -23 dBFS')
     # coda: solo informativa (23/12, audit e contenuti-qualita): coda() non e validata, anche le registrazioni vere di Dino stanno a -31
     sc, _ = V.scatto(clip[i])   # scatto di produzione (voce.py), bloccante come nei reel (audit, 23/12: mai un video con scatti a Dino)
-    soglia(sc <= V.SCATTO_MAX, f'frase {i + 1} scatto {sc:.1f} dB > {V.SCATTO_MAX:.0f}')
+    soglia_v(i, sc <= V.SCATTO_MAX, f'frase {i + 1} scatto {sc:.1f} dB > {V.SCATTO_MAX:.0f}')
     # 24/12: niente piu 'possibile scatto' con la prima misura (contro la mediana di 50 ms): segnava le sibilanti (27 frasi su 58 nel
     # video lungo 51514281416, tutte con lo scatto di voce.py sotto il tetto). Gli scatti veri: qui sopra, controllo_mix.py e scatti_mix.py
 # giunture: frasi consecutive della stessa scena (fra due scene c e il cambio di quadro e spesso la scheda del capitolo)
@@ -102,18 +109,18 @@ for k, s in enumerate(json.load(open(cop_f, encoding='utf-8'))['scene']):
     for _ in s.get('frasi', []): scena_di.append(k)
 gi = []
 for i in range(N - 1):
-    if scena_di[i] != scena_di[i + 1]: continue
+    if scena_di[i] != scena_di[i + 1] or i in VERI or i + 1 in VERI: continue   # con una frase vera cambia anche il quadro, come fra due scene
     vo = Mi[i + 1]['vol'] - Mi[i]['vol']
     st = G.salto(Mi[i]['f0f'], Mi[i + 1]['f0i'])
     gi.append((vo, st)); soglia(abs(vo) <= 3.5, f'giuntura {i + 1}-{i + 2} volume {vo:+.1f} dB oltre 3,5')
     soglia(np.isnan(st) or abs(st) <= G.TETTO_ST, f'giuntura {i + 1}-{i + 2} intonazione {st:+.1f} st oltre 4')
 L(f'giunture: {len(gi)}, volume max {max(abs(g[0]) for g in gi):.1f} dB, intonazione max {np.nanmax([abs(g[1]) for g in gi]):.1f} st')
 tr = wav16(os.path.join(mix_d, 'voce-sola.wav')); fondo_tr = fondo(tr)
-bak = [dn(x)[2] for x in sint]; bak_tr = float(np.mean(bak))
+bak = [dn(x)[2] for x in sint]; bak_tr = float(np.mean(sue(bak)))
 L(f'media: somiglianza {np.mean(som):.3f} (min {min(som):.3f}) UTMOS {np.mean(ut):.2f} (min {min(ut):.2f}); robotico UTMOS max {max(rob):.2f}')
 L(f'traccia della voce: fondo {fondo_tr:.1f} dBFS, BAK medio {bak_tr:.2f}')
-soglia(np.mean(som) >= 0.547, f'somiglianza media {np.mean(som):.3f} < 0,547')
-soglia(np.mean(ut) >= 2.81 - 0.3, f'UTMOS medio {np.mean(ut):.2f} < 2,51')
+soglia(np.mean(sue(som)) >= 0.547, f'somiglianza media {np.mean(sue(som)):.3f} < 0,547')
+soglia(np.mean(sue(ut)) >= 2.81 - 0.3, f'UTMOS medio {np.mean(sue(ut)):.2f} < 2,51')
 soglia(np.isnan(fondo_tr) or fondo_tr <= -46.6, f'fondo della traccia {fondo_tr:.1f} > -46,6 dBFS')
 soglia(bak_tr >= 3.5, f'BAK medio {bak_tr:.2f} < 3,5')
 # voce sopra la musica, frase per frase, sui due rami del mix prima del volume finale (come nei reel)

@@ -172,6 +172,7 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/prog
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
+          node lungo/prova-estratti.js   # voce vera nel mix con file finti: volume, fondo, sincronia, ritorno alla voce (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
@@ -464,9 +465,13 @@ jobs:
           echo "passo audio: $(( ($(date +%s) - T0) / 60 )) minuti su 110, prese nuove nella riparazione $(grep -cE '^frase [0-9]+ giro [0-9]+:' /tmp/rip.log 2>/dev/null || echo 0)"; rm -f /tmp/rip.log
           rm -f /tmp/cm.log
           rm -f mix/letto.wav mix/brano.wav
+          # 27/12: frasi vere di Dino, solo se K-Hub le ha chieste e le riprese sono arrivate in veri/; il mix con la voce resta com e, di riserva
+          bash tutorial/metti_estratti.sh lavoro/copione.json "$G" || echo "estratti: non messi (errore), resta la voce"
+          rm -rf veri
           cp frasi/voti-*.json mix/; mkdir -p mix/frasi; cp frasi/f-*.wav mix/frasi/
+          if [ -d mix/veri ]; then cp frasi/voti-*.json mix/veri/; fi
           tar -C mix -cf /tmp/mix.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
-          cp mix/tempi.json tempi.json
+          cp mix/tempi.json tempi.json; if [ -d mix/veri ]; then cp mix/veri/tempi.json tempi-veri.json; fi
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() || hashFiles('ko/audio.txt', 'ko/riparate-audio.json') != ''   # anche con il job riuscito: frasi da rifare dalla voce (24/12)
@@ -481,6 +486,7 @@ jobs:
           path: |
             mix.enc
             tempi.json
+            tempi-veri.json
           retention-days: 1
           if-no-files-found: error
 
@@ -530,7 +536,15 @@ jobs:
           rm -f /tmp/k media.enc
       - name: Montaggio
         timeout-minutes: 60
+        env:
+          VERI_DIR: ${{ github.workspace }}/veri
         run: |
+          # 27/12: volto e audio di Dino insieme o nessuno dei due. Con una ripresa che manca o diversa si torna ai tempi della voce, tutti
+          echo '{"veri": false}' > scelta.json
+          if [ -f tempi-veri.json ]; then
+            node lungo/montaggio.js lavoro/copione.json tempi-veri.json prog
+            if node lungo/veri.js tutte lavoro/copione.json tempi-veri.json "$VERI_DIR" scelta.json; then cp tempi-veri.json tempi.json; else echo "riprese di Dino: si torna alla voce"; rm -rf prog; fi
+          fi
           node lungo/montaggio.js lavoro/copione.json tempi.json prog
           node lungo/controllo.js prog/scaletta.json prog/ripieghi.json "$(node -p "require('./tempi.json').dur")" || true   # solo numeri nel log per ora: non ferma il run (25/12)
           PALCO=$(node -p "require('./lavoro/copione.json').palco || ''")
@@ -541,6 +555,7 @@ jobs:
           ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
           node lungo/controllo-video.js muto.mp4 || true
           if [ -n "$PALCO" ]; then node lungo/palco.js controlla muto.mp4 "$(node -p "require('./tempi.json').frasi.at(-1).voce[1]")"; fi   # ferma il video
+          rm -rf veri
           cp prog/capitoli.json prog/capitoli.txt prog/sottotitoli.srt .
           ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
       - name: Cifra per il job finale
@@ -548,7 +563,7 @@ jobs:
           CV: ${{ secrets.VOCE_CHIAVE }}
         run: |
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV
-          tar -cf /tmp/r.tar muto.mp4 miniatura.png capitoli.json capitoli.txt sottotitoli.srt; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/r.tar -out resa.enc
+          tar -cf /tmp/r.tar muto.mp4 miniatura.png capitoli.json capitoli.txt sottotitoli.srt scelta.json; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/r.tar -out resa.enc
           rm -f /tmp/k /tmp/r.tar muto.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -589,7 +604,11 @@ jobs:
           mkdir -p mix frasi uscita
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf -
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
-          rm -f /tmp/k *.enc
+          rm -f /tmp/k *.enc; mv uscita/scelta.json scelta.json
+          cp mix/veri-no.json veri-no.json 2>/dev/null || echo '{}' > veri-no.json
+          cp lavoro/copione.json copione-chiesto.json   # con i campi veri, per la nota a K-Hub
+          if [ "$(node -p "require('./scelta.json').veri")" = true ]; then rm -rf mix-v; mv mix/veri mix-v; rm -rf mix; mv mix-v mix; node lungo/estratti.js copione lavoro/copione.json mix/tempi.json; fi
+          rm -rf mix/veri
           cp mix/frasi/f-*.wav frasi/; rm -rf mix/frasi
           bash tutorial/codifica.sh uscita/muto.mp4 mix/audio.wav uscita/video.mp4   # 24/12: picco del mix e del video nel log, una seconda codifica se serve
           ffprobe -v error -show_entries format=duration,size -of compact uscita/video.mp4   # muto.mp4 resta per la codifica rifatta
@@ -634,9 +653,11 @@ jobs:
         run: |
           set -o pipefail
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
+          node lungo/estratti.js video uscita/video.mp4 frasi mix/tempi.json || { mkdir -p ko; echo 'frase vera fuori sincrono nel video finito' > ko/finale.txt; exit 1; }   # 27/12
           cp mix/voti-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
+          node lungo/estratti.js nota misura.json copione-chiesto.json mix/tempi.json veri-no.json scelta.json   # quali frasi vere ci sono, per la Nota di K-Hub
           python3 -c "import json, sys, os; d = json.load(open('misura.json')); ok = d['esito'] == 'PASSA'; os.makedirs('ko', exist_ok=True); ok or open('ko/finale.txt', 'w', encoding='utf-8').write(''.join(str(x) + chr(10) for x in d.get('non_passa', [])[:30])); sys.exit(0 if ok else 1)" || { [ -f ko/finale.txt ] && python3 tutorial/ko_sicuro.py lavoro/copione.json ko/finale.txt; exit 1; }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()

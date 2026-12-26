@@ -8,13 +8,13 @@ fs.mkdirSync(base, { recursive: true });
 const finta = (nome, s, o) => { const f = path.join(base, nome), v = Object.assign({ m: '960x1080', a: true }, o || {}); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=${v.m}:r=25:d=${s}`, ...(v.a ? ['-f', 'lavfi', '-i', `sine=440:d=${s}`] : []), '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', f]); return f; };
 const si = cop0.scene.findIndex((s, i) => i && s.frasi && s.frasi.length > 2), prima = cop0.scene.slice(0, si).reduce((n, s) => n + (s.frasi || []).length, 0), N = prima + 2;   // seconda frase della scena si
 const DUR = 3, vera = x => Object.assign({ frase: 1, id: 'E1', testo: 'il sito era solo il sintomo, non la causa', fonte: FONTE, durata: DUR }, x || {});
-let n = 0;
+let n = 0; const impronta = f => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 function monta(veri, file, audio, nome) {
   const c = copia(cop0), d = path.join(base, nome || String(++n)); fs.rmSync(d, { recursive: true, force: true }); if (veri) c.scene[si].veri = veri;
   fs.mkdirSync(path.join(d, 'veri'), { recursive: true }); for (const k of Object.keys(file || {})) fs.copyFileSync(file[k], path.join(d, 'veri', k + '.mp4'));
   let t = 0.8; const scene = [], frasi = [];
   c.scene.forEach(x => { if (x.tipo === 'capitolo') { scene.push({ start: t, dur: 2.6 }); t += 2.6; return; } const a = t; x.frasi.forEach(() => { frasi.push({ start: t, dur: DUR }); t += DUR + 0.35; }); scene.push({ start: a, dur: t - a }); });
-  fs.writeFileSync(path.join(d, 'copione.json'), JSON.stringify(c)); fs.writeFileSync(path.join(d, 'tempi.json'), JSON.stringify(Object.assign({ dur: t + 2, scene, frasi }, audio ? { veri: audio } : {})));
+  fs.writeFileSync(path.join(d, 'copione.json'), JSON.stringify(c)); fs.writeFileSync(path.join(d, 'tempi.json'), JSON.stringify(Object.assign({ dur: t + 2, scene, frasi }, audio ? { veri: audio.map(a => typeof a === 'object' ? a : { n: a, id: String(veri && (veri.filter(v => prima + Number(v.frase) + 1 === a)[0] || {}).id || 'E1'), sha256: fs.existsSync(path.join(d, 'veri', 'E1.mp4')) ? impronta(path.join(d, 'veri', 'E1.mp4')) : '' }) } : {})));
   execFileSync('node', [path.join(qui, 'montaggio.js'), path.join(d, 'copione.json'), path.join(d, 'tempi.json'), path.join(d, 'prog')], { stdio: ['ignore', 'ignore', 'inherit'] });
   const l = f => { const p = path.join(d, 'prog', f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
   return { html: l('index.html'), srt: l('sottotitoli.srt'), rip: JSON.parse(l('ripieghi.json') || '[]').map(x => x.motivo), t: frasi[N - 1].start, asset: fs.readdirSync(path.join(d, 'prog', 'assets')).filter(f => /^dv/.test(f)) };
@@ -26,10 +26,10 @@ const prove = [
     const m = monta([vera()], { E1 }, [N], tieni && 'vista'), t = Math.round(m.t * 100) / 100; assert.deepStrictEqual(m.rip, []); assert.deepStrictEqual(m.asset, [`dv${N}.mp4`]);
     assert.ok(m.html.includes(`<video id="dv${N}-v" class="clip" src="assets/dv${N}.mp4" muted playsinline data-start="${t}" data-duration="3"`), 'ripresa');
     ['Il sito era solo il sintomo, non la causa', '>Nome Cognome<', '>Intervista di prova, agosto 2026<'].forEach(x => assert.ok(m.html.includes(x), x));
-    assert.ok(m.srt.split('\n\n')[N - 1].endsWith('il sito era solo il sintomo, non la causa')); assert.strictEqual(m.srt.split('\n\n').filter((x, i) => x !== sempre.srt.split('\n\n')[i]).length, 1);
+    assert.ok(m.srt.split('\n\n')[N - 1].endsWith('Il sito era solo il sintomo, non la causa.')); assert.strictEqual(m.srt.split('\n\n').filter((x, i) => x !== sempre.srt.split('\n\n')[i]).length, 1);
     assert.strictEqual(m.html.split('\n').filter(r => !/dv\d+/.test(r)).join('\n'), sempre.html, 'la scena sotto non cambia');
   }],
-  ['MAI il volto sulla voce ricreata: audio non scambiato, o scambiato su un altra frase', () => { resta(monta([vera()], { E1 }), /ha la voce/); resta(monta([vera()], { E1 }, []), /ha la voce/); resta(monta([vera()], { E1 }, [N + 1]), /ha la voce/); }],
+  ['MAI il volto sulla voce ricreata: audio non scambiato, o scambiato su un altra frase', () => { resta(monta([vera()], { E1 }), /ha la voce/); resta(monta([vera()], { E1 }, []), /ha la voce/); resta(monta([vera()], { E1 }, [N + 1]), /ha la voce/); resta(monta([vera()], { E1 }, [{ n: N, id: 'E2', sha256: impronta(E1) }]), /ha la voce/); resta(monta([vera()], { E1 }, [{ n: N, id: 'E1', sha256: 'altro' }]), /diversa da quella dell audio/); }],
   ['ripresa assente, rotta, senza audio, piccola o di durata diversa: resta la scena', () => {
     resta(monta([vera()], {}, [N]), /assente o non leggibile/);
     const r = path.join(base, 'rotta.mp4'), b = fs.readFileSync(E1); fs.writeFileSync(r, b.subarray(0, Math.floor(b.length / 2))); resta(monta([vera()], { E1: r }, [N]), /non leggibile/);
