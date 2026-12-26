@@ -432,10 +432,12 @@ function anello(el, tl, ritorno, foto) {
   tl.push(`tl.to('#fine-velo', { opacity: 0, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
 }
 
+// TikTok: cuore sull avorio come negli altri formati (sul blu notte la meta scura spariva, 2026-12-26). L ombra sta solo in basso, dietro la descrizione bianca, lontana dal cuore
+const OMBRA_TT = '<div style="position:absolute;left:0;right:0;bottom:0;height:560px;background:linear-gradient(180deg,rgba(74,54,8,0),rgba(74,54,8,0.12) 22%,rgba(74,54,8,0.62) 62%,rgba(74,54,8,0.8));"></div>';
 /** Finale comune: velo avorio, cuore di KORE77 che batte due volte, dissolvenza. */
 function finale(el, tl, T, fine, dur, battito, via) {   // via: secondo in cui il cuore esce (racconto: prima che torni l apertura)
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
-    `<div id="fine-velo" class="fill" style="background:${TT ? T.fondo : T.finale};"></div>` +
+    `<div id="fine-velo" class="fill" style="background:${T.finale};">${TT ? OMBRA_TT : ''}</div>` +
     `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">` + '</div>');
   tl.push(`tl.fromTo('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, ${r2(fine)});`);
   tl.push(`tl.fromTo('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' }, ${r2(fine + 0.4)});`);
