@@ -63,7 +63,7 @@ def sale(t):                                 # parte in dolcezza, arriva svelto,
     if x < 1: return x * x * (2.6 - 1.6 * x) if x < 0.0 else (x * x * (3 - 2 * x))
     s = t - APERTO; return 1 + 0.030 * math.exp(-6 * s) * math.sin(15 * s)
 # velina: un foglio che riveste la scatola e sporge dai bordi, con pieghe dritte come la carta vera
-NX, NY = 150, 210; PG = [(random.uniform(0, math.pi), random.uniform(0, 1), f, a) for f, a in [(11, .0036)] * 3 + [(23, .0024)] * 5 + [(47, .0013)] * 6]
+NX, NY = 230, 320; PG = [(random.uniform(0, math.pi), random.uniform(0, 1), f, a) for f, a in [(11, .0036)] * 3 + [(23, .0024)] * 5 + [(47, .0013)] * 6]
 def tri(x): x = x % 1; return abs(x * 2 - 1) * 2 - 1
 def spiega(x, y):
     q = noise.noise_vector(Vector((x * 9, y * 9, 3.3))) * 0.035; x, y = x + q.x, y + q.y
@@ -88,6 +88,8 @@ def vel(aperta):
             s, v = -1 + 2 * i / (NX - 1), -1 + 2 * j / (NY - 1); lx = max(0.006, 0.024 + 0.030 * noise.noise(Vector((v * 1.6, 3.1 + (s > 0) * 4, 1.7)))); ly = max(0.004, 0.016 + 0.024 * noise.noise(Vector((s * 1.4, 8.2 + (v > 0) * 5, 2.7))))
             x, zx = asse(s, MX, lx, aperta); y, zy = asse(v, MY, ly if v < 0 else 0.004, aperta and v < 0); z = 0.052 + max(zx, zy); p = spiega(x, y + zx * 0.8); dentro = 1 - min(1, max(zx, zy) / 0.05)
             z += p * (1.7 if max(zx, zy) < 0.05 else 0.7) - 0.030 * incavo(x, y) * dentro; lembo = 0.45 if max(zx, zy) > H - 0.050 else 1; x -= (1 if s > 0 else -1) * abs(p) * 1.1 * (1 - dentro) * lembo; y -= (1 if v > 0 else -1) * abs(p) * 0.9 * (1 - dentro) * lembo
+            q = y + 0.022                        # la velina fa da leggio al cartellino: gli sta appoggiata dietro
+            if -0.030 < q < 0.080 and dentro > 0: z = max(z, 0.0835 + (q * 1.11 if q < 0.024 else 0.0266 - (q - 0.024)) - max(0, abs(x) - 0.066) * 1.6 + p * 0.5)
             if not aperta: z = min(z, H - 0.004)
             fuori = abs(x) > MX or abs(y) > MY
             if fuori and z < H + 0.0025:
@@ -101,7 +103,7 @@ for j in range(NY - 1):
 VE = ogg('velina', bm, VELINA); VE.shape_key_add(name='chiusa'); K = VE.shape_key_add(name='aperta')
 for i, p in enumerate(P1): K.data[i].co = p
 for p in VE.data.polygons: p.use_smooth = True
-VE.data.set_sharp_from_angle(angle=math.radians(11))
+VE.data.set_sharp_from_angle(angle=math.radians(17))
 # cartellino rosso appoggiato sulla velina, inclinato verso chi guarda
 CP = bpy.data.objects.new('cp', None); sc.collection.objects.link(CP); CP.location = (0.002, -0.022, 0.090); CP.rotation_euler = (math.radians(-42), math.radians(-3.5), 0)
 cubo('rosso', 0.156, 0.0014, 0.068, carta('rossa', '8A261B', 0.6), (0, 0, 0), CP, 0.0004); RT = foglio('rosso_t', 0.1552, 0.0674, immagine('rosso_t', 's2_rosso.png', 0.05), (0, -0.0009, 0), CP)
@@ -140,7 +142,7 @@ for f in range(N):
 r = sc.render; r.resolution_x, r.resolution_y, r.fps = 1080, 1920, FPS; r.use_motion_blur = True; r.motion_blur_shutter = 0.45; r.resolution_percentage = int(arg('scala', '100')); r.use_persistent_data = True
 r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.dither_intensity = 1; r.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.samples = int(arg('campioni', '24')); c.use_adaptive_sampling = True; c.adaptive_threshold = 0.03
 c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 3; c.caustics_reflective = c.caustics_refractive = False; c.use_animated_seed = False
-sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = float(arg('esposizione', '0'))
+sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = float(arg('esposizione', '0.28'))
 def px(p): v = world_to_camera_view(sc, co, Vector(p)); return [round(v.x * 1080), round((1 - v.y) * 1920)]
 PQ = []
 for f in range(N):
