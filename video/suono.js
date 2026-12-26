@@ -43,7 +43,7 @@ function leggi(j, dur) {
   if (tagli.length < 2 || !tagli.every((t, i) => num(t) && t > 0 && t < dur && (!i || t > tagli[i - 1]))) throw new Error('tagli non validi');
   if (num(j.dur) && Math.abs(j.dur - dur) > 0.3) throw new Error('i tempi sono di un altro video');
   const cuore = (Array.isArray(j.cuore) ? j.cuore : []).filter(t => num(t) && t > 0 && t < dur - 0.3);
-  return { dur, tagli, cuore, titolo: num(j.titolo) && j.titolo >= 0 && j.titolo < tagli[0] ? j.titolo : null, eventi: riduci(j.eventi, dur) };
+  return { dur, tagli, cuore, titolo: num(j.titolo) && j.titolo >= 0 && j.titolo < tagli[0] ? j.titolo : null, pausa: Array.isArray(j.pausa) && j.pausa.length === 2 && j.pausa.every(num) && j.pausa[0] > 0 && j.pausa[1] - j.pausa[0] >= 0.2 && j.pausa[1] - j.pausa[0] <= 1.5 && j.pausa[1] < dur ? j.pausa.slice() : null, eventi: riduci(j.eventi, dur) };
 }
 /** Eventi validi in ordine di tempo; se due cadono insieme resta il piu importante. Le battute fitte restano tutte. */
 function riduci(eventi, dur) {
@@ -136,7 +136,7 @@ function componi(T, chi, reg) {
     let g = 0; piano.forEach(a => { if (t > a - 0.3 && t < a + 1.5) g = Math.max(g, t < a ? sm((t - a + 0.3) / 0.25) : Math.exp(-Math.max(0, t - a - 0.1) * 3)); }); k *= 1 - 0.6 * g;
     for (let c = 0; c < 2; c++) { fondo[c][i] *= k; rivF[c][i] = fondo[c][i] * 0.35; } }
   riverbero(riv, secco); riverbero(rivF, fondo);
-  return { effetti: secco, fondo, attesi, pieno, rotti, tono, giro: GIRI.indexOf(GIRO) };
+  return { pausa: T.pausa, effetti: secco, fondo, attesi, pieno, rotti, tono, giro: GIRI.indexOf(GIRO) };
 }
 function riverbero(inp, dst) {
   const d = [1523, 1879, 2131, 2477, 2791, 3163, 3527, 3907], b = d.map(n => new Float32Array(n)), p = d.map(() => 0), lp = d.map(() => 0), g = d.map(n => Math.pow(10, -3 * n / SR / 1.7)), N = inp[0].length;
@@ -147,11 +147,13 @@ function riverbero(inp, dst) {
     dst[0][i] += (o[0] + o[2] + o[4] + o[6]) * 0.3; dst[1][i] += (o[1] + o[3] + o[5] + o[7]) * 0.3;
   }
 }
+/** Pausa voluta (racconto.arrivo.pausa): il volume scende in 80 ms, resta basso e torna di colpo sul gesto che la chiude. */
+function scalino(p, t) { return !p ? 1 : 1 - 0.97 * sm((t - p[0]) / 0.08) * sm((p[1] - t) / 0.03); }
 /** Somma delle due tracce con i loro livelli: via la continua, picchi arrotondati, entrata e uscita morbide. */
 function mescola(m, ge, gf, dur) {
   const N = m.effetti[0].length, out = [new Float32Array(N), new Float32Array(N)];
   for (let c = 0; c < 2; c++) { let hp = 0, px = 0; for (let i = 0; i < N; i++) { const x = m.effetti[c][i] * ge + m.fondo[c][i] * gf; hp = 0.9955 * (hp + x - px); px = x;
-    const a = Math.abs(hp), t = i / SR; out[c][i] = (a < 0.6 ? hp : Math.sign(hp) * (0.6 + 0.22 * Math.tanh((a - 0.6) / 0.22))) * sm(t / 0.12) * sm((dur - t) / 0.7); } }
+    const a = Math.abs(hp), t = i / SR; out[c][i] = (a < 0.6 ? hp : Math.sign(hp) * (0.6 + 0.22 * Math.tanh((a - 0.6) / 0.22))) * sm(t / 0.12) * sm((dur - t) / 0.7) * scalino(m.pausa, t); } }
   return out;
 }
 /** dB di ogni effetto sul fondo nei suoi primi 100 ms, solo sopra 200 Hz. */

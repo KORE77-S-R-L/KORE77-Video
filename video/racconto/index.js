@@ -21,6 +21,7 @@ const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g,
 const NOTTE = '#0F172A', NOTTE2 = '#1B2944', ORO = '#C9A962', AVORIO = '#F6EEDD', SCURO = '#8A6A1F', KO = '#C8432F', OK = '#2F8A50', INK = '#13203A', GRIGIO = '#4A5966';
 const PICCOLO = 42, OCC = 50, TESTO = 50;   // PICCOLO solo per "esempio"; tutto il resto ha le maiuscole alte almeno 34 px quando il testo lo permette
 
+const SC = require('./schermi.js')({ esc, misura: (...x) => misura(...x), colori: { NOTTE, ORO, AVORIO, SCURO, KO, OK, GRIGIO } });   // pezzi schermi
 const css = `
   .ra { position: absolute; } .ra-m { font-family: Montserrat, sans-serif; font-weight: 800; letter-spacing: -0.02em; line-height: 1.06; }
   .ra-i { font-family: Inter, sans-serif; font-weight: 400; line-height: 1.3; }
@@ -71,6 +72,9 @@ function reel(d, o) {
   // arrivo con l elenco da salvare (rc.arrivo.lista, solo nei collaudi): tre battiti passano dai primi due punti all arrivo, che va letto con calma
   const elenco = /^collaudo-/.test(d.id || '') && Array.isArray(rc.arrivo.lista) && rc.arrivo.lista.length >= 3 && rc.arrivo.lista.length <= 5 ? rc.arrivo.lista.map(String) : null;
   if (elenco) { R.TAGLI = [r2(R.COP + R.PUNTO - 2 * p), r2(R.COP + 2 * R.PUNTO - 3 * p)]; R.C0 = r2(R.COP + 3 * R.PUNTO - 3 * p); }
+  // pausa prima che i tre schermi si uniscano: la chiusura si allunga, cosi titolo e testo si leggono quanto prima
+  const Q = rc.arrivo.tipo === 'schermi in uno' && rc.arrivo.pausa === true ? r2(p) : 0;
+  if (Q) { R.FINE = r2(R.FINE + 2 * p); R.DUR = Math.round((R.DUR + 2 * p) * 10) / 10; }
   const C0 = R.C0, ora = i => !elenco ? r2(R.COP + i * R.PUNTO) : [R.COP].concat(R.TAGLI, C0)[i], sim = rc.blocco.simbolo;
   const ft = (s, da, al, t) => tl.push(`tl.fromTo('${s}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(t)});`);
   const to = (s, al, t) => tl.push(`tl.to('${s}', ${JSON.stringify(al)}, ${r2(t)});`);
@@ -109,12 +113,14 @@ function reel(d, o) {
   const titolo = (yo, limite, P) => { const yt = yo + OCC + 18, po = misura(d.occhiello || '', L - 20 - (ES === -1 ? 400 : 0), OCC, PICCOLO, 'm', 1).pt; let c, mt = basso ? 90 : 98; do { c = misura(d.titolo, L, mt, 50, 'm', 4); mt = c.pt - 2; } while (mt >= 50 && yt + c.n * c.pt * 1.06 > limite);
     return `<div class="ra ra-m" style="left:${X}px;top:${yo}px;font-size:${po}px;white-space:nowrap;color:${P.acc};">${esc(d.occhiello || '')}</div>${ES === -1 ? esempio(`right:${W - X - L}px;top:${yo + 6}px;`, P.testo) : ''}<div class="ra ra-m ra-b" style="left:${X}px;top:${yt}px;width:${L}px;font-size:${c.pt}px;color:${P.tit};">${esc(d.titolo)}</div>`; };
   const trema = t => [-7, 6, -3, 0].forEach((r, i) => to('.u-sim', { rotation: r, transformOrigin: '50% 40%', duration: 0.07 }, t + i * 0.07));
+  const titoloFine = (yo, limite) => { let c, mt = basso ? 90 : 98; do { c = misura(d.titolo, L, mt, 50, 'm', 4); mt = c.pt - 2; } while (mt >= 50 && yo + OCC + 18 + c.n * c.pt * 1.06 > limite); return yo + OCC + 18 + c.n * c.pt * 1.06; };
   const tipoA = rc.apertura ? rc.apertura.tipo : ST.apertura;
   // tre tessere saldate da due perni oro: quella in mezzo prova a uscire e si tira dietro le altre. staccata: nel finale e fuori, con la fessura attorno
   const tessere = (k, x, y, w, h, P, staccata) => { const q = rc.apertura, pt = Math.min(h * 0.62, ...q.tessere.map(v => misura(v, w - 260, 110, 50, 'm', 1).pt)), fuori = staccata ? 24 : 0;
     return q.tessere.map((v, j) => { const mio = staccata && j === 1, yj = y + j * h + (j - 1) * fuori; return `<div class="ra ${k}-m${j}" style="left:${x}px;top:${r2(yj)}px;width:${w}px;height:${h}px;border-radius:${staccata ? '28px' : j === 0 ? '34px 34px 0 0' : j === 2 ? '0 0 34px 34px' : '0'};background:${mio ? OK : j === 1 ? '#24365C' : staccata && P.tit === AVORIO ? '#2F4470' : NOTTE2};box-shadow:0 26px 40px rgba(40,26,0,0.32)${staccata ? '' : ',inset 0 ' + (j ? 3 : 0) + 'px 0 rgba(201,169,98,0.35)'};"><div class="ra ra-m ra-f" style="left:52px;top:0;height:100%;font-size:${pt}px;color:${AVORIO};white-space:nowrap;">${esc(v)}</div>${mio ? '<svg class="ra" style="right:52px;top:' + r2(h / 2 - 34) + 'px;" width="68" height="68" viewBox="0 0 52 52" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 28l13 13 24-30"/></svg>' : ''}</div>`; }).join('') +
       (staccata ? '' : [1, 2].map(j => `<div class="ra ${k}-${j === 1 ? 'sim' : 'perno'}" style="left:${x + w - 150}px;top:${r2(y + j * h - 44)}px;width:88px;height:88px;border-radius:50%;background:${ORO};box-shadow:0 0 0 12px ${NOTTE},0 10px 20px rgba(0,0,0,0.4);"></div>`).join('')); };
   const APRE = {
+    schermi: () => SC.apre({ rc, X, L, Y0, Y1, W, basso, P: PAL.avorio, titolo, titoloFine, to, colpi }),
     blocco: () => { const P = PAL.oro, w = L, h = basso ? 142 : 196, y = (basso ? Y0 + 84 : Y0 + 110), x = X, KX2 = x + w - 106;
       return { KX: KX2, KY: y + h, fondo: P.fondo, html: k => `<div class="ra ra-m" style="left:${X}px;top:${y - (basso ? 74 : 88)}px;font-size:${basso ? 50 : 58}px;white-space:nowrap;color:${NOTTE};">${esc(rc.apertura.nota)}</div>` + tessere(k, x, y, w, h, P) + titolo(y + 3 * h + (basso ? 44 : 70), orlo, P),
         anima: () => colpi.forEach((t, j) => { const q = [0.6, 1, 0.75][j] * (basso ? 60 : 72); const tira = (c, v, r, s) => { to(c, { x: v, rotation: r, duration: 0.3, ease: 'power2.out' }, t - 0.3 + s); to(c, { x: 0, rotation: 0, duration: 0.34, ease: 'back.out(3)' }, t + 0.16 + s * 0.5); };
@@ -160,6 +166,7 @@ function reel(d, o) {
   const griglia = (n, y, fine, gap, max, centro) => { const h = Math.min(max, Math.floor((fine - y - gap * (n - 1)) / n)); const y1 = centro ? y + (fine - y - n * h - (n - 1) * gap) / 2 : y; return { h, y: j => r2(y1 + j * (h + gap)), fine: y1 + n * h + (n - 1) * gap }; };
 
   const DIS = {
+    schermi: (s, i, k, P) => SC.pezzo({ s, k, P, te: zona(i, k, P, s), griglia, X, L, basso, ft, to, evento, a: ora(i), p, entraTesta }),
     // le richieste arrivano da sotto, verso chi guarda, e si posano una sull altra
     richieste: (s, i, k, P) => { const n = s.voci.length, te = zona(i, k, P, s), g = griglia(n, te.a, te.b, 22, 330, te.giu), num = Math.min(120, g.h - 60), sf = te.giu ? 56 : 0, lw = L - sf, [cf, ct, cn, co] = P.carta, giro = [-9, 8, -6, 7], posa = [-1.2, 0.9, -0.7, 1.1], a = ora(i), passo = p * 1.5;
       const corpo = Math.min(...s.voci.map(v => misura(v, lw - 236, 86, 46, 'm', 2).pt));
@@ -249,6 +256,12 @@ function reel(d, o) {
   if (ST.fondi[0] !== 'oro') { clip('s-raoro', R.COP - 0.02, R.COP + 0.4, pieno(`background:${ORO};`, '', 'velo-oro'), 8, 8); ft('.p0-w', { clipPath: 'circle(0px at 50% 50%)' }, { clipPath: 'circle(1300px at 50% 50%)', duration: 0.22, ease: 'none' }, R.COP - 0.04); }
 
   // 3) arrivo: cade dall alto sul blu, scorre da sinistra sull avorio, si posa davanti e prende il timbro sull oro
+  if (rc.arrivo.tipo === 'schermi in uno') {
+    const P = PAL[FONDO_ARRIVO[ST.arrivo]], u = esce[2], Z = SC.arrivo({ d, rc, PA: P, X, L, W, Y0, Y1, basso, scuro, C0, FINE: R.FINE, Q, invito, ft, to, evento, unito, TESTO }); R.PAUSA = Z.fermo;
+    clip('s-ra4', C0 - 0.3, R.FINE + 0.6, `<div class="ra k-w" style="left:0;top:0;width:${W}px;height:${H}px;">${pieno(P.fondo)}${ST.arrivo === 'timbro' ? ombra : ombraBlu}${logo('k', P)}${Z.html}</div>`, quote[3], 5);
+    if (u === 'sale') ft('.k-w', { y: H + 100 }, { y: 0, duration: 0.5, ease: 'power3.out' }, C0 - 0.12); if (u === 'lato') ft('.k-w', { x: W + 40 }, { x: 0, duration: 0.5, ease: 'power3.inOut' }, C0 - 0.2);
+    Z.anima();
+  } else {
   const bl = !!rc.apertura && rc.apertura.tipo === 'blocco', PA = PAL[FONDO_ARRIVO[ST.arrivo]], AR = ST.arrivo, bk = X === 72 ? xs : xb, st = misura(d.chiusuraTitolo, L, basso ? 90 : 100, 64, 'm', 3), sx = misura(d.chiusuraTesto, L, 50, TESTO, 'i', 2), hT = st.n * st.pt * 1.06, hX = sx.n * sx.pt * 1.3, ult = esce[2];
   // tessere del blocco: si abbassano se i testi sono lunghi, cosi il pulsante resta nella zona sicura
   const hT3 = Math.min(basso ? 118 : 150, Math.floor((Y1 - Y0 - hT - hX - 134 - 112 - (AR === 'scorre' ? 216 : 116 + (PA.logo ? basso ? 92 : 116 : 10))) / 3)), hF = bl ? 3 * hT3 + 48 + 86 : H0;
@@ -277,6 +290,7 @@ function reel(d, o) {
   ft('.k-w', { scale: 1 }, { scale: 1.03, transformOrigin: '50% 42%', duration: r2(R.FINE - C0 - 0.4), ease: 'none' }, C0 + 0.8);
   if (PA.logo) ft('.k-logo', { opacity: 0 }, { opacity: 1, duration: 0.3 }, C0 + 0.75);   // dopo che il biglietto si e fermato: non gli passa mai sopra
 
+  }
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO, R.DUR - ANELLO - 0.34); el[el.length - 1] = el[el.length - 1].replace('z-index:4;', 'z-index:20;');
   const ar = r2(R.DUR - ANELLO); clip('s-rit', ar, R.DUR, copertina('rit'), 12, 6); to('#fine-velo', { opacity: 0, duration: ANELLO, ease: 'power1.inOut' }, ar);
   return { el, tl, dur: R.DUR, T };

@@ -68,7 +68,7 @@ function ritmo(m, durata, nAltre) {
   const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
   const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
   const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
-  R.COP = nb(B.COP); R.PUNTO = nb(B.PUNTO); R.CHIUSURA = nb(B.CHIUSURA); R.BATTITO = ok ? p : 0; R.TAGLI = null;   // TAGLI: i due tagli centrali, quando il racconto divide il tempo in un altro modo
+  R.COP = nb(B.COP); R.PUNTO = nb(B.PUNTO); R.CHIUSURA = nb(B.CHIUSURA); R.BATTITO = ok ? p : 0; R.TAGLI = null; R.PAUSA = null;   // TAGLI: i due tagli centrali, quando il racconto divide il tempo in un altro modo
   const na = Math.max(0, Math.min(5, Math.floor(Number(nAltre) || 0)));
   R.ALTRA = na ? nb(ALTRA) : 0; R.RAF = r2(na * R.ALTRA);   // sequenza rapida tra i 3 punti e la chiusura
   R.C0 = r2(R.COP + 3 * R.PUNTO + R.RAF); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + B.CODA) * 10) / 10;
@@ -83,7 +83,7 @@ function ritmo(m, durata, nAltre) {
 /** Tempi dei tagli e dei battiti del cuore, per la rifinitura (effetti sonori a tempo, video/rifinitura.js). */
 function tempiReel() {
   const raf = R.RAF ? [r2(R.COP + 3 * R.PUNTO)] : [];   // la sequenza rapida ha un solo fruscio, all inizio: i tagli dopo li porta la musica
-  return { dur: R.DUR, tagli: [R.COP].concat(R.TAGLI || [r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO)], raf, [R.C0, R.FINE]), cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
+  return { dur: R.DUR, tagli: [R.COP].concat(R.TAGLI || [r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO)], raf, [R.C0, R.FINE]), cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO, pausa: R.PAUSA || undefined };
 }
 /**
  * Secondo della copertina del reel, in millesimi (audit, 2026-12-25): K-Hub lo usa su Instagram al posto di un valore fisso. Con le scene di

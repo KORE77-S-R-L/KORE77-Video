@@ -3,13 +3,13 @@
  * parola, in K-Hub - Social Racconto.gs (un test ferma il rilascio se cambia una sola delle due): i dati si controllano prima del montaggio.
  */
 'use strict';
-const SIMBOLI = ['lucchetto', 'scheda', 'presa', 'capo', 'scontrino', 'report', 'tesserino', 'tabella'], PEZZI = ['richieste', 'conto', 'lista', 'pagina', 'errore', 'tabella'], APERTURE = ['blocco'];
+const SIMBOLI = ['lucchetto', 'scheda', 'presa', 'capo', 'scontrino', 'report', 'tesserino', 'tabella'], PEZZI = ['richieste', 'conto', 'lista', 'pagina', 'errore', 'tabella', 'schermi'], APERTURE = ['blocco', 'schermi'];
 const SCELTE = { apertura: ['parete', 'coda', 'strappo'], fondi: ['notte', 'avorio', 'oro'], posizioni: ['alto', 'basso'], uscite: ['affonda', 'sale', 'apre', 'lato'], camera: ['avanti', 'indietro', 'lato'], arrivo: ['cade', 'scorre', 'timbro'] };
 const STILE0 = { apertura: 'parete', fondi: ['oro', 'notte', 'avorio'], posizioni: ['alto', 'alto', 'alto'], uscite: ['affonda', 'sale', 'apre'], camera: 'avanti', arrivo: 'cade' };
 const FONDO_ARRIVO = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
 
 /** Quante scelte due reel hanno in comune, posto per posto (apertura, simbolo, ordine dei pezzi, fondi, posizioni, uscite, camera, arrivo): 14 in tutto. */
-function impronta(r) { const s = Object.assign({}, STILE0, r.stile || {}); return [r.apertura ? r.apertura.tipo : s.apertura, r.apertura ? r.apertura.tipo : r.blocco.simbolo].concat(r.punti.map(x => x.pezzo).join('-'), s.fondi, s.posizioni, s.uscite, s.camera, s.arrivo); }
+function impronta(r) { const s = Object.assign({}, STILE0, r.stile || {}); return [r.apertura ? r.apertura.tipo : s.apertura, r.apertura ? r.apertura.tipo : r.blocco.simbolo].concat(r.punti.map(x => x.pezzo).join('-'), s.fondi, s.posizioni, s.uscite, s.camera, r.arrivo && r.arrivo.tipo || s.arrivo); }
 const PESI = [2, 2, 2, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 2];
 function somiglianza(a, b) { const x = impronta(a), y = impronta(b); return x.reduce((t, v, i) => t + (v === y[i] ? PESI[i] : 0), 0) / PESI.reduce((t, v) => t + v, 0); }
 const SOGLIA = 0.4;   // oltre, due reel sembrano lo stesso modello
@@ -35,7 +35,10 @@ function controlla(d) {
     if (r.oggetto.esempio !== undefined && typeof r.oggetto.esempio !== 'boolean') ko.push('oggetto: esempio e un si o no');
     if (SIMBOLI.indexOf(r.blocco.simbolo) < 0) ko.push('blocco: simbolo sconosciuto');
     t(r.blocco, 'esito', 20, 'blocco: '); t(r.arrivo, 'esito', 20, 'arrivo: ');
-    if (r.apertura !== undefined) { const q = r.apertura; if (!q || APERTURE.indexOf(q.tipo) < 0) ko.push('apertura: tipo sconosciuto'); else { t(q, 'nota', 24, 'apertura: '); if (!Array.isArray(q.tessere) || q.tessere.length !== 3 || !q.tessere.every(v => typeof v === 'string' && v.trim() && v.length <= 12)) ko.push('apertura: 3 tessere, massimo 12 caratteri'); } }
+    if (r.apertura !== undefined) { const q = r.apertura; if (!q || APERTURE.indexOf(q.tipo) < 0) ko.push('apertura: tipo sconosciuto'); else if (q.tipo === 'blocco') { t(q, 'nota', 24, 'apertura: '); if (!Array.isArray(q.tessere) || q.tessere.length !== 3 || !q.tessere.every(v => typeof v === 'string' && v.trim() && v.length <= 12)) ko.push('apertura: 3 tessere, massimo 12 caratteri'); }
+      else { const v = q; t(v, 'voce', 26, 'apertura: '); if (!Array.isArray(v.valori) || v.valori.length !== 3 || !v.valori.every(x => typeof x === 'string' && x.trim() && x.length <= 5) || new Set(v.valori).size < 2) ko.push('apertura: 3 valori da 5 caratteri, non tutti uguali'); } }
+    if (r.arrivo.tipo !== undefined) { const q = r.punti.find(x => x && x.pezzo === 'schermi'); if (r.arrivo.tipo !== 'schermi in uno') ko.push('arrivo: tipo sconosciuto'); else if (!q) ko.push('arrivo: schermi in uno vuole il pezzo schermi'); if (!/^\S{1,5},\s*\S.*$/.test(r.arrivo.esito || '')) ko.push('arrivo: esito come "96, per tutti"'); }
+    if (r.arrivo.pausa !== undefined && !(r.arrivo.pausa === true && r.arrivo.tipo === 'schermi in uno')) ko.push('arrivo: pausa solo true e solo con gli schermi in uno');
     if (r.stile !== undefined) { const s = r.stile; if (!s || typeof s !== 'object') ko.push('stile: non e un oggetto'); else {
       ['apertura', 'camera', 'arrivo'].forEach(q => { if (s[q] !== undefined && SCELTE[q].indexOf(s[q]) < 0) ko.push('stile: ' + q + ' sconosciuta'); });
       ['fondi', 'posizioni', 'uscite'].forEach(q => { if (s[q] !== undefined && !(Array.isArray(s[q]) && s[q].length === 3 && s[q].every(v => SCELTE[q].indexOf(v) >= 0))) ko.push('stile: ' + q + ' vuole 3 valori fra ' + SCELTE[q].join(', ')); });
@@ -48,6 +51,7 @@ function controlla(d) {
       if (!s || PEZZI.indexOf(s.pezzo) < 0) ko.push(w + 'pezzo sconosciuto');
       else if (s.pezzo === 'richieste') { if (!lista(s.voci, 3, 4) || !s.voci.every(v => typeof v === 'string' && v.trim() && v.length <= 34)) ko.push(w + 'voci: da 3 a 4, massimo 34 caratteri'); }
       else if (s.pezzo === 'conto') { if (!lista(s.voci, 3, 4) || !s.voci.every(v => riga(v, [13, 10]))) ko.push(w + 'voci: da 3 a 4, [cosa 13, chi 10]'); else if ((s.nostro === undefined) === (s.vuoto === undefined)) ko.push(w + 'conto: o nostro o vuoto, uno solo'); else { const c = s.voci.filter(v => v[1] === (s.nostro === undefined ? s.vuoto : s.nostro)).length; if (!c || c === s.voci.length) ko.push(w + 'nostro o vuoto: uno dei "chi", non tutti'); } }
+      else if (s.pezzo === 'schermi') { if (!lista(s.schermi, 3, 3) || !s.schermi.every(v => riga(v, [10, 5, 24]))) ko.push(w + 'schermi: 3, [chi 10, valore 5, come conta 24]'); }
       else if (s.pezzo === 'pagina') { if (!lista(s.campi, 3, 3) || !s.campi.every(v => riga(v, [8, 9, 10]))) ko.push(w + 'campi: 3, [campo 8, valore 9, fonte 10]'); else if (s.campi.some(v => /^color/i.test(v[0]) && !/blu/i.test(v[1]))) ko.push(w + 'campi: il capo si colora di blu, il colore deve essere un blu'); }
       else if (s.pezzo === 'tabella') { if (!riga(s.colonne, [16, 12])) ko.push(w + 'colonne: [16, 12]'); if (!lista(s.righe, 3, 3) || !s.righe.every(v => riga(v, [18, 9]))) ko.push(w + 'righe: 3, [cosa 18, valore 9]; l ultima si riempie per ultima'); }
       else if (s.pezzo === 'errore') { [['sbagliato', 34], ['giusto', 44]].concat(s.nota === undefined ? [] : [['nota', 40]]).forEach(([q, max]) => t(s, q, max, w)); }
