@@ -72,4 +72,31 @@ def vivo(foto, voce, num, out, imp="{}"):
     f = V.grana(f, foto); V.scrivi(corpo(f, dx, dy), voce, out, 30)
 
 
-if __name__ == "__main__": dict(sfondo=sfondo, numeri=numeri, vivo=vivo)[sys.argv[1]](*sys.argv[2:])
+def pulisci(f):
+    """Ripresa vera ingrandita al quadro finale; via la dominante blu e viola di fondo e giacca, pelle intatta."""
+    f = cv2.resize(f[:338], (960, 1080), interpolation=cv2.INTER_LANCZOS4); y = cv2.cvtColor(f, cv2.COLOR_BGR2YCrCb).astype(np.float32); b = cv2.GaussianBlur(y, (0, 0), 6)
+    m = np.clip((b[..., 2] - 122) / 6, 0, 1); y[..., 1] = 128 + (y[..., 1] - 128) * (1 - m) + 1.5 * m; y[..., 2] = 128 + (y[..., 2] - 128) * (1 - m) - 3 * m
+    return cv2.cvtColor(y.clip(0, 255).astype(np.uint8), cv2.COLOR_YCrCb2BGR)
+
+
+def ripresa(clip, voce, out, imp="{}"):
+    """Ripresa vera a 25: testa, occhi e corpo restano suoi; labbra portate in valore assoluto su quelle della voce, senza residui di cio che diceva."""
+    import subprocess
+    from ampixa_talkinghead import Avatar, avatar as A
+    from ampixa_talkinghead.ops import motion_stitch as M
+    P = dict(modo="cordiale", seme=77); P.update(json.loads(imp)); g = [pulisci(f) for f in V.leggi(clip)][:122]; h, w = g[0].shape[:2]
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "25", "-i", "-", "-c:v", "libx264", "-crf", "4", "-pix_fmt", "yuv420p", "/tmp/r.mp4"], stdin=subprocess.PIPE)
+    for f in g: p.stdin.write(f.tobytes())
+    p.stdin.close(); p.wait(); ms0 = Avatar._motion_seq; S = {}; A.smooth_x_s_info_lst = lambda l, **k: l; M._fix_gaze = lambda p, x: x
+    def ms(self, *a):
+        m = ms0(self, *a); n = len(m); X = np.array([x["exp"] for x in self.info["x_s_info_lst"]], np.float32).reshape(-1, 21, 3); rif = np.median(X, 0)
+        b, _ = V.labbra(m, rif.reshape(1, 63), P["modo"], 25); b = b.reshape(n, 21, 3)
+        for x in m[1:]: e = x["exp"].reshape(21, 3).copy(); e[V.LAB] = m[0]["exp"].reshape(21, 3)[V.LAB]; x["exp"] = e.reshape(x["exp"].shape)
+        for i in range(n): b[i, V.LAB] += (rif - X[A._mirror_index(i, len(X))])[V.LAB]
+        S["d"] = b; return m
+    Avatar._motion_seq = ms; A.gesture_offsets = lambda spec, n, fps=25: [dict(delta_exp=S["d"][i].reshape(1, 63)) for i in range(n)]
+    a = Avatar("/tmp/r.mp4", renderer="full", network_backend="torch"); print("ripresa pronta", len(a.info["x_s_info_lst"])); a.speak(voce, "/tmp/g.mp4", seed=int(P["seme"]), head_motion=0.0)
+    f = V.leggi("/tmp/g.mp4"); V.scrivi(f, voce, out, 25); V.scrivi(g[:len(f)], voce, out.replace(".mp4", "-prima.mp4"), 25)
+
+
+if __name__ == "__main__": dict(sfondo=sfondo, numeri=numeri, vivo=vivo, ripresa=ripresa)[sys.argv[1]](*sys.argv[2:])

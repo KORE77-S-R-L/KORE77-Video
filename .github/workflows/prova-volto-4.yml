@@ -32,6 +32,7 @@ jobs:
       NOME: ${{ matrix.p.nome }}
       COSA: ${{ matrix.p.cosa }}
       IMP: ${{ toJSON(matrix.p.imp) }}
+      AMPIXA_TH_CACHE: /tmp/pesi
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -84,6 +85,9 @@ jobs:
         run: |
           set -euo pipefail; F() { grep -avE '^(I0|W0|INFO)' || true; }; G=volto4/guida4.py
           if [ "$COSA" = numeri ]; then python $G numeri /tmp/a/guida.mp4 /tmp/c/numeri.json 2>&1 | F; exit; fi
+          if [ "$COSA" = ripresa ]; then
+            ffmpeg -v error -y -ss "$(echo "$IMP" | jq -r .da)" -t 5 -i /tmp/a/guida.mp4 -c:v libx264 -crf 6 /tmp/a/g.mp4
+            python $G ripresa /tmp/a/g.mp4 /tmp/a/voce.wav "/tmp/c/$NOME.mp4" "$IMP" 2>&1 | F; ls -la /tmp/c; exit; fi
           python -W ignore $G sfondo /tmp/a/foto.webp /tmp/c/foto.png 2>&1 | F
           if [ "$COSA" = attuale ]; then python volto4/volto.py bocca30 /tmp/c/foto.png /tmp/a/voce.wav /tmp/a/movimento-piano.json /tmp/c distesa 2>&1 | F
           else
@@ -92,6 +96,9 @@ jobs:
               python $G numeri /tmp/a/g.mp4 /tmp/a/numeri.json 2>&1 | F; IMP=$(echo "$IMP" | jq -c '.da=0'); fi
             python $G vivo /tmp/c/foto.png /tmp/a/voce.wav /tmp/a/numeri.json "/tmp/c/$NOME.mp4" "$IMP" 2>&1 | F
           fi; ls -la /tmp/c
+      - name: Quali pesi sono stati scaricati
+        if: always()
+        run: find /tmp/pesi ~/.cache/huggingface ~/.insightface /tmp/sn/data -type f -size +100k 2>/dev/null | sed 's/blobs.*/blob/' | sort -u; pip list 2>/dev/null | grep -i -E 'insight|retina|face' || echo "nessun pacchetto InsightFace"
       - name: Labbra a tempo (SyncNet, MIT, solo misura)
         if: matrix.p.cosa != 'numeri'
         continue-on-error: true
@@ -101,7 +108,7 @@ jobs:
           git checkout -q 907c0b579c2e2d83f0eae1b2ac9e720cde4e5623; grep -q weights_only=True SyncNetInstance.py
           mkdir -p data; curl -fsSL -o data/s.model http://www.robots.ox.ac.uk/~vgg/software/lipsync/data/syncnet_v2.model
           for f in /tmp/c/*.mp4; do for r in 0 200; do
-            ffmpeg -v error -y -i "$f" -af "adelay=$r:all=1" -vf 'crop=640:640:60:390,scale=224:224,fps=25' -c:v mpeg4 -q:v 2 -c:a pcm_s16le -ar 16000 -ac 1 -t 4.6 /tmp/x.avi
+            ffmpeg -v error -y -i "$f" -af "adelay=$r:all=1" -vf 'crop=${{ matrix.p.viso || '640:640:60:390' }},scale=224:224,fps=25' -c:v mpeg4 -q:v 2 -c:a pcm_s16le -ar 16000 -ac 1 -t 4.6 /tmp/x.avi
             echo "$(basename "$f") audio spostato di $r ms"; python demo_syncnet.py --initial_model data/s.model --videofile /tmp/x.avi --tmp_dir /tmp/snt 2>&1 | grep -E 'offset|dist|onfidence|Error'; done; done
       - name: Cifra
         if: always()

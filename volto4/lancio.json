@@ -1,4 +1,5 @@
 [{"nome":"numeri","cosa":"numeri","imp":{}},
+ {"nome":"vivo-b","cosa":"vivo","imp":{"da":14,"giu":-4,"distendi":6}},
+ {"nome":"ripresa-a","cosa":"ripresa","imp":{"da":4},"viso":"640:640:130:200"},
  {"nome":"attuale","cosa":"attuale","imp":{}},
- {"nome":"vivo-a","cosa":"vivo","imp":{"da":2}},
- {"nome":"vivo-b","cosa":"vivo","imp":{"da":14,"giu":-4,"distendi":6}}]
+ {"nome":"vivo-a","cosa":"vivo","imp":{"da":2}}]
