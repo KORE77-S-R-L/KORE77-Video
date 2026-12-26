@@ -16,7 +16,7 @@ def cilindro(nome, r, l, m, asse='X', lati=40):
     if asse == 'X': o.rotation_euler = (0, math.pi / 2, 0)
     return o
 R, PASSO, LAR, ALTO = 0.025, 0.066, 0.50, 0.80      # raggio, distanza fra i rulli, larghezza utile, quota su cui poggiano i pacchi
-Y0, Y1 = -0.95, 7.0; y = Y0
+Y0, Y1 = -0.95, 8.0; y = Y0
 while y < Y1:
     o = cilindro('rullo', R, LAR, RULLO); o.location = (0, y, ALTO - R)
     for x in (-1, 1): p = cilindro('perno', 0.007, 0.05, GOMMA, 'X', 16); p.location = (x * (LAR / 2 + 0.02), y, ALTO - R)
@@ -36,21 +36,21 @@ SL = bpy.data.lights.new('spia', 'POINT'); SL.color = lin('FF2A12' if MOSSA == '
 # ---------- pacchi in movimento ----------
 def fila():                                  # (larghezza, profondita, altezza, posizione finale del fronte)
     fr, y = [], 0.10
-    for w, d, h in ((0.36, 0.30, 0.24), (0.30, 0.34, 0.17), (0.38, 0.28, 0.28), (0.27, 0.30, 0.20), (0.34, 0.32, 0.25), (0.30, 0.30, 0.16), (0.36, 0.3, 0.22), (0.3, 0.3, 0.26)): fr.append((w, d, h, y)); y += d + 0.018
+    for w, d, h in ((0.36, 0.30, 0.24), (0.30, 0.34, 0.17), (0.38, 0.28, 0.28), (0.27, 0.30, 0.20), (0.34, 0.32, 0.25), (0.30, 0.30, 0.16), (0.36, 0.3, 0.22), (0.3, 0.3, 0.26), (0.34, 0.3, 0.2), (0.32, 0.32, 0.24)): fr.append((w, d, h, y)); y += d + 0.018
     return fr
 V, STOP = 0.95, 1.25; PAC = []; RITARDO = 0.13       # metri al secondo; istante in cui il primo si ferma; ogni pacco si appoggia a quello davanti un attimo dopo
 for i, (w, d, h, y) in enumerate(fila()):
     prima = len(sc.objects); pacco(random.uniform(-0.03, 0.03), 0, ALTO, w, d, h, random.uniform(-0.05, 0.05), i < 5); c = [o for o in sc.objects if o.name.startswith('pacco') and o.parent is None][-1]; PAC.append((c, y + d / 2))
 def posto(i, yf, f):
     t = f / FPS
-    if MOSSA == 'passa': return yf + 1.05 + i * 0.42 - V * t
+    if MOSSA == 'passa': return yf + 1.05 + i * 0.30 - V * t
     s = STOP + i * RITARDO; q = t - s; fr = 0.16                                  # frenata breve, poi un contraccolpo di pochi millimetri
     if q < -fr: return yf + V * (-q - fr / 2)
     if q < 0: return yf + V * q * q / (2 * fr)
     return yf + 0.006 * math.exp(-9 * q) * math.sin(22 * q)
 for f in range(N):
     for i, (c, yf) in enumerate(PAC): c.location.y = posto(i, yf, f); c.keyframe_insert('location', index=1, frame=f)
-    k = max(0, min(1, (f / FPS - (STOP + 0.06 if MOSSA == 'ferma' else 0.35)) / 0.07)); SB.inputs['Emission Strength'].default_value = 7 * k; SB.inputs['Emission Strength'].keyframe_insert('default_value', frame=f); SL.energy = 1.6 * k; SL.keyframe_insert('energy', frame=f)
+    k = max(0, min(1, (f / FPS - (STOP + 0.06 if MOSSA == 'ferma' else 0.35)) / 0.07)); SB.inputs['Emission Strength'].default_value = (2.2 if MOSSA == 'ferma' else 2.6) * k; SB.inputs['Emission Strength'].keyframe_insert('default_value', frame=f); SL.energy = 0.9 * k; SL.keyframe_insert('energy', frame=f)
 
 # ---------- magazzino dietro, fuori fuoco ----------
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m); return o
