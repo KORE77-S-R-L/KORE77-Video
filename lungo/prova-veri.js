@@ -1,0 +1,46 @@
+/** Prova delle frasi vere di Dino nel montaggio, con riprese FINTE (barre colorate e un tono): node lungo/prova-veri.js (GSAP, ffmpeg, ffprobe). */
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const { execFileSync } = require('child_process');
+const qui = __dirname, tieni = process.argv[2], base = tieni || fs.mkdtempSync(path.join(os.tmpdir(), 'veri-')), copia = x => JSON.parse(JSON.stringify(x));
+const cop0 = JSON.parse(fs.readFileSync(path.join(qui, 'esempio.json'), 'utf8')), FONTE = 'Nome Cognome, intervista di prova, agosto 2026';
+fs.mkdirSync(base, { recursive: true });
+const finta = (nome, s, o) => { const f = path.join(base, nome), v = Object.assign({ m: '960x1080', a: true }, o || {}); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=${v.m}:r=25:d=${s}`, ...(v.a ? ['-f', 'lavfi', '-i', `sine=440:d=${s}`] : []), '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', f]); return f; };
+const si = cop0.scene.findIndex((s, i) => i && s.frasi && s.frasi.length > 2), prima = cop0.scene.slice(0, si).reduce((n, s) => n + (s.frasi || []).length, 0), N = prima + 2;   // seconda frase della scena si
+const DUR = 3, vera = x => Object.assign({ frase: 1, id: 'E1', testo: 'il sito era solo il sintomo, non la causa', fonte: FONTE, durata: DUR }, x || {});
+let n = 0;
+function monta(veri, file, audio, nome) {
+  const c = copia(cop0), d = path.join(base, nome || String(++n)); fs.rmSync(d, { recursive: true, force: true }); if (veri) c.scene[si].veri = veri;
+  fs.mkdirSync(path.join(d, 'veri'), { recursive: true }); for (const k of Object.keys(file || {})) fs.copyFileSync(file[k], path.join(d, 'veri', k + '.mp4'));
+  let t = 0.8; const scene = [], frasi = [];
+  c.scene.forEach(x => { if (x.tipo === 'capitolo') { scene.push({ start: t, dur: 2.6 }); t += 2.6; return; } const a = t; x.frasi.forEach(() => { frasi.push({ start: t, dur: DUR }); t += DUR + 0.35; }); scene.push({ start: a, dur: t - a }); });
+  fs.writeFileSync(path.join(d, 'copione.json'), JSON.stringify(c)); fs.writeFileSync(path.join(d, 'tempi.json'), JSON.stringify(Object.assign({ dur: t + 2, scene, frasi }, audio ? { veri: audio } : {})));
+  execFileSync('node', [path.join(qui, 'montaggio.js'), path.join(d, 'copione.json'), path.join(d, 'tempi.json'), path.join(d, 'prog')], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const l = f => { const p = path.join(d, 'prog', f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
+  return { html: l('index.html'), srt: l('sottotitoli.srt'), rip: JSON.parse(l('ripieghi.json') || '[]').map(x => x.motivo), t: frasi[N - 1].start, asset: fs.readdirSync(path.join(d, 'prog', 'assets')).filter(f => /^dv/.test(f)) };
+}
+const E1 = finta('e1.mp4', DUR), sempre = monta(), resta = (m, r) => { assert.strictEqual(m.html, sempre.html, 'scena di sempre'); assert.strictEqual(m.srt, sempre.srt); assert.deepStrictEqual(m.asset, []); assert.ok(m.rip.length >= 1 && r.test(m.rip.join(' | ')), JSON.stringify(m.rip)); };
+const prove = [
+  ['senza veri: progetto identico, nessun ripiego', () => { const m = monta(null, { E1 }, [N]); assert.strictEqual(m.html, sempre.html); assert.deepStrictEqual(m.rip, []); }],
+  ['frase vera: ripresa muta al secondo esatto, frase e fonte scritte, sottotitolo con le sue parole, il resto uguale', () => {
+    const m = monta([vera()], { E1 }, [N], tieni && 'vista'), t = Math.round(m.t * 100) / 100; assert.deepStrictEqual(m.rip, []); assert.deepStrictEqual(m.asset, [`dv${N}.mp4`]);
+    assert.ok(m.html.includes(`<video id="dv${N}-v" class="clip" src="assets/dv${N}.mp4" muted playsinline data-start="${t}" data-duration="3"`), 'ripresa');
+    ['Il sito era solo il sintomo, non la causa', '>Nome Cognome<', '>Intervista di prova, agosto 2026<'].forEach(x => assert.ok(m.html.includes(x), x));
+    assert.ok(m.srt.split('\n\n')[N - 1].endsWith('il sito era solo il sintomo, non la causa')); assert.strictEqual(m.srt.split('\n\n').filter((x, i) => x !== sempre.srt.split('\n\n')[i]).length, 1);
+    assert.strictEqual(m.html.split('\n').filter(r => !/dv\d+/.test(r)).join('\n'), sempre.html, 'la scena sotto non cambia');
+  }],
+  ['MAI il volto sulla voce ricreata: audio non scambiato, o scambiato su un altra frase', () => { resta(monta([vera()], { E1 }), /ha la voce/); resta(monta([vera()], { E1 }, []), /ha la voce/); resta(monta([vera()], { E1 }, [N + 1]), /ha la voce/); }],
+  ['ripresa assente, rotta, senza audio, piccola o di durata diversa: resta la scena', () => {
+    resta(monta([vera()], {}, [N]), /assente o non leggibile/);
+    const r = path.join(base, 'rotta.mp4'), b = fs.readFileSync(E1); fs.writeFileSync(r, b.subarray(0, Math.floor(b.length / 2))); resta(monta([vera()], { E1: r }, [N]), /non leggibile/);
+    resta(monta([vera()], { E1: finta('muta.mp4', DUR, { a: false }) }, [N]), /non leggibile/); resta(monta([vera()], { E1: finta('p.mp4', DUR, { m: '640x720' }) }, [N]), /640x720/);
+    resta(monta([vera()], { E1: finta('l.mp4', DUR + 0.4) }, [N]), /3\.40 s per una frase di 3\.00/);
+  }],
+  ['dati sbagliati: nome con un percorso, frase inesistente, senza fonte, senza testo', () => [{ id: '../E1' }, { id: '' }, { frase: 99 }, { frase: -1 }, { frase: 1.5 }, { fonte: '' }, { testo: '' }].forEach(x => resta(monta([vera(x)], { E1 }, [N]), /non validi/))],
+  ['la stessa ripresa due volte, o due sulla stessa frase: solo la prima', () => { const a = monta([vera(), vera({ frase: 2 })], { E1 }, [N, N + 1]); assert.deepStrictEqual(a.asset, [`dv${N}.mp4`]); assert.ok(/ripetuta/.test(a.rip.join())); const b = monta([vera(), vera({ id: 'E2' })], { E1, E2: E1 }, [N]); assert.strictEqual(b.asset.length, 1); }],
+  ['testo con segni: mai codice nella pagina', () => { const m = monta([vera({ testo: 'a <b>x</b> & "y"' })], { E1 }, [N]); assert.ok(!m.html.includes('<b>x') && m.html.includes('&lt;b&gt;x')); }]
+];
+let ko = 0;
+for (const [nome, f] of prove) { try { f(); console.log('ok  ' + nome); } catch (e) { ko++; console.log('KO  ' + nome + ': ' + String(e.message).slice(0, 400)); } }
+if (!tieni) fs.rmSync(base, { recursive: true, force: true });
+console.log(`${prove.length - ko}/${prove.length}`); process.exit(ko ? 1 : 0);
