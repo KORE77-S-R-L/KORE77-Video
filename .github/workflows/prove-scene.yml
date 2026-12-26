@@ -43,3 +43,4 @@ jobs:
           name: fotogrammi
           path: fotogrammi
           retention-days: 1
+# giro AI con la risposta staccata
