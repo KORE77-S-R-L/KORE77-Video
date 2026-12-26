@@ -1,37 +1,19 @@
 name: Prova di movimento 4 (temporanea)
 
-# Materiale solo in segreti temporanei AV4_*, niente nei commit. Uscita solo cifrata, un giorno. Nessuna pubblicazione.
+# Materiale solo in segreti temporanei AV5_*, niente nei commit. Uscita solo cifrata, un giorno. Un lavoro solo. Nessuna pubblicazione.
 on:
   push:
     branches: [prova-volto-4]
-    paths: ['volto4/lancio.json']
+    paths: ["volto4/lancio.json"]
 
 permissions:
   contents: read
 
 jobs:
-  quali:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      m: ${{ steps.n.outputs.m }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - id: n
-        run: echo "m=$(jq -c . volto4/lancio.json)" >> "$GITHUB_OUTPUT"
   prova:
-    needs: quali
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        p: ${{ fromJSON(needs.quali.outputs.m) }}
+    timeout-minutes: 60
     env:
-      NOME: ${{ matrix.p.nome }}
-      COSA: ${{ matrix.p.cosa }}
-      IMP: ${{ toJSON(matrix.p.imp) }}
       AMPIXA_TH_CACHE: /tmp/pesi
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -39,84 +21,103 @@ jobs:
         with:
           python-version: '3.11'
       - name: Programmi a revisione fissata
-        timeout-minutes: 30
+        timeout-minutes: 15
         run: |
           set -eu
           git clone -q https://github.com/Ampixa/talkinghead.git /tmp/th && git -C /tmp/th checkout -q 887c7fc0581cd58ec68ab5f3951722befa861109
           pip install -q --no-cache-dir torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q --no-cache-dir "/tmp/th[torch]" pillow transformers==4.46.3 timm kornia einops safetensors
+          pip install -q --no-cache-dir "/tmp/th[torch]" pillow transformers==4.46.3
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1 > /dev/null
-      - name: Materiale solo sul runner
+      - name: Materiale solo sul runner, prima parte
         env:
-          P01: ${{ secrets.AV4_01 }}
-          P02: ${{ secrets.AV4_02 }}
-          P03: ${{ secrets.AV4_03 }}
-          P04: ${{ secrets.AV4_04 }}
-          P05: ${{ secrets.AV4_05 }}
-          P06: ${{ secrets.AV4_06 }}
-          P07: ${{ secrets.AV4_07 }}
-          P08: ${{ secrets.AV4_08 }}
-          P09: ${{ secrets.AV4_09 }}
-          P10: ${{ secrets.AV4_10 }}
-          P11: ${{ secrets.AV4_11 }}
-          P12: ${{ secrets.AV4_12 }}
-          P13: ${{ secrets.AV4_13 }}
-          P14: ${{ secrets.AV4_14 }}
-          P15: ${{ secrets.AV4_15 }}
-          P16: ${{ secrets.AV4_16 }}
-          P17: ${{ secrets.AV4_17 }}
-          P18: ${{ secrets.AV4_18 }}
-          P19: ${{ secrets.AV4_19 }}
-          P20: ${{ secrets.AV4_20 }}
-          P21: ${{ secrets.AV4_21 }}
-          P22: ${{ secrets.AV4_22 }}
-          P23: ${{ secrets.AV4_23 }}
-          P24: ${{ secrets.AV4_24 }}
-          K: ${{ secrets.AV4_K }}
-          SHA: ${{ secrets.AV4_SHA }}
+          P01: ${{ secrets.AV5_01 }}
+          P02: ${{ secrets.AV5_02 }}
+          P03: ${{ secrets.AV5_03 }}
+          P04: ${{ secrets.AV5_04 }}
+          P05: ${{ secrets.AV5_05 }}
+          P06: ${{ secrets.AV5_06 }}
+          P07: ${{ secrets.AV5_07 }}
+          P08: ${{ secrets.AV5_08 }}
+          P09: ${{ secrets.AV5_09 }}
+          P10: ${{ secrets.AV5_10 }}
+          P11: ${{ secrets.AV5_11 }}
+          P12: ${{ secrets.AV5_12 }}
+          P13: ${{ secrets.AV5_13 }}
+          P14: ${{ secrets.AV5_14 }}
+          P15: ${{ secrets.AV5_15 }}
+          P16: ${{ secrets.AV5_16 }}
+          P17: ${{ secrets.AV5_17 }}
+          P18: ${{ secrets.AV5_18 }}
+          P19: ${{ secrets.AV5_19 }}
+          P20: ${{ secrets.AV5_20 }}
+          P21: ${{ secrets.AV5_21 }}
+          P22: ${{ secrets.AV5_22 }}
+          P23: ${{ secrets.AV5_23 }}
+          P24: ${{ secrets.AV5_24 }}
+          P25: ${{ secrets.AV5_25 }}
+        run: set -eu; umask 077; for i in $(seq -w 01 25); do v="P$i"; printf "%s" "${!v}"; done > /tmp/m.b64
+      - name: Materiale solo sul runner, seconda parte
+        env:
+          P26: ${{ secrets.AV5_26 }}
+          P27: ${{ secrets.AV5_27 }}
+          P28: ${{ secrets.AV5_28 }}
+          P29: ${{ secrets.AV5_29 }}
+          P30: ${{ secrets.AV5_30 }}
+          P31: ${{ secrets.AV5_31 }}
+          P32: ${{ secrets.AV5_32 }}
+          P33: ${{ secrets.AV5_33 }}
+          P34: ${{ secrets.AV5_34 }}
+          P35: ${{ secrets.AV5_35 }}
+          P36: ${{ secrets.AV5_36 }}
+          P37: ${{ secrets.AV5_37 }}
+          P38: ${{ secrets.AV5_38 }}
+          P39: ${{ secrets.AV5_39 }}
+          P40: ${{ secrets.AV5_40 }}
+          P41: ${{ secrets.AV5_41 }}
+          P42: ${{ secrets.AV5_42 }}
+          P43: ${{ secrets.AV5_43 }}
+          P44: ${{ secrets.AV5_44 }}
+          P45: ${{ secrets.AV5_45 }}
+          P46: ${{ secrets.AV5_46 }}
+          P47: ${{ secrets.AV5_47 }}
+          P48: ${{ secrets.AV5_48 }}
+          P49: ${{ secrets.AV5_49 }}
+          P50: ${{ secrets.AV5_50 }}
+        run: set -eu; umask 077; for i in $(seq -w 26 50); do v="P$i"; printf "%s" "${!v}"; done >> /tmp/m.b64
+      - name: Apre e controlla
+        env:
+          K: ${{ secrets.AV5_K }}
+          SHA: ${{ secrets.AV5_SHA }}
         run: |
-          set -eu; umask 077; mkdir -p /tmp/a /tmp/c
-          for i in $(seq -w 1 24); do v="P$i"; printf '%s' "${!v}"; done | base64 -d > /tmp/m.enc
+          set -eu; umask 077; mkdir -p /tmp/a /tmp/c /tmp/t; base64 -d /tmp/m.b64 > /tmp/m.enc
           echo "$SHA  /tmp/m.enc" | sha256sum -c --status || { echo "materiale non integro"; exit 1; }
-          printf '%s' "$K" > /tmp/k; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/m.enc | tar -C /tmp/a -xf -; rm -f /tmp/k /tmp/m.enc
+          printf "%s" "$K" > /tmp/k; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/m.enc | tar -C /tmp/a -xf -; rm -f /tmp/k /tmp/m.enc /tmp/m.b64
           ffmpeg -v error -y -i /tmp/a/voce.m4a /tmp/a/voce.wav
-      - name: Prova
-        timeout-minutes: 90
+          ffmpeg -v error -y -i /tmp/a/netcomm.mp4 -vf "crop=300:360:90:138,scale=600:-2:flags=lanczos" -c:v libx264 -crf 8 -c:a aac -b:a 128k /tmp/a/vera.mp4
+          ffmpeg -v error -y -i /tmp/a/vera.mp4 -itsoffset 0.2 -i /tmp/a/vera.mp4 -map 0:v -map 1:a -c:v copy -c:a aac /tmp/a/ritardata.mp4
+      - name: La misura vale solo se distingue il video vero da quello ritardato
+        timeout-minutes: 8
+        run: python -W ignore volto4/guida4.py misura /tmp/a/vera.mp4 /tmp/a/ritardata.mp4 2>&1 | grep -a "^misura\|Error"
+      - name: Clip
+        timeout-minutes: 35
         run: |
-          set -euo pipefail; F() { grep -avE '^(I0|W0|INFO)' || true; }; G=volto4/guida4.py
-          if [ "$COSA" = numeri ]; then python $G numeri /tmp/a/guida.mp4 /tmp/c/numeri.json 2>&1 | F; exit; fi
-          if [ "$COSA" = ripresa ]; then
-            ffmpeg -v error -y -ss "$(echo "$IMP" | jq -r .da)" -t 5 -i /tmp/a/guida.mp4 -c:v libx264 -crf 6 /tmp/a/g.mp4
-            python $G ripresa /tmp/a/g.mp4 /tmp/a/voce.wav "/tmp/c/$NOME.mp4" "$IMP" 2>&1 | F; ls -la /tmp/c; exit; fi
-          python -W ignore $G sfondo /tmp/a/foto.webp /tmp/c/foto.png 2>&1 | F
-          if [ "$COSA" = attuale ]; then python volto4/volto.py bocca30 /tmp/c/foto.png /tmp/a/voce.wav /tmp/a/movimento-piano.json /tmp/c distesa 2>&1 | F
-          else
-            if [ ! -s /tmp/a/numeri.json ]; then
-              DA=$(echo "$IMP" | jq -r .da); ffmpeg -v error -y -ss "$DA" -t 5 -i /tmp/a/guida.mp4 -c:v libx264 -crf 10 /tmp/a/g.mp4
-              python $G numeri /tmp/a/g.mp4 /tmp/a/numeri.json 2>&1 | F; IMP=$(echo "$IMP" | jq -c '.da=0'); fi
-            python $G vivo /tmp/c/foto.png /tmp/a/voce.wav /tmp/a/numeri.json "/tmp/c/$NOME.mp4" "$IMP" 2>&1 | F
-          fi; ls -la /tmp/c
-      - name: Quali pesi sono stati scaricati
+          set -euo pipefail; IMP=$(jq -c .imp volto4/lancio.json); DA=$(jq -r .da volto4/lancio.json)
+          ffmpeg -v error -y -ss "$DA" -t 5 -i /tmp/a/netcomm.mp4 -an -vf "crop=300:360:90:138,hqdn3d=1:1:3:3" -c:v libx264 -crf 6 /tmp/a/g.mp4
+          python -W ignore volto4/guida4.py ripresa /tmp/a/g.mp4 /tmp/a/voce.wav /tmp/c "$IMP" 2>&1 | { grep -avE "^(I0|W0|INFO)" || true; }
+          python -W ignore volto4/guida4.py misura /tmp/c/*.mp4 2>&1 | grep -a "^misura\|Error"
+      - name: Fogli dei fotogrammi
         if: always()
-        run: find /tmp/pesi ~/.cache/huggingface ~/.insightface /tmp/sn/data -type f -size +100k 2>/dev/null | sed 's/blobs.*/blob/' | sort -u; pip list 2>/dev/null | grep -i -E 'insight|retina|face' || echo "nessun pacchetto InsightFace"
-      - name: Labbra a tempo (SyncNet, MIT, solo misura)
-        if: matrix.p.cosa != 'numeri'
-        continue-on-error: true
-        timeout-minutes: 15
         run: |
-          set -eu; git clone -q https://github.com/joonson/syncnet_python.git /tmp/sn && cd /tmp/sn; pip install -q python_speech_features scipy
-          git checkout -q 907c0b579c2e2d83f0eae1b2ac9e720cde4e5623; grep -q weights_only=True SyncNetInstance.py
-          mkdir -p data; curl -fsSL -o data/s.model http://www.robots.ox.ac.uk/~vgg/software/lipsync/data/syncnet_v2.model
-          for f in /tmp/c/*.mp4; do for r in 0 200; do
-            ffmpeg -v error -y -i "$f" -af "adelay=$r:all=1" -vf 'crop=${{ matrix.p.viso || '640:640:60:390' }},scale=224:224,fps=25' -c:v mpeg4 -q:v 2 -c:a pcm_s16le -ar 16000 -ac 1 -t 4.6 /tmp/x.avi
-            echo "$(basename "$f") audio spostato di $r ms"; python demo_syncnet.py --initial_model data/s.model --videofile /tmp/x.avi --tmp_dir /tmp/snt 2>&1 | grep -E 'offset|dist|onfidence|Error'; done; done
+          cd /tmp/c; for f in *.mp4; do n=${f%.mp4}
+          ffmpeg -v error -y -i "$f" -vf "fps=2.5,scale=480:-2,tile=4x3" -frames:v 1 -q:v 2 "$n-foglio.jpg" || true
+          ffmpeg -v error -y -ss 1 -i "$f" -vf "crop=480:400:240:560,tile=5x5" -frames:v 1 -q:v 2 "$n-bocca.jpg" || true; done; ls
       - name: Cifra
         if: always()
         run: |
-          tar czf /tmp/b.tgz -C /tmp/c . && openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/b.tgz -out "$NOME.cms" volto4/cert.pem; rm -rf /tmp/c /tmp/a /tmp/b.tgz /tmp/g.mp4 /tmp/x.avi /tmp/snt
+          mkdir -p /tmp/c; tar czf /tmp/b.tgz -C /tmp/c . && openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/b.tgz -out clip.cms volto4/cert.pem; rm -rf /tmp/c /tmp/a /tmp/t /tmp/b.tgz /tmp/m.*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: p4-${{ matrix.p.nome }}
-          path: ${{ matrix.p.nome }}.cms
+          name: p4-clip
+          path: clip.cms
           retention-days: 1
