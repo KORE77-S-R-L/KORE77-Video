@@ -79,6 +79,7 @@ jobs:
           elif [ "$PASSO" = rulliera ]; then mkdir -p fuori; python3 blender/risorse.py ris && cp ris/FONTI.md fuori/
             PY=scena3 prova ferma --risorse ris --pulita --durata 5 --mossa ferma --campioni 12 --scala 50 --quadri 0,20,30,33,34,35,36,37,38,40,60,149
             PY=scena3 prova passa --risorse ris --pulita --durata 5 --mossa passa --campioni 12 --scala 50 --quadri 45,149
+            PY=scena prova scaffale --risorse ris --pulita --durata 6.7 --campioni 12 --scala 50 --quadri 51,125,200
           elif [ "$PASSO" = libreria ]; then mkdir -p fuori; python3 blender/risorse.py ris; python3 blender/risorse.py ris2 2; cp ris/FONTI.md fuori/FONTI-scaffale.md; cp ris2/FONTI.md fuori/FONTI-scatola.md   # misura: pochi fotogrammi per ripresa, a piena grandezza
             PY=scena prova scaffale --risorse ris --pulita --campioni 16 --quadri 51,95,140
             PY=scena2 prova scatola --risorse ris2 --pulita --campioni 16 --quadri 0,50,101
