@@ -1,8 +1,8 @@
 // Fotogrammi fermi dei montaggi in lavorazione, senza rendere il video: node video/fotogrammi/prova.js cartella. Solo per i rami di prova.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), H = require('../hf-reel.js'), pp = require('puppeteer-core');
 const OUT = path.resolve(process.argv[2] || 'fotogrammi'), T = [0.6, 3.1, 3.5, 3.76, 3.79, 3.85, 7.6, 12.1, 14.3, 19.5];
-const TP = [3.7667, 3.8, 3.8333, 3.8667, 3.9, 3.9333, 3.9667];
-const LAVORI = [['sell', 'reel', [0.6, 3.1].concat(TP, [6, 7.6, 11.6, 16.4, 19.6])], ['sell', 'reel45', [0.6, 3.1, 3.8333, 7.6, 12]], ['sell', 'tiktok', [0.6, 3.1, 3.8333, 7.6, 12]]];
+const TM = [0.3, 1.5, 2.8, 4, 5.5, 7, 8, 9.5, 11, 12.5, 14, 15.5, 17, 18.5, 20, 21.5];
+const LAVORI = [['meri', 'reel', TM], ['prog', 'reel', TM], ['sell', 'tiktok', [3.1, 7.6, 11.6, 16.4, 19.6]]];
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const b = await pp.launch({ executablePath: process.env.HYPERFRAMES_BROWSER_PATH, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox'] });
