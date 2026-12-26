@@ -61,7 +61,7 @@
    }
   },
   "blocco": {
-   "serve": "l apertura: l oggetto sbatte contro il simbolo, chiuso, e la camera ci entra. lucchetto: accessi, permessi, dipendenze; scheda: dati di prodotto che mancano, una scheda con il capo solo a contorno; presa: collegamenti e integrazioni; capo: un prodotto di moda e i suoi numeri; scontrino: un costo; report: lo stesso numero che non torna",
+   "serve": "l apertura: l oggetto sbatte contro il simbolo, chiuso, e la camera ci entra. lucchetto: accessi, permessi, dipendenze; scheda: dati di prodotto che mancano, una scheda con il capo solo a contorno; presa: collegamenti e integrazioni; capo: un prodotto di moda e i suoi numeri; scontrino: un costo; report: lo stesso numero che non torna; tesserino: una persona e il suo ruolo",
    "campi": {
     "simbolo": {
      "tipo": "scelta",
@@ -74,7 +74,8 @@
 
       "scontrino",
 
-      "report"
+      "report",
+      "tesserino"
      ]
     },
     "esito": {
