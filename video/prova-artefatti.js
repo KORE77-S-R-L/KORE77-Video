@@ -1,5 +1,5 @@
 /**
- * Che cosa finisce scaricabile da tutti nei reel (2026-12-26, audit): legge video.yml e prove-scene.yml e controlla ogni artefatto e ogni cache.
+ * Che cosa finisce scaricabile da tutti nei reel (2026-12-26, audit): legge video.yml, prove-scene.yml e taratura.yml e controlla ogni artefatto e ogni cache.
  * Un file nuovo va scritto qui, dopo aver controllato che non sia voce, volto o musica originale: senza, la prova si ferma.
  *   node video/prova-artefatti.js        stesso metodo di lungo/prova-artefatti.js
  */
@@ -8,7 +8,9 @@ const fs = require('fs'), path = require('path');
 const VIDEO = ['storia.mp4', 'reel.mp4', 'reel-45.mp4', 'reel-tt.mp4', 'reel-tt-suono.mp4', 'reel-tt-suono.json', 'reel-tt.tempi.json', 'voce.json', 'regia.json', 'copertina.json', 'controllo-*.jpg', 'verifica-*.jpg'];
 const CON_VOCE = ['reel-voce.mp4', 'reel-45-voce.mp4', 'reel-tt-voce.mp4'];   // mai in un artefatto: solo con la consegna privata (2026-12-27)
 const AMMESSI = {
-  'video.yml': { artefatti: { 'Foglietto della consegna privata': { se: /consegna == 'true'/, percorsi: ['foglietto.json'] }, Artefatto: { se: /^steps\.dati\.outputs\.consegna != 'true'$/, percorsi: VIDEO } }, cache: ['~/ffmpeg-statico', '~/ecapa-0f99f2d0'], giorni: 1 },
+  'video.yml': { artefatti: { 'Foglietto della consegna privata': { se: /consegna == 'true'/, percorsi: ['foglietto.json'] }, Artefatto: { se: /^steps\.dati\.outputs\.consegna != 'true'$/, percorsi: VIDEO } }, cache: ['~/ffmpeg-statico', '~/ecapa-0f99f2d0'], giorni: 1, chiaveConConsegna: true },
+  // parole lette con la voce di Dino: solo mp3 cifrati e l esito in testo
+  'taratura.yml': { artefatti: { 'Esito senza parole': { percorsi: ['esito.json'] }, Parte: { percorsi: ['esito.json', 'tar-*.mp3.enc'] }, Artefatto: { percorsi: ['esito.json', 'tar-*.mp3.enc'] } }, cache: ['~/ffmpeg-statico'], giorni: 1 },
   'prove-scene.yml': { artefatti: { 'Fogli da guardare': { percorsi: ['schede'] } }, cache: [], giorni: 3 }
 };
 const riga = (p, k) => ((new RegExp('\\n +' + k + ': ([^\\n]*)').exec(p) || [])[1] || '').replace(/ +#.*/, '').trim();
@@ -27,7 +29,7 @@ function problemi(nome, testo) {
   Object.keys(A.artefatti).filter(k => !visti.has(k)).forEach(k => ko.push('artefatto non trovato: ' + k));
   passi.filter(p => /uses: *actions\/cache/.test(p)).forEach(p => { if (!A.cache.includes(riga(p, 'path'))) ko.push('cache non prevista: ' + riga(p, 'path')); });
   // la chiave della voce si apre solo con la consegna privata
-  passi.filter(p => /secrets\.VOCE_/.test(p)).forEach(p => { if (!/&& steps\.dati\.outputs\.consegna == 'true'$/.test(riga(p, 'if'))) ko.push('chiave della voce senza consegna privata'); });
+  if (A.chiaveConConsegna) passi.filter(p => /secrets\.VOCE_/.test(p)).forEach(p => { if (!/&& steps\.dati\.outputs\.consegna == 'true'$/.test(riga(p, 'if'))) ko.push('chiave della voce senza consegna privata'); });
   if ((testo.match(/actions\/(upload-artifact|cache)/g) || []).length !== passi.filter(p => /uses: *actions\/(upload-artifact|cache)/.test(p)).length) ko.push('un passo non si legge');
   return ko;
 }
@@ -42,5 +44,7 @@ const y = leggi('video.yml'), voce = '            voce.json\n', guasti = {
   'artefatto nuovo': y.replace('      - name: Artefatto\n', '      - uses: actions/upload-artifact@v4\n        with:\n          name: x\n          path: lavoro\n\n      - name: Artefatto\n'), 'cache della musica': y.replace('path: ~/ffmpeg-statico', 'path: video/musica')
 };
 CON_VOCE.forEach(v => { guasti['torna ' + v] = y.replace(voce, voce + '            ' + v + '\n'); });
+const tar = leggi('taratura.yml'), chiaro = tar.split('tar-*.mp3.enc\n          retention').join('tar-*.mp3\n          retention');
+esito(chiaro !== tar && problemi('taratura.yml', chiaro).length === 2, 'si accorge: parole della taratura in chiaro, nei due artefatti');
 Object.keys(guasti).forEach(g => esito(guasti[g] !== y && problemi('video.yml', guasti[g]).length > 0, 'si accorge: ' + g));
 console.log(`${n - male}/${n}`); process.exit(male ? 1 : 0);
