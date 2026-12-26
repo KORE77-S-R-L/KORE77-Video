@@ -123,6 +123,8 @@ jobs:
           node-version: 22
       - name: Collaudo della consegna cifrata (file finto, nessuna voce)
         run: |
+          # 26/12 (audit): su main la chiave pubblica non deve arrivare, K-Hub non troverebbe piu il video (cerca le parti in chiaro)
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ -e lungo/consegna.pub ]; then echo "FERMO: lungo/consegna.pub e su main, con quel file K-Hub non trova il video. Toglierlo e ripetere."; exit 1; fi
           bash -n lungo/consegna.sh
           bash lungo/consegna.sh --prova
           if [ -f lungo/consegna.pub ]; then mkdir -p /tmp/cf; ffmpeg -v error -y -f lavfi -i testsrc=size=640x360:rate=30:duration=2 /tmp/cf/video.mp4; bash lungo/consegna.sh /tmp/cf prova-consegna; cat prova-consegna/parti.json; fi
