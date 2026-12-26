@@ -1,0 +1,28 @@
+name: Prova delle librerie della voce (temporanea)
+on:
+  push:
+    branches: [prova-cura-ritmo]
+permissions:
+  contents: read
+jobs:
+  librerie:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: |
+          bash video/ffmpeg.sh prepara
+          bash video/ffmpeg.sh installa font
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Prove
+        run: |
+          python video/voce.py --prova
+          python tutorial/prova_voce.py
+          printf x > /tmp/tenuto.flac; bash tutorial/installa_voce.sh; rm -f /tmp/tenuto.flac
+          python video/voce.py --prova
+          grep -A1 '^bash tutorial/installa_voce.sh' tutorial/ripara.sh
+          python tutorial/prova_voce.py; python tutorial/prova_dino.py; echo PROVE FINITE
