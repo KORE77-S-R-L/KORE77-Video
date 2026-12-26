@@ -17,12 +17,9 @@ jobs:
           bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
           mkdir -p out
           for d in 22.800000 25.300000; do ffmpeg -v error -y -f lavfi -i color=black:s=108x192:r=30 -t $d -c:v libx264 -pix_fmt yuv420p nero-$d.mp4; done
-          bash prova/una.sh dopo c; bash prova/una.sh dopo a   # da soli: tempo vero
-          printf '%s\n' 'prima b' 'dopo b' 'prima d' 'dopo d' 'prima e' 'dopo e' 'mai c' | xargs -P 4 -L 1 bash prova/una.sh
-          for x in b d e; do cmp out/$x-prima.mp4 out/$x-dopo.mp4 && echo "$x: file identico byte per byte"; done | tee out/confronto.txt
+          printf '%s\n' 'prima f' 'dopo f' | xargs -P 2 -L 1 bash prova/una.sh
+          cmp out/f-prima.mp4 out/f-dopo.mp4 && echo identico | tee out/confronto.txt
           cat out/*.txt out/*.json | cut -c1-900
-          cp prova/pulito/*.js video/
-          timeout 1200 node video/prova-suono.js 2>&1 | tee out/test.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
