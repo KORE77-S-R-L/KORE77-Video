@@ -31,7 +31,7 @@ env:
 
 jobs:
   resa:
-    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta' && inputs.passo != 'fogli2'
+    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta' && inputs.passo != 'fogli2' && inputs.passo != 'ora'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -123,6 +123,19 @@ jobs:
           cp parti/finale2-0/etichetta.json pronto/; for i in 0 15 26 50 75 101; do cp tutti/q$(printf %04d $i).png pronto/; done; md5sum pronto/*.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: pronto2, path: pronto, retention-days: 2 }
+  # ora grande: tavole e anteprime mute dal disegno, l ultimo fotogramma della scatola viene da da_run
+  ora:
+    if: github.event_name == 'workflow_dispatch' && inputs.passo == 'ora'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - env: { GH_TOKEN: "${{ github.token }}", DA: "${{ inputs.da_run }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          gh run download "$DA" -R $GITHUB_REPOSITORY -n pronto2 -D pronto; time bash blender/ora/fogli.sh pronto fuori; ls -la fuori
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: ora, path: fuori, retention-days: 2 }
   # solo fogli e misure sui fotogrammi gia resi (da_run), senza Blender
   fogli2:
     if: github.event_name == 'workflow_dispatch' && inputs.passo == 'fogli2'
