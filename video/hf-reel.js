@@ -10,6 +10,7 @@
  *   formato: 'standard' (3 punti con la foto di copertina), 'foto' (3 scene ognuna con la sua foto) o 'testo' (solo parole animate)
  *   scene: per 'foto', 3 scene { file, box, titolo, testo }
  *   mostra: { copertina, punti: [3] } scene che mostrano l esempio al posto di foto e numeri (video/scene, prova del 2026-12-25)
+ *   cifre: blocco facoltativo di video/numeri (2026-12-26): due dati di mercato a tutto schermo al posto di copertina, punti e chiusura
  *   altre: per 'foto', da 2 a 5 foto in piu (momento della squadra, 2026-12-20): sequenza rapida a tempo di musica dopo le 3 scene
  * Inquadratura: la foto si vede intera dentro il riquadro, oppure ritagliata solo fuori dal riquadro del soggetto; lo spazio che
  * resta lo riempie la stessa foto sfocata e scurita (come le copertine del sito, scripts/blog-covers.mjs). Movimento: un solo
@@ -20,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('./scene');
+const NUM = require('./numeri');
 
 const W = 1080, FPS = 30;
 let H = 1920;
@@ -257,8 +259,22 @@ function breve(s, max) {
   return prima.length <= max + 30 ? prima : s;
 }
 
+/** Reel a numeri (video/numeri): scene sue, sul battito se la musica lo dice, poi il finale con il cuore e l anello di sempre. */
+function reelNumeri(d) {
+  const T = TEMI.avorio, p = R.BATTITO, nb = x => p ? r2(Math.ceil(x / p - 0.25) * p) : x, area = TT ? { top: 250, fine: 1430 } : H === 1350 ? { top: 80, fine: 1270 } : { top: 250, fine: 1450 };
+  const v = NUM.scene(d.cifre, { W, H, sx: G.sx, w: G.dx - G.sx, top: area.top, fine: area.fine, corpo, parole, tempi: NUM.TEMPI.map(nb), invito: TT ? '' : profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM' });
+  R.COP = v.tagli[0]; R.C0 = v.tagli[3]; R.FINE = v.fine; R.DUR = Math.round((R.FINE + R0.CODA) * 10) / 10;
+  finale(v.el, v.tl, Object.assign({}, T, { fondo: T.finale }), R.FINE, R.DUR, p);
+  const a = r2(R.DUR - ANELLO);
+  v.el.push(`<div id="s-rit" class="clip" data-start="${a}" data-duration="${ANELLO}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:3;">${v.ritorno}</div>`);
+  v.tl.push(`tl.to('#fine-velo', { opacity: 0, duration: ${ANELLO}, ease: 'power1.inOut' }, ${a});`);
+  if (TT) EVENTI.push(...v.eventi);
+  return { el: [`<div class="fill" style="background:${T.fondo};"></div>`].concat(v.el), tl: v.tl, dur: R.DUR, T, mostra: false, numeri: true, tagli: v.tagli };
+}
+
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
+  if (d.cifre) return reelNumeri(d);
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const fotoX = w => w <= L ? SX : FX;   // riquadro stretto: in riga con testo e logo (nel 4:5 le foto larghe sporgono dalla colonna)
   const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
@@ -484,7 +500,8 @@ function progetto(d, dir, tipo) {
   EVENTI = [];
   const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
   v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
-  if (TTM && EVENTI.length) v.tempi.eventi = EVENTI.slice().sort((x, y) => x.t - y.t);
+  if (v.numeri) v.tempi.tagli = v.tagli;
+  if ((TTM || TT && v.numeri) && EVENTI.length) v.tempi.eventi = EVENTI.slice().sort((x, y) => x.t - y.t);
   const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
   const html = `<!doctype html>
 <html lang="it">
@@ -492,7 +509,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${v.numeri ? M.font(assets) : d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
@@ -528,6 +545,7 @@ function main() {
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
     if (d.mostra) { const ko = M.controlla(d); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
+    if (d.cifre) { const ko = NUM.controlla(d.cifre); if (ko.length) { console.log('reel a numeri scartato, reel di sempre: ' + ko.join('; ')); delete d.cifre; } }
     TTM = TT && !!d.mostra && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');
@@ -539,7 +557,7 @@ function main() {
   const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
   execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', path.resolve(uscita), '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });
   fs.writeFileSync(path.resolve(uscita).replace(/\.mp4$/i, '') + '.tempi.json', JSON.stringify(v.tempi));   // per video/rifinitura.js
-  if ((tipo || 'reel') === 'reel') scriviCopertina(path.dirname(path.resolve(uscita)), copertinaMs(!!v.mostra));
+  if ((tipo || 'reel') === 'reel') scriviCopertina(path.dirname(path.resolve(uscita)), copertinaMs(!!v.mostra || !!v.numeri));
   console.log('ok', uscita, tipo || 'reel', d.formato || 'standard', v.dur + ' s', R.BATTITO ? 'sul battito (' + r2(60 / R.BATTITO) + ' bpm)' : '');
 }
 
