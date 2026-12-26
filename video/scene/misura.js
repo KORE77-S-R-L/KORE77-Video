@@ -8,7 +8,7 @@ const CORTO = 0.84, r2 = x => Math.round(x * 100) / 100;   // quanto resta del m
 const NOTTE = '#0F172A', KO = '#B23A2A', OK = '#2F8A50', ORO = '#8A6A1F';   // sul cartoncino chiaro, uguali in tutti i temi
 function vicino(c, s) {
   const { ev, id, b, C, box, tw, entra, to, riga, esc } = c, quando = tempi(c, s), hf = s.fumetto ? 104 : 0, he = s.esito ? 104 : 0, h = b.h - 56 - (hf ? hf + 18 : 0) - (he ? he + 18 : 0);
-  const px = Math.min(h * 1.25, b.w * 0.78), q = px / 200, x0 = -px * 0.2, y0 = Math.max((h - px) / 2, -px * 0.05), xc = x0 + px * 0.97 + 26, wc = b.w - xc - 30, t = quando(0, 0.3), t2 = Math.max(t + 0.7, quando(1, 1.3));
+  const px = Math.min(h * 1.25, b.w * 0.78), q = px / 200, x0 = -px * 0.2, y0 = Math.max((h - px) / 2, -px * 0.05), xc = x0 + px * 0.97 + 26, wc = b.w - xc - 30, t = quando(0, 0.3), t2 = Math.max(t + 1.65, quando(1, 1.95));   // il metro intero resta fermo almeno 1,2 s prima di accorciarsi
   const f = riga(s.valore, wc, 120, 0.68), riga1 = (k, y, hh, pt, col, x, op) => `<div class="mo mo-t" id="${id}-${k}" style="left:${xc}px;top:${y}px;width:${wc}px;height:${hh}px;white-space:nowrap;transform-origin:0% 50%;font-size:${pt}px;color:${col};${op ? 'opacity:0;' : ''}">${esc(x)}</div>`;
   const fv = Math.min(riga(s.voce, wc, 48, 0.66), s.voce2 ? riga(s.voce2, wc, 48, 0.66) : 48), yv = h * (s.prima ? 0.14 : 0.3), yg = s.prima ? h * 0.54 : yv + 64;
   box('k', b.x, b.y, b.w, h, 'mo', `overflow:hidden;border-radius:30px;background:#FFFCF5;box-shadow:0 20px 50px ${C.ombra};`,
@@ -39,7 +39,7 @@ module.exports = {
     // il metro copre il petto da una manica all altra
     if (s.prima) box('o', b.x + 20 + 44 * q, y + 20 + 92 * q, 112 * q, 34, 'mo', 'box-sizing:border-box;border-radius:6px;border:4px dashed #fff;background:rgba(178,58,42,0.85);opacity:0;');
     box('m', b.x + 20 + 44 * q, y + 20 + 92 * q, 112 * q, 34, 'mo', `box-sizing:border-box;border-radius:6px;border:3px solid #0F172A;background:repeating-linear-gradient(90deg,#0F172A 0px,#0F172A 3px,#F3C94B 3px,#F3C94B 18px);transform-origin:0% 50%;`);
-    const t = quando(0, 0.4), t2 = Math.max(t + 0.5, quando(1, 1.1)); tw('m', { scaleX: 0 }, { scaleX: 1, duration: 0.45, ease: 'power2.out' }, t); ev('spostamento', 'm');
+    const t = quando(0, 0.1), t2 = Math.max(t + 1.45, quando(1, 1.55)); tw('m', { scaleX: 0 }, { scaleX: 1, duration: 0.45, ease: 'power2.out' }, t); ev('spostamento', 'm');
     const f = riga(s.valore, w2, 130, 0.66), fp = Math.round(f * 0.6);
     box('v', x2, y + lato * 0.08, w2, 60, 'mo mo-l', `font-size:${riga(s.voce, w2, 50, 0.64)}px;`, esc(s.voce));
     if (s.prima) { box('p', x2, y + lato * 0.3, s.prima.length * fp * 0.66, fp * 1.1, 'mo mo-t', `white-space:nowrap;font-size:${fp}px;color:${C.ko};`, esc(s.prima)); box('b', x2 - 6, y + lato * 0.3 + fp * 0.52, s.prima.length * fp * 0.62, 8, 'mo', `background:${C.ko};transform-origin:0% 50%;`);
