@@ -153,15 +153,24 @@ function disegna(o) {
     scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
 }
-/** Copertina 1280x720 dal primo confronto del copione: capo al centro, prezzi come cartellini, 3 o 4 parole. null se non c e di che farla. */
+/** Copertina 1280x720 dal primo confronto del copione o, se le scene non ne hanno, da cop.confronto ([[canale, prezzo]], preso da K-Hub dall articolo
+ * solo per la miniatura: il video non cambia). E quella approvata il 25/12: domanda in alto su una riga, capo al centro, un
+ * cartellino oro per canale con nome e prezzo, marchio senza il motto. Le scritte partono dal corpo approvato e scendono se non ci stanno.
+ * Sempre nel tema avorio, anche se il video e scuro: sul blu il cuore del logo sparisce, e il logo non si ricolora (scelta di Dino).
+ * null, e resta la miniatura di sempre, se non c e di che farla, se il font non ha un carattere o se a 168 px le scritte non si leggerebbero:
+ * domanda sotto DOMANDA_MIN (a chi scrive: al massimo 18 lettere) o nomi dei canali sotto NOME_MIN. */
+const DOMANDA_MIN = 95, NOME_MIN = 48;
+const POSTI = { 2: [[36, 278, -2], [836, 278, 2]], 3: [[36, 162, -2], [36, 394, 2], [836, 278, 2]], 4: [[36, 162, -2], [36, 394, 2], [836, 162, 2], [836, 394, -2]] };
+const corpoFino = (testi, max, largo) => { const w = Math.max(...testi.map(s => larghezza(s, 100, TITOLO_FONT))); return Math.min(max, Math.floor((largo * 100) / w)); };
 function miniatura(cop) {
-  const x = cop.miniatura && scegli(cop).ok && cop.scene.reduce((q, s) => q || (Array.isArray(s.mostra) && !problemi(s).length && s.mostra.find(m => m.scena.tipo === 'confronto')) || null, null);
+  let x = cop.miniatura && scegli(cop).ok && cop.scene.reduce((q, s) => q || (Array.isArray(s.mostra) && !problemi(s).length && s.mostra.find(m => m.scena.tipo === 'confronto')) || null, null);
+  if (!x && cop.miniatura && cop.confronto) { const scena = { tipo: 'confronto', esempio: true, larga: true, capo: 'Blazer', disegno: 'blazer blu', canali: cop.confronto }; if (!M.controllaScena(scena).length) x = { scena }; }
   if (!x) return null;
-  const C = M.TEMI[cop.tema || 'notte'], s = x.scena, p = cop.miniatura.split(' '), lungo = p.reduce((m, q) => Math.max(m, q.length), 0), f = Math.min(118, Math.floor(560 / (lungo * 0.68)));
-  const posti = [[610, 90, -3], [1010, 70, 3], [600, 440, 2], [1010, 470, -2]];
-  return `<div class="fill" style="background:${C.fondo};"></div><div class="mo" style="left:720px;top:80px;">${capo(s.disegno, 440, C)}</div>` +
-    `<div class="mo mo-t" style="left:56px;top:${Math.max(70, 300 - f * 0.55 * p.length)}px;width:540px;font-size:${f}px;line-height:1.08;">${p.map(esc).join('<br>')}</div>` +
-    s.canali.map((v, j) => `<div class="mo" style="left:${posti[j][0]}px;top:${posti[j][1]}px;width:230px;height:128px;box-sizing:border-box;border-radius:18px;background:${j % 3 ? C.pieno : C.ko};transform:rotate(${posti[j][2]}deg);"><div class="mo mo-t" style="left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:66px;color:${j % 3 ? C.suPieno : C.suKo};">${esc(v[1])}</div></div>`).join('') +
-    '<img src="assets/logo.png" style="position:absolute;left:56px;top:610px;width:230px;">';
+  const C = M.TEMI.avorio, s = x.scena, posti = POSTI[s.canali.length], ft = corpoFino([cop.miniatura], 118, 1200), fn = corpoFino(s.canali.map(v => v[0]), 55, 368), fp = corpoFino(s.canali.map(v => v[1]), 104, 368);
+  if (ft < DOMANDA_MIN || fn < NOME_MIN || !fp) return null;
+  const st = 'letter-spacing:-.02em;white-space:nowrap;', logo = '<img src="assets/logo.png" style="position:absolute;left:519px;top:618px;width:242px;clip-path:polygon(0 0, 100% 0, 100% 65%, 24.81% 65%, 24.81% 100%, 0 100%);">';   // cuore intero e KORE77, senza il motto (illeggibile a 168 px)
+  return `<div class="fill" style="background:${C.fondo};"></div><div class="mo-t" style="position:absolute;left:0;top:${18 + Math.round((118 - ft) / 2)}px;width:1280px;text-align:center;color:${C.avorio};font-size:${ft}px;line-height:1;${st}">${esc(cop.miniatura)}</div>` +
+    `<div class="mo" style="left:402px;top:140px;">${capo(s.disegno, 476, C)}</div>` +
+    s.canali.map((v, j) => `<div class="mo-t" style="position:absolute;left:${posti[j][0]}px;top:${posti[j][1]}px;width:408px;height:200px;box-sizing:border-box;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:${C.pieno};color:${C.suPieno};transform:rotate(${posti[j][2]}deg);"><div style="font-size:${fn}px;line-height:1.05;${st}">${esc(v[0])}</div><div style="font-size:${fp}px;line-height:1;${st}">${esc(v[1])}</div></div>`).join('') + logo;
 }
 module.exports = { colonne, fineImmagini, ingressi, miniatura, scegli, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
