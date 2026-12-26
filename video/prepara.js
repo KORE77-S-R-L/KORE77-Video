@@ -21,7 +21,7 @@ const FOTO_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/covers\/[A-Za-z0-9_
 const LOGO = 'https://www.kore77.com/images/KORE77_footer.png';
 const CUORE = 'https://www.kore77.com/images/KORE77_logo.png';
 const MODELLI = ['notte', 'avorio', 'editoriale'];
-const IMG_RE = /^https:\/\/(www\.kore77\.com\/images\/blog\/(covers\/[A-Za-z0-9_-]+-og\.jpg|[0-9]+-[0-9]+\.webp)|lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{20,80})$/;
+const IMG_RE = /^https:\/\/www\.kore77\.com\/images\/blog\/(covers\/[A-Za-z0-9_-]+-og\.jpg|[0-9]+-[0-9]+\.webp)$/;
 const MOVIMENTI = ['avvicina', 'allontana', 'scorri'];
 const num = (v, m, M, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(m, Math.min(M, v)) : d; };
 
