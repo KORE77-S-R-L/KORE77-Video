@@ -1,0 +1,125 @@
+{
+ "riga": 15,
+ "struttura": "il confine",
+ "occhiello": "AI nella moda",
+ "titolo": "Perché l'AI scrive bene e sbaglia il riordino?",
+ "sottotitolo": "",
+ "punti": [
+  {
+   "titolo": "Un testo sì, un riordino no",
+   "testo": "Per il testo basta la scheda del capo."
+  },
+  {
+   "titolo": "Nessuno le ha detto dell'ordine",
+   "testo": "Sta nella mail al fornitore."
+  },
+  {
+   "titolo": "Mettete gli ordini dove li legge",
+   "testo": "Stessa domanda, risposta diversa: zero."
+  }
+ ],
+ "chiusuraTitolo": "Non sapeva dell'ordine già fatto",
+ "chiusuraTesto": "Scegliete una richiesta e scrivete i dati che le servono.",
+ "mostra": {
+  "copertina": {
+   "tipo": "corsa",
+   "evento": "Stessa AI, due richieste",
+   "corsie": [
+    [
+     "Scrivere un testo",
+     "Fatto",
+     true
+    ],
+    [
+     "Riordinare i pantaloni",
+     "Sbaglia il numero",
+     false
+    ]
+   ]
+  },
+  "punti": [
+   {
+    "tipo": "messaggi",
+    "nome": "Assistente AI",
+    "messaggi": [
+     [
+      "noi",
+      "Scrivi una descrizione"
+     ],
+     [
+      "loro",
+      "Lana, piega, vita regolare"
+     ],
+     [
+      "noi",
+      "Quante 42 riordino?"
+     ],
+     [
+      "loro",
+      "Riordinatene sei"
+     ]
+    ],
+    "esito": "Ma sei sono già ordinati"
+   },
+   {
+    "tipo": "tabella",
+    "esempio": true,
+    "colonne": [
+     "Pantaloni 42",
+     "L'AI vede"
+    ],
+    "righe": [
+     [
+      "Ne servono",
+      "10"
+     ],
+     [
+      "In magazzino",
+      "4"
+     ],
+     [
+      "Già ordinati",
+      ""
+     ]
+    ],
+    "vuota": [
+     2,
+     1
+    ],
+    "scritta": "10 meno 4: ne riordina sei"
+   },
+   {
+    "tipo": "tabella",
+    "esempio": true,
+    "colonne": [
+     "Pantaloni 42",
+     "L'AI vede"
+    ],
+    "righe": [
+     [
+      "Ne servono",
+      "10"
+     ],
+     [
+      "In magazzino",
+      "4"
+     ],
+     [
+      "Già ordinati",
+      "6"
+     ],
+     [
+      "Da riordinare",
+      "0"
+     ]
+    ],
+    "riempie": [
+     3,
+     1
+    ]
+   }
+  ]
+ },
+ "solo": "reel",
+ "tiktok": true
+}

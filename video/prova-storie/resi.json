@@ -1,0 +1,91 @@
+{
+ "riga": 41,
+ "struttura": "a ritroso",
+ "occhiello": "E-commerce moda",
+ "titolo": "La giacca è tornata. Dov'è nato l'errore?",
+ "sottotitolo": "",
+ "punti": [
+  {
+   "titolo": "Un passo indietro: il motivo",
+   "testo": "\"Stretta\" non basta: serve sapere dove."
+  },
+  {
+   "titolo": "La scheda descrive il campione",
+   "testo": "La giacca in vendita è più stretta."
+  },
+  {
+   "titolo": "Si corregge una volta, nella scheda",
+   "testo": "E da lì arriva a tutti i canali."
+  }
+ ],
+ "chiusuraTitolo": "L'errore era nella scheda prodotto",
+ "chiusuraTesto": "Misurate i tre capi più resi e rileggete le schede.",
+ "mostra": {
+  "copertina": {
+   "tipo": "messaggi",
+   "nome": "Cliente",
+   "messaggi": [
+    [
+     "loro",
+     "Nella scheda: petto 52 cm"
+    ],
+    [
+     "loro",
+     "Questa mi tira sul petto"
+    ],
+    [
+     "noi",
+     "Può fare il reso"
+    ]
+   ],
+   "esito": "Rimborsata. E la prossima?"
+  },
+  "punti": [
+   {
+    "tipo": "errore",
+    "sbagliato": "Motivo del reso: taglia",
+    "giusto": "Motivo del reso: stretta sul petto",
+    "nota": "Ora si sa che cosa misurare"
+   },
+   {
+    "tipo": "liste",
+    "esempio": true,
+    "sinistra": "Scheda",
+    "destra": "In vendita",
+    "righe": [
+     [
+      "Petto",
+      "52 cm",
+      "50 cm"
+     ],
+     [
+      "Manica",
+      "64 cm",
+      "64 cm"
+     ],
+     [
+      "Schiena",
+      "74 cm",
+      "74 cm"
+     ]
+    ],
+    "giusta": "destra",
+    "scritta": "misura che non torna"
+   },
+   {
+    "tipo": "propaga",
+    "esempio": true,
+    "fonte": "Scheda",
+    "prima": "52 cm",
+    "dopo": "50 cm",
+    "canali": [
+     "Sito",
+     "Marketplace"
+    ],
+    "nota": "Veste stretta: meglio una taglia in più"
+   }
+  ]
+ },
+ "solo": "reel",
+ "tiktok": true
+}

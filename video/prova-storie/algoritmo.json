@@ -1,0 +1,89 @@
+{
+ "riga": 14,
+ "struttura": "controprova",
+ "occhiello": "Catalogo e AI",
+ "titolo": "Tre blazer blu in catalogo. L'AI ne trova uno",
+ "sottotitolo": "",
+ "punti": [
+  {
+   "titolo": "Stesso blu, tre schede diverse",
+   "testo": "Un nome, un codice, un campo vuoto."
+  },
+  {
+   "titolo": "Decidete un colore base",
+   "testo": "Senza, la scheda non va online."
+  },
+  {
+   "titolo": "Stessa domanda, tre blazer",
+   "testo": "L'AI è la stessa. Sono cambiate le schede."
+  }
+ ],
+ "chiusuraTitolo": "Contate in quanti modi avete scritto blu",
+ "chiusuraTesto": "Nell'articolo, le altre domande da farsi prima dell'AI.",
+ "mostra": {
+  "copertina": {
+   "tipo": "capi",
+   "esempio": true,
+   "disegno": "blazer blu",
+   "domanda": "Cerco un blazer blu",
+   "risposta": "Ne ho trovato uno.",
+   "trovati": [
+    0
+   ]
+  },
+  "punti": [
+   {
+    "tipo": "capi",
+    "esempio": true,
+    "disegno": "blazer blu",
+    "voce": "Colore",
+    "valori": [
+     "Blu notte",
+     "NV 402",
+     ""
+    ]
+   },
+   {
+    "tipo": "capi",
+    "esempio": true,
+    "disegno": "blazer blu",
+    "regola": [
+     [
+      "Colore base",
+      "Blu"
+     ],
+     [
+      "Nome di stagione",
+      "Libero"
+     ]
+    ]
+   },
+   {
+    "tipo": "capi",
+    "esempio": true,
+    "disegno": "blazer blu",
+    "domanda": "Cerco un blazer blu",
+    "risposta": "Ne ho trovati tre.",
+    "trovati": [
+     0,
+     1,
+     2
+    ],
+    "voce": "Colore base",
+    "prima": [
+     "Blu notte",
+     "NV 402",
+     ""
+    ],
+    "valori": [
+     "Blu",
+     "Blu",
+     "Blu"
+    ],
+    "vocePrima": "Colore"
+   }
+  ]
+ },
+ "solo": "reel",
+ "tiktok": true
+}

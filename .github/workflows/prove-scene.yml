@@ -29,6 +29,21 @@ jobs:
           echo "NODE_PATH=/tmp/hf/node_modules" >> "$GITHUB_ENV"
           echo "HYPERFRAMES_BROWSER_PATH=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
 
+      # SOLO IN QUESTO RAMO: immagini delle tre storie
+      - name: Fotogrammi delle storie
+        timeout-minutes: 6
+        run: |
+          bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+          node video/prova-storie/prova.js
+
+      - name: Consegna dei fotogrammi
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotogrammi
+          path: fotogrammi
+          retention-days: 1
+
       - name: Eventi per il suono
         run: node video/prova-eventi.js
 
