@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('./scene');
+const EV = require('./scene/disegni/eventi.js');
 const RA = require('./racconto/index.js');   // reel a racconto, a tutto schermo e a pezzi: solo con d.racconto
 const PI = require('./pieno.js');   // reel a fondi pieni, solo se i dati lo chiedono
 
@@ -342,6 +343,9 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#cop-occ', { opacity: 0.6, y: 8 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 0);`);
   tl.push(`tl.fromTo('#cop-tit .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, ${TITOLO});`);
   tl.push(`tl.fromTo('#cop-sot', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${TT ? 0.9 : 1.5});`);
+  // TikTok senza scene (2026-12-26): il suono segue i testi che compaiono, se no resta un fondo sempre uguale fuori dai limiti
+  const segna = (t, ease, dura) => { if (TT && !mo) EVENTI.push(...EV.ordina([{ t: EV.visto({ da: { opacity: 0 }, al: { opacity: 1, duration: dura || 0.6, ease }, t }), tipo: 'comparsa' }], 0, R.DUR)); };
+  segna(0.9, 'power2.out');
   // misura il titolo vero per mettere il sottotitolo subito sotto (lo stesso calcolo a ogni fotogramma: nessuna casualita)
   tl.push(`tl.to('#s-cop .ph, #s-cop .riga, #s-cop .occ, #s-cop .col${mo ? ', #cop-mo-w' : ''}', { opacity: 0, y: -24, duration: ${mo ? 0.15 : 0.35}, ease: 'power2.in' }, ${r2(R.COP - (mo ? 0.2 : 0.4))});`);
 
@@ -383,6 +387,7 @@ function reel(d, assets) {
       tl.push(`tl.fromTo('#${id}-ph-sf', { scale: 1.1 }, { scale: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(a)});`);   // fondo del riquadro al contrario: profondita
     }
     if (!ms) tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
+    segna(a + 0.15, 'power3.out'); segna(a + 0.7, 'power2.out');
     tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + (ms ? 0.1 : 0.35))});`);
     tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + (ms ? 0.5 : TT ? 0.7 : 1.0))});`);
     tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: ${ms ? 0.15 : k === 2 && PRIMA ? 0.22 : 0.35}, ease: 'power2.in' }, ${r2(b - (ms ? 0.2 : k === 2 && PRIMA ? 0.24 : 0.4))});`);
@@ -395,6 +400,7 @@ function reel(d, assets) {
     const f = preparaFoto(file, assets, 'altra-' + k), a = r2(R.COP + 3 * R.PUNTO + k * R.ALTRA), id = 'a' + k;
     clip('s-' + id, a, r2(a + R.ALTRA), riquadroFoto(id + '-ph', f, [0, 0, 1, 1], 0, 0, W, H, 0), '', 2);
     tl.push(`tl.fromTo('#${id}-ph', { opacity: ${k ? 0.6 : 0}, scale: 1.06 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'power3.out' }, ${a});`);
+    segna(a, 'power3.out', 0.3);   // ogni foto della sequenza compare: senza, il tratto resta muto e il suono si ferma
     tl.push(`tl.fromTo('#${id}-ph-z', { scale: 1 }, { scale: 1.05, duration: ${R.ALTRA}, ease: 'none' }, ${a});`);
   });
 
@@ -413,6 +419,7 @@ function reel(d, assets) {
   tl.push(`tl.fromTo('#c-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(ca + (mo || PRIMA ? 0 : 0.1))});`);
   tl.push(`tl.fromTo('#c-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(ca + PRIMA + 0.7)});`);
   tl.push(`tl.fromTo('#c-b', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.6)' }, ${r2(ca + PRIMA + 1.1)});`);
+  segna(ca + PRIMA + 0.7, 'power2.out'); segna(ca + PRIMA + 1.1, 'back.out(1.6)');
   if (!TT && urlFinale(d)) tl.push(`tl.fromTo('#c-u', { opacity: 0 }, { opacity: 1, duration: 0.5 }, ${r2(ca + PRIMA + 1.5)});`);
 
   finale(el, tl, T, R.FINE, R.DUR, R.BATTITO);
@@ -498,7 +505,7 @@ function progetto(d, dir, tipo) {
   EVENTI = [];
   const v = tipo === 'storia' ? (d.racconto ? RA.storia(d, { W, H, T: TEMI.avorio }) : storia(d, assets)) : reel(d, assets);
   v.tempi = v.tempi || (tipo === 'storia' ? tempiStoria() : tempiReel());
-  if (TTM && EVENTI.length) v.tempi.eventi = EVENTI.slice().sort((x, y) => x.t - y.t);
+  if (TT && EVENTI.length) v.tempi.eventi = EVENTI.slice().sort((x, y) => x.t - y.t);
   const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
   const html = `<!doctype html>
 <html lang="it">

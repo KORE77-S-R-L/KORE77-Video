@@ -35,6 +35,18 @@ prova('fondi pieni: la scritta con una riga sua sale a 44', () => {
   const { grande } = require('./pieno.js');
   ['capi', 'misura', 'tabella'].forEach(t => assert.ok(/font-size:44px;line-height:\d+px;[^"]*"[^>]*>(Numeri|Dati)&nbsp;/.test(grande(M.scena('p', Object.assign({ tipo: t }, cat[t].esempio, { esempio: true }), b, 0, 4.5, [], false, { scritta: 'si' }))), t));
 });
+prova('TikTok senza scene: un suono per ogni testo che compare, mai negli altri formati ne quando ci sono le scene', () => {
+  const os = require('os'), fs = require('fs'), path = require('path'), H = require('./hf-reel.js'), img = f => path.join(__dirname, '../tutorial/assets', f), p = { titolo: 'Titolo del punto', testo: 'Testo del punto.' };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eventi-')), logo = img(fs.readdirSync(img('')).find(f => /\.png$/.test(f)));
+  const d = { id: 'prova', formato: 'testo', titolo: 'Titolo di prova', sottotitolo: 'Sottotitolo di prova', modello: 'notte', punti: [p, p, p], chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.', logo, cuore: logo, gsap: __filename };
+  const eventi = (x, tt) => { H.attivaTiktok(tt); return H.progetto(Object.assign({}, d, x), path.join(dir, 'x'), 'reel').tempi.eventi; };
+  const e = eventi({}, true), a = [3, 6, 9], c = 12;   // senza musica i tempi sono fissi: copertina e schede di 3 s
+  assert.deepStrictEqual(e.map(x => x.tipo), Array(9).fill('comparsa'));
+  [0.9].concat(...a.map(x => [x + 0.15, x + 0.7]), [c + 0.7, c + 1.1]).forEach((t, i) => assert.ok(e[i].t > t && e[i].t < t + 0.15 && Math.abs(e[i].t * 30 - Math.round(e[i].t * 30)) < 0.02, i + ': ' + e[i].t + ' per ' + t));
+  assert.strictEqual(eventi({}, false), undefined, 'reel');
+  const s = Object.assign({ tipo: 'corsa' }, cat.corsa.esempio), m = { copertina: s, punti: [s, s, s] }, k = eventi({ formato: undefined, mostra: m }, true);
+  assert.ok(k.length > 9 && !k.some(x => Math.abs(x.t - e[0].t) < 0.001 && x.tipo === 'comparsa'), 'con le scene solo i loro eventi'); fs.rmSync(dir, { recursive: true, force: true });
+});
 prova('corsa: esito di 28 caratteri solo con sbaglia', () => {
   const c = (n, x) => M.controllaScena(Object.assign({ tipo: 'corsa' }, cat.corsa.esempio, { corsie: [['Noi', 'M'.repeat(n), true], ['Loro', 'In attesa', false]] }, x)).length;
   assert.deepStrictEqual([c(22), c(23), c(28, { sbaglia: true }), c(29, { sbaglia: true })].map(Boolean), [false, true, false, true]);
