@@ -1,7 +1,7 @@
 // Test di video/suono.js: node video/prova-suono.js (l ultimo gruppo usa ffmpeg con un video finto; senza ffmpeg si salta e lo dice)
 'use strict';
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
-const { execFileSync, spawnSync } = require('child_process');
+const { execFile, execFileSync, spawnSync } = require('child_process');
 const S = require('./suono.js');
 const T0 = { dur: 25.9, tagli: [5.5, 10, 14.5, 19, 22.4], cuore: [23.5, 24.5], titolo: 0.25 };
 const ev = (...x) => x.map(([t, tipo]) => ({ t, tipo }));
@@ -129,8 +129,8 @@ if (conVideo) prove['file vero: immagine identica, un solo audio e non quello di
 };
 // tutte le scene del catalogo, a gruppi di quattro, e i casi poveri di azioni: il suono rientra nei valori approvati oppure si ferma
 let rientrati = 0;
+const solo = process.argv[2] === '--gruppo' ? 'catalogo ' + Number(process.argv[3]) + ':' : '', gruppi = [];   // --gruppo n: un gruppo solo, lo lancia il giro completo
 if (conVideo) {
-  const gruppi = [];
   for (let i = 0; i < tipi.length; i += 4) gruppi.push([0, 1, 2, 3].map(k => tipi[(i + k) % tipi.length]));
   gruppi.push([], [tipi[0]], [tipi[1], tipi[2]]);
   gruppi.forEach((g, q) => { prove['catalogo ' + q + ': ' + (g.join(', ') || 'nessuna scena')] = () => {
@@ -149,6 +149,19 @@ if (conVideo) {
 } else { console.log('ffmpeg non trovato: prove sul file vero saltate'); if (process.env.CI) process.exit(1); }
 prove['almeno un reel del catalogo rientra: i limiti non bloccano tutto'] = () => assert.ok(!conVideo || rientrati > 0);
 let ko = 0;
-Object.keys(prove).forEach(n => { try { prove[n](); console.log('  ok  ' + n); } catch (e) { ko++; console.log('  KO  ' + n + '\n      ' + e.message); } });
+const eCat = n => /^catalogo /.test(n), fai = n => { try { prove[n](); console.log('  ok  ' + n); } catch (e) { ko++; console.log('  KO  ' + n + '\n      ' + e.message); } };
+if (solo) { Object.keys(prove).filter(n => n.startsWith(solo)).forEach(fai); console.log('rientrati ' + rientrati); process.exit(ko || !solo ? 1 : 0); }
+/** I gruppi del catalogo girano insieme, uno per processore: in fila non stavano nei 14 minuti del workflow. */
+const catalogo = () => new Promise(fine => { let q = 0, attivi = 0; const quanti = Math.max(1, Math.min(4, os.cpus().length));
+  const via = () => { if (q >= gruppi.length && !attivi) return fine();
+    while (attivi < quanti && q < gruppi.length) { const n = q++; attivi++;
+      execFile('node', [__filename, '--gruppo', String(n)], { encoding: 'utf8', maxBuffer: 1e8 }, (e, out, err) => { attivi--;
+        const m = /^rientrati (\d+)$/m.exec(out || ''); if (e || !m) { ko++; if (!/^  KO  /m.test(out || '')) console.log('  KO  catalogo ' + n + ' interrotto: ' + String(err || e).slice(0, 300)); }
+        rientrati += m ? Number(m[1]) : 0; process.stdout.write((out || '').replace(/^rientrati .*\n?/m, '')); via(); }); } }; via(); });
+(async () => {
+Object.keys(prove).filter(n => !eCat(n) && !/^almeno un reel/.test(n)).forEach(fai);
+if (conVideo) await catalogo();
+Object.keys(prove).filter(n => /^almeno un reel/.test(n)).forEach(fai);
 if (conVideo) console.log('reel del catalogo nei valori approvati: ' + rientrati + ' su ' + Object.keys(prove).filter(n => /^catalogo /.test(n)).length);
 console.log(ko ? ko + ' falliti' : 'tutti superati'); process.exit(ko ? 1 : 0);
+})();
