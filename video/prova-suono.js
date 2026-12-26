@@ -64,7 +64,7 @@ const prove = {
     assert.strictEqual(S.improntaSuono(), S.IMPRONTA, 'strumenti, accordi o parametri cambiati: serve un nuovo si di Dino sul suono, non una nuova impronta');
     const src = fs.readFileSync(path.join(__dirname, 'suono.js'), 'utf8'), prova = (a, b) => { assert.ok(src.split(a).length === 2, a);
       const m = { exports: {} }; new Function('module', 'exports', 'require', src.replace(a, () => b))(m, m.exports, Object.assign(x => require(x), { main: null })); return m.exports; };
-    [['LAM = [45,', 'LAM = [44,'], ['0.30 * Math.sin(2 * f)', '0.31 * Math.sin(2 * f)'], ['TONI = [0, 2, -2, 3]', 'TONI = [0, 2, -2, 5]'], ['lraMax: 4.8', 'lraMax: 5.8'], ['BANDA_OLTRE = 0.5', 'BANDA_OLTRE = 0.8'], ['tetto: 1.5', 'tetto: 3']].forEach(([a, b]) => {
+    [['LAM = [45,', 'LAM = [44,'], ['0.30 * Math.sin(2 * f)', '0.31 * Math.sin(2 * f)'], ['TONI = [0, 2, -2, 3]', 'TONI = [0, 2, -2, 5]'], ['lraMax: 4.8', 'lraMax: 5.8'], ['BANDA_OLTRE = 0.5', 'BANDA_OLTRE = 0.8'], ['tetto: 1.5', 'tetto: 3'], ['tetto: [1.5, 1.5, 2]', 'tetto: [1.5, 1.5, 4]'], ['TENTATIVI = 5', 'TENTATIVI = 9']].forEach(([a, b]) => {
       const X = prova(a, b); assert.notStrictEqual(X.improntaSuono(), S.IMPRONTA, a); assert.throws(() => X.crea('x', 'y', 'z'), /approvati/, a); });
     assert.strictEqual(prova('// strumenti\n', '// altro commento\n\n').improntaSuono(), S.IMPRONTA, 'un commento non conta');
   },
@@ -78,6 +78,29 @@ const prove = {
     a.forEach((x, i) => assert.ok(Math.abs(x.db - b[i].db) < 0.1, x.tipo));
   }
 };
+prove['toni: si corregge solo se serve, quanto basta, entro i massimi e uguale per effetti e fondo'] = () => {
+  const spettro = v => { const o = new Float64Array(2048); [[60, 250], [250, 2000], [2000, 9000]].forEach(([a, z], b) => { const i0 = Math.ceil(a / 11.71875), i1 = Math.floor(z / 11.71875); for (let i = i0; i < i1; i++) o[i] = Math.pow(10, v[b] / 10) / (i1 - i0); }); return o; };
+  const c = v => S.correzione(spettro(v), v);
+  assert.strictEqual(c([-25.3, -23.4, -36.6]), null, 'gia nei limiti: non si tocca'); assert.strictEqual(c([-25.9, -23.9, -36]), null, 'sul bordo del limite: non si tocca');
+  assert.strictEqual(c([-25.3, -23.4, -32]), null, 'troppo lontano: si ferma'); assert.strictEqual(c([-25.3, -23.4, NaN]), null);
+  const g = c([-26, -23.2, -35.6]); assert.ok(g && g[2] < 0 && g[0] >= 0 && g.every((x, i) => Math.abs(x) <= S.TIMBRO.tetto[i]), JSON.stringify(g)); assert.deepStrictEqual(S.TIMBRO.tetto, [1.5, 1.5, 2]);
+  const db = (tipo, f, h) => 10 * Math.log10(S.risposta(S.filtro(tipo, f, S.TIMBRO.q, -2), 2 * Math.PI * h / 48000));
+  assert.ok(Math.abs(db('mensolaAlti', S.TIMBRO.freq[2], 20000) + 2) < 0.1 && Math.abs(db('mensolaAlti', S.TIMBRO.freq[2], 60)) < 0.05 && Math.abs(db('mensolaBassi', 250, 20) + 2) < 0.1 && Math.abs(db('campana', 700, 700) + 2) < 0.01, 'filtri larghi e dolci');
+  const m = S.componi(leggi({ eventi: REEL }), 'x'), n = S.intona(m, [0.5, 0, -1.5]), a = S.stacchi(m, 1.6, 1), b = S.stacchi(n, 1.6, 1);
+  assert.strictEqual(n.effetti[0].length, m.effetti[0].length); a.forEach((x, i) => assert.ok(Math.abs(x.db - b[i].db) < 1.5, x.tipo + ' ' + x.db + ' ' + b[i].db));
+  const u = S.intona(m, [0, 0, 0]); assert.ok(u.effetti.concat(u.fondo).every((x, i) => x === m.effetti.concat(m.fondo)[i]), 'senza correzione gli stessi campioni');
+};
+prove['combinazioni: prima quella di sempre, poi al massimo quattro diverse, sempre nello stesso ordine'] = () => {
+  const T = leggi({ eventi: REEL }), a = S.semi(T, 'x'), combo = s => { const m = S.componi(T, s); return m.tono + '/' + m.giro; };
+  assert.strictEqual(a[0], 'x'); assert.strictEqual(a.length, 5); assert.deepStrictEqual(a, S.semi(T, 'x')); assert.strictEqual(new Set(a.map(combo)).size, 5, 'tutte diverse');
+};
+prove['motivi per K-Hub: codici della prova con meno problemi, mai testo libero'] = () => {
+  const m = x => S.motivi(x).join();
+  assert.strictEqual(m('nessun equilibrio nelle misure: 0/1.6:1 dinamica 5 LU, bassi -23.9 dB, alti -34.1 dB (dinamica prima 6.3) | 0/2:1 alti -35.9 dB (dinamica prima 4.1)'), 'toni', 'la dinamica di prima non conta');
+  assert.strictEqual(m('nessun equilibrio nelle misure: 0/1.6:1 dinamica 5 LU, medi -22 dB'), 'dinamica,toni');
+  assert.strictEqual(m('nessun equilibrio nelle misure: 0/1.3:1 un effetto coperto dal fondo (10.7 dB)'), 'effetti');
+  assert.deepStrictEqual([m('strumenti, accordi o parametri diversi da quelli approvati (x)'), m('tagli non validi'), m('nessun equilibrio nelle misure: '), m()], ['stile', 'errore', 'errore', 'errore']);
+};
 const conVideo = spawnSync('ffmpeg', ['-version']).status === 0;
 if (conVideo) prove['file vero: immagine identica, un solo audio e non quello di partenza, niente file se qualcosa non va'] = () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'prova-suono-')), f = n => path.join(d, n), gira = (...a) => spawnSync('node', [path.join(__dirname, 'suono.js')].concat(a.map(f)), { encoding: 'utf8' });
@@ -86,9 +109,10 @@ if (conVideo) prove['file vero: immagine identica, un solo audio e non quello di
     for (let n = 0; n < 4 && !(r && r.status === 0); n++) {   // l immagine decide tonalita e accordi: se con una il suono si ferma si prova la successiva
       execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x' + (100000 + n * 7919).toString(16).padStart(6, '0') + ':s=54x96:r=30:d=' + T.dur, '-f', 'lavfi', '-i', 'sine=f=3000:d=' + T.dur, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', f('v.mp4')]);
       fs.writeFileSync(f('u.mp4'), 'vecchio'); r = gira('v.mp4', 't.json', 'u.mp4');
+      const es = JSON.parse(fs.readFileSync(f('u.json'), 'utf8')); assert.strictEqual(es.esito, r.status ? 'fermato' : 'ok'); assert.ok(r.status || (es.combinazione && es.tentativi >= 1 && es.tentativi <= 5 && es.correzione.toni.length === 3), JSON.stringify(es)); assert.ok(!r.status || (es.motivi.length && es.motivi[0] !== 'tempo'), JSON.stringify(es));
       if (r.status) assert.ok(!fs.existsSync(f('u.mp4')), 'fermato: il file di prima non resta');
     }
-    assert.strictEqual(r.status, 0, r.stderr); assert.ok(/toni -?[\d.]+ -?[\d.]+ -?[\d.]+, livelli /.test(r.stdout), r.stdout);
+    assert.strictEqual(r.status, 0, r.stderr); assert.ok(/toni -?[\d.]+ -?[\d.]+ -?[\d.]+ \(prima .+ dB\), livelli /.test(r.stdout), r.stdout);
     const md5 = x => execFileSync('ffmpeg', ['-v', 'error', '-i', f(x), '-map', '0:v', '-c', 'copy', '-f', 'md5', '-'], { encoding: 'utf8' });
     assert.strictEqual(md5('u.mp4'), md5('v.mp4'));
     // il fischio a 3 kHz del video di partenza non deve restare

@@ -146,7 +146,7 @@ jobs:
       - name: Suono per TikTok
         if: steps.dati.outputs.tiktok == 'true' && steps.dati.outputs.sito != 'true'
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 12   # fino a cinque combinazioni di tonalita e accordi
         run: node video/suono.js reel-tt.mp4 reel-tt.tempi.json reel-tt-suono.mp4
 
       # voce di Dino (2026-12-22, video/voce.py): solo se K-Hub manda i testi (interruttore in Impostazioni > Social, spento finche
@@ -267,6 +267,7 @@ jobs:
             reel-45.mp4
             reel-tt.mp4
             reel-tt-suono.mp4
+            reel-tt-suono.json
             reel-voce.mp4
             reel-45-voce.mp4
             reel-tt-voce.mp4
