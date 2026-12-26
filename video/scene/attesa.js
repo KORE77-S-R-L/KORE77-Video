@@ -12,7 +12,7 @@ module.exports = {
   disegna(c, s) {
     const { ev, b, k, C, box, tw, to, riga, esc, r2 } = c;
     const testa = 78, hn = 150, g = 12, col = s.giorni <= 5 ? s.giorni : 7, rig = Math.ceil(s.giorni / col), yg = b.y + testa + hn + 18, w = (b.w - g * (col - 1)) / col, h = Math.min(w * 1.4, (b.y + b.h - yg - g * (rig - 1)) / rig);
-    box('t', b.x, b.y, b.w - c.nota(150), testa, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.richiesta, b.w - c.nota(150) - 20, 42, 0.62)}px;`, esc(s.richiesta));
+    box('t', b.x, b.y, b.w - c.nota(150), testa, 'mo mo-l', `display:flex;align-items:center;font-size:38px;`, esc(s.richiesta));
     box('e', b.x + b.w - c.nota(150), b.y, c.nota(150), testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
     const wl = Math.round(b.w * 0.4), wa = b.w - wl - 20, fn = Math.min(riga(s.lavoro[0], wl, 76, 0.66), riga(s.attesa[0], wa, 76, 0.66));
     const num = (v, colr) => `<div class="mo mo-t" style="left:0;top:4px;font-size:${fn}px;color:${colr};white-space:nowrap;">${esc(v[0])}</div><div class="mo" style="left:0;top:98px;font-family:Inter,sans-serif;font-size:36px;color:${C.testo};white-space:nowrap;">${esc(v[1])}</div>`;

@@ -532,7 +532,7 @@ function main() {
   const d = JSON.parse(fs.readFileSync(datiFile, 'utf8'));
   // reel45: lo stesso reel in 4:5 per LinkedIn
   if (tipo === 'reel45') { G = GEO.reel45; H = G.H; }
-  if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; d.modello = 'notte'; }   // solo quando il workflow lo chiede (dati con tiktok). Sempre scuro (2026-12-25): la descrizione di TikTok e bianca, sul chiaro non si legge
+  if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; }   // solo quando il workflow lo chiede (dati con tiktok). Sempre scuro (2026-12-25): la descrizione di TikTok e bianca, sul chiaro non si legge
   if (tipo === 'storia' && !(/^collaudo-/.test(String(d.id || '')) && d.racconto && d.racconto.storia)) delete d.racconto;   // il racconto e solo del reel: la storia resta quella del carosello, identica
   if ((tipo || 'reel') === 'reel' || tipo === 'reel45' || tipo === 'tiktok') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
