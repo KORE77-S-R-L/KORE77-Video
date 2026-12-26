@@ -6,8 +6,8 @@ from bpy_extras.object_utils import world_to_camera_view
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 RIS, OUT = os.path.abspath(arg('risorse', 'ris')), os.path.abspath(arg('out', 'fuori')); QUI = os.path.dirname(os.path.abspath(__file__))
-FPS, DUR = 30, float(arg('durata', '3.4')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 1.00, float(arg('chiude', '2.5')), float(arg('chiude', '2.5')) + 0.62      # il coperchio si alza fra questi secondi
-random.seed(41); os.makedirs(OUT, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
+FPS, DUR = 30, float(arg('durata', '3.4')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 1.00, float(arg('chiude', '2.25')), float(arg('chiuso', '3.12'))      # il coperchio si alza fra questi secondi
+random.seed(41); noise.seed_set(41); os.makedirs(OUT, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v] + [1]
@@ -156,6 +156,7 @@ def px(p): v = world_to_camera_view(sc, co, Vector(p)); return [round(v.x * 1080
 PQ = []
 for f in range(N):
     sc.frame_set(f); bpy.context.view_layer.update(); PQ.append([px(o.matrix_world @ v.co) for o in (RT, ET) for v in o.data.vertices] + [px((0, -D / 2, 0)), px((-W / 2, D / 2, H)), px((W / 2, D / 2, H))])
+import hashlib; print('VELINA', hashlib.md5(repr([tuple(round(q, 4) for q in p) for p in P0 + P1]).encode()).hexdigest())      # deve essere uguale in ogni pezzo: il seme di noise parte dall ora se non si fissa
 json.dump(PQ, open(os.path.join(OUT, 'posizioni.json'), 'w'))
 json.dump({'fotogramma': N - 1, 'etichetta': PQ[-1][4:8], 'ferma da': next(f for f in range(N) if all(q[4:8] == PQ[-1][4:8] for q in PQ[f:]))}, open(os.path.join(OUT, 'etichetta.json'), 'w'))
 for f in (0, N // 3, N - 1): print('SCAFF px', f, PQ[f])

@@ -99,7 +99,7 @@ jobs:
           python3 blender/risorse.py ris 2
           sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null; node blender/etichette2.js
           DA=$(( ${{ matrix.p }} * 17 )); A=$(( DA + 17 ))
-          "$RUNNER_TEMP/bl/blender" -b --factory-startup --python-exit-code 1 -P blender/scena2.py -- --risorse ris --campioni 16 --out fuori --da-a $DA,$A | grep -E "TEMPO|Error|error"
+          "$RUNNER_TEMP/bl/blender" -b --factory-startup --python-exit-code 1 -P blender/scena2.py -- --risorse ris --campioni 16 --out fuori --da-a $DA,$A | grep -E "VELINA|TEMPO|Error|error"
           [ "$(ls fuori/q*.png | wc -l)" = $(( A - DA )) ]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: "finale2-${{ matrix.p }}", path: fuori, retention-days: 3 }
