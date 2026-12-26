@@ -6,7 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 RIS, OUT = os.path.abspath(arg('risorse', 'ris')), os.path.abspath(arg('out', 'fuori')); QUI = os.path.dirname(os.path.abspath(__file__))
-FPS, DUR = 30, float(arg('durata', '3.4')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 0.85, float(arg('chiude', '2.5')), float(arg('chiude', '2.5')) + 0.62      # il coperchio si alza fra questi secondi
+FPS, DUR = 30, float(arg('durata', '3.4')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 1.00, float(arg('chiude', '2.5')), float(arg('chiude', '2.5')) + 0.62      # il coperchio si alza fra questi secondi
 random.seed(41); os.makedirs(OUT, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
