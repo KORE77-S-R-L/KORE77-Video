@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), H = require('../hf-reel.js'), pp = require('puppeteer-core');
 const OUT = path.resolve(process.argv[2] || 'fotogrammi'), T = [0.6, 3.1, 3.5, 3.76, 3.79, 3.85, 7.6, 12.1, 14.3, 19.5];
 const TM = [0.3, 1.5, 2.8, 4, 5.5, 7, 8, 9.5, 11, 12.5, 14, 15.5, 17, 18.5, 20, 21.5];
-const LAVORI = [["eco","reel",[0.2,3.1,7.6,12.1,16.4,17.9,19.6]],["asset","reel",[0.2,3.1,7.6,12.1,16.4,17.9,19.6]],["kpi","reel",[0.2,3.1,7.6,12.1,16.4,17.9,19.6]],["omni","reel",[0.2,3.1,7.6,12.1,16.4,17.9,19.6]],["meri","reel",[0.2,17.9]]];
+const LAVORI = [["sell","reel",[0.2,3.08,7.6,12.2,16.2,19]],["sell","reel45",[0.2,3.08,7.6,12.2,16.2,19]],["ins","reel",[0.2,3.08,7.6,12.2,16.2,19]],["ins","reel45",[0.2,3.08,7.6,12.2,16.2,19]],["tra","reel",[0.2,3.08,7.6,12.2,16.2,19]],["tra","tiktok",[0.2,3.08,7.6,12.2,16.2,19]],["meri","reel45",[0.2,3.08,7.6,12.2,16.2,19]],["prog","reel45",[0.2,3.08,7.6,12.2,16.2,19]]];
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const b = await pp.launch({ executablePath: process.env.HYPERFRAMES_BROWSER_PATH, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox'] });

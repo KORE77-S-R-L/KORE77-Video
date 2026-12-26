@@ -97,7 +97,7 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
     for (const [formato, H, X, Z1, Y0, Y1] of [['reel', 1920, 72, 960, 250, 1480], ['reel45', 1350, 130, 950, 64, 1286], ['tiktok', 1920, 72, 900, 250, 1440]]) {
       const dir = path.join(base, formato); fs.mkdirSync(dir); execFileSync(process.execPath, [__filename, 'pagine', formato, dir], { stdio: ['ignore', 'ignore', 'inherit'] });
       await p.setViewport({ width: 1080, height: H }); const casi = JSON.parse(fs.readFileSync(path.join(dir, 'casi.json'), 'utf8'));
-      for (const id of Object.keys(casi)) {
+      for (const id of Object.keys(casi).slice(0, +process.env.CASI || 99)) {
         const R = casi[id].R; errori = []; await p.goto(pathToFileURL(path.join(dir, id, 'index.html')).href); await p.evaluate(() => document.fonts.ready);
         const quanti = (a, z) => p.evaluate(async (a, z) => { const px = async u => { const i = new Image(); i.src = 'data:image/png;base64,' + u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
           const A = await px(a), B = await px(z); let k = 0; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 10) k++; return k; }, a, z);
@@ -140,6 +140,13 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
         if (il >= 0 && !visti) male.push('simbolo della lista non trovato'); coperte.forEach(x => male.push('il simbolo copre: ' + x));
         // fogli dei fotogrammi da guardare: SCHEDE=cartella
         if (process.env.SCHEDE) { fs.mkdirSync(process.env.SCHEDE, { recursive: true }); let j = 0; for (const t of [0, RA.copertinaMs(R) / 1000, R.COP + 0.15, R.COP + R.PUNTO - 0.35, R.COP + R.PUNTO + 0.05, R.COP + 2 * R.PUNTO - 0.35, R.COP + 2 * R.PUNTO + 0.05, R.C0 - 0.35, R.C0 + 0.1, R.FINE - 0.1]) { await vai(t); await p.screenshot({ path: path.join(process.env.SCHEDE, formato + '-' + id.padStart(2, '0') + '-' + (j++) + '.jpg'), type: 'jpeg', quality: 60 }); } }
+        // finale (Dino, 2026-12-26): il cuore si vede almeno 2,2 s e fa due doppi battiti interi prima di uscire, a ogni fotogramma
+        { const c = []; for (let q = Math.ceil(R.FINE * 30); q < R.DUR * 30 - 1; q++) { await vai(q / 30); c.push(await p.evaluate(() => { const e = document.querySelector('#cuore'), g = getComputedStyle(e), v = e.closest('.clip'); return { o: v && getComputedStyle(v).visibility === 'hidden' ? 0 : +g.opacity, k: g.transform === 'none' ? 1 : new DOMMatrix(g.transform).a }; })); }
+          const si = c.filter(x => x.o > 0.9), cime = si.filter((x, i) => i && si[i + 1] && x.k > 1.04 && x.k > si[i - 1].k && x.k >= si[i + 1].k), grandi = cime.filter(x => x.k > 1.09).length;
+          if (c.filter(x => x.o > 0.5).length / 30 < 2.2) male.push('cuore visibile solo ' + (c.filter(x => x.o > 0.5).length / 30).toFixed(1) + ' s'); if (grandi !== 2 || cime.length !== 4) male.push('battiti del cuore: ' + grandi + ' grandi e ' + (cime.length - grandi) + ' piccoli, ne servono 2 e 2');
+          if (si.length && si[si.length - 1].k > 1.02) male.push('il cuore esce a meta battito'); }
+        // la scritta che i numeri sono di esempio: una volta sola in tutto il video (piu il ritorno all apertura)
+        { const e = await p.evaluate(() => new Set([...document.querySelectorAll('.clip:not(#s-rit) *')].filter(x => !x.children.length && /^(numeri di )?esempio$/i.test(x.textContent.trim())).map(x => x.closest('.clip').id)).size); if (e !== 1) male.push('scritta di esempio: ' + e + ' volte'); }
         await vai(0); const a = await p.screenshot({ encoding: 'base64' }); await vai(R.DUR - 1 / 30); const z = await p.screenshot({ encoding: 'base64' });
         const diversi = await quanti(a, z);
         if (diversi > 50) male.push('anello: ' + diversi + ' punti diversi'); errori.forEach(e => male.push('errore: ' + e));
