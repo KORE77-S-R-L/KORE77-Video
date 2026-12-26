@@ -17,7 +17,7 @@ jobs:
           bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
           mkdir -p out
           for d in 22.800000 25.300000; do ffmpeg -v error -y -f lavfi -i color=black:s=108x192:r=30 -t $d -c:v libx264 -pix_fmt yuv420p nero-$d.mp4; done
-          printf '%s\n' 'a base x' 'b base x' 'c base x' 'd base x' 'e base x' 'c f1 250,700,1400' 'a f1 250,700,1400' 'b f1 250,700,1400' 'c f2 200,700,1000' 'a f2 200,700,1000' 'b f2 200,700,1000' | xargs -P 4 -L 1 bash prova/una.sh
+          cat prova/giri.txt | xargs -P 4 -L 1 bash prova/una.sh
           cat out/*.txt | cut -c1-1500
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
