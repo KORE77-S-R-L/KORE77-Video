@@ -51,7 +51,7 @@ module.exports = {
     };
     if (s.fermi) s.trovati.forEach((j, i) => verde(j, 0.1 + i * 0.08, true));
     if (s.domanda) {
-      box('d', b.x, b.y, b.w, hd, 'mo mo-f', `border-radius:30px;border-bottom-left-radius:6px;background:${C.pieno};color:${C.suPieno};font-family:Inter,sans-serif;font-weight:700;font-size:${riga(s.domanda, b.w - 70, 50, 0.56)}px;`, esc(s.domanda));
+      box('d', b.x, r2(b.y + Math.max(0, alto - 12 - 34 - hd - b.y)), b.w, hd, 'mo mo-f', `border-radius:30px;border-bottom-left-radius:6px;background:${C.pieno};color:${C.suPieno};font-family:Inter,sans-serif;font-weight:700;font-size:${riga(s.domanda, b.w - 70, 50, 0.56)}px;`, esc(s.domanda));
       if (!entra('d', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 0)) ev('messaggio', 'd');
       [0, 1, 2].forEach(j => {
         const ora = t1 + passa * j / 3;   // la ricerca: il capo guardato si alza, gli altri aspettano

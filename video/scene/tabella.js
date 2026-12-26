@@ -1,5 +1,5 @@
 /** tabella: si compila una casella alla volta. Una casella vuota e voluta solo se dichiarata in "vuota": bordo rosso tratteggiato, senza segnaposto.
- *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota, 40 caratteri, 50 se larga), larga (solo 16:9),
+ *  { colonne: [..] da 2 a 4, righe: [[..]] da 2 a 5, vuota: [riga, colonna] (facoltativa), scritta (con vuota, 40 caratteri, 50 se larga), fascia: true (facoltativo: la scritta su una fascia rossa piena, per i fondi dove il rosso si legge poco), larga (solo 16:9),
  *  esempio: true (facoltativo) scrive "esempio" sotto le righe, quando i dati non vengono dal testo; riempie: [riga, colonna] (facoltativa): la tabella parte gia piena e si riempie solo quella casella, in verde; tempi: uno solo;
  *  risposta: true (facoltativa, con riempie sull ultima riga): quella riga e una fascia unica staccata dalle altre, perche e la risposta e non un dato }. tempi (facoltativo, secondi): uno per riga, poi vuota; poi, facoltativi, uno per colonna. */
 'use strict';
@@ -18,7 +18,7 @@ module.exports = {
     const v = s.vuota;
     s.righe.forEach((r, i) => r.forEach((x, j) => { const voluta = v && v[0] === i && v[1] === j; if (voluta ? x : !x || /^[\s?.\-]+$/.test(x) || String(x).length > max) ko.push(`casella ${i + 1},${j + 1} ${voluta ? 'voluta vuota ma scritta' : 'vuota, segnaposto o oltre ' + max + ' caratteri'}`); }));
     if (v && !(s.righe[v[0]] && v[1] > 0 && v[1] < n)) ko.push('vuota non indica una casella');
-    if (v) t('scritta', s.larga ? 50 : 40);
+    if (v) t('scritta', s.larga ? 50 : 40); if (s.fascia !== undefined && !(s.fascia === true && v)) ko.push('fascia: solo true, con vuota');
     if (s.stretta && lunghi(s).reduce((a, x) => a + x * CAR + SPAZIO, 12 * (n - 1)) > STRETTA) ko.push('tabella troppo larga per la colonna del volto');
     if (s.riempie && (v || !(s.righe[s.riempie[0]] && s.riempie[1] > 0 && s.riempie[1] < n))) ko.push('riempie non indica una casella, o c e anche vuota');
     if (s.risposta !== undefined && !(s.risposta === true && n === 2 && s.riempie && s.riempie[0] === s.righe.length - 1)) ko.push('risposta: solo true, con 2 colonne e riempie sull ultima riga');
@@ -61,7 +61,7 @@ module.exports = {
     if (s.vuota) {
       const tv = quando(m, 0.9 + m * 0.6), e = `x${s.vuota[0]}-${s.vuota[1]}`;
       to(e, { borderColor: C.ko, borderWidth: 6, duration: 0.25 }, tv); [0.3, 0.7].forEach(q => { to(e, { scale: 1.06, duration: 0.15 }, tv + q); to(e, { scale: 1, duration: 0.2 }, tv + q + 0.15); });
-      const wf = fondo(c, s); box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', `color:${C.ko};font-size:${riga(s.scritta, wf - 40, 50, 0.6)}px;`, esc(s.scritta));
+      const wf = fondo(c, s); box('z', b.x, b.y + b.h - hs, wf, hs, 'mo mo-f mo-t', (s.fascia ? 'border-radius:18px;background:#B23A2A;color:#fff;' : `color:${C.ko};`) + `font-size:${riga(s.scritta, wf - (s.fascia ? 70 : 40), 50, s.fascia ? 0.64 : 0.6)}px;`, esc(s.scritta));
       tw('z', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, tv + 0.2); ev('errore', 'z');
     }
   }

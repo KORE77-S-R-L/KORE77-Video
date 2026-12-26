@@ -43,7 +43,7 @@ const css = M => `.pi-a { position: absolute; } .pi-m { font-family: Montserrat,
 ` + Object.keys(FONDI).map(f => M.css(FONDI[f].tema).replace(/^\s*\.mo/gm, `  .pz-${f} .mo`)).join('\n');
 
 function reel(d, o) {
-  const { R, W, H, X, L, Y0, Y1, M, battiti, ANELLO, fine, cuoreFondo, eventi } = o, mo = d.mostra, q = mo.pieno, A = Y1 - Y0, el = [], tl = [];
+  const { R, W, H, X, L, Y0, Y1, M, battiti, ANELLO, fine, cuoreFondo, basso, eventi } = o, mo = d.mostra, q = mo.pieno, A = Y1 - Y0, el = [], tl = [];
   R.DUR = Math.round((R.FINE + CODA) * 10) / 10;
   const to = (s, al, t, dur, ease) => tl.push(`tl.to('${s}', ${JSON.stringify(Object.assign({}, al, { duration: r2(dur), ease: ease || 'power3.out' }))}, ${r2(t)});`);
   const ft = (s, da, al, t) => tl.push(`tl.fromTo('${s}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(t)});`);
@@ -55,7 +55,9 @@ function reel(d, o) {
   const testo = (k, s, y, h, c) => zona(k, y, h, 'pi-t', `font-size:${misura(s, L, h, 54, 40, INTER, 1.28)}px;color:${c};`, esc(s), true);
   // "esempio" solo nella copertina: la scritta delle altre scene resta al suo posto ma vuota
   const muta = h => h.replace(/>(\s*)esempio(\s*)</g, '><');
-  const disegno = (id, s, y, h, a, D, f, fermo, apre) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + (id === 'cop-mo' || id === 'rit-mo' ? x => x : muta)(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, eventi: fermo ? null : eventi, apre })) + '</div>';
+  // nella copertina invece si deve leggere anche dal telefono
+  const grande = h => h.replace(/font-size:32px;([^"<>]*"[^<>]*>esempio<)/g, 'font-size:44px;$1');
+  const disegno = (id, s, y, h, a, D, f, fermo, apre) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + (id === 'cop-mo' || id === 'rit-mo' ? grande : muta)(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, eventi: fermo ? null : eventi, apre })) + '</div>';
 
   const tempi = [0, R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE];
   // apertura: gia tutta leggibile al primo fotogramma, uguale a quella che torna alla fine
@@ -80,14 +82,14 @@ function reel(d, o) {
   clip('s-cop', 0, R.COP, cop('cop', false), 2, 2);
 
   // chiusura: il disegno che dice il risultato resta in alto fino alla fine
-  const f = q.fondi[4], c = FONDI[f], hs = q.chiusura ? 400 : 0, ht = q.chiusura ? 380 : 520, y0 = q.chiusura ? hs + 30 : 130, scuro = f === 'notte', invito = q.segui ? 'Segui KORE77' : 'Leggi su kore77.com';
+  const f = q.fondi[4], c = FONDI[f], hs = q.chiusura ? 400 : 0, ht = q.chiusura ? 380 : 400, y0 = q.chiusura ? hs + 30 : 130, scuro = f === 'notte', invito = q.segui ? 'Segui KORE77' : 'Leggi su kore77.com';
   clip('s-fin', R.C0, R.FINE + 0.6, (q.chiusura ? disegno('fin-mo', q.chiusura, 0, hs, R.C0, R.FINE - R.C0, f) : '') + titolo('fin-t', d.chiusuraTitolo, y0, ht, c.tit) + testo('fin-x', d.chiusuraTesto, y0 + ht + 24, 150, c.txt) +
     `<div class="pi-a pi-m fin-b" style="left:${X}px;top:${r2(Y0 + y0 + ht + 200)}px;height:116px;padding:0 54px;border-radius:58px;display:flex;align-items:center;white-space:nowrap;letter-spacing:0;font-size:50px;background:${scuro ? '#C9A962' : '#0F172A'};color:${scuro ? '#0F172A' : '#F6EEDD'};">${invito}</div>`, 2, 2);
   ft('.fin-t', { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, R.C0 + 0.05); ft('.fin-x', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, R.C0 + 0.45); ft('.fin-b', { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.8)' }, R.C0 + 0.8);
 
   // cuore su fondo pulito: prima esce, poi torna l apertura. Mai uno sopra l altro
   const F = R.FINE, ar = r2(R.DUR - ANELLO), via = r2(ar - 0.34);
-  clip('s-fine', F, R.DUR, `<div id="fine-velo" class="pi-a" style="left:0;top:0;width:${W}px;height:${H}px;background:${cuoreFondo};"></div><img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - CUORE) / 2}px;top:${(H - CUORE) / 2 - 40}px;width:${CUORE}px;">`, 4, 4);
+  clip('s-fine', F, R.DUR, `<div id="fine-velo" class="pi-a" style="left:0;top:0;width:${W}px;height:${H}px;background:${cuoreFondo};">${basso ? `<div class="pi-a" style="left:0;top:${H - 480}px;width:${W}px;height:480px;background:linear-gradient(180deg,rgba(74,54,8,0) 0%,rgba(74,54,8,0.62) 55%,rgba(74,54,8,0.8) 100%);"></div>` : ''}</div><img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - CUORE) / 2}px;top:${(H - CUORE) / 2 - 40}px;width:${CUORE}px;">`, 4, 4);
   ft('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.45, ease: 'power1.inOut' }, F); ft('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'power2.out' }, F + 0.45);
   battiti.forEach(t => { to('#cuore', { scale: 1.13 }, t, 0.09, 'power2.out'); to('#cuore', { scale: 1 }, t + 0.09, 0.14, 'power2.in'); to('#cuore', { scale: 1.08 }, t + 0.26, 0.08, 'power2.out'); to('#cuore', { scale: 1 }, t + 0.34, 0.16, 'power2.in'); });
   to('#cuore', { opacity: 0 }, via, 0.3, 'power1.in');

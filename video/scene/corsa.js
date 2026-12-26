@@ -5,7 +5,7 @@ module.exports = {
   tipo: 'corsa',
   controlla(s, t, ko) {
     t('evento', 28); if (s.sbaglia !== undefined && s.sbaglia !== true) ko.push('sbaglia solo true');
-    if (!Array.isArray(s.corsie) || s.corsie.length !== 2 || s.corsie.some(v => !v || !v[0] || !v[1] || String(v[0]).length > 22 || String(v[1]).length > 22)) ko.push('2 corsie [chi, esito, arriva]');
+    if (!Array.isArray(s.corsie) || s.corsie.length !== 2 || s.corsie.some(v => !v || !v[0] || !v[1] || String(v[0]).length > 22 || String(v[1]).length > 28)) ko.push('2 corsie [chi 22, esito 28, arriva]');
     else if (!s.corsie.some(v => v[2] === true) || !s.corsie.some(v => !v[2])) ko.push('una corsia arriva e una no');
   },
   disegna(c, s) {

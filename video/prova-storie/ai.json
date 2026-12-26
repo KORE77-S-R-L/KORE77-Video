@@ -18,7 +18,7 @@
    "testo": "Stessa domanda, risposta diversa: zero."
   }
  ],
- "chiusuraTitolo": "Non sapeva dell'ordine già fatto",
+ "chiusuraTitolo": "L'AI non sapeva dell'ordine già fatto",
  "chiusuraTesto": "Scegliete una richiesta e scrivete quali dati servono.",
  "mostra": {
   "copertina": {
@@ -32,7 +32,7 @@
     ],
     [
      "Riordinare i pantaloni",
-     "6, e non servivano",
+     "Ne riordina 6: non servivano",
      false
     ]
    ],
@@ -87,7 +87,8 @@
      2,
      1
     ],
-    "scritta": "10 meno 4: ne riordina sei"
+    "scritta": "10 meno 4: ne riordina sei",
+    "fascia": true
    },
    {
     "tipo": "tabella",
