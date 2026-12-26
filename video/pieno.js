@@ -43,7 +43,7 @@ const css = M => `.pi-a { position: absolute; } .pi-m { font-family: Montserrat,
 ` + Object.keys(FONDI).map(f => M.css(FONDI[f].tema).replace(/^\s*\.mo/gm, `  .pz-${f} .mo`)).join('\n');
 
 function reel(d, o) {
-  const { R, W, H, X, L, Y0, Y1, M, battiti, ANELLO, fine, cuoreFondo, basso, eventi } = o, mo = d.mostra, q = mo.pieno, A = Y1 - Y0, el = [], tl = [];
+  const { R, W, H, X, L, Y0, Y1, M, battiti, ANELLO, fine, cuoreFondo, eventi } = o, mo = d.mostra, q = mo.pieno, A = Y1 - Y0, el = [], tl = [];
   R.DUR = Math.round((R.FINE + CODA) * 10) / 10;
   const to = (s, al, t, dur, ease) => tl.push(`tl.to('${s}', ${JSON.stringify(Object.assign({}, al, { duration: r2(dur), ease: ease || 'power3.out' }))}, ${r2(t)});`);
   const ft = (s, da, al, t) => tl.push(`tl.fromTo('${s}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(t)});`);
@@ -89,7 +89,7 @@ function reel(d, o) {
 
   // cuore su fondo pulito: prima esce, poi torna l apertura. Mai uno sopra l altro
   const F = R.FINE, ar = r2(R.DUR - ANELLO), via = r2(ar - 0.34);
-  clip('s-fine', F, R.DUR, `<div id="fine-velo" class="pi-a" style="left:0;top:0;width:${W}px;height:${H}px;background:${cuoreFondo};">${basso ? `<div class="pi-a" style="left:0;top:${H - 480}px;width:${W}px;height:480px;background:linear-gradient(180deg,rgba(74,54,8,0) 0%,rgba(74,54,8,0.62) 55%,rgba(74,54,8,0.8) 100%);"></div>` : ''}</div><img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - CUORE) / 2}px;top:${(H - CUORE) / 2 - 40}px;width:${CUORE}px;">`, 4, 4);
+  clip('s-fine', F, R.DUR, `<div id="fine-velo" class="pi-a" style="left:0;top:0;width:${W}px;height:${H}px;background:${cuoreFondo};"></div><img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - CUORE) / 2}px;top:${(H - CUORE) / 2 - 40}px;width:${CUORE}px;">`, 4, 4);
   ft('#fine-velo', { opacity: 0 }, { opacity: 1, duration: 0.45, ease: 'power1.inOut' }, F); ft('#cuore', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'power2.out' }, F + 0.45);
   battiti.forEach(t => { to('#cuore', { scale: 1.13 }, t, 0.09, 'power2.out'); to('#cuore', { scale: 1 }, t + 0.09, 0.14, 'power2.in'); to('#cuore', { scale: 1.08 }, t + 0.26, 0.08, 'power2.out'); to('#cuore', { scale: 1 }, t + 0.34, 0.16, 'power2.in'); });
   to('#cuore', { opacity: 0 }, via, 0.3, 'power1.in');

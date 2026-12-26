@@ -22,7 +22,7 @@ function vicino(c, s) {
     tw('g', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.8)' }, t2); ev('conferma', 'g');
   }
   if (hf) { box('f', b.x, b.y + h + 18, b.w * 0.9, hf, 'mo mo-f', `border-radius:32px;border-bottom-left-radius:6px;background:#FFFCF5;color:${NOTTE};font-family:Inter,sans-serif;font-weight:700;font-size:${riga(s.fumetto, b.w * 0.9 - 60, 52, 0.56)}px;box-shadow:0 14px 34px ${C.ombra};`, esc(s.fumetto)); if (!entra('f', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3 }, t + 0.5)) ev('messaggio', 'f'); }
-  if (he) { box('z', b.x, b.y + b.h - 56 - he, b.w, he, 'mo mo-f mo-t', `border-radius:20px;background:${KO};color:#fff;font-size:${riga(s.esito, b.w - 60, 54, 0.62)}px;`, esc(s.esito)); tw('z', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.5)' }, quando(1, 1.5)); ev('errore', 'z'); }
+  if (he) { box('z', b.x, b.y + b.h - 56 - he, b.w, he, 'mo mo-f mo-t', `border-radius:20px;background:${KO};color:#fff;font-size:${riga(s.esito, b.w - 60, 54, 0.62)}px;`, esc(s.esito)); tw('z', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.5)' }, quando(1, 1)); ev('errore', 'z'); }
   box('es', b.x, b.y + b.h - 36, b.w, 36, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:36px;color:${C.testo};`, 'esempio');
 }
 module.exports = {

@@ -23,7 +23,7 @@
  "mostra": {
   "copertina": {
    "tipo": "corsa",
-   "evento": "Stessa AI, due richieste",
+   "evento": "Pantaloni 42, stessa AI",
    "corsie": [
     [
      "Scrivere un testo",
@@ -31,7 +31,7 @@
      true
     ],
     [
-     "Riordinare i pantaloni",
+     "Riordino al fornitore",
      "Ne riordina 6: non servivano",
      false
     ]
