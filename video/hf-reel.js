@@ -400,7 +400,7 @@ function reel(d, assets) {
     const f = preparaFoto(file, assets, 'altra-' + k), a = r2(R.COP + 3 * R.PUNTO + k * R.ALTRA), id = 'a' + k;
     clip('s-' + id, a, r2(a + R.ALTRA), riquadroFoto(id + '-ph', f, [0, 0, 1, 1], 0, 0, W, H, 0), '', 2);
     tl.push(`tl.fromTo('#${id}-ph', { opacity: ${k ? 0.6 : 0}, scale: 1.06 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'power3.out' }, ${a});`);
-    segna(a, 'power3.out', 0.3);   // ogni foto della sequenza compare: senza, il tratto resta muto e il suono si ferma
+    if (!k) segna(a, 'power3.out', 0.3);   // ogni foto della sequenza compare: senza, il tratto resta muto e il suono si ferma
     tl.push(`tl.fromTo('#${id}-ph-z', { scale: 1 }, { scale: 1.05, duration: ${R.ALTRA}, ease: 'none' }, ${a});`);
   });
 
