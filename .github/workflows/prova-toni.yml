@@ -17,9 +17,8 @@ jobs:
           bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
           mkdir -p out
           for d in 22.800000 25.300000; do ffmpeg -v error -y -f lavfi -i color=black:s=108x192:r=30 -t $d -c:v libx264 -pix_fmt yuv420p nero-$d.mp4; done
-          printf '%s\n' 'prima f' 'dopo f' | xargs -P 2 -L 1 bash prova/una.sh
-          cmp out/f-prima.mp4 out/f-dopo.mp4 && echo identico | tee out/confronto.txt
-          cat out/*.txt out/*.json | cut -c1-900
+          printf '%s\n' oggi A B C | xargs -P 4 -n 1 bash prova/err.sh
+          cat out/*.txt | cut -c1-900
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
