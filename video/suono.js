@@ -30,7 +30,7 @@ const MISURE = { lufs: -18, lufsMin: -19, lufsMax: -17, lra: 4.2, lraMax: 4.8, p
 const BANDE = [['bassi', 'lowpass=f=250', -25.4, -25.1], ['medi', 'highpass=f=250,lowpass=f=2000', -23.5, -23.4], ['alti', 'highpass=f=2000', -36.8, -36.5]], BANDA_OLTRE = 0.5;   // dB medi dei tre approvati, minimo e massimo, a -18 LUFS
 const LIVELLI = { meta: 4.5, forza: 1.5, tetto: 1.5, liscio: 0.8 };   // correzione della dinamica: valore a cui si punta, spinta, dB massimi, secondi
 const TIMBRO = { margine: 0.15, tetto: [1.5, 1.5, 2], freq: [250, 700, 1000], q: 0.7 };   // correzione dei toni (audit, 26/12): bassi, medi, alti
-const IMPRONTA = '1b8446bd7dd363c7';   // strumenti, accordi e parametri approvati: si cambia solo dopo un nuovo si di Dino sul suono
+const IMPRONTA = '8c0c1f51a8676ccc';   // strumenti, accordi e parametri approvati (26/12: errore "Nota che scende", scelta di Dino): si cambia solo dopo un nuovo si di Dino sul suono
 const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti e fondo, dal preferito
 const SOLO_NOSTRO = 0.995;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
 const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
@@ -99,10 +99,10 @@ function componi(T, chi, reg) {
     fx(t, 0.06, p, 0.30 + 0.05 * R(), 0.10, x => { const n = r(); return 1.8 * f(n, c, 1.2).bp * Math.exp(-x * 170) + 1.6 * g(n, b, 2.2).bp * Math.exp(-x * 80); }); };
   const pop = (t, p, m, g) => fx(t, 0.30, p, g, 0.30, x => { const f = hz(m + tono) * (1 + 0.35 * Math.exp(-x * 70)); return (Math.sin(TAU * f * x) + 0.35 * Math.sin(2 * TAU * f * x) * Math.exp(-x * 14)) * env(x, 500, 17); });
   const nota = (t, m, g, p) => fx(t, 1.6, p, g, 0.55, x => { const f = TAU * hz(m + tono) * x; return (Math.sin(f) + 0.30 * Math.sin(2 * f) * Math.exp(-x * 5) + 0.10 * Math.sin(3 * f) * Math.exp(-x * 11)) * env(x, 260, 3.6); });
-  // guasto: due note vicine che scendono, con armoniche fra 250 e 900 Hz perche si senta anche dal telefono
-  const guasto = (t, g) => { const r = rnd(seme += 5), f = svf(), q = svf(); let a = 0, b = 0;
-    fx(t, 0.95, 0, g, 0.35, x => { const k = 1 - 0.16 * Math.min(1, x / 0.45), e = env(x, 700, 4.6); a += 311 * k / SR; b += 330 * k / SR; const s = (2 * (a % 1) - 1) + (2 * (b % 1) - 1);
-      return 0.55 * q(s, 1500 * Math.exp(-x * 2.2) + 420, 0.8).lp * e + 0.55 * Math.sin(TAU * (78 + 60 * Math.exp(-x * 20)) * x) * env(x, 700, 8) + 0.9 * f(r(), 900, 0.9).bp * Math.exp(-x * 45); }); };
+  // guasto: "Nota che scende", scelta da Dino il 26/12: una nota sola che scivola giu, con un filo d aria e attacco in 45 millesimi
+  const guasto = (t, g) => { const r = rnd(seme += 5), f = svf(); let a = 0;
+    fx(t, 1.0, 0, 0.75 * g, 0.5, x => { a += hz(64 + tono - 3 * sm(x / 0.4)) / SR; const p = TAU * a;
+      return (Math.sin(p) + 0.28 * Math.sin(2 * p) * Math.exp(-x * 5) + 0.35 * f(r(), 900 * Math.exp(-x * 2.5) + 300, 0.7).bp * Math.exp(-x * 9)) * sm(x / 0.045) * Math.exp(-x * 4.2); }); };
   const graffio = (t, g) => fx(t, 0.26, 0.2, g, 0.18, x => { const f = TAU * (740 - 900 * x) * x; return (Math.sin(f) + 0.4 * Math.sin(2 * f)) * Math.min(1, x * 400) * Math.sin(Math.PI * cl(0.35 + 0.65 * x / 0.26, 0, 1)); });
   const cambio = (t, g) => { const r = rnd(seme += 3), f = svf(); fx(t - 0.36, 0.56, 0, g, 0.25, x => { const u = x / 0.56, e = u < 0.643 ? Math.pow(u / 0.643, 2.4) : Math.pow(Math.max(0, 1 - (u - 0.643) / 0.357), 1.7); return 2.4 * f(r(), 420 + 1500 * Math.pow(Math.min(1, u / 0.643), 1.6), 0.9).bp * e; }); };
   const colpo = (t, g) => fx(t, 0.7, 0, g, 0.22, x => (0.7 * Math.sin(TAU * (56 + 55 * Math.exp(-x * 22)) * x) + 0.75 * Math.sin(TAU * 220 * (1 + 0.25 * Math.exp(-x * 40)) * x) * Math.exp(-x * 6) + 0.35 * Math.sin(TAU * 440 * x) * Math.exp(-x * 14)) * env(x, 500, 6.5));
@@ -128,7 +128,7 @@ function componi(T, chi, reg) {
       pop(t, n % 2 ? 0.3 : -0.3, SCALA[n % SCALA.length], fitta(i) && fitta(i - 1) ? 0.14 : 0.28);
     }
     else if (e.tipo === 'spostamento') graffio(t, 0.16);
-    else if (e.tipo === 'errore') { const u = rotti[rotti.length - 1]; if (u !== undefined && t - u < GUASTO_OGNI) { graffio(t, 0.18); return; } guasto(t, rotti.length ? 0.50 : 0.60); rotti.push(t); }
+    else if (e.tipo === 'errore') { const u = rotti[rotti.length - 1]; if (u !== undefined && t - u < GUASTO_OGNI) { guasto(t, 0.36); return; } guasto(t, rotti.length ? 0.50 : 0.60); rotti.push(t); }
     else if (t === pieno) accordo(t);
     else { const m = SALITA[passo(t, 'k') % SALITA.length]; pop(t, 0.2, m, 0.30); nota(t, m, 0.14, -0.1); nota(t + 0.09, m + 7, 0.12, 0.2); }
   });
