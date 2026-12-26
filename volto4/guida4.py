@@ -123,7 +123,7 @@ def ripresa(clip, voce, cartella, imp="{}"):
     import subprocess
     from ampixa_talkinghead import Avatar, avatar as A
     from ampixa_talkinghead.ops import motion_stitch as M
-    P = dict(modi=["cordiale"], seme=77, x=0, w=300, ferma=1.0, calma=0.7, anticipo=4, chiuse=[1.46, 3.38, 3.86], forza=0.9); P.update(json.loads(imp)); g = [pulisci(f, x=P["x"], w=P["w"]) for f in V.leggi(clip)][:122]; h, w = g[0].shape[:2]
+    P = dict(modi=["cordiale"], seme=77, x=0, w=300, ferma=1.0, calma=0.7, anticipo=2, chiuse=[1.46, 3.38, 3.86], forza=0.9); P.update(json.loads(imp)); g = [pulisci(f, x=P["x"], w=P["w"]) for f in V.leggi(clip)][:122]; h, w = g[0].shape[:2]
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "25", "-i", "-", "-c:v", "libx264", "-crf", "4", "-pix_fmt", "yuv420p", T + "r.mp4"], stdin=subprocess.PIPE)
     for f in g: p.stdin.write(f.tobytes())
     p.stdin.close(); p.wait(); V.scrivi(g, voce, cartella + "/prima.mp4", 25); ms0 = Avatar._motion_seq; S = {}
