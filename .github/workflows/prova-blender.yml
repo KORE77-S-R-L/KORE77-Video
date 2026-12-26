@@ -31,7 +31,7 @@ env:
 
 jobs:
   resa:
-    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta'
+    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta' && inputs.passo != 'fogli2'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -119,6 +119,24 @@ jobs:
           cp parti/finale2-0/etichetta.json pronto/; for i in 0 15 26 50 75 101; do cp tutti/q$(printf %04d $i).png pronto/; done; md5sum pronto/*.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: pronto2, path: pronto, retention-days: 2 }
+  # solo fogli e misure sui fotogrammi gia resi (da_run), senza Blender
+  fogli2:
+    if: github.event_name == 'workflow_dispatch' && inputs.passo == 'fogli2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - env: { GH_TOKEN: "${{ github.token }}", DA: "${{ inputs.da_run }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p parti tutti fogli; gh run download "$DA" -R $GITHUB_REPOSITORY -p 'finale2-*' -D parti; gh run download "$DA" -R $GITHUB_REPOSITORY -n pronto2 -D pronto
+          for p in 0 1 2 3 4 5; do mv parti/finale2-$p/q*.png tutti/; done
+          [ "$(ls tutti/q*.png | wc -l)" = 102 ]
+          node blender/misura.js pronto/scena2.mp4 fogli; node blender/giunte.js tutti q | tee fogli/giunte.txt
+          ffmpeg -v error -framerate 30 -i tutti/q%04d.png -c:v libx264 -preset slow -crf 10 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 fogli/scena2-pulita.mp4
+          cp tutti/q0050.png tutti/q0083.png tutti/q0101.png fogli/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: fogli2, path: fogli, retention-days: 2 }
   # render finale della scena: 8 parti da 22 fotogrammi (l'ultima piu corta), stessa versione di Blender; l'unione controlla che ci siano tutti
   finale:
     if: github.event_name == 'workflow_dispatch' && inputs.passo == 'finale'
