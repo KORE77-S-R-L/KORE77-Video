@@ -16,13 +16,15 @@ def carta(nome, h, ruv=0.55, grana=0.05, scala=900):   # carta da rivestimento: 
     m, t, b = mat(nome); n = t.nodes; b.inputs['Base Color'].default_value = lin(h); b.inputs['Roughness'].default_value = ruv; b.inputs['Specular IOR Level'].default_value = 0.35
     co = n.new('ShaderNodeTexCoord'); r = n.new('ShaderNodeTexNoise'); r.inputs['Scale'].default_value = scala; r.inputs['Detail'].default_value = 4; p = n.new('ShaderNodeBump'); p.inputs['Strength'].default_value = grana; p.inputs['Distance'].default_value = 0.001
     t.links.new(co.outputs['Object'], r.inputs['Vector']); t.links.new(r.outputs[0], p.inputs['Height']); t.links.new(p.outputs[0], b.inputs['Normal']); return m
-def da_foto(nome, scala, gira=0):
+def da_foto(nome, scala, gira=0, tinta=None):
     m, t, b = mat(nome); n = t.nodes; co = n.new('ShaderNodeTexCoord'); mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (scala,) * 3; mp.inputs['Rotation'].default_value = (0, 0, gira); t.links.new(co.outputs['Object'], mp.inputs[0])
     def im(k, dati):
         i = n.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(RIS, nome + '_' + k + '.jpg')); i.projection = 'BOX'; i.projection_blend = 0.1
         if dati: i.image.colorspace_settings.name = 'Non-Color'
         t.links.new(mp.outputs[0], i.inputs[0]); return i.outputs[0]
-    t.links.new(im('Diffuse', False), b.inputs['Base Color']); t.links.new(im('Rough', True), b.inputs['Roughness'])
+    c = im('Diffuse', False)
+    if tinta: x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; t.links.new(c, x.inputs[6]); x.inputs[7].default_value = lin(tinta); c = x.outputs[2]
+    t.links.new(c, b.inputs['Base Color']); t.links.new(im('Rough', True), b.inputs['Roughness'])
     q = n.new('ShaderNodeNormalMap'); q.inputs[0].default_value = 0.5; t.links.new(im('nor_gl', True), q.inputs[1]); t.links.new(q.outputs[0], b.inputs['Normal']); return m
 def immagine(nome, file, spec=0.3):
     m, t, b = mat(nome); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(QUI, 'etichette', file)); t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; b.inputs['Specular IOR Level'].default_value = spec; return m
@@ -84,8 +86,8 @@ def vel(aperta):
     for j in range(NY):
         for i in range(NX):
             s, v = -1 + 2 * i / (NX - 1), -1 + 2 * j / (NY - 1); lx = max(0.006, 0.024 + 0.030 * noise.noise(Vector((v * 1.6, 3.1 + (s > 0) * 4, 1.7)))); ly = max(0.004, 0.016 + 0.024 * noise.noise(Vector((s * 1.4, 8.2 + (v > 0) * 5, 2.7))))
-            x, zx = asse(s, MX, lx, aperta); y, zy = asse(v, MY, ly, aperta); z = 0.052 + max(zx, zy); p = spiega(x, y + zx * 0.8); dentro = 1 - min(1, max(zx, zy) / 0.05)
-            z += p * (1.7 if max(zx, zy) < 0.05 else 0.7) - 0.030 * incavo(x, y) * dentro; x -= (1 if s > 0 else -1) * abs(p) * 1.1 * (1 - dentro); y -= (1 if v > 0 else -1) * abs(p) * 0.9 * (1 - dentro)
+            x, zx = asse(s, MX, lx, aperta); y, zy = asse(v, MY, ly if v < 0 else 0.004, aperta and v < 0); z = 0.052 + max(zx, zy); p = spiega(x, y + zx * 0.8); dentro = 1 - min(1, max(zx, zy) / 0.05)
+            z += p * (1.7 if max(zx, zy) < 0.05 else 0.7) - 0.030 * incavo(x, y) * dentro; lembo = 0.45 if max(zx, zy) > H - 0.050 else 1; x -= (1 if s > 0 else -1) * abs(p) * 1.1 * (1 - dentro) * lembo; y -= (1 if v > 0 else -1) * abs(p) * 0.9 * (1 - dentro) * lembo
             if not aperta: z = min(z, H - 0.004)
             fuori = abs(x) > MX or abs(y) > MY
             if fuori and z < H + 0.0025:
@@ -99,13 +101,13 @@ for j in range(NY - 1):
 VE = ogg('velina', bm, VELINA); VE.shape_key_add(name='chiusa'); K = VE.shape_key_add(name='aperta')
 for i, p in enumerate(P1): K.data[i].co = p
 for p in VE.data.polygons: p.use_smooth = True
-VE.data.set_sharp_from_angle(angle=math.radians(24))
+VE.data.set_sharp_from_angle(angle=math.radians(11))
 # cartellino rosso appoggiato sulla velina, inclinato verso chi guarda
-CP = bpy.data.objects.new('cp', None); sc.collection.objects.link(CP); CP.location = (0.002, -0.060, 0.080); CP.rotation_euler = (math.radians(-42), math.radians(-3.5), 0)
+CP = bpy.data.objects.new('cp', None); sc.collection.objects.link(CP); CP.location = (0.002, -0.022, 0.090); CP.rotation_euler = (math.radians(-42), math.radians(-3.5), 0)
 cubo('rosso', 0.156, 0.0014, 0.068, carta('rossa', '8A261B', 0.6), (0, 0, 0), CP, 0.0004); RT = foglio('rosso_t', 0.1552, 0.0674, immagine('rosso_t', 's2_rosso.png', 0.05), (0, -0.0009, 0), CP)
 # piano d appoggio e parete di scatole dietro, fuori fuoco
 def piano(nome, w, h, m, pos, rot=(0, 0, 0)): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m); return o
-LEGNO = da_foto(arg('legno', 'walnut_veneer'), 2.6, math.pi / 2); piano('banco', 3.2, 1.7, LEGNO, (0, -0.25, 0))
+LEGNO = da_foto(tinta='A98F7C', nome=arg('legno', 'walnut_veneer'), scala=2.6, gira=math.pi / 2); piano('banco', 3.2, 1.7, LEGNO, (0, -0.25, 0))
 YB, ZB = 0.98, -0.42; MIS = [immagine('m%d' % k, 's2_%d.png' % k) for k in (37, 38, 39, 40, 42, 43)]
 piano('dietro', 5, 3, carta('fondo_m', '3A3024', 0.8), (0, YB + 0.42, 0.6), (math.pi / 2, 0, 0))
 for r in range(7):
