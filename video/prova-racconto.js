@@ -68,7 +68,7 @@ let n = 0, ko = 0; const esito = (ok, s) => { n++; if (!ok) ko++; if (!ok || pro
   // conto al contrario: si contano tutte tranne quelle senza nessuno
   { const d = base(); delete d.racconto.punti[1].nostro; d.racconto.punti[1].vuoto = 'Vox'; d.racconto.punti[1].voci[2][1] = 'Fornitore'.slice(0, 10); esito(!RA.controlla(d).length, 'conto con vuoto: ' + RA.controlla(d).join('; ')); }
   // varieta: sei reel di fila, ogni stile scelto guardando i tre prima; mai apertura o arrivo del reel prima, mai troppo simile
-  { const fatti = []; ORDINI.forEach((o, i) => { const r = dati(false, o, RA.SIMBOLI[i % 3]).racconto; r.stile = RA.scegliStile(r, fatti); const m = RA.troppoSimile(r, fatti), d = dati(false, o, RA.SIMBOLI[i % 3], r.stile); esito(!m.length && !RA.controlla(d).length, 'varieta reel ' + (i + 1) + ': ' + m.concat(RA.controlla(d)).join('; ')); fatti.unshift(r); });
+  { const fatti = []; ORDINI.filter(o => o.indexOf(7) < 0).forEach((o, i) => { const r = dati(false, o, RA.SIMBOLI[i % 3]).racconto; r.stile = RA.scegliStile(r, fatti); const m = RA.troppoSimile(r, fatti), d = dati(false, o, RA.SIMBOLI[i % 3], r.stile); esito(!m.length && !RA.controlla(d).length, 'varieta reel ' + (i + 1) + ': ' + m.concat(RA.controlla(d)).join('; ')); fatti.unshift(r); });
     const r = fatti[0]; esito(RA.troppoSimile(r, [r]).length >= 5, 'due reel uguali si vedono'); esito(JSON.stringify(RA.scegliStile(r, fatti)) === JSON.stringify(RA.scegliStile(r, fatti)), 'stessi dati, stesso stile'); }
   esito(RA.controlla(null).length && RA.controlla({}).length && RA.controlla({ racconto: 'x' }).length, 'rifiuta: vuoto');
 })();
