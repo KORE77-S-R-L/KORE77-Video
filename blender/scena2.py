@@ -7,6 +7,7 @@ A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 RIS, OUT = os.path.abspath(arg('risorse', 'ris')), os.path.abspath(arg('out', 'fuori')); QUI = os.path.dirname(os.path.abspath(__file__))
 FPS, DUR = 30, float(arg('durata', '3.4')); N = round(DUR * FPS); APRE, APERTO, CHIUDE, CHIUSO = 0.10, 1.00, float(arg('chiude', '2.25')), float(arg('chiuso', '3.12'))      # il coperchio si alza fra questi secondi
+PULITA = '--pulita' in A                     # libreria delle riprese: etichette e cartellino senza scritte
 random.seed(41); noise.seed_set(41); os.makedirs(OUT, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -49,7 +50,7 @@ W, D, H, SP = 0.215, 0.325, 0.118, 0.0022      # scatola da scarpe, lato corto v
 cubo('fondo', W, D, SP, NOTTE, (0, 0, SP / 2))
 for x in (-1, 1): cubo('lato', SP, D, H, NOTTE, (x * (W - SP) / 2, 0, H / 2)); cubo('fodera', 0.0006, D - 2 * SP, H - 0.001, CHIARA, (x * (W / 2 - SP - 0.0004), 0, H / 2), None, 0)
 for y in (-1, 1): cubo('testa', W - 2 * SP, SP, H, NOTTE, (0, y * (D - SP) / 2, H / 2)); cubo('fodera', W - 2 * SP, 0.0006, H - 0.001, CHIARA, (0, y * (D / 2 - SP - 0.0004), H / 2), None, 0)
-ET = foglio('taglia', 0.112, 0.070, immagine('taglia', 's2_41.png'), (0, -D / 2 - 0.0006, 0.046))
+ET = foglio('taglia', 0.112, 0.070, immagine('taglia', 'v2_41.png' if PULITA else 's2_41.png'), (0, -D / 2 - 0.0006, 0.046))
 # coperchio: cerniera sul lato lontano
 LW, LD, LH = W + 0.007, D + 0.007, 0.030; per = bpy.data.objects.new('cerniera', None); sc.collection.objects.link(per); per.location = (0, LD / 2, H + 0.0015)
 cubo('cop', LW, LD, SP, NOTTE, (0, -LD / 2, 0), per); cubo('cop_in', LW - 2 * SP, LD - 2 * SP, 0.0006, CHIARA, (0, -LD / 2, -SP / 2 - 0.0004), per, 0)
@@ -114,11 +115,11 @@ VE.data.set_sharp_from_angle(angle=math.radians(17))
 # cartellino rosso appoggiato sulla velina, inclinato verso chi guarda
 CP = bpy.data.objects.new('cp', None); sc.collection.objects.link(CP); CP.location = (0.002, -0.022, 0.090); CP.rotation_euler = (math.radians(-42), math.radians(-3.5), 0)
 SCON = arg('cartello', 'rosso') == 'scontrino'; CH = 0.0936 if SCON else 0.068; CZ = 0.012 if SCON else 0      # lo scontrino e piu alto: sale di 12 mm lungo il suo piano
-cubo('rosso', 0.156, 0.0004 if SCON else 0.0014, CH, carta('bianca', 'FCFAF5', 0.6) if SCON else carta('rossa', '8A261B', 0.6), (0, 0, CZ), CP, 0.0001 if SCON else 0.0004); RT = foglio('rosso_t', 0.1556, CH - 0.0004, immagine('rosso_t', 's2_scontrino.png' if SCON else 's2_rosso.png', 0.05), (0, -0.0009, CZ), CP)
+cubo('rosso', 0.156, 0.0004 if SCON else 0.0014, CH, carta('bianca', 'FCFAF5', 0.6) if SCON else carta('rossa', '8A261B', 0.6), (0, 0, CZ), CP, 0.0001 if SCON else 0.0004); RT = foglio('rosso_t', 0.1556, CH - 0.0004, immagine('rosso_t', 's2_scontrino.png' if SCON else 'v2_rosso.png' if PULITA else 's2_rosso.png', 0.05), (0, -0.0009, CZ), CP)
 # piano d appoggio e parete di scatole dietro, fuori fuoco
 def piano(nome, w, h, m, pos, rot=(0, 0, 0)): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m); return o
 LEGNO = da_foto(tinta='A98F7C', nome=arg('legno', 'walnut_veneer'), scala=2.6, gira=math.pi / 2); piano('banco', 3.2, 1.7, LEGNO, (0, -0.25, 0))
-YB, ZB = 0.98, -0.42; MIS = [immagine('m%d' % k, 's2_%d.png' % k) for k in (37, 38, 39, 40, 42, 43)]
+YB, ZB = 0.98, -0.42; MIS = [immagine('m%d' % k, ('v2_%d.png' if PULITA else 's2_%d.png') % k) for k in (37, 38, 39, 40, 42, 43)]
 piano('dietro', 5, 3, carta('fondo_m', '3A3024', 0.8), (0, YB + 0.42, 0.6), (math.pi / 2, 0, 0))
 for r in range(7):
     z = ZB + r * 0.292; cubo('rip', 3.4, 0.40, 0.022, LEGNO, (0, YB + 0.19, z), None, 0.001)

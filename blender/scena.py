@@ -6,6 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 RIS, OUT = os.path.abspath(arg('risorse', 'ris')), os.path.abspath(arg('out', 'fuori'))
+PULITA = '--pulita' in A                     # libreria delle riprese: niente scritte, niente targhetta, niente cartello, luce costante
 FPS, DUR, FERMA = 30, float(arg('durata', '5.734')), float(arg('ferma', '2.3'))      # la camera si ferma a FERMA secondi
 random.seed(77); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -49,7 +50,7 @@ NASTRO, FESSURA, CARTA, ORO = nastro(), liscio('fessura', '2A1D10', 1, 0), lisci
 def immagine(nome, file, spec=0.5):                            # etichette inventate (ordine, capo, taglia, quantita); i codici non si leggono: provati con un lettore
     m, t, b = mat(nome); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'etichette', file))
     t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5; b.inputs['Specular IOR Level'].default_value = spec; return m
-ETI = [immagine('et%d' % k, 'e%02d.png' % k) for k in range(16)]; random.shuffle(ETI); GIRO = [0]
+ETI = [immagine('et%d' % k, ('v%02d.png' if PULITA else 'e%02d.png') % k) for k in range(16)]; random.shuffle(ETI); GIRO = [0]
 
 # ---------- oggetti ----------
 def ogg(nome, bm, m):
@@ -113,8 +114,10 @@ for f in range(round(DUR * FPS)):
     z = alto if t < 0 else (alto - g * t * t / 2 if s < 0 else 0.022 * math.exp(-7 * s) * abs(math.sin(13 * s)))
     a = 0 if t < 0 else math.radians(7.5) * (min(1, t / ta) if s < 0 else math.exp(-0.75 * s) * math.cos(5.4 * s)); b = 0 if s < 0 else math.radians(9) * math.exp(-0.7 * s) * math.sin(3.1 * s)
     perno.location.z = PERNO.z + z; perno.rotation_euler = (0, a, b); perno.keyframe_insert('location', index=2, frame=f); perno.keyframe_insert('rotation_euler', frame=f)
-    for o in appesi: o.hide_render = t < 0.200; o.keyframe_insert('hide_render', frame=f)
+    for o in appesi: o.hide_render = PULITA or t < 0.200; o.keyframe_insert('hide_render', frame=f)
 gancio = cubo('gancio', 0.016, 0.016, 0.010, liscio('gancio', '2B2B2B', 0.4), 0.002); gancio.location = PERNO + Vector((0, 0.014, -0.012))
+if PULITA:
+    for o in (targa, scritta, filo, gancio): o.hide_render = True
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m)
 piano('suolo', 14, 10, da_foto('hangar_concrete_floor', 0.45), (cx, cy - 2, mn.z), (0, 0, 0)); piano('muro', 14, 6, da_foto('white_plaster_02', 0.5, 'E9DFCB'), (cx, cy + prof / 2 + 0.12, mn.z + 3), (math.pi / 2, 0, 0))
 
@@ -144,7 +147,7 @@ N = round(DUR * FPS)
 def deriva(t):                              # dopo l arrivo la camera non si ferma: avvicinamento lento e costante, avviato in dolcezza tra 1,3 e 2,5 s
     x = max(0, min(1, (t - 1.3) / 1.2)); return 1.2 * (x ** 3 - x ** 4 / 2) + max(0, t - 2.5)
 for f in range(N):
-    k = dolce((f / FPS - 2.9) / 1.8)
+    k = 0 if PULITA else dolce((f / FPS - 2.9) / 1.8)
     for i, (L, pot) in enumerate(LUCI): L.energy = pot * (1 + (0.35 if i == 2 else 0.1 if i > 2 else -0.72) * k); L.keyframe_insert('energy', frame=f)
     b = w.node_tree.nodes['Background'].inputs[1]; b.default_value = 0.35 * (1 - 0.72 * k); b.keyframe_insert('default_value', frame=f)
 for f in range(N):
