@@ -30,11 +30,18 @@ def forma(q):
     return np.concatenate([z[:40].ravel(), [ap, la], po])
 
 
-def scegli(T, L, buoni):
+def denti(G, lib, w):
+    """Quanto i denti sono chiari e in vista in ogni fotogramma vero, da 0 a 1."""
+    o = []
+    for x, q in zip(G, lib): m = np.zeros(x.shape[:2], np.uint8); cv2.fillPoly(m, [(q[20:40] * x.shape[1] / w).astype(np.int32)], 1); z = cv2.cvtColor(x, cv2.COLOR_BGR2GRAY)[m > 0]; o.append(np.clip((np.quantile(z, 0.8) - 60) / 60, 0, 1) * min(len(z) / 120, 1) if len(z) else 0)
+    return np.array(o)
+
+
+def scegli(T, L, buoni, d):
     """Sequenza di fotogrammi veri con il costo minore: somiglianza alla forma voluta piu costo di ogni stacco (Viterbi)."""
     di = lambda A, B: (np.maximum((A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None] - 2 * A @ B.T, 0) / 40) / 0.03 ** 2
     c = di(T[:, :80], L[:, :80]) + (3 + 15 * np.exp(-T[:, 80] / 0.04))[:, None] * ((T[:, None, 80] - L[None, :, 80]) / 0.03) ** 2 + ((T[:, None, 81] - L[None, :, 81]) / 0.04) ** 2 + 0.4 * ((T[:, None, 82:] - L[None, :, 82:]) ** 2).sum(2) / 0.05 ** 2
-    c[:, ~buoni] = 1e6; m = len(L); S = np.vstack([L[1:], L[-1:]]); K = 5 + 2 * di(S[:, :80], L[:, :80]) + 2 * ((S[:, None, 80] - L[None, :, 80]) / 0.03) ** 2
+    c = c + 4 * d[None]; c[:, ~buoni] = 1e6; m = len(L); S = np.vstack([L[1:], L[-1:]]); K = 5 + 2 * di(S[:, :80], L[:, :80]) + 2 * ((S[:, None, 80] - L[None, :, 80]) / 0.03) ** 2
     i = np.arange(m); K[i[:-1], i[1:]] = 0; K[i, i] = 1.0; K[i[:-2], i[2:]] = 0.6
     s, da = c[0].copy(), []
     for t in range(1, len(T)): q = s[:, None] + K; j = q.argmin(0); da.append(j); s = q[j, i] + c[t]
@@ -60,7 +67,7 @@ def main(tutta, base, mod, voce, cart):
         d = [cv2.transform(qa[s][None, 11:20], cv2.estimateAffinePartial2D(qa[s][fermi], qa[t][fermi])[0])[0].mean(0) for s in range(max(t - 10, 0), min(t + 11, n), 2)]; qb[t][:40] += 0.6 * (np.mean(d, 0) - qb[t][11:20].mean(0))
     L = np.array([forma(q) for q in lib]); T = np.array([forma(q) for q in qb]); T[:, 82:] = np.array([forma(q) for q in qa])[:, 82:]
     passo = np.abs(np.diff(lib, axis=0)).mean((1, 2)); buoni[1:] &= passo < 25   # via i cambi di inquadratura
-    k, c = scegli(T, L, buoni); st = [t for t in range(1, n) if k[t] - k[t - 1] not in (0, 1, 2)]; print("veri, fotogrammi veri", int(buoni.sum()), "su", len(G), "| tratti", len(st) + 1, "stacchi ai fotogrammi", st, "| diversi", len(set(k)), flush=True)
+    k, c = scegli(T, L, buoni, denti(G, lib, w)); st = [t for t in range(1, n) if k[t] - k[t - 1] not in (0, 1, 2)]; print("veri, fotogrammi veri", int(buoni.sum()), "su", len(G), "| tratti", len(st) + 1, "stacchi ai fotogrammi", st, "| diversi", len(set(k)), flush=True)
     print("veri, apertura voluta e trovata, scarto medio", round(float(np.abs(T[:, 80] - L[k, 80]).mean()), 3), "massimo", round(float(np.abs(T[:, 80] - L[k, 80]).max()), 3), flush=True)
     pezzi = [[(x, 1.0)] for x in k]
     for t in st:   # stacco in dissolvenza su due fotogrammi, con le labbra gia sulla stessa forma
