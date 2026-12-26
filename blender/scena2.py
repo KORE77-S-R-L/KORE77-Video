@@ -123,7 +123,7 @@ for r in range(7):
     z = ZB + r * 0.292; cubo('rip', 3.4, 0.40, 0.022, LEGNO, (0, YB + 0.19, z), None, 0.001)
     for c in range(-6, 7):
         for q in range(2):
-            if random.random() < 0.05 and q == 1: continue
+            if random.random() < 0.05 and q == 1 and abs(c) > 3: continue      # niente vuoti dietro la scatola: da vicino sembrano un buco nero
             x = c * 0.236 + random.uniform(-0.004, 0.004); m = random.choice((AVORIO, AVORIO, NOTTE, KRAFT, AVORIO, NOTTE)); y = YB + 0.17 + random.uniform(-0.012, 0.012); b = z + 0.0115 + q * 0.127
             cubo('s', 0.213, 0.32, 0.092, m, (x, y, b + 0.046), None, 0.001); cubo('sc', 0.220, 0.327, 0.030, m, (x, y, b + 0.108), None, 0.001); foglio('sm', 0.098, 0.061, random.choice(MIS), (x, y - 0.1612, b + 0.046))
 
@@ -139,7 +139,8 @@ cam.dof.use_dof = True; cam.dof.aperture_fstop = 5.6; co.rotation_mode = 'QUATER
 def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 for f in range(N):
     t = f / FPS; k = 0.52 * dolce((t + 0.30) / 1.60) + 0.48 * t / DUR; per.rotation_euler = (-math.radians(107) * sale(t) * giu(t), 0, 0); per.keyframe_insert('rotation_euler', index=0, frame=f)
-    K.value = max(0, dolce((sale(t) - 0.18) / 0.82) + (0.05 * math.exp(-5 * (t - APERTO)) * math.sin(11 * (t - APERTO)) if t > APERTO else 0))      # la velina esce insieme al coperchio; K.value *= 1 - dolce((t - CHIUDE - 0.10) / 0.40); K.keyframe_insert('value', frame=f)
+    K.value = max(0, dolce((sale(t) - 0.18) / 0.82) + (0.05 * math.exp(-5 * (t - APERTO)) * math.sin(11 * (t - APERTO)) if t > APERTO else 0))
+    K.value *= 1 - dolce((t - CHIUDE - 0.10) / 0.40); K.keyframe_insert('value', frame=f)      # la velina esce e rientra insieme al coperchio
     pi, dist = math.radians(25 + 14 * k), 0.93 - 0.11 * k; m = Vector((0, 0, 0.085)); gx = math.radians(-11 + 17 * k)
     z = dolce((t - CHIUDE - 0.10) / (DUR - 0.10 - CHIUDE - 0.10)); m = m.lerp(Vector((0, -D / 2, 0.046)), z); gx *= 1 - z; pi += (math.radians(13) - pi) * z; dist += (0.60 - dist) * z      # alla fine l etichetta e dritta e ferma: da li parte il biglietto
     co.location = m + Vector((math.sin(gx) * math.cos(pi), -math.cos(gx) * math.cos(pi), math.sin(pi))) * dist; co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y')

@@ -31,7 +31,7 @@ env:
 
 jobs:
   resa:
-    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'monta'
+    if: github.event_name == 'workflow_dispatch' && inputs.passo != 'finale' && inputs.passo != 'finale2' && inputs.passo != 'monta'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -81,6 +81,44 @@ jobs:
           name: blender-misura
           path: fuori
           retention-days: 2
+  finale2:
+    if: github.event_name == 'workflow_dispatch' && inputs.passo == 'finale2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy: { fail-fast: false, max-parallel: "${{ fromJSON(inputs.insieme) }}", matrix: { p: [0, 1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: b.tar.xz, key: "blender-${{ env.SHA }}" }
+      - run: |
+          F="release/Blender4.5/blender-$VER-linux-x64.tar.xz"
+          [ -f b.tar.xz ] || curl -fsSL --retry 3 -o b.tar.xz "https://download.blender.org/$F" || curl -fsSL --retry 3 -o b.tar.xz "https://mirrors.dotsrc.org/blender/$F"
+          echo "$SHA  b.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bl" && tar -xf b.tar.xz -C "$RUNNER_TEMP/bl" --strip-components=1
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgl1-mesa-dri > /dev/null
+          python3 blender/risorse.py ris 2
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null; node blender/etichette2.js
+          DA=$(( ${{ matrix.p }} * 17 )); A=$(( DA + 17 ))
+          "$RUNNER_TEMP/bl/blender" -b --factory-startup --python-exit-code 1 -P blender/scena2.py -- --risorse ris --campioni 16 --out fuori --da-a $DA,$A | grep -E "TEMPO|Error|error"
+          [ "$(ls fuori/q*.png | wc -l)" = $(( A - DA )) ]
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "finale2-${{ matrix.p }}", path: fuori, retention-days: 3 }
+  unione2:
+    needs: finale2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p parti tutti pronto; gh run download "$GITHUB_RUN_ID" -R $GITHUB_REPOSITORY -p 'finale2-*' -D parti
+          for p in 0 1 2 3 4 5; do cmp parti/finale2-0/etichetta.json parti/finale2-$p/etichetta.json; mv parti/finale2-$p/q*.png tutti/; done
+          [ "$(ls tutti/q*.png | wc -l)" = 102 ]
+          node blender/monta2.js tutti pronto/scena2.mp4; node blender/monta2.js tutti pronto/scena2-riga.mp4 riga
+          cp parti/finale2-0/etichetta.json pronto/; for i in 0 15 26 50 75 101; do cp tutti/q$(printf %04d $i).png pronto/; done; md5sum pronto/*.mp4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: pronto2, path: pronto, retention-days: 2 }
   # render finale della scena: 8 parti da 22 fotogrammi (l'ultima piu corta), stessa versione di Blender; l'unione controlla che ci siano tutti
   finale:
     if: github.event_name == 'workflow_dispatch' && inputs.passo == 'finale'
