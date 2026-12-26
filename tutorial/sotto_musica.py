@@ -5,7 +5,8 @@ della sola voce (voce-sola.wav): se anche la voce sola e sotto, la musica non c 
 51514281416: frase 1 a 0,85 prima e dopo i 4 dB). Scrive mix/giu.txt (frasi da 1 con la voce sola a posto: musica piu bassa) e
 mix/voce.txt (frasi sotto anche senza musica: da rifare dalla voce), separati da virgole. Nel log solo numeri di frase e voti, mai
 testi (repository pubblico, audit del 24/12).
-  python tutorial/sotto_musica.py copione.json mix        python tutorial/sotto_musica.py --prova"""
+  python tutorial/sotto_musica.py copione.json mix        python tutorial/sotto_musica.py --prova
+26/12 (audit): in voce.txt anche le frasi sopra soglia a cui manca, pure nella voce sola, una parola che cambia il senso (senso.py)."""
 import re, sys, os, json, subprocess
 sys.path.insert(0, 'video'); import voce as V
 
@@ -103,10 +104,11 @@ def lettura(cop, n, sentito):
 
 def main(cop_f, mix_d):
     from faster_whisper import WhisperModel
+    import senso as SE   # 26/12 (audit): parole che cambiano il senso, anche sopra soglia
     wm = WhisperModel(os.environ.get('SOTTO_MODELLO', 'medium'), device='cpu', compute_type='int8')   # tiny solo nel collaudo dell esempio
     cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
     V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
-    T = json.load(open(os.path.join(mix_d, 'tempi.json'))); vm, vs, lette = {}, {}, {}
+    T = json.load(open(os.path.join(mix_d, 'tempi.json'))); vm, vs, lette, perse = {}, {}, {}, set()
 
     def leggi(f, sorgente):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + TAGLIO_PRIMA + TAGLIO_DOPO:.3f}', '-i', os.path.join(mix_d, sorgente),
@@ -115,19 +117,22 @@ def main(cop_f, mix_d):
 
     for j, f in enumerate(T['frasi']):
         s = lettura(cop, j + 1, leggi(f, 'audio.wav')); vm[j + 1] = V.voto(testi[j], s)
-        if vm[j + 1] < SOGLIA:
+        g = SE.gravi(testi[j], s)
+        if vm[j + 1] < SOGLIA or g:
             lette[j + 1] = parole_lette(testi[j], s)
             s2 = lettura(cop, j + 1, leggi(f, 'voce-sola.wav')); vs[j + 1] = V.voto(testi[j], s2)
             # 24/12 (audit): solo le parole lette diverse (diverse() di voce.py), mai la trascrizione intera
             print(f'musica sotto: frase {j + 1} riletta a {vm[j + 1]:.2f}, voce sola {vs[j + 1]:.2f}; diverse con la musica: {V.diverse(testi[j], s) or "nessuna"}'
                   + (f'; senza: {V.diverse(testi[j], s2)}' if vs[j + 1] < SOGLIA else ''), flush=True)
+            fe = SE.ferme(g, SE.gravi(testi[j], s2))
+            if fe: perse.add(j + 1); print(f'musica sotto: frase {j + 1}, {SE.dice(fe)} anche nella voce sola: da rifare dalla voce', flush=True)
     os.remove('/tmp/sm.wav')
     abb = {int(x.split(':')[0]) for x in os.environ.get('MUSICA_GIU', '').split(',') if x.split(':')[0].strip().isdigit()}
     sp = dict(sopra(mix_d, T, ','.join(map(str, sorted(abb | {j for j in vm if vm[j] < SOGLIA})))))
     for k, x in sorted(sp.items()): print(f'musica sotto: frase {k}' + (' abbassata' if k in abb else '') + f', voce sopra la musica {x:.1f} dB', flush=True)
     for j in [j for j in vm if vm[j] < SOGLIA and vs.get(j, 0) >= SOGLIA and in_dissolvenza(T['frasi'][j - 1], T['dur'])]:
         sp[j] = float('inf'); print(f'musica sotto: frase {j} nella dissolvenza della musica, niente gradini: riparazione dalla voce', flush=True)
-    giu, voce = scegli(vm, vs, sp)
+    giu, voce = scegli(vm, vs, sp); giu = [j for j in giu if j not in perse]; voce = sorted(set(voce) | perse)
     print(f'musica sotto: min {min(vm.values()):.2f}, sotto {SOGLIA:.2f}: {len(giu) + len(voce)}; musica piu bassa: {",".join(map(str, giu)) or "nessuna"}; '
           f'da rifare dalla voce (sotto anche senza musica o con la voce gia {MARGINE_SOPRA:.0f} dB sopra): {",".join(map(str, voce)) or "nessuna"}', flush=True)
     try: json.dump(lette, open(os.path.join(mix_d, 'lette.json'), 'w', encoding='utf-8'), ensure_ascii=False)   # 25/12: per frasi_riparate (riparate.py)
@@ -136,7 +141,7 @@ def main(cop_f, mix_d):
     open(os.path.join(mix_d, 'voce.txt'), 'w').write(','.join(map(str, voce)))
     # frasi da rifare con la voce sola a posto (voce gia oltre MARGINE_SOPRA): la riparazione tiene una presa nuova solo se passa con la
     # musica sopra (voce_tutorial.py, SOTTO), al massimo 2 prese; frase:voto con la musica, il punteggio di prima nel log
-    open(os.path.join(mix_d, 'sopra.txt'), 'w').write(','.join(f'{j}:{vm[j]:.2f}' for j in voce if vs.get(j, 0) >= SOGLIA))
+    open(os.path.join(mix_d, 'sopra.txt'), 'w').write(','.join(f'{j}:{vm[j]:.2f}' for j in voce if vs.get(j, 0) >= SOGLIA and j not in perse))
 
 
 GRADINI = (4, 7, 10)   # dB di musica piu bassa sotto le frasi ancora sotto soglia (audit 24/12); al tetto la frase resta KO

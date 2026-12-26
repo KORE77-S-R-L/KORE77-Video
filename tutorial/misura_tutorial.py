@@ -134,16 +134,22 @@ if mm is not None:
     soglia(np.nanmin(sopra) >= 12, f'voce sopra la musica {np.nanmin(sopra):.1f} dB < 12')
 # Whisper sul video finito, frase per frase, con la musica sotto
 from faster_whisper import WhisperModel
+import senso as SE   # 26/12 (audit): parole che cambiano il senso
 import sotto_musica as SM   # taglio della frase riletta: lo stesso del job audio e della voce (24/12)
 wm = WhisperModel('medium', device='cpu', compute_type='int8')
 testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
 V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
 vm = []
+def rileggi(j, f, sorgente):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - SM.TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + SM.TAGLIO_PRIMA + SM.TAGLIO_DOPO:.3f}', '-i', sorgente, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
+    s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); return SM.lettura(cop, j + 1, ' '.join(s.text for s in s_))
+cambiate = set()
 for j, f in enumerate(T['frasi']):
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - SM.TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + SM.TAGLIO_PRIMA + SM.TAGLIO_DOPO:.3f}', '-i', video, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
-    s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); sentito = SM.lettura(cop, j + 1, ' '.join(s.text for s in s_)); vm.append(V.voto(testi[j], sentito))
+    sentito = rileggi(j, f, video); vm.append(V.voto(testi[j], sentito))
     righe[j]['mix'] = round(vm[-1], 3)
     if vm[-1] < 0.9: L(f'frase {j + 1}: parole diverse con la musica: {V.diverse(testi[j], sentito) or "nessuna"}')   # 26/12 (audit): numero e parole
+    k_, a_ = SE.frase(j + 1, f["start"], testi[j], sentito, lambda: rileggi(j, f, os.path.join(mix_d, 'voce-sola.wav'))); att.extend(a_)
+    for x in k_: soglia(False, x); cambiate.add(j)
     soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta a {vm[-1]:.2f} < 0,90')
 L('Whisper sul video con la musica: min ' + f'{min(vm):.2f}, media {np.mean(vm):.2f}, sotto 0,90: {sum(1 for x in vm if x < 0.9)}')
 e = subprocess.run(['ffmpeg', '-nostats', '-i', video, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
@@ -161,7 +167,7 @@ except Exception as e:   # mai un video che passa senza questa misura
 L('ESITO: ' + ('PASSA' if not ko else f'NON PASSA ({len(ko)})'))
 for x in ko[:30]: L('KO: ' + x)
 # 25/12 (audit e yt-lunghi): frasi riparate nel job audio, con l esito vero sul video finito
-try: import riparate; rip = riparate.finale(mix_d, vm, 'ko')
+try: import riparate; rip = riparate.finale(mix_d, [0.0 if j in cambiate else v for j, v in enumerate(vm)], 'ko')
 except Exception as e: rip = []; L(f'frasi riparate: elenco saltato ({type(e).__name__})')
 _m = json.dumps(dict(  # default=float: i numeri di numpy (float32) non sono serializzabili (errore del 23/12 dopo l ESITO)
           esito='PASSA' if not ko else 'NON PASSA', non_passa=ko, da_ascoltare=att, click_vero=round(CLICK_VERO, 1),

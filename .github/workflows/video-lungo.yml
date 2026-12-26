@@ -150,6 +150,7 @@ jobs:
           /usr/bin/python3 tutorial/voce_tutorial.py --prova
           /usr/bin/python3 tutorial/ascolto.py --prova   # elenco da ascoltare (25/12)
           /usr/bin/python3 tutorial/completa.py --prova   # voce assente, frase mancante, voce completa (26/12)
+          /usr/bin/python3 tutorial/senso.py --prova   # parole che cambiano il senso (26/12)
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # come nei job con Whisper (25/12)
           /usr/bin/python3 tutorial/riparate.py --prova   # frasi riparate per K-Hub (25/12)
           /usr/bin/python3 tutorial/sotto_musica.py --prova   # musica giu solo dove la voce sola passa (24/12)

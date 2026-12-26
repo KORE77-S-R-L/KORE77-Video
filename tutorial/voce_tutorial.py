@@ -181,6 +181,7 @@ def main(cop_f, parte, parti, rif, uscita):
     scegli = os.environ.get('SCEGLI') == '1'   # 23/12, audit: fino a 6 prese per frase, tenuta quella che somiglia di piu (>= 0,48)
     if scegli: import somiglianza as S
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import controllo_mix as CM   # tratto piatto per presa (23/12)
+    import senso as SE, sotto_musica as SM
     import soundfile as sf, giunture as G   # 24/12: intonazione delle giunture, la stessa misura della finale e del job audio
     os.makedirs(uscita, exist_ok=True)
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -231,8 +232,8 @@ def main(cop_f, parte, parti, rif, uscita):
             sm = S.somiglianza(clip[0]) if scegli else 1.0
             pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo, CM.VICINO_PIATTO)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
             # la presa vale con il voto di genera E la rilettura con la misura della finale sopra soglia (24/12), se no un altro giro
-            vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); mv = min(vg, rv); capita = mv >= V.SOGLIA
-            letta = sentito if rv < V.SOGLIA else None   # presa caduta alla rilettura (o, sotto, con la musica)
+            vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); mv = min(vg, rv); gr = SE.gravi(tutte[i], SM.lettura(cop, i + 1, sentito)); capita = mv >= V.SOGLIA and not gr   # 26/12 (audit): mai una presa che perde o aggiunge un "non"
+            letta = sentito if rv < V.SOGLIA or gr else None   # presa caduta alla rilettura (o, sotto, con la musica)
             if i in sotto:
                 rm_, sm_ = rileggi_musica(wm, clip[0], tutte[i], os.environ['SOTTO_MIX'], tempi_mix[i]); capita = capita and rm_ >= V.SOGLIA
                 if letta is None and rm_ < V.SOGLIA: letta = sm_
@@ -240,7 +241,7 @@ def main(cop_f, parte, parti, rif, uscita):
             if letta is not None: asc.presa(i + 1, tutte[i], letta)
             eg = G.errore(G.bordi_file(clip[0]), mire[i]) if i in mire else 0.0; unita = eg <= G.MIRA_ST
             du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
-            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}'
+            print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}' + (f' {SE.dice(gr)}' if gr else '')
                   + (f' giuntura {eg:.1f} st' if i in mire else '') + (f' durata {du:.2f} s (prima {durate[i]:.2f})' if du is not None else ''), flush=True)
             chiave = scelta(sm, ok, capita, unita, mv, eg, tiene)
             passa = ok and capita and unita and tiene and (not scegli or sm >= 0.56)
