@@ -214,7 +214,7 @@ function reel(d, o) {
     if (esce[i] === 'apre') { tl.push(`tl.set('.${k}-w', { opacity: 0 }, ${r2(b - 0.18)}); tl.set('.${k}-ma, .${k}-mb', { opacity: 1 }, ${r2(b - 0.18)});`); to(`.${k}-ma`, { x: -W * 0.56, duration: 0.66, ease: 'power3.inOut' }, b - 0.18); to(`.${k}-mb`, { x: W * 0.56, duration: 0.66, ease: 'power3.inOut' }, b - 0.18); evento(b, 'spostamento'); }
   });
   // la camera esce dal foro oro: la scena nuova si apre a cerchio dentro l oro, che resta un anello; solo se il primo punto non e gia oro
-  if (ST.fondi[0] !== 'oro') { clip('s-raoro', R.COP - 0.02, R.COP + 0.4, pieno(`background:${ORO};`, '', 'velo-oro'), 8, 8); ft('.p0-w', { clipPath: 'circle(0px at 50% 50%)' }, { clipPath: 'circle(1300px at 50% 50%)', duration: 0.36, ease: 'power2.in' }, R.COP - 0.1); }
+  if (ST.fondi[0] !== 'oro') { clip('s-raoro', R.COP - 0.02, R.COP + 0.4, pieno(`background:${ORO};`, '', 'velo-oro'), 8, 8); ft('.p0-w', { clipPath: 'circle(0px at 50% 50%)' }, { clipPath: 'circle(1300px at 50% 50%)', duration: 0.22, ease: 'none' }, R.COP - 0.04); }
 
   // 3) arrivo: cade dall alto sul blu, scorre da sinistra sull avorio, si posa davanti e prende il timbro sull oro
   const PA = PAL[FONDO_ARRIVO[ST.arrivo]], AR = ST.arrivo, bk = X === 72 ? xs : xb, st = misura(d.chiusuraTitolo, L, basso ? 90 : 100, 64, 'm', 3), sx = misura(d.chiusuraTesto, L, 50, TESTO, 'i', 2), hT = st.n * st.pt * 1.06, hX = sx.n * sx.pt * 1.3, ult = esce[2];

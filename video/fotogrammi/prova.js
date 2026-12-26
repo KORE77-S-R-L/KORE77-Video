@@ -1,8 +1,8 @@
 // Fotogrammi fermi dei montaggi in lavorazione, senza rendere il video: node video/fotogrammi/prova.js cartella. Solo per i rami di prova.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), H = require('../hf-reel.js'), pp = require('puppeteer-core');
 const OUT = path.resolve(process.argv[2] || 'fotogrammi'), T = [0.6, 3.1, 3.5, 3.76, 3.79, 3.85, 7.6, 12.1, 14.3, 19.5];
-const TP = [3.5, 3.7, 3.735, 3.77, 3.8, 3.835, 3.87, 3.9, 3.95, 4.1];
-const LAVORI = [['sell', 'reel', [0.6, 3.1].concat(TP, [6, 7.6])], ['sell', 'reel45', [0.6, 3.1, 3.835, 7.6, 12]], ['eco', 'reel', [0.6, 1.6, 3.1, 3.5, 3.835, 7.6, 19.5]], ['asset', 'reel', [0.6, 1.6, 3.1, 3.5, 3.835, 7.6, 19.5]], ['kpi', 'reel', [0.6, 1.6, 3.1, 3.5, 3.835, 7.6, 19.5]], ['omni', 'reel', [0.6, 3.1, 3.835, 19.5]], ['storia', 'storia', [0, 0.5, 3.6, 4.5, 4.7, 4.85, 5.3, 6.3, 9.8]]];
+const TP = [3.7667, 3.8, 3.8333, 3.8667, 3.9, 3.9333, 3.9667];
+const LAVORI = [['sell', 'reel', [0.6, 3.1].concat(TP, [6, 7.6, 11.6, 16.4, 19.6])], ['sell', 'reel45', [0.6, 3.1, 3.8333, 7.6, 12]], ['sell', 'tiktok', [0.6, 3.1, 3.8333, 7.6, 12]]];
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const b = await pp.launch({ executablePath: process.env.HYPERFRAMES_BROWSER_PATH, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox'] });
