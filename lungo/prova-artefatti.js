@@ -21,7 +21,7 @@ passi(yml).filter(p => /uses: actions\/cache/.test(p)).forEach(p => assert.ok(/\
 carica.forEach(a => { assert.ok(AMMESSI[a.nome], 'artefatto non previsto: ' + a.nome); a.percorsi.forEach(p => { assert.ok(AMMESSI[a.nome].indexOf(p) >= 0, `${a.nome}: percorso non previsto ${p}`); assert.ok(!/(^|\/)(media|veri)(\/|$)/.test(p), 'originali in chiaro: ' + p); }); });
 // i passi veri, con cartelle e chiave finte
 const run = nome => { const p = passi(yml).filter(x => new RegExp('- name: ' + nome + '\\n').test(x)); assert.strictEqual(p.length, 1, nome); return p[0].split(/\n +run: \|\n/)[1].split('\n').filter(r => /^ {10}/.test(r)).map(r => r.slice(10)).join('\n'); };
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'art-')), sh = (cosa, cv) => spawnSync('bash', ['-eo', 'pipefail', '-c', cosa.replace(/\/tmp\//g, './t/')], { cwd: dir, env: Object.assign({}, process.env, { CV: cv }), encoding: 'utf8' });
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'art-')), sh = (cosa, cv) => spawnSync('bash', ['-e', '-c', cosa.replace(/\/tmp\//g, './t/')], { cwd: dir, env: Object.assign({}, process.env, { CV: cv }), encoding: 'utf8' });
 try {
   const prepara = yml.split('\n  prepara:\n')[1].split('\n  voce:\n')[0]; assert.ok(prepara.indexOf('name: Cifra i media') < prepara.indexOf('name: lavoro\n') && prepara.indexOf('name: Media di Pixabay') < prepara.indexOf('name: Cifra i media'), 'ordine dei passi');
   for (const file of [['1.jpg', '3.mp4'], []]) {
@@ -30,6 +30,9 @@ try {
     let r = sh(run('Cifra i media'), 'chiave finta'); assert.strictEqual(r.status, 0, r.stderr); assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'lavoro')), ['copione.json'], 'in lavoro nessun media'); assert.deepStrictEqual(fs.readdirSync(path.join(dir, 't')), [], 'chiave e tar cancellati');
     assert.ok(!fs.readFileSync(path.join(dir, 'media.enc')).includes('ORIGINALE'), 'cifrato');
     fs.copyFileSync(path.join(dir, 'media.enc'), path.join(dir, 'copia.enc')); assert.notStrictEqual(sh(run('Apri i media'), 'altra chiave').status, 0, 'chiave sbagliata: il montaggio si ferma');
+    // troncato, a blocchi interi e no: come su GitHub (bash -e, senza pipefail), a fermarsi deve essere il passo
+    const intero = fs.readFileSync(path.join(dir, 'copia.enc')); [16, 7, Math.floor(intero.length / 2)].forEach(q => { fs.writeFileSync(path.join(dir, 'media.enc'), intero.subarray(0, intero.length - q)); assert.notStrictEqual(sh(run('Apri i media'), 'chiave finta').status, 0, 'media.enc senza gli ultimi ' + q + ' byte: il montaggio si ferma'); });
+    fs.rmSync(path.join(dir, 'lavoro', 'media'), { recursive: true, force: true });
     fs.copyFileSync(path.join(dir, 'copia.enc'), path.join(dir, 'media.enc')); r = sh(run('Apri i media'), 'chiave finta'); assert.strictEqual(r.status, 0, r.stderr); assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'lavoro', 'media')).sort(), file, 'media uguali'); file.forEach(f => assert.strictEqual(fs.readFileSync(path.join(dir, 'lavoro', 'media', f), 'utf8'), 'ORIGINALE ' + f));
     assert.ok(!fs.existsSync(path.join(dir, 'media.enc')) && !fs.existsSync(path.join(dir, 't', 'k')));
   }

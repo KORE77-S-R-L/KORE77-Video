@@ -523,6 +523,7 @@ jobs:
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}
         run: |
+          set -o pipefail   # un file troncato o una chiave sbagliata fermano il montaggio, anche se tar legge qualcosa
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV; mkdir -p lavoro/media
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in media.enc | tar -C lavoro/media -xf -
           rm -f /tmp/k media.enc
