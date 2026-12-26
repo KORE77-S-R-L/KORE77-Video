@@ -53,6 +53,7 @@ LW, LD, LH = W + 0.007, D + 0.007, 0.030; per = bpy.data.objects.new('cerniera',
 cubo('cop', LW, LD, SP, NOTTE, (0, -LD / 2, 0), per); cubo('cop_in', LW - 2 * SP, LD - 2 * SP, 0.0006, CHIARA, (0, -LD / 2, -SP / 2 - 0.0004), per, 0)
 for x in (-1, 1): cubo('cop_l', SP, LD, LH, NOTTE, (x * (LW - SP) / 2, -LD / 2, -LH / 2), per)
 cubo('cop_t', LW - 2 * SP, SP, LH, NOTTE, (0, -LD + SP / 2, -LH / 2), per)
+cubo('cerniera_c', W - 0.001, 0.012, 0.0012, NOTTE, (0, D / 2 + 0.0015, H - 0.0002))
 def molla(x): return 0 if x <= 0 else 1 - math.exp(-5.2 * x) * (math.cos(5.6 * x) + 0.9 * math.sin(5.6 * x)) if x < 4 else 1
 def sale(t):                                 # parte in dolcezza, arriva svelto, un piccolo rimbalzo quando si ferma
     x = (t - APRE) / (APERTO - APRE)
@@ -60,24 +61,36 @@ def sale(t):                                 # parte in dolcezza, arriva svelto,
     if x < 1: return x * x * (2.6 - 1.6 * x) if x < 0.0 else (x * x * (3 - 2 * x))
     s = t - APERTO; return 1 + 0.030 * math.exp(-6 * s) * math.sin(15 * s)
 # velina: un foglio che riveste la scatola e sporge dai bordi, con pieghe dritte come la carta vera
-NX, NY = 150, 210; PG = [(random.uniform(0, math.pi), random.uniform(0, 1), f, a) for f, a in [(9, .0042)] * 3 + [(19, .0026)] * 4 + [(41, .0012)] * 5]
+NX, NY = 150, 210; PG = [(random.uniform(0, math.pi), random.uniform(0, 1), f, a) for f, a in [(11, .0036)] * 3 + [(23, .0024)] * 5 + [(47, .0013)] * 6]
 def tri(x): x = x % 1; return abs(x * 2 - 1) * 2 - 1
 def spiega(x, y):
     q = noise.noise_vector(Vector((x * 9, y * 9, 3.3))) * 0.035; x, y = x + q.x, y + q.y
     return sum(a * tri((x * math.cos(g) + y * math.sin(g)) * f + o) * (0.55 + 0.9 * abs(noise.noise(Vector((x * 14 + o * 7, y * 14, f))))) for g, o, f, a in PG)
-def profilo(s, mezzo, alto):                 # s da -1 a 1: fondo piano, poi su lungo la parete, poi oltre il bordo aprendosi in fuori
-    k = abs(s); g = 1 if s > 0 else -1; fondo = 0.62
-    if k < fondo: return g * k / fondo * (mezzo - 0.020), 0.0
-    u = (k - fondo) / (1 - fondo); return g * (mezzo - 0.020 + 0.016 * math.sin(min(1, u * 1.35) * math.pi / 2) + max(0, u - 0.72) * 0.045), alto * u ** 1.15
+MX, MY, FO = W / 2 - SP - 0.0015, D / 2 - SP - 0.0015, 0.60
+def incavo(x, y):                            # due impronte lunghe, dove stavano le scarpe
+    q = 0
+    for c in (-0.046, 0.046): d = math.hypot((x - c) / 0.036, max(0, abs(y - 0.02) - 0.085) / 0.036); q = max(q, 1 - min(1, d) ** 2.5)
+    return q
+def asse(s, mezzo, sporge, aperta):          # fondo, parete, poi il lembo: piegato in dentro a scatola chiusa, aperto in fuori dopo
+    k = abs(s); g = 1 if s > 0 else -1; alto = H - 0.052
+    if k < FO: return g * k / FO * (mezzo - 0.004), 0.0
+    a = (k - FO) / (1 - FO) * (alto + sporge)
+    if a < alto: return g * (mezzo - 0.004 + 0.004 * a / alto), a
+    f = a - alto
+    if not aperta: return g * (mezzo - 0.004 - f * 0.95), alto - 0.008
+    th = math.radians(28) + min(1, f / 0.03) * math.radians(38); return g * (mezzo + 0.001 + f * math.sin(th)), alto + 0.003 + f * math.cos(th)
 def vel(aperta):
     pt = []
     for j in range(NY):
         for i in range(NX):
-            s, v = -1 + 2 * i / (NX - 1), -1 + 2 * j / (NY - 1); bordo = 0.030 * noise.noise(Vector((s * 2.3, v * 2.9, 1.7))) + 0.012 * noise.noise(Vector((s * 9, v * 9, 5)))
-            x, zx = profilo(s, W / 2 - SP - 0.002, 0.082 + bordo); y, zy = profilo(v, D / 2 - SP - 0.002, 0.070 + bordo); z = 0.036 + (zx ** 3 + zy ** 3) ** (1 / 3) if zx + zy > 0 else 0.036
-            p = spiega(x, y); z += p * 1.5; x += p * 0.5; y -= p * 0.4
-            if not aperta: z = min(z, H - 0.004 + 0.0015 * p / 0.01); x = max(-W / 2 + .004, min(W / 2 - .004, x)); y = max(-D / 2 + .004, min(D / 2 - .004, y))
-            elif z < H: x = max(-W / 2 + .0035, min(W / 2 - .0035, x)); y = max(-D / 2 + .0035, min(D / 2 - .0035, y))
+            s, v = -1 + 2 * i / (NX - 1), -1 + 2 * j / (NY - 1); lx = max(0.006, 0.024 + 0.030 * noise.noise(Vector((v * 1.6, 3.1 + (s > 0) * 4, 1.7)))); ly = max(0.004, 0.016 + 0.024 * noise.noise(Vector((s * 1.4, 8.2 + (v > 0) * 5, 2.7))))
+            x, zx = asse(s, MX, lx, aperta); y, zy = asse(v, MY, ly, aperta); z = 0.052 + max(zx, zy); p = spiega(x, y + zx * 0.8); dentro = 1 - min(1, max(zx, zy) / 0.05)
+            z += p * (1.7 if max(zx, zy) < 0.05 else 0.7) - 0.030 * incavo(x, y) * dentro; x -= (1 if s > 0 else -1) * abs(p) * 1.1 * (1 - dentro); y -= (1 if v > 0 else -1) * abs(p) * 0.9 * (1 - dentro)
+            if not aperta: z = min(z, H - 0.004)
+            fuori = abs(x) > MX or abs(y) > MY
+            if fuori and z < H + 0.0025:
+                if z > H - 0.012 and aperta: z = H + 0.0025
+                else: x = max(-MX, min(MX, x)); y = max(-MY, min(MY, y))
             pt.append((x, y, max(0.006, z)))
     return pt
 P0, P1 = vel(False), vel(True); bm = bmesh.new(); vv = [bm.verts.new(p) for p in P0]
@@ -88,11 +101,11 @@ for i, p in enumerate(P1): K.data[i].co = p
 for p in VE.data.polygons: p.use_smooth = True
 VE.data.set_sharp_from_angle(angle=math.radians(24))
 # cartellino rosso appoggiato sulla velina, inclinato verso chi guarda
-CP = bpy.data.objects.new('cp', None); sc.collection.objects.link(CP); CP.location = (0.002, -0.012, 0.083); CP.rotation_euler = (math.radians(-38), math.radians(-3.5), 0)
-cubo('rosso', 0.156, 0.0014, 0.068, carta('rossa', '9A2A1E', 0.6), (0, 0, 0), CP, 0.0004); RT = foglio('rosso_t', 0.1552, 0.0674, immagine('rosso_t', 's2_rosso.png', 0.05), (0, -0.0009, 0), CP)
+CP = bpy.data.objects.new('cp', None); sc.collection.objects.link(CP); CP.location = (0.002, -0.060, 0.080); CP.rotation_euler = (math.radians(-42), math.radians(-3.5), 0)
+cubo('rosso', 0.156, 0.0014, 0.068, carta('rossa', '8A261B', 0.6), (0, 0, 0), CP, 0.0004); RT = foglio('rosso_t', 0.1552, 0.0674, immagine('rosso_t', 's2_rosso.png', 0.05), (0, -0.0009, 0), CP)
 # piano d appoggio e parete di scatole dietro, fuori fuoco
 def piano(nome, w, h, m, pos, rot=(0, 0, 0)): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); o.data.materials.append(m); return o
-LEGNO = da_foto(arg('legno', 'oak_veneer_01'), 1.1, math.pi / 2); piano('banco', 3.2, 1.7, LEGNO, (0, -0.25, 0))
+LEGNO = da_foto(arg('legno', 'walnut_veneer'), 2.6, math.pi / 2); piano('banco', 3.2, 1.7, LEGNO, (0, -0.25, 0))
 YB, ZB = 0.98, -0.42; MIS = [immagine('m%d' % k, 's2_%d.png' % k) for k in (37, 38, 39, 40, 42, 43)]
 piano('dietro', 5, 3, carta('fondo_m', '3A3024', 0.8), (0, YB + 0.42, 0.6), (math.pi / 2, 0, 0))
 for r in range(7):
@@ -104,19 +117,19 @@ for r in range(7):
             cubo('s', 0.213, 0.32, 0.092, m, (x, y, b + 0.046), None, 0.001); cubo('sc', 0.220, 0.327, 0.030, m, (x, y, b + 0.108), None, 0.001); foglio('sm', 0.098, 0.061, random.choice(MIS), (x, y - 0.1612, b + 0.046))
 
 # ---------- luce ----------
-w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(os.path.join(RIS, 'studio_small_08.hdr')); t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = 0.30
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(os.path.join(RIS, 'studio_small_08.hdr')); t.links.new(e.outputs[0], t.nodes['Background'].inputs[0]); t.nodes['Background'].inputs[1].default_value = 0.20
 def area(pos, mira, pot, lato, col):
     L = bpy.data.lights.new('l', 'AREA'); L.energy = pot; L.size = lato; L.color = lin(col)[:3]; o = bpy.data.objects.new('l', L); sc.collection.objects.link(o); o.visible_camera = False; o.location = pos; o.rotation_euler = (Vector(mira) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
 area((-1.0, -0.55, 1.35), (0, 0, 0.08), 17, 0.55, 'FFEFD8'); area((1.2, -0.5, 0.8), (0, 0, 0.08), 4.5, 0.8, 'DCE6F2'); area((0.3, 0.55, 1.5), (0, 0, 0.1), 7, 0.4, 'FFE6BC'); area((0, 0.1, 2.1), (0, 1.0, 0.4), 26, 1.4, 'FFE9CC')
 
 # ---------- camera: scende di distanza e sale di altezza, per guardare dentro ----------
-cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.shift_y = -0.195; cam.clip_start = 0.03; co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
+cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.shift_y = -0.228; cam.clip_start = 0.03; co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
 cam.dof.use_dof = True; cam.dof.aperture_fstop = 5.6; co.rotation_mode = 'QUATERNION'
 def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
 for f in range(N):
-    t = f / FPS; k = 0.86 * dolce((t + 0.35) / 1.75) + 0.14 * t / DUR; per.rotation_euler = (-math.radians(107) * sale(t), 0, 0); per.keyframe_insert('rotation_euler', index=0, frame=f)
+    t = f / FPS; k = 0.66 * dolce((t + 0.30) / 1.60) + 0.34 * t / DUR; per.rotation_euler = (-math.radians(107) * sale(t), 0, 0); per.keyframe_insert('rotation_euler', index=0, frame=f)
     K.value = 0 if t < APRE + 0.10 else min(1.12, max(0, molla((t - APRE - 0.10) * 1.5))); K.keyframe_insert('value', frame=f)
-    pi, dist = math.radians(27 + 13 * k), 0.98 - 0.13 * k; m = Vector((0, 0.0 + 0.0 * k, 0.085)); gx = math.radians(-9 + 13 * k)
+    pi, dist = math.radians(25 + 14 * k), 0.93 - 0.11 * k; m = Vector((0, 0.0 + 0.0 * k, 0.085)); gx = math.radians(-11 + 17 * k)
     co.location = m + Vector((math.sin(gx) * math.cos(pi), -math.cos(gx) * math.cos(pi), math.sin(pi))) * dist; co.rotation_quaternion = (m - co.location).to_track_quat('-Z', 'Y')
     cam.dof.focus_distance = (co.location - Vector((0, -0.05, 0.09))).length
     co.keyframe_insert('location', frame=f); co.keyframe_insert('rotation_quaternion', frame=f); cam.dof.keyframe_insert('focus_distance', frame=f)
