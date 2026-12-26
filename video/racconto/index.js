@@ -160,7 +160,7 @@ function reel(d, o) {
   const logo = (k, P) => P.logo ? `<img class="ra ${k}-logo ra-logo" src="assets/logo.png" alt="" style="left:${X}px;top:${Y0 + 2}px;width:236px;">` : '';
   const zona = (i, k, P, s, sotto) => { const pos = ST.posizioni[i], q = d.punti[i], t = misura(q.titolo, L, 104, 64, 'm', 2), x = misura(q.testo, L, 50, TESTO, 'i', 2), ht = t.n * t.pt * 1.06, hx = x.n * x.pt * 1.3, YT = Y0 + (P.logo ? 96 : i === ES ? 66 : 14), giu = pos === 'basso';
     const yt = giu ? Y1 - ht - 14 - hx : YT, yx = giu || !sotto ? yt + ht + 14 : Y1 - hx;
-    return { giu, a: giu ? YT : r2(sotto ? yt + ht + 20 : yx + hx + 26), b: giu ? r2(yt - 40) : sotto ? r2(yx - 24) : Y1, yx, ptx: x.pt, solo: unito(q.testo),
+    return { giu, a: giu ? YT : r2(sotto ? yt + ht + 20 : yx + hx + 26), b: giu ? r2(yt - 40) : sotto ? r2(yx - 24) : Y1, yx, frase: q.testo,
       html: logo(k, P) + (i === ES ? esempio(`right:${W - X - L}px;top:${Y0 + 17}px;`, P.testo).replace('ra ra-i', 'ra ra-i ' + k + '-es') : '') + `<div class="ra ra-m ra-b ${k}-t" style="left:${X}px;top:${r2(yt)}px;width:${L}px;font-size:${t.pt}px;color:${P.tit};">${esc(q.titolo)}</div>`,
       testo: y => `<div class="ra ra-i ra-b ${k}-x" style="left:${X}px;top:${r2(y)}px;width:${L}px;font-size:${x.pt}px;color:${P.testo};">${unito(q.testo)}</div>` }; };
   const entraTesta = (k, t) => { ft(`.${k}-t`, { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.36, ease: 'power3.out' }, t); ft(`.${k}-x`, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.36, ease: 'power3.out' }, t + 0.15); ft(`.${k}-es`, { opacity: 0 }, { opacity: 1, duration: 0.3 }, t + 0.2); };
@@ -168,7 +168,7 @@ function reel(d, o) {
   const griglia = (n, y, fine, gap, max, centro) => { const h = Math.min(max, Math.floor((fine - y - gap * (n - 1)) / n)); const y1 = centro ? y + (fine - y - n * h - (n - 1) * gap) / 2 : y; return { h, y: j => r2(y1 + j * (h + gap)), fine: y1 + n * h + (n - 1) * gap }; };
 
   const DIS = {
-    candidati: (s, i, k, P) => CA.pezzo({ s, k, P, te: zona(i, k, P, s, true), rc, X, L, basso, ft, to, evento, a: ora(i), p }),
+    candidati: (s, i, k, P) => CA.pezzo({ s, k, P, te: Object.assign(zona(i, k, P, s, true), { b: Y1 }), rc, X, L, basso, ft, to, evento, a: ora(i), p }),
     schermi: (s, i, k, P) => SC.pezzo({ s, k, P, te: zona(i, k, P, s), griglia, X, L, basso, ft, to, evento, a: ora(i), p, entraTesta }),
     // le richieste arrivano da sotto, verso chi guarda, e si posano una sull altra
     richieste: (s, i, k, P) => { const n = s.voci.length, te = zona(i, k, P, s), g = griglia(n, te.a, te.b, 22, 330, te.giu), num = Math.min(120, g.h - 60), sf = te.giu ? 56 : 0, lw = L - sf, [cf, ct, cn, co] = P.carta, giro = [-9, 8, -6, 7], posa = [-1.2, 0.9, -0.7, 1.1], a = ora(i), passo = p * 1.5;
