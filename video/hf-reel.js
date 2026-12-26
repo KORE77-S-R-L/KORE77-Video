@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('./scene');
+const RA = require('./racconto/index.js');   // reel a racconto, a tutto schermo e a pezzi: solo con d.racconto
 
 const W = 1080, FPS = 30;
 let H = 1920;
@@ -49,6 +50,7 @@ const TEMI = {
 // Reel: copertina, 3 punti da 4,5 s, chiusura, cuore. Zona sicura: testi tra 230 e 1480 px in verticale e entro 960 px a destra.
 const R0 = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, CODA: 3.4 };
 const R0_BREVE = { COP: 3.8, PUNTO: 3.5, CHIUSURA: 2.6, CODA: 2.8 };   // reel breve (circa 20 s), scelto da K-Hub dai tempi di visione
+const R0_RAC = { COP: 3.8, PUNTO: 4.5, CHIUSURA: 3.4, CODA: 2.8 };   // reel a racconto: l apertura dice tutto subito, quindi si entra nel simbolo entro 4 s
 const R0_TT = { COP: 3.0, PUNTO: 3.0, CHIUSURA: 2.8, CODA: 3.4 };      // TikTok: gancio entro 3 s e schede di 2-3 s (circa 19 s)
 const TITOLO = 0.25, TITOLO_ST = 0.35;
 const ALTRA = 0.8;    // secondi per foto della sequenza rapida (sul battito: il numero intero di battiti piu vicino)
@@ -62,16 +64,17 @@ R.C0 = R.COP + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.DUR = Math.round((R.FI
  * finale batte a tempo. Senza bpm (o fuori 60-180) restano i tempi fissi. Ritorna il secondo del brano da cui partire.
  */
 function ritmo(m, durata, nAltre) {
-  const B = TT && !TTM ? R0_TT : durata === 'breve' ? R0_BREVE : R0;
+  const B = durata === 'racconto' ? R0_RAC : TT && !TTM ? R0_TT : durata === 'breve' ? R0_BREVE : R0;
   const bpm = m && Number(m.bpm), bt = m && Number(m.battito);
   const ok = bpm >= 60 && bpm <= 180 && Number.isFinite(bt) && bt >= 0;
   const p = ok ? 60 / bpm : 0, nb = x => ok ? r2(Math.max(1, Math.round(x / p)) * p) : x;
-  R.COP = nb(B.COP); R.PUNTO = nb(B.PUNTO); R.CHIUSURA = nb(B.CHIUSURA); R.BATTITO = ok ? p : 0;
+  R.COP = nb(B.COP); R.PUNTO = nb(B.PUNTO); R.CHIUSURA = nb(B.CHIUSURA); R.BATTITO = ok ? p : 0; R.TAGLI = null;   // TAGLI: i due tagli centrali, quando il racconto divide il tempo in un altro modo
   const na = Math.max(0, Math.min(5, Math.floor(Number(nAltre) || 0)));
   R.ALTRA = na ? nb(ALTRA) : 0; R.RAF = r2(na * R.ALTRA);   // sequenza rapida tra i 3 punti e la chiusura
   R.C0 = r2(R.COP + 3 * R.PUNTO + R.RAF); R.FINE = r2(R.C0 + R.CHIUSURA); R.DUR = Math.round((R.FINE + B.CODA) * 10) / 10;
-  // il breve usciva a meta del secondo battito del cuore (Dino, 2026-12-26): la coda arriva almeno alla fine del secondo battito: chi ci stava gia resta identico
-  R.DUR = Math.max(R.DUR, Math.ceil((battitiCuore(R.FINE, R.BATTITO)[1] + 0.5 + 0.6) * 10 - 1e-6) / 10);
+  // racconto: il cuore esce prima che torni l apertura, quindi la coda si misura sul secondo battito: intero, un respiro, uscita, anello (Dino, 2026-12-26)
+  // gli altri formati (il breve usciva a meta del secondo battito): almeno fino alla fine del secondo battito, chi ci stava gia resta identico
+  { const b2 = battitiCuore(R.FINE, R.BATTITO)[1]; R.DUR = durata === 'racconto' ? Math.ceil((b2 + 0.7 + 0.34 + ANELLO) * 10 - 1e-6) / 10 : Math.max(R.DUR, Math.ceil((b2 + 0.5 + 0.6) * 10 - 1e-6) / 10); }
   if (!ok) return m ? m.da : 0;
   const da = Number(m.da) || 0;
   return r2(bt >= da ? bt - Math.floor((bt - da) / p) * p : bt + Math.ceil((da - bt) / p) * p);   // il battito piu vicino dopo "da"
@@ -80,7 +83,7 @@ function ritmo(m, durata, nAltre) {
 /** Tempi dei tagli e dei battiti del cuore, per la rifinitura (effetti sonori a tempo, video/rifinitura.js). */
 function tempiReel() {
   const raf = R.RAF ? [r2(R.COP + 3 * R.PUNTO)] : [];   // la sequenza rapida ha un solo fruscio, all inizio: i tagli dopo li porta la musica
-  return { dur: R.DUR, tagli: [R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO)].concat(raf, [R.C0, R.FINE]), cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
+  return { dur: R.DUR, tagli: [R.COP].concat(R.TAGLI || [r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO)], raf, [R.C0, R.FINE]), cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
 }
 /**
  * Secondo della copertina del reel, in millesimi (audit, 2026-12-25): K-Hub lo usa su Instagram al posto di un valore fisso. Con le scene di
@@ -267,6 +270,7 @@ function breve(s, max) {
 
 /** Reel. Ritorna { html, script } del progetto. */
 function reel(d, assets) {
+  if (d.racconto) return RA.reel(d, { R, W, H, X: G.sx, L: G.dx - G.sx, Y0: H < 1600 ? 64 : 250, Y1: H < 1600 ? 1286 : TT ? 1440 : 1480, scuro: TT, ev: TTM ? EVENTI : null, finale, T: TT ? TEMI.notte : TEMI.avorio, ANELLO, invito: profilo(d) ? 'Segui KORE77' : 'Leggi su kore77.com' });
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const fotoX = w => w <= L ? SX : FX;   // riquadro stretto: in riga con testo e logo (nel 4:5 le foto larghe sporgono dalla colonna)
   const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
@@ -429,7 +433,7 @@ function anello(el, tl, ritorno, foto) {
 }
 
 /** Finale comune: velo avorio, cuore di KORE77 che batte due volte, dissolvenza. */
-function finale(el, tl, T, fine, dur, battito) {
+function finale(el, tl, T, fine, dur, battito, via) {   // via: secondo in cui il cuore esce (racconto: prima che torni l apertura)
   el.push(`<div id="s-fine" class="clip" data-start="${r2(fine)}" data-duration="${r2(dur - fine)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:4;">` +
     `<div id="fine-velo" class="fill" style="background:${T.finale};"></div>` +
     `<img id="cuore" src="assets/cuore.png" alt="" style="position:absolute;left:${(W - 300) / 2}px;top:${(H - 300) / 2 - 40}px;width:300px;">` + '</div>');
@@ -439,7 +443,7 @@ function finale(el, tl, T, fine, dur, battito) {
     tl.push(`tl.to('#cuore', { scale: 1.13, duration: 0.09, ease: 'power2.out' }, ${r2(t)}); tl.to('#cuore', { scale: 1, duration: 0.14, ease: 'power2.in' }, ${r2(t + 0.09)});`);
     tl.push(`tl.to('#cuore', { scale: 1.08, duration: 0.08, ease: 'power2.out' }, ${r2(t + 0.26)}); tl.to('#cuore', { scale: 1, duration: 0.16, ease: 'power2.in' }, ${r2(t + 0.34)});`);
   });
-  tl.push(`tl.to('#cuore', { opacity: 0, duration: 0.5 }, ${r2(dur - 0.6)});`);
+  tl.push(`tl.to('#cuore', { opacity: 0, duration: ${via ? 0.3 : 0.5} }, ${r2(via || dur - 0.6)});`);
 }
 
 /** Storia (13 s): foto inquadrata, occhiello, titolo, sottotitolo, LEGGI SU KORE77.COM (SEGUI KORE77 per i post del profilo), cuore.
@@ -488,10 +492,10 @@ function progetto(d, dir, tipo) {
   fs.copyFileSync(d.cuore, path.join(assets, 'cuore.png'));
   fs.copyFileSync(d.gsap || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
   const m = musica(d, assets);
-  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, d.durata, Array.isArray(d.scene) && Array.isArray(d.altre) ? d.altre.length : 0);   // il reel taglia sul battito: tempi calcolati prima del montaggio
+  const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, tipo !== 'storia' && d.racconto ? 'racconto' : d.durata, Array.isArray(d.scene) && Array.isArray(d.altre) ? d.altre.length : 0);   // il reel taglia sul battito: tempi calcolati prima del montaggio
   EVENTI = [];
-  const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
-  v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
+  const v = tipo === 'storia' ? (d.racconto ? RA.storia(d, { W, H, T: TEMI.avorio }) : storia(d, assets)) : reel(d, assets);
+  v.tempi = v.tempi || (tipo === 'storia' ? tempiStoria() : tempiReel());
   if (TTM && EVENTI.length) v.tempi.eventi = EVENTI.slice().sort((x, y) => x.t - y.t);
   const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
   const html = `<!doctype html>
@@ -500,7 +504,7 @@ function progetto(d, dir, tipo) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=${W}, height=${H}">
 <script src="assets/gsap.min.js"></script>
-<style>${css(v.T)}${d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
+<style>${css(v.T)}${d.racconto ? M.font(assets) + RA.css : d.mostra ? M.font(assets) + M.css(d.modello) + '.txt,.tit{text-wrap:balance}' : ''}</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${v.dur}" data-width="${W}" data-height="${H}" data-fps="${FPS}">
@@ -529,6 +533,7 @@ function main() {
   // reel45: lo stesso reel in 4:5 per LinkedIn
   if (tipo === 'reel45') { G = GEO.reel45; H = G.H; }
   if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; d.modello = 'notte'; }   // solo quando il workflow lo chiede (dati con tiktok). Sempre scuro (2026-12-25): la descrizione di TikTok e bianca, sul chiaro non si legge
+  if (tipo === 'storia' && !(/^collaudo-/.test(String(d.id || '')) && d.racconto && d.racconto.storia)) delete d.racconto;   // il racconto e solo del reel: la storia resta quella del carosello, identica
   if ((tipo || 'reel') === 'reel' || tipo === 'reel45' || tipo === 'tiktok') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
     // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
@@ -536,7 +541,8 @@ function main() {
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
     if (d.mostra) { const ko = M.controlla(d); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
-    TTM = TT && !!d.mostra && !d.scene;
+    if (d.racconto) { const x = RA.conTesti(d), ko = d.scene ? ['ci sono le foto'] : RA.controlla(x); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } else Object.assign(d, x); }
+    TTM = TT && (!!d.mostra || !!d.racconto) && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');
   }
@@ -547,9 +553,9 @@ function main() {
   const hf = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ['npx', '--no-install', 'hyperframes'];
   execFileSync(hf[0], hf.slice(1).concat(['render', dir, '-o', path.resolve(uscita), '--fps', String(FPS), '--quality', 'delivery', '--quiet']), { stdio: 'inherit', shell: process.platform === 'win32' });
   fs.writeFileSync(path.resolve(uscita).replace(/\.mp4$/i, '') + '.tempi.json', JSON.stringify(v.tempi));   // per video/rifinitura.js
-  if ((tipo || 'reel') === 'reel') scriviCopertina(path.dirname(path.resolve(uscita)), copertinaMs(!!v.mostra));
+  if ((tipo || 'reel') === 'reel') scriviCopertina(path.dirname(path.resolve(uscita)), d.racconto ? RA.copertinaMs(R) : copertinaMs(!!v.mostra));
   console.log('ok', uscita, tipo || 'reel', d.formato || 'standard', v.dur + ' s', R.BATTITO ? 'sul battito (' + r2(60 / R.BATTITO) + ' bpm)' : '');
 }
 
 if (require.main === module) main();
-module.exports = { copertinaMs, scriviCopertina, GEO, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
+module.exports = { copertinaMs, scriviCopertina, GEO, formatoProva: f => { G = GEO[f]; H = G.H; TT = f === 'tiktok'; ritmo(null, 'racconto', 0); }, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
