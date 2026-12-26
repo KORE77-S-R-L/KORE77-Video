@@ -24,7 +24,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: prova-blender
+  group: prova-blender-${{ inputs.passo == 'riprese' && 'riprese' || 'prove' }}
   cancel-in-progress: false
 
 env:
@@ -77,7 +77,8 @@ jobs:
             PY=scena2 prova lembi --risorse ris --campioni 10 --scala 50 --quadri 8,10,12,14,17,24,72,74,76,78,80,82,84,86,88,91
             ffmpeg -v error -pattern_type glob -i 'fuori/lembi/q*.png' -vf 'crop=iw:ih*0.62:0:0,tile=8x2' -frames:v 1 -q:v 3 fuori/lembi.jpg
           elif [ "$PASSO" = rulliera ]; then mkdir -p fuori; python3 blender/risorse.py ris && cp ris/FONTI.md fuori/
-            for m in ferma passa; do PY=scena3 prova $m --risorse ris --pulita --mossa $m --campioni 12 --scala 50 --quadri 0,24,42,95; done
+            PY=scena3 prova ferma --risorse ris --pulita --durata 5 --mossa ferma --campioni 12 --scala 50 --quadri 0,20,30,33,34,35,36,37,38,40,60,149
+            PY=scena3 prova passa --risorse ris --pulita --durata 5 --mossa passa --campioni 12 --scala 50 --quadri 45,149
           elif [ "$PASSO" = libreria ]; then mkdir -p fuori; python3 blender/risorse.py ris; python3 blender/risorse.py ris2 2; cp ris/FONTI.md fuori/FONTI-scaffale.md; cp ris2/FONTI.md fuori/FONTI-scatola.md   # misura: pochi fotogrammi per ripresa, a piena grandezza
             PY=scena prova scaffale --risorse ris --pulita --campioni 16 --quadri 51,95,140
             PY=scena2 prova scatola --risorse ris2 --pulita --campioni 16 --quadri 0,50,101
