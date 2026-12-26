@@ -255,4 +255,6 @@ function conTesti(d) {
 
 const continuo = require('./continuo.js')({ esc, misura, simbolo });
 
-module.exports = { conTesti, copertinaMs, reel, controlla, css, PEZZI, SIMBOLI, SCELTE, STILE0, somiglianza, troppoSimile, scegliStile };
+const storia = require('./storia.js')({ esc, misura, simbolo });
+
+module.exports = { storia, conTesti, copertinaMs, reel, controlla, css, PEZZI, SIMBOLI, SCELTE, STILE0, somiglianza, troppoSimile, scegliStile };

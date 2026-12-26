@@ -482,8 +482,8 @@ function progetto(d, dir, tipo) {
   const m = musica(d, assets);
   const da = tipo === 'storia' ? (m ? m.da : 0) : ritmo(m, tipo !== 'storia' && d.racconto ? 'racconto' : d.durata, Array.isArray(d.scene) && Array.isArray(d.altre) ? d.altre.length : 0);   // il reel taglia sul battito: tempi calcolati prima del montaggio
   EVENTI = [];
-  const v = tipo === 'storia' ? storia(d, assets) : reel(d, assets);
-  v.tempi = tipo === 'storia' ? tempiStoria() : tempiReel();
+  const v = tipo === 'storia' ? (d.racconto ? RA.storia(d, { W, H, T: TEMI.avorio }) : storia(d, assets)) : reel(d, assets);
+  v.tempi = v.tempi || (tipo === 'storia' ? tempiStoria() : tempiReel());
   if (TTM && EVENTI.length) v.tempi.eventi = EVENTI.slice().sort((x, y) => x.t - y.t);
   const audio = m ? `<audio id="musica" class="clip" src="assets/musica.mp3" data-start="0" data-duration="${v.dur}" data-media-start="${da}" data-track-index="9" data-volume="${r2(Math.min(1, m.volume * 0.9))}" data-fade-in="0.6" data-fade-out="1.5"></audio>` : '';
   const html = `<!doctype html>
@@ -521,7 +521,7 @@ function main() {
   // reel45: lo stesso reel in 4:5 per LinkedIn
   if (tipo === 'reel45') { G = GEO.reel45; H = G.H; }
   if (tipo === 'tiktok') { G = GEO.tiktok; H = G.H; TT = true; d.modello = 'notte'; }   // solo quando il workflow lo chiede (dati con tiktok). Sempre scuro (2026-12-25): la descrizione di TikTok e bianca, sul chiaro non si legge
-  if (tipo === 'storia') delete d.racconto;   // il racconto e solo del reel: la storia resta quella del carosello, identica
+  if (tipo === 'storia' && !(/^collaudo-/.test(String(d.id || '')) && d.racconto && d.racconto.storia)) delete d.racconto;   // il racconto e solo del reel: la storia resta quella del carosello, identica
   if ((tipo || 'reel') === 'reel' || tipo === 'reel45' || tipo === 'tiktok') {
     if (d.scene && !(Array.isArray(d.scene) && d.scene.length === 3 && d.scene.every(s => s && s.file && fs.existsSync(s.file)))) delete d.scene;
     // una sola foto per le 3 scene: sembrano lo stesso fotogramma ripetuto, meglio i 3 punti (2026-12-11)
