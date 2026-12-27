@@ -14,7 +14,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { apri, datiEvento } = require('../video/consegna.js');
-const SITO = 'https://www.kore77.com/api/estratto', TENTATIVI = 3, PAUSA = 20000, TEMPO = 60000, MAX = 20 * 1024 * 1024, QUANTI = 4;
+const SITO = 'https://www.kore77.com/api/estratto', TENTATIVI = 3, PAUSA = 20000, TEMPO = 60000, TUTTO = 330000, MAX = 20 * 1024 * 1024, QUANTI = 4;
 const SEGNO = Buffer.from('KE1\n'), RSA = 256, IV = 12, TAG = 16;
 const OAEP = { padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, ESA = /^[0-9a-f]{64}$/;
 const sha = b => crypto.createHash('sha256').update(b).digest('hex'), attesa = ms => new Promise(r => setTimeout(r, ms));
@@ -54,17 +54,18 @@ async function prendi(dir, dati, chiave, opz) {
   try { e = apri(dati, chiave).e; } catch (err) { console.log('estratti: busta non aperta, resta la voce'); return 0; }
   if (!e.length) { console.log('estratti: nessuno da ritirare'); return 0; }
   fs.mkdirSync(dir, { recursive: true });
-  const visti = {};
+  const visti = {}, fine = Date.now() + opz.tutto;   // il passo del workflow dura 6 minuti: ci si ferma prima, cosi il log dice chi manca
   for (const x of e.slice(0, QUANTI)) {
     const id = x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,20}$/.test(x.id) ? x.id : '';
     if (!id || visti[id] || !/^[A-Za-z0-9_-]{20,100}$/.test(String(x.file)) || !ESA.test(String(x.gettone)) || !ESA.test(String(x.sha256)) || !Number.isSafeInteger(x.scadenza)) { console.log(`estratto ${id || '?'}: dati non validi, resta la voce`); continue; }
     visti[id] = true;
     let motivo = '';
     for (let t = 1; t <= TENTATIVI; t++) {
+      if (Date.now() + (t > 1 ? opz.pausa : 0) >= fine) { motivo = (motivo ? motivo + ', ' : '') + 'tempo del ritiro finito'; break; }
       if (t > 1) await attesa(opz.pausa);
       if (Date.now() >= x.scadenza) { motivo = 'scaduto'; break; }
       try {
-        const b = decifra(await scarica(x, opz), id, chiave), f = path.join(dir, id + '.mp4');
+        const b = decifra(await scarica(x, Object.assign({}, opz, { tempo: Math.max(1, Math.min(opz.tempo, fine - Date.now())) })), id, chiave), f = path.join(dir, id + '.mp4');
         fs.writeFileSync(f + '.tmp', b); fs.renameSync(f + '.tmp', f);
         console.log(`estratto ${id}: arrivato al tentativo ${t}, ${b.length} byte`); messi++; motivo = ''; break;
       } catch (err) { motivo = err instanceof No ? err.message : 'errore'; if (/chiave|non valido/.test(motivo)) break; }
@@ -86,7 +87,7 @@ async function prova() {
     let c = ''; q.on('data', d => { c += d; }); q.on('end', () => { chiamate.push({ m: q.method, u: q.url, c: JSON.parse(c) }); const p = piano.shift(); if (p === 'taglia') { r.writeHead(200, { 'Content-Length': enc.length }); r.write(enc.subarray(0, 1000)); setTimeout(() => q.socket.destroy(), 20); } else if (p === 302) r.writeHead(302, { Location: '/altrove' }).end(); else if (typeof p === 'number') r.writeHead(p).end('gettone ' + gett); else r.writeHead(200).end(p || enc); });
   });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
-  const opz = { sito: `http://127.0.0.1:${srv.address().port}/e`, pausa: 5, tempo: 5000 }, vero = console.log; let righe = [], giro = 0;
+  const opz = { sito: `http://127.0.0.1:${srv.address().port}/e`, pausa: 5, tempo: 5000, tutto: 60000 }, vero = console.log; let righe = [], giro = 0;
   const caso = async (e, p, chiave, dati) => { piano = p || []; chiamate = []; righe = []; const dir = path.join(W, 'g' + (++giro)); console.log = s => righe.push(String(s)); let n; try { n = await prendi(dir, dati || busta(e), chiave || K.privateKey, opz); } finally { console.log = vero; } return { n, dir, c: chiamate.length, log: righe.join('\n'), f: fs.existsSync(dir) ? fs.readdirSync(dir) : [] }; };
   try {
     let g = await caso([x()]);
@@ -105,6 +106,8 @@ async function prova() {
     for (const o of [{ id: '../x' }, { id: 5 }, { file: 'a/b' }, { gettone: 'x' }, { scadenza: String(Date.now() + 1e6) }, { sha256: '' }]) { g = await caso([x(o)]); assert.ok(g.n === 0 && g.c === 0 && !g.f.length, JSON.stringify(o)); }
     g = await caso([null, x(), x()]); assert.ok(g.n === 1 && g.c === 1, 'il doppio non si richiede');
     const e2 = cifra(chiaro, 'E2', K.publicKey); g = await caso([x(), x({ id: 'E2', sha256: sha(e2) })], [404, 404, 404, e2]); assert.ok(g.n === 1 && g.f.join() === 'E2.mp4', 'uno manca, l altro arriva');
+    opz.tutto = 0; g = await caso([x(), x({ id: 'E2', sha256: sha(e2) })]); assert.ok(g.n === 0 && g.c === 0 && (g.log.match(/tempo del ritiro finito\), resta la voce/g) || []).length === 2, 'tempo finito: ogni estratto nel log');
+    opz.tutto = 200; opz.pausa = 1000; g = await caso([x()], [404]); assert.ok(g.c === 1 && /HTTP 404, tempo del ritiro finito/.test(g.log), g.log); opz.tutto = 60000; opz.pausa = 5;
     g = await caso([], []); assert.ok(g.n === 0 && g.c === 0); g = await caso(null, [], altra.privateKey, busta([x()])); assert.ok(g.n === 0 && g.c === 0 && /busta non aperta/.test(g.log));
     g = await caso(null, [], undefined, { }); assert.ok(g.n === 0 && g.c === 0);
     // con GitHub Actions il gettone compare solo nel comando che lo copre, e prima di ogni altra riga
@@ -123,7 +126,7 @@ if (require.main === module) {
   } else {
     const chiave = process.env.CHIAVE || ''; delete process.env.CHIAVE;
     let d = null; try { d = datiEvento(); } catch (e) { /* busta non aperta */ }
-    prendi(a[0] || 'veri', d, chiave, { sito: SITO, pausa: PAUSA, tempo: TEMPO }).catch(() => console.log('estratti: errore, resta la voce'));
+    prendi(a[0] || 'veri', d, chiave, { sito: SITO, pausa: PAUSA, tempo: TEMPO, tutto: TUTTO }).catch(() => console.log('estratti: errore, resta la voce'));
   }
 }
 module.exports = { cifra, decifra };

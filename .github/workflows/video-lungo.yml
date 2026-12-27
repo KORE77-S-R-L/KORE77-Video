@@ -174,6 +174,7 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
           node lungo/prendi-estratti.js --prova   # ritiro cifrato dal sito: tentativi, gettone mai nel log, senza file resta la voce (27/12)
           node lungo/prova-estratti.js   # voce vera nel mix con file finti: volume, fondo, sincronia, ritorno alla voce (27/12)
+          node lungo/blocco.js --prova   # volto di Dino mai in un artefatto in chiaro (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
@@ -484,6 +485,9 @@ jobs:
           tar -C mix -cf /tmp/mix.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json; if [ -d mix/veri ]; then cp mix/veri/tempi.json tempi-veri.json; fi
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
+      - name: Nei difetti solo testi
+        if: ${{ !cancelled() }}
+        run: node lungo/blocco.js ko ko
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() || hashFiles('ko/audio.txt', 'ko/riparate-audio.json') != ''   # anche con il job riuscito: frasi da rifare dalla voce (24/12)
         with:
@@ -579,6 +583,9 @@ jobs:
           rm -rf veri
           cp prog/capitoli.json prog/capitoli.txt prog/sottotitoli.srt .
           ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
+      - name: Nei difetti solo testi
+        if: ${{ !cancelled() }}
+        run: node lungo/blocco.js ko ko
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
@@ -635,6 +642,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
           set +o pipefail
           rm -f /tmp/k *.enc; mv uscita/scelta.json scelta.json
+          node lungo/blocco.js video scelta.json   # 27/12 (audit): con Dino nel video e senza consegna cifrata ci si ferma qui, prima di ogni artefatto
           cp mix/veri-no.json veri-no.json 2>/dev/null || echo '{}' > veri-no.json
           cp lavoro/copione.json copione-chiesto.json   # con i campi veri, per la nota a K-Hub
           if [ "$(node -p "require('./scelta.json').veri")" = true ]; then rm -rf mix-v; mv mix/veri mix-v; rm -rf mix; mv mix-v mix; node lungo/estratti.js copione lavoro/copione.json mix/tempi.json; fi
@@ -689,6 +697,9 @@ jobs:
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
           node lungo/estratti.js nota misura.json copione-chiesto.json mix/tempi.json veri-no.json scelta.json   # quali frasi vere ci sono, per la Nota di K-Hub
           python3 -c "import json, sys, os; d = json.load(open('misura.json')); ok = d['esito'] == 'PASSA'; os.makedirs('ko', exist_ok=True); ok or open('ko/finale.txt', 'w', encoding='utf-8').write(''.join(str(x) + chr(10) for x in d.get('non_passa', [])[:30])); sys.exit(0 if ok else 1)" || { [ -f ko/finale.txt ] && python3 tutorial/ko_sicuro.py lavoro/copione.json ko/finale.txt; exit 1; }
+      - name: Nei difetti solo testi
+        if: ${{ !cancelled() }}
+        run: node lungo/blocco.js ko ko
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
@@ -710,6 +721,7 @@ jobs:
           n=0; for p in $(cat /tmp/punti); do n=$((n + 1)); ffmpeg -v error -y -ss $p -i uscita/video.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 uscita/verifica-$n.jpg; done
           ls -la uscita/verifica-*.jpg
           if [ -f lungo/consegna.pub ]; then bash lungo/consegna.sh uscita consegna; cat consegna/parti.json; exit 0; fi   # 25/12: cifrato, mai le parti in chiaro
+          node lungo/blocco.js video scelta.json   # da qui in poi i file sono in chiaro
           mkdir -p parti; split -b 16777216 -d -a 2 --numeric-suffixes=1 uscita/video.mp4 parti/p
           n=$(ls parti | wc -l); [ "$n" -le 10 ] || { echo "video di $n parti, oltre 10 (160 MiB)"; exit 1; }
           for i in $(seq 1 $n); do mkdir -p parti/$i; mv parti/p$(printf %02d $i) parti/$i/parte; done
