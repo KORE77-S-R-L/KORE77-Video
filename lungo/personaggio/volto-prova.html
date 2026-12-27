@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id=c width=400 height=400></canvas><script>
+// Volto FINTO per il collaudo (nessuna persona): rispetta il contratto di gira.js
+const INQUADRA=[0,0,400],g=c.getContext('2d');
+function disegna(q){const m=q.bocca;g.setTransform(1,0,0,1,0,0);g.fillStyle='#2b4272';g.fillRect(0,0,400,400);g.translate(200+q.dx+q.giro,200+q.dy);g.rotate(q.gradi*Math.PI/180);g.fillStyle='#e9c46a';g.beginPath();g.arc(0,0,150,0,7);g.fill();
+ g.fillStyle='#222';for(const x of [-55,55]){g.beginPath();g.ellipse(x+q.gx,-40+q.gy,14,Math.max(1,18*(1-q.palp)),0,0,7);g.fill();g.fillRect(x-22,-80-q.sopr*3,44,6)}
+ g.beginPath();g.ellipse(0,60,m.w*.8,Math.max(2,m.a),0,0,7);g.fill()}
+disegna({bocca:{w:69,a:0},palp:0,gradi:0,dx:0,dy:0,giro:0,gx:0,gy:0,sopr:0});document.title='fatto';
+</script>
