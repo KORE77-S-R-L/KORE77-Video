@@ -29,7 +29,7 @@ module.exports = {
     const W = j => (L ? L[j] * resto + SPAZIO : w), X = j => (L ? b.x + L.slice(0, j).reduce((a, x) => a + x * resto + SPAZIO + g, 0) : b.x + j * (w + g)), f = L ? Math.max(32, Math.min(44, Math.floor(resto / 0.64))) : [].concat(s.colonne, ...s.righe).reduce((p, x) => entro(x, w - 26, p, 't'), Math.max(32, Math.min(Math.floor((h - 6) / 1.15), riga(lungo, w - 44, 44, 0.64))));
     if (s.esempio) box('es', b.x, b.y + ht + m * (h + g) + stacco + 8, b.w, 38, 'mo', `text-align:right;font-family:Inter,sans-serif;font-size:32px;line-height:38px;color:${C.testo};`, 'esempio');
     if (s.riempie) {   // gia vista prima: niente righe che rientrano, conta solo la casella che mancava
-      s.colonne.forEach((q, j) => box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)));
+      s.colonne.forEach((q, j) => box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(c.reel ? 40 : 38, f)}px;`, esc(q)));
       const casella = (x, i, j, e, stile, cl) => box(e, X(j), b.y + ht + g + i * (h + g), W(j), h, cl, `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;` + stile, esc(x));
       if (s.risposta) {   // etichetta a sinistra e valore a destra nella stessa fascia: prima manca il valore, poi arriva in verde
         const i = m - 1, y = b.y + ht + g + i * (h + g) + stacco, tq = quando(0, 1), F = Math.min(56, f + 8);
@@ -47,7 +47,7 @@ module.exports = {
       return;
     }
     const reel = !Array.isArray(s.tempi);   // nei reel intestazioni, griglia e prima riga arrivano subito: niente fondo vuoto dopo il cambio di scena
-    s.colonne.forEach((q, j) => { box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(38, f)}px;`, esc(q)); entra('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: reel ? 0.2 : 0.3 }, reel ? j * 0.04 : Math.max(0.05, quando(m + 1 + j, -1) >= 0 ? quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
+    s.colonne.forEach((q, j) => { box('t' + j, X(j), b.y, W(j), ht, 'mo mo-l', `display:flex;align-items:center;padding-left:18px;box-sizing:border-box;font-size:${Math.min(c.reel ? 40 : 38, f)}px;`, esc(q)); entra('t' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: reel ? 0.2 : 0.3 }, reel ? j * 0.04 : Math.max(0.05, quando(m + 1 + j, -1) >= 0 ? quando(m + 1 + j, 0) : 0.05 + j * 0.12)); });
     s.righe.forEach((r, i) => {
       const t = quando(i, 0.2 + i * 0.65), y = b.y + ht + g + i * (h + g);
       const suona = apre ? r.findIndex((x, j) => j > 0 && !(s.vuota && s.vuota[0] === i && s.vuota[1] === j)) : 0;

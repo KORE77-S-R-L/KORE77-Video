@@ -35,9 +35,13 @@ module.exports = {
   },
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), g = 18, w = (b.w - 2 * g) / 3;
-    const hd = s.domanda ? 92 : 0, hr = s.risposta ? 92 : 0, hv = s.valori ? 128 : s.assente ? 78 : 0, he = 56;
+    // nei reel le etichette arrivano a 40 px, misurate con il font vero: a 32 non si leggevano dal telefono; se su una riga toccano i bordi vanno su due (2026-12-27)
+    const voci = [s.voce, s.vocePrima].filter(Boolean), due = (x, q) => !!c.reel && /\S \S/.test(x || '') && vera(x, 40, q) > w - 60, corpo = (l, q, a2) => (a2 ? l.flatMap(x => x.split(' ')) : l).reduce((m, x) => entro(x, w - (a2 ? 36 : 12), m, q), 40);
+    const v2 = voci.some(x => due(x, 'l')), n2 = due(s.assente, 't'), hv0 = 128 + (v2 ? 40 : 0);
+    const hd = s.domanda ? 92 : 0, hr = s.risposta ? 92 : 0, hv = s.valori ? hv0 : s.assente ? (n2 ? 116 : 78) : 0, he = 56;
     const y0 = b.y + (hd ? hd + 20 : 0), H = b.h - (hd ? hd + 20 : 0) - (hr ? hr + 20 : 0) - he, px = Math.round(s.regola ? Math.min(w - 24, H * 0.3) : Math.min(w - 24, H - hv - 26)), hq = s.regola ? Math.min(190, (H - px - 48) / 2) : 0, alto = y0 + Math.max(0, (H - px - (s.regola ? 48 + 2 * hq : hv + 26)) / 2), yv = alto + px + 26;
     const X = j => b.x + j * (w + g), t0 = quando(0, 0.35), t1 = s.domanda ? quando(1, s.prima ? 1.55 : 0.2) : 0, passa = 0.9 * c.k, esito = t1 + passa + 0.12, t2 = s.domanda ? Math.max(esito + 0.45, quando(2, s.prima ? 3 : 1.6)) : 0, r0 = w - 8;
+    const fl = c.reel ? corpo(voci, 'l', v2) : 32, yl = c.reel ? 6 : 14, yp = c.reel ? 54 + (v2 ? 40 : 0) : 50;
     // la gruccia oscilla dal primo fotogramma: i capi non sono mai fermi
     [0, 1, 2].forEach(j => {
       box('k' + j, X(j) + 4, alto - 12, r0, px + 24, 'mo', `box-sizing:border-box;border-radius:22px;background:#FFFCF5;box-shadow:0 14px 34px ${C.ombra};`);
@@ -59,7 +63,8 @@ module.exports = {
         if (s.trovati.indexOf(j) >= 0) verde(j, esito + j * 0.1);
         else if (s.assente) {   // il capo non si rimpicciolisce: la scritta deve leggersi dal telefono
           box('m' + j, X(j) + 4, alto - 12, r0, px + 24, 'mo', 'box-sizing:border-box;border-radius:22px;border:8px solid #B23A2A;');
-          box('n' + j, X(j) + 4, yv, r0, 70, 'mo mo-f mo-t', `border-radius:16px;background:#B23A2A;color:#fff;white-space:nowrap;font-size:${riga(s.assente, r0 - 20, 46, 0.62)}px;`, esc(s.assente));
+          const fa = riga(s.assente, r0 - 20, 46, 0.62);
+          box('n' + j, X(j) + 4, yv, r0, n2 ? 108 : 70, 'mo mo-f mo-t', `border-radius:16px;background:#B23A2A;color:#fff;white-space:${n2 ? 'normal' : 'nowrap'};font-size:${c.reel && fa < 40 ? corpo([s.assente], 't', n2) : fa}px;`, n2 ? `<span style="width:${Math.round(r0 - 28)}px;">${esc(s.assente)}</span>` : esc(s.assente));
           tw('m' + j, { opacity: 0 }, { opacity: 1, duration: 0.2 }, esito + j * 0.1); tw('n' + j, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.25, ease: 'back.out(1.6)' }, esito + j * 0.1); ev('errore', 'n' + j);
         } else ['k', 'c'].forEach(e => to(e + j, { scale: 0.86, duration: 0.28, ease: 'power2.out' }, esito));
       });
@@ -72,12 +77,12 @@ module.exports = {
       tw('r', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: 'back.out(1.4)' }, t2); ev('messaggio', 'r'); }
     }
     if (s.valori) {
-      const f = s.valori.concat(s.prima || []).reduce((m, x) => Math.min(m, riga(x, w - 28, 44, 0.64)), 44);
-      const scritta = (k, x, op) => `<div class="mo mo-t mo-f" id="${id}-${k}" style="left:0;top:50px;width:100%;height:66px;font-size:${f}px;${op ? 'opacity:0;' : ''}">${esc(x)}</div>`;
+      const tutti = s.valori.concat(s.prima || []), fr = tutti.reduce((m, x) => Math.min(m, riga(x, w - 28, 44, 0.64)), 44), f = c.reel && fr < 40 ? tutti.reduce((m, x) => entro(x, w - 12, m, 't'), 40) : fr;
+      const scritta = (k, x, op) => `<div class="mo mo-t mo-f" id="${id}-${k}" style="left:0;top:${yp}px;width:100%;height:66px;font-size:${f}px;${op ? 'opacity:0;' : ''}">${esc(x)}</div>`;
       if (s.prima && c.reel) c.tieni(c.apre ? 0 : 0.15, t0 + 0.6 * c.k, 1);   // i valori di prima si leggono prima di cambiare
       s.valori.forEach((v, j) => {
         const da = s.prima ? s.prima[j] : v, vuoto = !da, t = t0 + (s.prima ? 0.12 * j : 0.55 * j * c.k);
-        box('v' + j, X(j), yv, w, hv, 'mo-c', `box-sizing:border-box;border-radius:14px;${vuoto ? `border:5px dashed ${C.ko};` : ''}`, `<div class="mo mo-l" style="left:0;top:14px;width:100%;text-align:center;font-size:32px;">${s.vocePrima ? `<span id="${id}-w${j}">${esc(s.vocePrima)}</span><span id="${id}-u${j}" style="position:absolute;left:0;width:100%;opacity:0;">${esc(s.voce)}</span>` : esc(s.voce)}</div>` + scritta('p' + j, da) + (s.prima ? scritta('n' + j, v, true) : ''));
+        box('v' + j, X(j), yv, w, hv, 'mo-c', `box-sizing:border-box;border-radius:14px;${vuoto ? `border:5px dashed ${C.ko};` : ''}`, `<div class="mo mo-l" style="left:0;top:${yl}px;width:100%;text-align:center;${v2 ? `height:84px;display:flex;align-items:center;justify-content:center;line-height:1.02;padding:0 18px;box-sizing:border-box;` : ''}font-size:${fl}px;">${s.vocePrima ? `<span id="${id}-w${j}">${esc(s.vocePrima)}</span><span id="${id}-u${j}" style="position:absolute;left:0;width:100%;${v2 ? "padding:0 18px;box-sizing:border-box;" : ""}opacity:0;">${esc(s.voce)}</span>` : esc(s.voce)}</div>` + scritta('p' + j, da) + (s.prima ? scritta('n' + j, v, true) : ''));
         if (s.prima) {   // scatto secco: il valore vecchio sparisce prima che compaia il nuovo
           entra('v' + j, { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0);
           to('p' + j, { opacity: 0, duration: 0.05 }, t + 0.6 * c.k); tw('n' + j, { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.18, ease: 'power3.out' }, t + 0.6 * c.k + 0.06); ev('conferma', 'n' + j);

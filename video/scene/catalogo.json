@@ -157,7 +157,7 @@
    "evita": "per offrire servizi o far parlare un cliente vero",
    "apertura": true,
    "campi": {
-    "nome": {"tipo":"testo","max":20},
+    "nome": {"tipo":"testo","max":20,"maxReel":14},
     "messaggi": {"tipo":"elenco","min":3,"max":4,"maxBreve":3,"voce":[{"tipo":"scelta","valori":["noi","loro"]},{"tipo":"testo","max":30}]},
     "esito": {"tipo":"testo","max":34,"maxReel":28}
    },
