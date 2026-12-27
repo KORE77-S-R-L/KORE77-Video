@@ -1,1 +1,58 @@
-[{"n":"ferma","a":"--scena a --quadri 0,40,90 --campioni 14 --scala 45"},{"n":"fermb","a":"--scena b --quadri 0,60,120 --campioni 14 --scala 45"}]
+[
+ {
+  "n": "a-0",
+  "a": "--scena a --da-a 0,16 --campioni 20 --scala 100"
+ },
+ {
+  "n": "a-1",
+  "a": "--scena a --da-a 16,32 --campioni 20 --scala 100"
+ },
+ {
+  "n": "a-2",
+  "a": "--scena a --da-a 32,48 --campioni 20 --scala 100"
+ },
+ {
+  "n": "a-3",
+  "a": "--scena a --da-a 48,64 --campioni 20 --scala 100"
+ },
+ {
+  "n": "a-4",
+  "a": "--scena a --da-a 64,80 --campioni 20 --scala 100"
+ },
+ {
+  "n": "a-5",
+  "a": "--scena a --da-a 80,96 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-0",
+  "a": "--scena b --da-a 0,16 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-1",
+  "a": "--scena b --da-a 16,32 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-2",
+  "a": "--scena b --da-a 32,48 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-3",
+  "a": "--scena b --da-a 48,64 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-4",
+  "a": "--scena b --da-a 64,80 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-5",
+  "a": "--scena b --da-a 80,96 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-6",
+  "a": "--scena b --da-a 96,112 --campioni 20 --scala 100"
+ },
+ {
+  "n": "b-7",
+  "a": "--scena b --da-a 112,126 --campioni 20 --scala 100"
+ }
+]
