@@ -1,14 +1,1 @@
-[
- {
-  "n": "fermi1",
-  "a": "--pezzo V1 --quadri 150,300 --campioni 16 --scala 75"
- },
- {
-  "n": "fermi2",
-  "a": "--pezzo V2 --quadri 90,210 --campioni 16 --scala 60"
- },
- {
-  "n": "fermi4",
-  "a": "--pezzo V4 --quadri 40,320 --campioni 16 --scala 60"
- }
-]
+[{"n":"ferma","a":"--scena a --quadri 0,40,90 --campioni 14 --scala 45"},{"n":"fermb","a":"--scena b --quadri 0,60,120 --campioni 14 --scala 45"}]

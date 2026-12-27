@@ -6,7 +6,7 @@ from mathutils import Vector
 A = sys.argv[sys.argv.index('--') + 1:]
 def arg(n, d): return A[A.index('--' + n) + 1] if '--' + n in A else d
 SCENA, FONDO, OUT = arg('scena', 'a'), arg('fondo', 'notte'), os.path.abspath(arg('out', 'fuori'))
-FPS, N = 30, {'a': 120, 'b': 135, 'm': 75}[SCENA]
+FPS, N = 30, {'a': 96, 'b': 126, 'm': 75}[SCENA]
 QUI = os.path.dirname(os.path.abspath(__file__)); os.makedirs(OUT, exist_ok=True)
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -110,8 +110,8 @@ for f in range(N + 1):
         b_ = m_.node_tree.nodes['Principled BSDF'].inputs
         for n_, v_ in (('Base Color', [x + (y - x) * sp for x, y in zip(lin(h_), lin('24365C'))]), ('Emission Color', lin(h_)), ('Emission Strength', e_ * (1 - sp))): b_[n_].default_value = v_; b_[n_].keyframe_insert('default_value', frame=f)
     su = dolce((t - 1.95) / 0.7) if SCENA == 'b' else 0                                                # l asta sale quando il foro torna in linea
-    ASTA.location = (XA, 0.30, PASSO / 2 - 0.02 - PUNTA + su * (PASSO + 0.55)); ASTA.keyframe_insert('location', frame=f)
-    k = (t - 2.45) / 1.3 if SCENA == 'b' else (t - 0.5) / 2.6 if SCENA == 'a' else t / 2.4
+    ASTA.location = (XA, 0.30, PASSO / 2 - 0.02 - PUNTA + su * (PASSO + 0.30)); ASTA.keyframe_insert('location', frame=f)
+    k = (t - 2.45) / 1.3 if SCENA == 'b' else (t - 0.5) / 2.2 if SCENA == 'a' else t / 2.4
     VIVA.data.energy = (150 if SCENA == 'b' else 110) * max(0, math.sin(math.pi * max(0, min(1, k)))) ** 1.5; VIVA.data.keyframe_insert('energy', frame=f)
     VIVA.location = (-4.5 + 9 * k, -4.4, 0.4); VIVA.rotation_euler = (Vector((0, 0, 0.2)) - VIVA.location).to_track_quat('-Z', 'Y').to_euler(); VIVA.keyframe_insert('location', frame=f); VIVA.keyframe_insert('rotation_euler', frame=f)
 
@@ -120,8 +120,8 @@ cam.dof.use_dof = True; cam.dof.aperture_fstop = {'a': 0.16, 'b': 0.16, 'm': 0.1
 def vista(t):                                    # centro, distanza, azimut, alzo, punto a fuoco: sempre in movimento, mai fermo
     k = t / (N / FPS); d = dolce(k) * 0.55 + k * 0.45
     if SCENA == 'm': return Vector((1.05 - 0.22 * d, -0.6, PASSO + 0.40)), 5.4 - 0.7 * d, 26 - 20 * d, 7 + 3 * d, Vector((1.1, -0.95, PASSO + 0.40))
-    if SCENA == 'a': j = dolce(t / 2.9); return Vector((0.95 - 0.79 * j, 0, PASSO + 0.30 - 1.26 * j)), 7.6 + 8.0 * j + 0.5 * k, 15 - 9 * j - 2 * k, 9 - 1 * j, Vector((0.9, -0.85, PASSO + 0.35 - 0.9 * j))     # una sola carrellata: dal numero rosso ai tre blocchi
-    return Vector((0.05, 0, 0.50)), 15.6 - 1.4 * d, 8 - 15 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
+    if SCENA == 'a': j = dolce(t / 2.1); return Vector((0.95 - 0.79 * j, 0, PASSO + 0.30 - 1.26 * j)), 7.6 + 8.0 * j + 0.5 * k, 15 - 9 * j - 2 * k, 9 - 1 * j, Vector((0.9, -0.85, PASSO + 0.35 - 0.9 * j))     # una sola carrellata: dal numero rosso ai tre blocchi
+    return Vector((0.05, 0, 0.62)), 17.6 - 1.4 * d, 8 - 15 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
 for f in range(N + 1):
     c, dist, az, al, fu = vista(f / FPS); az, al = math.radians(az), math.radians(al); dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al)))
     co.location = c + dire * dist; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (fu - co.location).dot(-dire)
