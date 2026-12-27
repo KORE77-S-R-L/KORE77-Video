@@ -581,7 +581,7 @@ function main() {
     fermati(d.scene ? ['ci sono le foto'] : []);
     if (d.mostra) { const ko = M.controlla(d, true), oltre = [d.mostra.copertina].concat(d.mostra.punti).reduce((l, s) => l.concat(M.limitiReel(s, d.durata === 'breve')), []); if (!ko.length && oltre.length) console.log('scene oltre i limiti dei reel, montate lo stesso: ' + oltre.join('; ')); fermati(ko); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
     if (d.mostra && d.mostra.pieno) { const ko = d.scene ? ['ci sono le foto'] : PI.controlla(d, M); fermati(ko); if (ko.length) { console.log('fondi pieni scartati, scene di sempre: ' + ko.join('; ')); delete d.mostra.pieno; } }
-    if (d.racconto) { const x = RA.conTesti(d), ko = d.scene ? ['ci sono le foto'] : RA.controlla(x); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } else Object.assign(d, x); }
+    if (d.racconto) { const x = RA.conTesti(d), ko = d.scene ? ['ci sono le foto'] : RA.controlla(x), no = RA.fermaCorsa(d.racconto, ko); if (no) throw new Error(no); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } else Object.assign(d, x); }
     TTM = TT && (!!d.mostra || !!d.racconto) && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);
     if (!d.scene && p.length < 3) throw new Error('per il reel servono i 3 punti del carosello');

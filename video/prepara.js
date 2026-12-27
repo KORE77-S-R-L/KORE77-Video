@@ -269,7 +269,8 @@ async function main() {
     try { racconto = pulisciDati(d.racconto); if (d.racconto.testi) racconto.testi = pulisciDati(d.racconto.testi, 200);   // titolo e testi arrivano a 72: mai tagliati, se sono lunghi li boccia il controllo
       if (!/^collaudo-/.test(String(d.id || ''))) delete racconto.continuo;   // ripresa continua: solo nei collaudi, finche non e approvata un campo arrivato da K-Hub si ignora
       koRacconto = RACCONTO.controlla(RACCONTO.conTesti(Object.assign({}, dati, { racconto }))); } catch (e) { koRacconto = ['controllo del racconto non riuscito']; }
-    if (koRacconto.length) racconto = null;
+    const fermo = RACCONTO.fermaCorsa(d.racconto, koRacconto) || (JSON.stringify(d.racconto.corsa) !== JSON.stringify(racconto && racconto.corsa) ? 'racconto.corsa si e perso nella pulizia dei dati' : ''); if (fermo) errore(fermo);   // taglio veloce: intero o niente
+    if (koRacconto.length) racconto = null; else console.log('racconto: ' + RACCONTO.diciCorsa(racconto));
   }
   const regia = !racconto && d.regia && typeof d.regia === 'object' ? d.regia : {};
   if (!scaletta && regia.formato === 'sito') { scaletta = scalettaRegia(id, regia, dati); if (!scaletta) ripiego = 'regia del sito incompleta: formato standard'; }

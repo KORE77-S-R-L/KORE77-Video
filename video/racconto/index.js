@@ -15,7 +15,7 @@
  */
 'use strict';
 const path = require('path'), { larghezza } = require('../../lungo/larghezza.js');
-const { SIMBOLI, PEZZI, SCELTE, STILE0, FONDO_ARRIVO, somiglianza, troppoSimile, scegliStile, controlla } = require('./scelte.js');   // scelte e controlli, uguali in K-Hub
+const { SIMBOLI, PEZZI, SCELTE, STILE0, FONDO_ARRIVO, somiglianza, troppoSimile, scegliStile, controlla } = require('./scelte.js'), TAGLIO = require('../taglio.js');   // scelte e controlli, uguali in K-Hub
 const r2 = x => Math.round(x * 100) / 100;
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NOTTE = '#0F172A', NOTTE2 = '#1B2944', ORO = '#C9A962', AVORIO = '#F6EEDD', SCURO = '#8A6A1F', KO = '#C8432F', OK = '#2F8A50', INK = '#13203A', GRIGIO = '#4A5966';
@@ -69,6 +69,16 @@ function simbolo(tipo, cx, cy, w, c1, c2, foro, k) {
 const ZOOM = 0.62;   // secondi in cui la camera entra nel simbolo
 /** Millisecondo della copertina per Instagram: biglietto fermo e scritte complete, appena prima che la camera entri nel simbolo. */
 function copertinaMs(R) { return Math.round((R.COP - ZOOM - 0.12) * 1000); }
+
+/**
+ * Taglio veloce (scelta di Dino, 2026-12-27) nei reel scelti a mano: racconto.corsa dice dopo quale punto si taglia, [1], [2] o [1, 2]. Fuori da scelte.js e dal
+ * catalogo finche il primo reel vero non e votato: K-Hub ne tiene una copia e non lo usa. Al massimo due, mai dopo l ultimo punto. Ritorna il motivo, '' se va bene.
+ */
+const corsaSbagliata = r => { const c = r && r.corsa, n = r && Array.isArray(r.punti) ? r.punti.length : 0; if (c === undefined) return '';
+  return Array.isArray(c) && c.length >= 1 && c.length <= 2 && c.every(x => Number.isInteger(x) && x >= 1 && x < n) && new Set(c).size === c.length ? '' : 'racconto.corsa sbagliato: serve [1], [2] o [1, 2], cioe dopo quale punto si taglia, mai dopo l ultimo'; };
+/** Con il taglio chiesto a mano il montaggio si ferma se il campo e sbagliato o il racconto non regge: mai un altro stile in silenzio (audit, 2026-12-27). ko = problemi di controlla. */
+const fermaCorsa = (r, ko) => corsaSbagliata(r) || (r && r.corsa !== undefined && ko.length ? 'taglio veloce chiesto ma il racconto non regge, montaggio fermo: ' + ko.join('; ') : '');
+const diciCorsa = r => r && r.corsa ? 'corsa dopo ' + (r.corsa.length > 1 ? 'i punti ' : 'il punto ') + r.corsa.slice().sort().join(' e ') : 'nessuna corsa';
 
 function reel(d, o) {
   if (d.racconto.continuo) return continuo(d, o);
@@ -245,17 +255,20 @@ function reel(d, o) {
   };
 
   // 2) i tre punti. Il pezzo che esce decide il passaggio: richieste affonda, la lista si apre in due, dopo il conto la scena nuova sale da sotto
-  const camera = 'perspective:1500px;perspective-origin:50% 42%;', esce = ST.uscite;
+  const camera = 'perspective:1500px;perspective-origin:50% 42%;', esce = ST.uscite.map((e, i) => (rc.corsa || []).includes(i + 1) ? 'corsa' : e);
   const quote = [9]; esce.forEach((e, i) => quote.push(quote[i] + (e === 'sale' || e === 'lato' ? 1 : -1)));   // chi sale sta sopra, chi affonda o si apre lascia vedere la scena sotto
-  rc.punti.forEach((s, i) => { const k = 'p' + i, a = ora(i), b = ora(i + 1), prima = i ? esce[i - 1] : 'passa', P = PAL[ST.fondi[i]], D = DIS[s.pezzo](s, i, k, P), vela = ST.fondi[i] === 'oro' ? ombra : '', sotto = s.pezzo === 'lista', corpo = pieno(D.fondo, `${sotto ? vela : ''}<div class="ra ra-3 ${k}-cam" style="left:0;top:0;width:${W}px;height:${H}px;${camera}">${D.html}</div>${sotto ? '' : vela}`, k + '-fo');
+  rc.punti.forEach((s, i) => { const k = 'p' + i, a = ora(i), b = ora(i + 1), prima = i ? esce[i - 1] : 'passa', P = PAL[ST.fondi[i]], D = DIS[s.pezzo](s, i, k, P), vela = ST.fondi[i] === 'oro' ? ombra : '', sotto = s.pezzo === 'lista', corre = h => prima === 'corsa' || esce[i] === 'corsa' ? TAGLIO.avvolgi(k, h, W, H) : h, corpo = pieno(D.fondo, `${sotto ? vela : ''}${corre(`<div class="ra ra-3 ${k}-cam" style="left:0;top:0;width:${W}px;height:${H}px;${camera}">${D.html}</div>`)}${sotto ? '' : vela}`, k + '-fo');
     const meta = (c, x, y, bordo) => `<div class="ra ${k}-${c}" style="left:0;top:0;width:${W}px;height:${H}px;clip-path:inset(0 ${y}px 0 ${x}px);opacity:0;">${corpo}<div class="ra" style="left:${bordo}px;top:0;width:16px;height:${H}px;background:${ORO};"></div></div>`;
     clip('s-ra' + (i + 1), Math.max(0, a - (i ? 0.3 : 0.02)), b + (esce[i] === 'sale' || esce[i] === 'lato' ? 0.6 : 0.5), pieno(camera, `<div class="ra ${k}-w" style="left:0;top:0;width:${W}px;height:${H}px;transform-origin:50% 100%;">${corpo}</div>${esce[i] === 'apre' ? meta('ma', 0, W / 2, W / 2 - 16) + meta('mb', W / 2, 0, W / 2) : ''}`), quote[i], i + 2);
     if (prima === 'sale') { ft(`.${k}-w`, { y: H + 100, rotationX: -58 }, { y: 0, rotationX: 0, duration: 0.55, ease: 'power3.out' }, a - 0.12); evento(a - 0.06, 'spostamento'); }
     if (prima === 'lato') { ft(`.${k}-w`, { x: W + 40 }, { x: 0, duration: 0.5, ease: 'power3.inOut' }, a - 0.2); evento(a - 0.06, 'spostamento'); }
     if (esce[i] === 'lato') to(`.${k}-w`, { x: -W * 0.45, duration: 0.5, ease: 'power3.inOut' }, b - 0.2);
     if (prima === 'passa') ft(`.${k}-w`, { scale: 1.22, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.45, ease: 'power3.out' }, a);
-    if (P.logo) ft(`.${k}-logo`, { opacity: 0 }, { opacity: 1, duration: 0.3 }, a + 0.2);
-    D.anima(prima === 'sale' || prima === 'lato' ? a + 0.08 : prima === 'passa' ? a + 0.02 : a + 0.12);
+    // taglio veloce (video/taglio.js): il fondo cambia sul battito, un suono solo come ogni altra uscita; chi entra ha gia i suoi testi a schermo, quindi parte 0,6 s prima
+    if (esce[i] === 'corsa') { tl.push(...TAGLIO.esce(k, b), `tl.set('.${k}-w', { opacity: 0 }, ${r2(b)});`); evento(b - 0.06, 'spostamento'); }
+    if (prima === 'corsa') tl.push(...TAGLIO.entra(k, a));
+    if (P.logo) ft(`.${k}-logo`, { opacity: 0 }, { opacity: 1, duration: 0.3 }, prima === 'corsa' ? a - 0.3 : a + 0.2);
+    D.anima(prima === 'corsa' ? a - 0.6 : prima === 'sale' || prima === 'lato' ? a + 0.08 : prima === 'passa' ? a + 0.02 : a + 0.12);
     // la camera avanza piano: nessun quadro resta fermo
     const [da, al] = { avanti: [{ scale: 1 }, { scale: 1.022 }], indietro: [{ scale: 1.022 }, { scale: 1 }], lato: [{ x: 14 }, { x: -14 }] }[ST.camera];
     ft(`.${k}-cam`, da, Object.assign(al, { duration: r2(R.PUNTO - 0.5), ease: 'none', transformOrigin: '50% 45%' }), a + 0.25);
@@ -321,4 +334,4 @@ const continuo = require('./continuo.js')({ esc, misura, simbolo });
 
 const storia = require('./storia.js')({ esc, misura, simbolo });
 
-module.exports = { storia, conTesti, copertinaMs, reel, controlla, css, PEZZI, SIMBOLI, SCELTE, STILE0, somiglianza, troppoSimile, scegliStile };
+module.exports = { storia, corsaSbagliata, fermaCorsa, diciCorsa, conTesti, copertinaMs, reel, controlla, css, PEZZI, SIMBOLI, SCELTE, STILE0, somiglianza, troppoSimile, scegliStile };
