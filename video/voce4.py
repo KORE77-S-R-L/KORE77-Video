@@ -278,9 +278,9 @@ class Voce4:
         ko = [r['ko'] for r in p if r['ko']]; return ', '.join(f'{k} {ko.count(k)}' for k in sorted(set(ko), key=lambda k: -ko.count(k))) or 'nessuna presa nel tempo'
 
     def pezzo(self, m, wm, testi, minuti, nome='lungo'):
-        """Per i video lunghi: un pezzo solo. {'file': [...], 'pause': [...], 'misure': {...}} oppure {'motivo': ..., 'prese': n}."""
+        """Per i video lunghi: un pezzo solo. {'file': [...], 'pause': [...], 'misure': {...}} oppure {'motivo': 'timbro 3, parole 1', 'cadute': [...], 'prese': n}."""
         p = self.pezzi(m, wm, [testi], minuti, nome)[0]
-        if not p or p[0]['ko']: return {'motivo': self.motivo(p), 'prese': len(p)}
+        if not p or p[0]['ko']: return {'motivo': self.motivo(p), 'cadute': [r['ko'] for r in p], 'prese': len(p)}
         r = p[0]; return {'file': r['file'], 'pause': r['pause'], 'misure': {k: r.get(k) for k in ('timbro', 'tratto', 'vera', 'enfasi', 'scatto', 'vel', 'durata')}, 'frasi': r['frasi'], 'prese': len(p)}
 
     def esito(self, dati):
