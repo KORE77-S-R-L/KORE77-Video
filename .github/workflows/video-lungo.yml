@@ -176,6 +176,8 @@ jobs:
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
+          node lungo/scritta.js --prova   # scritta della voce clonata: dalla prima frase clonata, mai su Dino, rosso se nel video non si vede (27/12)
+          node -e "const p=require('./lungo/prepara.js').prepara,c=require('./lungo/esempio.json'),d=s=>p(Object.assign({id:'esempio-collaudo',copione:c},s===undefined?{}:{scritta_ai:s}));if(d().copione.scritta_ai!==undefined||d('').copione.scritta_ai!==undefined||d('Voce generata con AI').copione.scritta_ai!=='Voce generata con AI'||!d('<b>').ko)process.exit(1)"
           node -e "const l=require('./lungo/limiti.json');if(!(l.mediaMaxByte>1e6&&l.altezzaMin>=720&&l.salta>=0))process.exit(1)"   # letto dal passo dei media e da K-Hub
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
@@ -551,11 +553,13 @@ jobs:
           node lungo/controllo.js prog/scaletta.json prog/ripieghi.json "$(node -p "require('./tempi.json').dur")" || true   # solo numeri nel log per ora: non ferma il run (25/12)
           PALCO=$(node -p "require('./lavoro/copione.json').palco || ''")
           if [ -n "$PALCO" ]; then node lungo/palco.js monta lavoro/copione.json tempi.json prog; fi   # 26/12: una pagina sola animata
+          node lungo/scritta.js metti lavoro/copione.json tempi.json prog   # 27/12: scritta della voce clonata, ultimo strato; senza testo la pagina non cambia
           node lungo/montaggio.js lavoro/copione.json tempi.json mini miniatura
           S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa del video: $(( $(date +%s) - S )) s"
           $HYPERFRAMES_BIN render mini -o "$PWD/mini.mp4" --fps 30 --quality delivery --quiet
           ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
           node lungo/controllo-video.js muto.mp4 || true
+          node lungo/scritta.js controlla lavoro/copione.json tempi.json muto.mp4 > /tmp/sc.log || { cat /tmp/sc.log; mkdir -p ko; sed -n 's/^DIFETTO: //p' /tmp/sc.log | head -5 > ko/montaggio.txt; exit 1; }   # chiesta e non visibile: il video si ferma
           if [ -n "$PALCO" ]; then node lungo/palco.js controlla muto.mp4 "$(node -p "require('./tempi.json').frasi.at(-1).voce[1]")"; fi   # ferma il video
           # labbra: il riquadro del video finito contro la ripresa. La frase scritta in ko/ la riconosce K-Hub, che richiede il video una volta senza estratti
           if [ "$(node -p "require('./scelta.json').veri")" = true ]; then node lungo/estratti.js immagini muto.mp4 lavoro/copione.json tempi.json "$VERI_DIR" || { rm -rf veri muto.mp4; mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: immagine' > ko/montaggio.txt; exit 1; }; fi
