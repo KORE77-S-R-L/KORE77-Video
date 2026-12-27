@@ -35,27 +35,45 @@ filo([(0, 0.04, ZF - 0.10), (-0.012, -0.09, ZF - 0.02), (0, -0.05, ZF + 0.35), (
 filo([(0, -0.085, ZF - 0.10), (0.02, 0.06, ZF - 0.02), (0.006, 0.03, ZF + 0.35), (0.004, 0, ZF + 1.2)])
 
 # ---------- i tre luoghi ----------
+RULLI = []; TARGA = None
 if LUOGO == 1:
     for i, (n, x, g) in enumerate((('42', 0.10, 3), ('41', -0.06, -2.5), ('40', 0.04, 1.5))):
         p = link(bpy.data.objects.new('scatola' + n, None)); z = -2.42 + 1.42 * i; p.location = (x, 1.38, z); p.rotation_euler = (0, 0, math.radians(g))
         cubo('corpo', 3.12, 2.2, 1.06, CARTA, 0.025, p, (0, 0, 0.53)); cubo('coperchio', 3.24, 2.32, 0.36, COPERCHIO, 0.03, p, (0, 0, 1.23)); cubo('filetto', 3.26, 2.34, 0.022, ORO, 0.006, p, (0, 0, 1.06))
-        if i != 1: cubo('etichetta', 0.62, 0.02, 0.44, SMALTO, 0.02, p, (-1.13, -1.115, 0.52), 3); scritta(n, 0.22, BLU, p, (-1.13, -1.135, 0.41), 0.004)
+        if i != 1: cubo('etichetta', 0.50, 0.02, 0.38, SMALTO, 0.009, p, (-1.24, -1.115, 0.52), 3); scritta(n, 0.18, BLU, p, (-1.24, -1.130, 0.43), 0.004)
         if i == 0: scritta('NEGOZIO', 0.224, AVORIO, p, (0.72, -1.115, 0.41), 0.014)
 elif LUOGO == 2:
-    TOP = -0.36; p = link(bpy.data.objects.new('cassa', None)); p.location = (0, 0, TOP - 0.86)
-    cubo('vetro', 3.42, 1.7, 1.72, VETRO, 0.10, p, seg=6)
-    for s in (-1, 1): cubo('labbro', 1.72, 0.07, 0.07, ORO_L, 0.02, p, (0, s * 0.135, 0.885)); cubo('testata', 0.07, 0.34, 0.07, ORO_L, 0.02, p, (s * 0.86, 0, 0.885)); prisma('rullo', 48, 0.10, 1.9, ORO, 0.01, p, (0, s * 0.30, -0.28))
-    for s in (-1, 1): cubo('spalla', 0.05, 0.95, 0.9, PIASTRA, 0.02, p, (s * 0.98, 0, -0.18))
-    scritta('CASSA', 0.224, AVORIO, p, (0, -0.862, -0.60), 0.014)
+    TOP = -0.86; p = link(bpy.data.objects.new('cassa', None)); p.location = (0, 0, TOP - 0.76)
+    cubo('vetro', 3.42, 1.7, 1.52, VETRO, 0.10, p, seg=6)
+    for s in (-1, 1): cubo('labbro', 1.72, 0.07, 0.07, ORO_L, 0.02, p, (0, s * 0.135, 0.785)); cubo('testata', 0.07, 0.34, 0.07, ORO_L, 0.02, p, (s * 0.86, 0, 0.785)); RULLI.append(prisma('rullo', 48, 0.10, 1.9, ORO, 0.01, p, (0, s * 0.19, 0.42)))
+    for s in (-1, 1): cubo('spalla', 0.05, 0.80, 0.5, PIASTRA, 0.02, p, (s * 0.98, 0, 0.38))
+    scritta('CASSA', 0.224, AVORIO, p, (0, -0.862, -0.58), 0.014)
 else:
     p = link(bpy.data.objects.new('telefono', None)); p.location = (0, 0.30, 0.02)
     cubo('scocca', 2.62, 0.24, 4.82, ORO, 0.11, p, seg=8); cubo('schermo', 2.50, 0.03, 4.70, SCHERMO, 0.012, p, (0, -0.115, 0))
     scritta('SITO', 0.224, AVORIO, p, (-0.93, -0.15, 1.78), 0.008, False); cubo('barra', 0.8, 0.02, 0.035, AVORIO, 0.009, p, (0, -0.137, -2.16))
-    cubo('scheda', 1.86, 0.02, 2.52, BLU, 0.009, p, (0, -0.135, 0.30)); cubo('avviso', 1.86, 0.05, 0.52, ORO, 0.024, p, (0, -0.15, -1.46), 4); scritta('ESAURITO', 0.17, BLU, p, (0, -0.19, -1.545), 0.008)
+    cubo('scheda', 1.86, 0.02, 2.52, BLU, 0.009, p, (0, -0.135, 0.30)); TARGA = link(bpy.data.objects.new('targa', None), p); TARGA.location = (0, -0.42, -1.46); cubo('anima', 1.90, 0.05, 0.54, ORO, 0.02, TARGA, (0, 0, 0), 4)
+    for g, m, n, testo, c in ((0, ROSSO, 'r', 'DISPONIBILE', AVORIO), (180, SMALTO, 's', 'ESAURITO', BLU)):
+        q = link(bpy.data.objects.new('lato_' + n, None), TARGA); q.rotation_euler = (math.radians(g), 0, 0); cubo('smalto_' + n, 1.80, 0.02, 0.44, m, 0.009, q, (0, -0.028, 0), 3); scritta(testo, 0.19, c, q, (0, -0.042, -0.095), 0.006)
+    for s in (-1, 1): prisma('perno_t', 24, 0.035, 0.12, ORO_L, 0.006, TARGA, (s * 0.98, 0, 0)); cubo('braccio', 0.06, 0.34, 0.10, ORO, 0.015, p, (s * 1.05, -0.27, -1.46))
 
 # ---------- camera: uguale nelle tre scene, cosi al taglio il cartellino non si sposta ----------
 cam = bpy.data.cameras.new('cam'); cam.lens = 70; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.clip_end = 200; co = link(bpy.data.objects.new('cam', cam)); sc.camera = co; co.rotation_mode = 'QUATERNION'
 cam.dof.use_dof = True; cam.dof.aperture_fstop = 0.2; cam.dof.aperture_blades = 9; az, al = math.radians(float(arg('azimut', '9'))), math.radians(7)
 dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al))); co.location = Vector((0, 0, 0.10)) + dire * 13.6; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y')
 cam.dof.focus_distance = (Vector((0, -0.06, 0.2)) - co.location).dot(-dire); VIVA.data.energy = 90; VIVA.location = (-1.8, -4.4, 0.8); VIVA.rotation_euler = (Vector((0, 0, 0.4)) - VIVA.location).to_track_quat('-Z', 'Y').to_euler()
+# ---------- movimento: uno per scena, il resto e fermo ----------
+FINE = {1: 45, 2: 60, 3: 66}[LUOGO]; Z0 = TAG.location.z
+def molla(x): x = max(0, min(1, x)); return 1 - math.exp(-7 * x) * math.cos(8 * x) * (1 - x)
+for f in range(-2, FINE + 1):
+    if LUOGO == 1:                               # arriva dall alto gia in corsa, supera di poco e si ferma
+        k = molla((f + 3) / 23); TAG.location.z = Z0 + 3.4 * (1 - k); TAG.keyframe_insert('location', frame=f)
+        TAG.rotation_euler = (0, 0, math.radians(26 * (1 - dolce((f + 3) / 23)))); TAG.keyframe_insert('rotation_euler', frame=f)
+    if LUOGO == 2:
+        k = dolce((f - 12.5) / 30); TAG.location.z = Z0 - 1.02 * k; TAG.keyframe_insert('location', frame=f)
+        for i, u in enumerate(RULLI): u.rotation_euler = ((1 if i else -1) * 1.02 * k / 0.10, 0, 0); u.keyframe_insert('rotation_euler', frame=f)
+    if LUOGO == 3: TARGA.rotation_euler = (math.pi * molla((f - 23.5) / 14), 0, 0); TARGA.keyframe_insert('rotation_euler', frame=f)
+for a in bpy.data.actions:
+    for c in a.fcurves:
+        for k in c.keyframe_points: k.interpolation = 'LINEAR'
 pezzo('# ---------- resa', None)
