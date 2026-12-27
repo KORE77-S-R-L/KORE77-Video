@@ -4,6 +4,7 @@
  * - tutto resta fermo almeno 1 secondo pieno prima che la scena esca, senza eccezioni (conta tutto tranne i segni che pulsano);
  * - dove i tempi si stringono (stringi in scene/index.js) l ordine non cambia e fra un elemento e il successivo restano almeno 0,25 s, o quelli di prima se erano meno;
  * - dove non ci sta, controllaScena rifiuta la scena nel reel breve (maxBreve in catalogo.json);
+ * - nei reel la frase finale piu lunga ammessa resta di almeno 40 px;
  * - le scene che non si stringono sono quelle di sempre, byte per byte: impronte in prova-impronte.json, su sei durate fisse. Se una scena cambia apposta:
  *   node video/prova-tempi.js scrivi, e la differenza si legge nel commit.
  */
@@ -45,6 +46,14 @@ for (const t of Object.keys(tipi)) for (const misura of ['corti', 'lunghi'].conc
     }
   }
 }
+// l ultima frase di un reel non scende sotto 40 px, in ogni formato, con il testo piu lungo ammesso (limitiReel)
+const FRASI = { accesso: ['esito'], codice: ['ok', 'ko'], errore: ['nota'], facciata: ['esito'], flusso: ['domanda'], liste: ['scritta'], margine: ['scritta'], messaggi: ['esito'], misura: ['esito'], ordini: ['esito'], passi: ['conclusione'], promo: ['scritta'], propaga: ['nota'], strati: ['sola'], tabella: ['scritta'], capi: ['risposta'] };
+Object.keys(FRASI).forEach(t => FRASI[t].forEach(q => ['corti', 'lunghi'].concat(Object.keys(VARIANTI[t] || {})).forEach(misura => Object.keys(H.GEO).forEach(formato => [true, false].forEach(apre => {
+  const G = H.GEO[formato], s = dati(tipi, t, misura, Object.assign({ tipo: t }, tipi[t].esempio)), c = tipi[t].campi[q]; if (misura !== 'lunghi' && s[q] == null) return;
+  s[q] = 'Zeta commerciale nuovo di Milano centro storico'.slice(0, c.maxReel || c.max).replace(/ $/, 'e');
+  const h = M.scena('p', s, { x: G.sx, y: apre ? G.copTop : G.moTop, w: G.dx - G.sx, h: apre ? G.moCop : G.moH }, 0, 4.5, [], false, { scritta: 'si', apre }), i = h.indexOf(t === 'errore' ? s[q] + '</div>' : 'Zeta'), px = i < 0 ? 0 : parseFloat(h.slice(h.lastIndexOf('font-size:', i) + 10)); n++;
+  if (px < 40) male([t, q, misura, formato, apre ? 'apertura' : 'punto'].join(' ') + ': ' + px + ' px, meno di 40');
+})))));
 if (process.argv[2] === 'scrivi') { fs.writeFileSync(IMPRONTE, JSON.stringify(impronte, null, 1) + '\n'); console.log('impronte scritte: ' + Object.keys(impronte).length); } else {
   const salvate = JSON.parse(fs.readFileSync(IMPRONTE, 'utf8'));
   [...new Set(Object.keys(salvate).concat(Object.keys(impronte)))].forEach(q => { n++; if (salvate[q] !== impronte[q]) male(q + ': la scena non e piu quella di prima (' + (salvate[q] || 'nuova') + ' -> ' + (impronte[q] || 'sparita') + ')'); });

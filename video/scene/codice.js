@@ -23,8 +23,8 @@ module.exports = {
       g += `<div class="mo mo-m" id="${id}-r${j}" style="left:40px;top:${r2(testa + 15 + j * passo + (passo - fs_ * 1.4) / 2)}px;font-size:${fs_}px;color:${col};${j > 1 ? nasc : ''}">${t}</div>`;
     });
     g += `<div class="mo" style="left:0;bottom:0;width:100%;height:${piede}px;background:${C.carta2};"></div>`;
-    g += `<div class="mo mo-l" id="${id}-ok" style="left:40px;bottom:26px;font-size:${riga(s.ok, b.w - 80, 36, 0.62)}px;color:${C.ok};opacity:0;">${esc(s.ok)}</div>`;
-    g += `<div class="mo mo-l" id="${id}-ko" style="left:40px;bottom:26px;font-size:${riga(s.ko, b.w - 80, 36, 0.62)}px;color:${C.ko};opacity:0;">${esc(s.ko)}</div>`;
+    g += `<div class="mo mo-l" id="${id}-ok" style="left:40px;bottom:26px;font-size:${riga(s.ok, b.w - 80, c.reel ? 44 : 36, 0.62)}px;color:${C.ok};opacity:0;">${esc(s.ok)}</div>`;
+    g += `<div class="mo mo-l" id="${id}-ko" style="left:40px;bottom:26px;font-size:${riga(s.ko, b.w - 80, c.reel ? 44 : 36, 0.62)}px;color:${C.ko};opacity:0;">${esc(s.ko)}</div>`;
     box('w', b.x, b.y, b.w, b.h, 'mo-c', '', g);
     // il codice si scrive da sinistra a destra, una riga ogni quarto di secondo
     s.righe.forEach((x, j) => { if (j > 1) tw('r' + j, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.24, ease: 'none' }, (j - 1) * 0.24), ev('battuta', 'r' + j); });

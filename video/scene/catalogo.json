@@ -39,8 +39,8 @@
     "file": {"tipo":"testo","max":24},
     "righe": {"tipo":"elenco","min":3,"max":6,"maxBreve":4,"voce":{"tipo":"testo","max":38,"facoltativo":true}},
     "allarme": {"tipo":"indice","di":"righe"},
-    "ok": {"tipo":"testo","max":38},
-    "ko": {"tipo":"testo","max":38}
+    "ok": {"tipo":"testo","max":38,"maxReel":29},
+    "ko": {"tipo":"testo","max":38,"maxReel":29}
    },
    "regole": ["allarme: la riga con il problema, contando da 0","il codice deve reggere davanti a chi programma"],
    "esempio": {"tipo":"codice","file":"checkout.js","righe":["function paga(carrello) {","  addebita(carrello.totale);","  creaOrdine(carrello);","}"],"allarme":1,"ok":"Funziona nella prova","ko":"Doppio clic, doppio addebito"}
@@ -53,7 +53,7 @@
     "esempio": {"tipo":"vero"},
     "capo": {"tipo":"testo","max":18},
     "disegno": {"tipo":"scelta","valori":["blazer blu","blazer navy"]},
-    "canali": {"tipo":"elenco","min":2,"max":4,"voce":[{"tipo":"testo","max":14},{"tipo":"testo","max":7}]},
+    "canali": {"tipo":"elenco","min":2,"max":4,"maxBreve":3,"voce":[{"tipo":"testo","max":14},{"tipo":"testo","max":7}]},
     "giusto": {"tipo":"indice","di":"canali","facoltativo":true}
    },
    "regole": ["canali: [nome, prezzo]","giusto: canale di riferimento, contando da 0"],
@@ -77,7 +77,7 @@
    "campi": {
     "sbagliato": {"tipo":"testo","max":44},
     "giusto": {"tipo":"testo","max":44},
-    "nota": {"tipo":"testo","max":44,"facoltativo":true}
+    "nota": {"tipo":"testo","max":44,"maxReel":32,"facoltativo":true}
    },
    "regole": [],
    "esempio": {"tipo":"errore","sbagliato":"Una copia per ogni programma","giusto":"Un originale valido per tutti","nota":"Si corregge una volta sola"}
@@ -91,7 +91,7 @@
     "dopo": {"tipo":"testo","max":22},
     "dietro": {"tipo":"elenco","min":3,"max":3,"voce":{"tipo":"testo","max":13}},
     "etichetta": {"tipo":"testo","max":30},
-    "esito": {"tipo":"testo","max":34}
+    "esito": {"tipo":"testo","max":34,"maxReel":31}
    },
    "regole": ["dietro: tre cose che non cambiano"],
    "esempio": {"tipo":"facciata","prima":"Vecchia piattaforma","dopo":"Nuova piattaforma","dietro":["Approvazioni","Eccezioni","Fogli Excel"],"etichetta":"Dietro, come prima","esito":"Cambia solo l'interfaccia"}
@@ -108,7 +108,7 @@
     "aDato": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":10},"facoltativo":true},
     "aDopo": {"tipo":"testo","max":14,"facoltativo":true,"con":"aDato"},
     "guasto": {"tipo":"testo","max":16},
-    "domanda": {"tipo":"testo","max":26}
+    "domanda": {"tipo":"testo","max":26,"maxReel":22}
    },
    "regole": ["aDato: [voce, valore]","aDopo (14 caratteri, facoltativo): lo stato che si legge al posto del valore dopo il guasto, per esempio In attesa; senza si legge un punto interrogativo. Con aDopo la voce di aDato arriva a 14 caratteri"],
    "esempio": {"tipo":"flusso","da":"Sito","daDato":"Ordine 1042","ponte":"API","a":"Magazzino","aDato":["Giacenza","0"],"guasto":"Non risponde","domanda":"Chi se ne accorge?"}
@@ -133,9 +133,9 @@
     "esempio": {"tipo":"vero"},
     "sinistra": {"tipo":"testo","max":13},
     "destra": {"tipo":"testo","max":13},
-    "righe": {"tipo":"elenco","min":3,"max":5,"voce":[{"tipo":"testo","max":9},{"tipo":"testo","max":6},{"tipo":"testo","max":6}]},
+    "righe": {"tipo":"elenco","min":3,"max":5,"maxBreve":3,"maxReel":4,"voce":[{"tipo":"testo","max":9},{"tipo":"testo","max":6},{"tipo":"testo","max":6}]},
     "giusta": {"tipo":"scelta","valori":["sinistra","destra"],"facoltativo":true},
-    "scritta": {"tipo":"testo","max":26}
+    "scritta": {"tipo":"testo","max":26,"maxReel":24}
    },
    "regole": ["righe: [nome, a sinistra, a destra], almeno una diversa","giusta: la lista che non va in rosso","la scritta segue il conto delle righe diverse, che fa il codice"],
    "esempio": {"tipo":"liste","esempio":true,"sinistra":"Sito","destra":"Gestionale","righe":[["Blazer","189 €","175 €"],["Camicia","79 €","79 €"],["Gonna","95 €","89 €"]],"scritta":"da correggere a mano"}
@@ -147,7 +147,7 @@
    "campi": {
     "esempio": {"tipo":"vero"},
     "voci": {"tipo":"elenco","min":2,"max":3,"maxBreve":2,"voce":[{"tipo":"testo","max":14},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":0,"max":999}]},
-    "scritta": {"tipo":"testo","max":36}
+    "scritta": {"tipo":"testo","max":36,"maxReel":32}
    },
    "regole": ["voci: [canale, prezzo, costo, commissioni] in euro","margine di ogni voce: almeno il 18% del prezzo piu alto"],
    "esempio": {"tipo":"margine","esempio":true,"voci":[["Sito",189,70,0],["Marketplace",159,70,32]],"scritta":"Sul marketplace resta la metà"}
@@ -159,10 +159,10 @@
    "campi": {
     "nome": {"tipo":"testo","max":20},
     "messaggi": {"tipo":"elenco","min":3,"max":4,"voce":[{"tipo":"scelta","valori":["noi","loro"]},{"tipo":"testo","max":30}]},
-    "esito": {"tipo":"testo","max":34}
+    "esito": {"tipo":"testo","max":34,"maxReel":28}
    },
    "regole": ["messaggi: [noi o loro, testo]","nome generico, mai un cliente o un fornitore vero"],
-   "esempio": {"tipo":"messaggi","nome":"Agenzia","messaggi":[["noi","Una modifica al catalogo"],["noi","È urgente, oggi si può?"],["loro","Vi mandiamo un preventivo"]],"esito":"Due settimane dopo: ancora fermi"}
+   "esempio": {"tipo":"messaggi","nome":"Agenzia","messaggi":[["noi","Una modifica al catalogo"],["noi","È urgente, oggi si può?"],["loro","Vi mandiamo un preventivo"]],"esito":"Due settimane: ancora fermi"}
   },
   "misura": {
    "serve": "una misura del capo sbagliata nella scheda e quella vera, con il metro sul petto",
@@ -192,7 +192,7 @@
     "taglia": {"tipo":"testo","max":4},
     "pezzi": {"tipo":"intero","min":1,"max":9},
     "canali": {"tipo":"elenco","min":2,"max":2,"voce":{"tipo":"testo","max":14}},
-    "esito": {"tipo":"testo","max":40}
+    "esito": {"tipo":"testo","max":40,"maxReel":31}
    },
    "regole": [],
    "esempio": {"tipo":"ordini","esempio":true,"capo":"Blazer blu notte","disegno":"blazer blu","taglia":"48","pezzi":1,"canali":["Sito","Marketplace"],"esito":"Un cliente riceve le scuse"}
@@ -239,7 +239,7 @@
     "dopo": {"tipo":"testo","max":7},
     "canali": {"tipo":"elenco","min":2,"max":3,"voce":{"tipo":"testo","max":14}},
     "ferma": {"tipo":"indice","di":"canali","facoltativo":true},
-    "nota": {"tipo":"testo","max":40}
+    "nota": {"tipo":"testo","max":40,"maxReel":32}
    },
    "regole": ["canali: nome, oppure [nome, prezzo di prima]","ferma: canale che non riceve il cambio, contando da 0","notaGrande: true quando la nota e la cosa piu utile da leggere"],
    "esempio": {"tipo":"propaga","esempio":true,"fonte":"Gestionale","prima":"175 €","dopo":"189 €","canali":["Sito","Marketplace"],"ferma":1,"nota":"Il marketplace resta indietro"}
@@ -251,7 +251,7 @@
    "campi": {
     "cima": {"tipo":"testo","max":10},
     "sotto": {"tipo":"elenco","min":1,"max":2,"voce":{"tipo":"testo","max":24}},
-    "sola": {"tipo":"testo","max":32}
+    "sola": {"tipo":"testo","max":32,"maxReel":31}
    },
    "regole": ["sotto: dal basso in alto"],
    "esempio": {"tipo":"strati","cima":"AI","sotto":["Dati","Integrazioni"],"sola":"Senza basi non regge"}
@@ -262,9 +262,9 @@
    "apertura": true,
    "campi": {
     "colonne": {"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}},
-    "righe": {"tipo":"elenco","min":2,"max":5,"maxBreve":3,"voce":{"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}}},
+    "righe": {"tipo":"elenco","min":2,"max":5,"maxReel":4,"maxBreve":3,"voce":{"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}}},
     "vuota": {"tipo":"casella","facoltativo":true},
-    "scritta": {"tipo":"testo","max":40,"facoltativo":true,"con":"vuota"},
+    "scritta": {"tipo":"testo","max":40,"maxReel":29,"facoltativo":true,"con":"vuota"},
     "esempio": {"tipo":"vero","facoltativo":true}
    },
    "regole": ["una casella per colonna in ogni riga, mai segnaposto","caratteri per casella: 18 con 2 colonne, 11 con 3, 8 con 4","vuota: [riga, colonna] da lasciare vuota, contando da 0, mai la prima colonna; vuole scritta","esempio: true quando i dati non vengono dal testo","larga, riempie e scritta da 50 solo nei video lunghi","risposta: true con riempie sull ultima riga e 2 colonne: quella riga si stacca dai dati"],

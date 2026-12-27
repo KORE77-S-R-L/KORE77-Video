@@ -550,7 +550,7 @@ function main() {
     if (d.scene && new Set(d.scene.map(s => s.file)).size < 2) delete d.scene;
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
-    if (d.mostra) { const ko = M.controlla(d); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
+    if (d.mostra) { const ko = M.controlla(d, true), oltre = [d.mostra.copertina].concat(d.mostra.punti).reduce((l, s) => l.concat(M.limitiReel(s, d.durata === 'breve')), []); if (!ko.length && oltre.length) console.log('scene oltre i limiti dei reel, montate lo stesso: ' + oltre.join('; ')); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
     if (d.mostra && d.mostra.pieno) { const ko = d.scene ? ['ci sono le foto'] : PI.controlla(d, M); if (ko.length) { console.log('fondi pieni scartati, scene di sempre: ' + ko.join('; ')); delete d.mostra.pieno; } }
     if (d.racconto) { const x = RA.conTesti(d), ko = d.scene ? ['ci sono le foto'] : RA.controlla(x); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } else Object.assign(d, x); }
     TTM = TT && (!!d.mostra || !!d.racconto) && !d.scene;
