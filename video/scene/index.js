@@ -20,6 +20,7 @@ const CHIARO = { fondo: '#F6EEDD', carta: '#FFFCF5', carta2: '#EFE4CC', bordo: '
 const SULL_ORO = { fondo: '#C9A962', carta: '#FFFCF5', carta2: '#F6EEDD', bordo: 'rgba(15,23,42,0.35)', oro: '#5E4510', pieno: '#0F172A', suPieno: '#F6EEDD', avorio: '#0F172A', testo: '#2A2411', ko: '#A32B1C', suKo: '#FFFFFF', ok: '#1F6B3C', velaKo: vela('163,43,28'), velaTesto: vela('42,36,17'), ombra: 'rgba(60,40,0,0.28)' };
 const TEMI = { oro: SULL_ORO, notte: NOTTE, avorio: CHIARO, editoriale: CHIARO };
 const EV = require('./disegni/eventi.js');
+const CAMPI = require('./catalogo.json').tipi;
 const SCENE = Object.create(null);   // senza prototipo: un tipo come constructor non esiste
 fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'index.js').sort().forEach(f => { const m = require('./' + f); SCENE[m.tipo] = m; });
 // corpo che fa stare il testo su una riga larga w (em: larghezza media di un carattere)
@@ -56,16 +57,46 @@ const ETICHETTA = /(>|, )esempio(, |(?=<))/g;
 const SENZA_NUMERI = ['capi'];   // sembrano schede vere: le cifre qui sono dentro codici e nomi, non sono numeri
 function etichetta(h, q) { let n = 0; const v = q === 'dati' ? 'Dati' : 'Numeri'; return h.replace(ETICHETTA, (x, a, b) => q !== 'no' && !n++ ? a + (a === '>' ? v : v.toLowerCase()) + '&nbsp;di&nbsp;esempio' + b : a === '>' ? '>' : ''); }
 
+/**
+ * Frase finale sempre leggibile (2026-12-27): con le righe al massimo l ultimo movimento finiva mentre la scena usciva. Se finisce negli ultimi
+ * TARDI secondi, gli intervalli fra un elemento e l altro si stringono in proporzione, mai sotto PASSO, finche tutto e fermo LEGGI secondi prima
+ * del taglio (l uscita comincia 0,24 prima: resta 1 secondo pieno). Le altre scene non cambiano. Dove non basta: maxBreve in catalogo.json. Prova: prova-tempi.js.
+ */
+const TARDI = 0.77, LEGGI = 1.24, PASSO = 0.25;
+function stringi(tempi, q) {
+  const l = [...new Set(tempi)].sort((x, y) => x - y), nuovi = new Map(); let da = 0, a = 0;
+  l.forEach((t, i) => { const g = t - da; a += Math.max(Math.min(g, i ? PASSO : 0.1), g * q); da = t; nuovi.set(t, a); });
+  return t => (nuovi.has(t) ? nuovi.get(t) : t * q);
+}
+
+/** La scena con i suoi tempi: quando finisce, gli istanti in sequenza e, solo se finisce tardi, come stringerli (usata da scena e da prova-tempi.js). */
+function fineLibera(s, b, D, o, chi) {
+  const [id, a, fermo] = chi || ['p', 0, false], istanti = [], disegno = disegna(id, s, b, a, D, fermo, o, t => { istanti.push(t); return t; }, 1), v = { disegno, istanti, fine: disegno.fine };
+  if (v.fine <= D - TARDI || Array.isArray(s.tempi)) return v;
+  let x = v.fine, q = 1;
+  while (x > D - LEGGI + 1e-6 && q > 0.01) { q -= 0.01; v.stringi = stringi(istanti, q); v.stretto = Math.max(0.4, q); x = disegna(id, s, b, a, D, fermo, o, v.stringi, v.stretto).fine; }
+  return v;
+}
+
 /** Disegna la scena. fermo: ogni elemento resta come nel primo fotogramma, con i valori di partenza delle animazioni (ritorno del reel ad anello, prova-anello.js). o: { tema, scala, eventi, apre }; eventi: elenco da riempire con { t, tipo } per il suono; apre: la scena apre il reel, il primo fotogramma non deve essere vuoto. */
-function scena(id, s, b, a, D, tl, fermo, o) {   // c.nota(w): spazio per la scritta, w con "esempio" e 300 px con "Numeri di esempio" (prova-scritta.js)
+function scena(id, s, b, a, D, tl, fermo, o) {
+  const v = fineLibera(s, b, D, o, [id, a, fermo]); let x = v.disegno;
+  if (v.stringi) x = disegna(id, s, b, a, D, fermo, o, v.stringi, v.stretto);
+  tl.push(...x.tl); if (o && Array.isArray(o.eventi)) o.eventi.push(...x.eventi);
+  return x.html;
+}
+/** Un disegno: istante(t) sposta gli elementi in sequenza, stretto (1 = normale) accorcia gli intervalli interni a un elemento. fine: quando si ferma tutto, senza i segni che pulsano (to con scale). */
+function disegna(id, s, b, a, D, fermo, o, istante, stretto) {   // c.nota(w): spazio per la scritta, w con "esempio" e 300 px con "Numeri di esempio" (prova-scritta.js)
   const q = o || {}, z = Number(q.scala) > 0 ? Number(q.scala) : 1, m = SCENE[s.tipo];
   if (!m) throw new Error('tipo di scena sconosciuto: ' + s.tipo);
-  const mosse = Object.create(null), ev = [];   // eventi per il suono: si leggono dall ultima animazione dell elemento
+  const tl = [], eventi = [], mosse = Object.create(null), ev = [];   // eventi per il suono: si leggono dall ultima animazione dell elemento
+  let fine = 0;
+  const ferma = (al, t) => { fine = Math.max(fine, t + (al.duration === undefined ? 0.5 : al.duration)); };
   const c = {
     ev: (tipo, e) => { if (EV.TIPI.indexOf(tipo) < 0 || !mosse[e]) throw new Error('evento sbagliato: ' + tipo + ' ' + e); ev.push({ t: EV.visto(mosse[e]), tipo }); },
-    id, D, k: D / 4.5, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, apre: !!q.apre, numeri: q.scritta === 'si' || q.scritta === 'dati', nota: w => q.scritta === 'si' || q.scritta === 'dati' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
+    id, D, k: D / 4.5, istante, stretto, C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, apre: !!q.apre, numeri: q.scritta === 'si' || q.scritta === 'dati', nota: w => q.scritta === 'si' || q.scritta === 'dati' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
     b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
-    tw: (e, da, al, t) => { mosse[e] = { da, al, t }; tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(da)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
+    tw: (e, da, al, t) => { ferma(al, t); mosse[e] = { da, al, t }; tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(da)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
     // struttura della scena (riquadri, nomi, valori di partenza): entra come tw; se la scena apre un reel verticale e gia al suo posto dal primo fotogramma e torna true (niente suono)
     entra: (e, da, al, t) => {
       if (!c.apre) { c.tw(e, da, al, t); return false; }
@@ -73,22 +104,23 @@ function scena(id, s, b, a, D, tl, fermo, o) {   // c.nota(w): spazio per la scr
       tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(v)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(v)}, ${JSON.stringify(Object.assign({}, v, { duration: 0.01 }))}, ${r2(a)});`);
       return true;
     },
-    to: (e, al, t) => { mosse[e] = { al, t }; if (!fermo) tl.push(`tl.to('#${id}-${e}', ${JSON.stringify(al)}, ${r2(a + t)});`); },
+    to: (e, al, t) => { if (al.scale === undefined) ferma(al, t); mosse[e] = { al, t }; if (!fermo) tl.push(`tl.to('#${id}-${e}', ${JSON.stringify(al)}, ${r2(a + t)});`); },
     box: (e, x, y, w, h, cls, stile, html) => { c.html += `<div id="${id}-${e}" class="${cls}" style="left:${r2(x)}px;top:${r2(y)}px;width:${r2(w)}px;height:${r2(h)}px;${stile || ''}">${html || ''}</div>`; }
   };
   m.disegna(c, s);
   if (q.scritta) c.html = etichetta(c.html, q.scritta);
-  if (!fermo && Array.isArray(q.eventi)) q.eventi.push(...EV.ordina(ev, a, D));
-  return z === 1 ? c.html : `<div style="position:absolute;left:0;top:0;transform:scale(${z});transform-origin:0 0;">${c.html}</div>`;
+  if (!fermo) eventi.push(...EV.ordina(ev, a, D));
+  return { tl, eventi, fine, html: z === 1 ? c.html : `<div style="position:absolute;left:0;top:0;transform:scale(${z});transform-origin:0 0;">${c.html}</div>` };
 }
 
-/** Problemi di una scena (vuoto se va bene). */
-function controllaScena(s) {
+/** Problemi di una scena (vuoto se va bene). breve: nel reel breve alcuni elenchi hanno meno righe (maxBreve), se no non si fa in tempo a leggerli. */
+function controllaScena(s, breve) {
   const m = s && SCENE[s.tipo], ko = [];
   if (!m) return ['tipo sconosciuto'];
   // un errore nel controllo o nel disegno vale come dato non valido: mai un montaggio fermo
   try {
     m.controlla(s, (q, max) => { if (typeof s[q] !== 'string' || !s[q] || s[q].length > max) ko.push(`${q} manca o supera ${max} caratteri`); }, ko);
+    if (breve) Object.entries(CAMPI[s.tipo].campi).forEach(([q, x]) => { if (x.maxBreve && Array.isArray(s[q]) && s[q].length > x.maxBreve) ko.push(`${q}: al massimo ${x.maxBreve} nel reel breve`); });
     if (!ko.length) scena('prova', s, { x: 130, y: 80, w: 820, h: 560 }, 0, 4.5, [], false, {});
   } catch (e) { ko.push('dati che la scena non riesce a disegnare'); }
   return ko;
@@ -98,7 +130,7 @@ function controllaScena(s) {
 function controlla(d) {
   const m = d && d.mostra;
   if (!m || !m.copertina || !Array.isArray(m.punti) || m.punti.length !== 3) return ['servono copertina e 3 punti'];
-  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s).map(x => 'scena ' + i + ': ' + x)), []);
+  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, d.durata === 'breve').map(x => 'scena ' + i + ': ' + x)), []);
 }
 
-module.exports = { scena, scritte, css, font, controlla, controllaScena, TIPI: Object.keys(SCENE), TEMI };
+module.exports = { scena, fineLibera, scritte, css, font, controlla, controllaScena, TIPI: Object.keys(SCENE), TEMI };

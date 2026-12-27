@@ -30,7 +30,7 @@ module.exports = {
       if (entra('r' + j, { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t)) { tw('p' + j, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t); ev('comparsa', 'p' + j); } else ev('comparsa', 'r' + j);   // in apertura i nomi ci sono gia, arriva il prezzo
       to('r' + j, { borderColor: C.oro, duration: 0.2 }, t); to('p' + j, { color: C.oro, duration: 0.2 }, t);
       if (j) { to('r' + (j - 1), { borderColor: C.bordo, duration: 0.3 }, t); to('p' + (j - 1), { color: C.avorio, duration: 0.3 }, t); }
-      if (j === n - 1 && s.giusto != null) { to('r' + s.giusto, { borderColor: C.ok, duration: 0.3 }, t + 0.9); to('p' + s.giusto, { color: C.ok, duration: 0.3 }, t + 0.9); ev('conferma', 'p' + s.giusto); }
+      if (j === n - 1 && s.giusto != null) { to('r' + s.giusto, { borderColor: C.ok, duration: 0.3 }, t + 0.9 * c.stretto); to('p' + s.giusto, { color: C.ok, duration: 0.3 }, t + 0.9 * c.stretto); ev('conferma', 'p' + s.giusto); }
     });
   }
 };
