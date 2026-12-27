@@ -4,6 +4,7 @@
  * E l apertura non puo essere vuota: al fotogramma 0 la scena deve coprire gia una parte del suo riquadro (PIENA) e, nel catalogo, "apertura"
  * dice i tipi che possono aprire un reel (la scelta automatica legge da li): deve dire la stessa cosa della misura.
  * Serve Chrome (HYPERFRAMES_BROWSER_PATH). Con la cartella di una versione vecchia si vede la prova fallire.
+ * CORSA=1: le stesse prove con il taglio veloce fra i punti acceso (video/taglio.js). TIPI=capi,misura solo quelle scene.
  */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -18,8 +19,8 @@ if (process.argv[3]) {
   const formato = process.argv[3], dir = process.argv[4], H = require(path.join(qui, 'hf-reel.js')), punto = { titolo: 'Titolo del punto', testo: 'Testo del punto.' };
   if (formato === 'tiktok') H.attivaTiktok(true);
   const fuori = {};
-  Object.keys(tipi).forEach(t => {
-    const s = Object.assign({ tipo: t }, tipi[t].esempio), d = { id: 'prova', titolo: 'Titolo di prova', sottotitolo: 'Sottotitolo di prova', occhiello: 'Prova', modello: formato === 'chiaro' ? 'avorio' : 'notte', punti: [punto, punto, punto], chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.', logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), mostra: { copertina: s, punti: [s, s, s] } };
+  Object.keys(tipi).filter(t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0).forEach(t => {
+    const s = Object.assign({ tipo: t }, tipi[t].esempio), d = { id: 'prova', titolo: 'Titolo di prova', sottotitolo: 'Sottotitolo di prova', occhiello: 'Prova', modello: formato === 'chiaro' ? 'avorio' : 'notte', punti: [punto, punto, punto], chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.', logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), mostra: Object.assign({ copertina: s, punti: [s, s, s] }, process.env.CORSA ? { passaggio: 'corsa' } : {}) };
     fuori[t] = H.progetto(d, path.join(dir, t), 'reel').dur;
   });
   fs.writeFileSync(path.join(dir, 'durate.json'), JSON.stringify(fuori)); process.exit(0);
