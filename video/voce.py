@@ -83,6 +83,7 @@ PRESE_PIU, PRESE_MINUTI, AVVIO = 3, 18, [None]
 # frasi). Soglie della prova del 26/12: silenzio da 80 a 600 ms e volume del "no" da -8 a +10 dB sulla parola prima. Una presa fuori non vale:
 # fino a PRESE_NO prese in piu, sempre entro PRESE_MINUTI; se non ne passa nessuna il reel esce con la sola musica, mai con una presa scartata
 NO_PAUSA, NO_VOLUME, PRESE_NO = (80, 600), (-8.0, 10.0), 9
+VOCE4 = [None]   # voce 4 (27/12, video/voce4.py): solo con VOCE_RIF=4; None = tutto come prima, il file non si carica nemmeno
 REEL = [False]   # regole del 25/12 solo per i reel (main le accende): i video lunghi usano genera() con i loro criteri
 SIM = {'f': None}   # somiglianza alla voce vera (ECAPA): None se non disponibile, e la scelta della presa resta quella di prima
 
@@ -567,6 +568,7 @@ AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
 def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
     if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
+    if VOCE4[0]: dati = dict(dati, voce=4, pezzi=VOCE4[0].pezzi_fatti)
     if SCATTI['max'] is not None: dati = dict(dati, coda=dict(CODA))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
@@ -637,6 +639,7 @@ def altra_presa(m, grave=False):
 
 def genera(m, wm, testi, nome, solo=None, tentativi=3):
     """Prese di ogni frase. Con solo=j rifa la sola frase j (ripresa per la musica, 23/12): stesso file, le altre restano."""
+    if VOCE4[0]: return VOCE4[0].genera(m, wm, testi, nome, solo, tentativi)
     import torch, torchaudio as ta
     clip = []
     if nome == 'reel' and solo is None: FRASI.clear(); MIX['testi'] = list(testi)   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
@@ -999,6 +1002,7 @@ def controlla_voce(valori):
     almeno SOMIGLIANZA_MIN, altrimenti Paracadute: il reel intero esce con la sola musica, mai a meta. Il motivo dice frase e valore
     (K-Hub lo mette in Da sistemare). Una frase non misurata toglie la voce con un motivo suo, NON_MISURATA: e un guasto dello strumento,
     non della voce, e una regola che si spegne quando il controllo manca non e una regola."""
+    if VOCE4[0]: return None   # voce 4 (audit, 27/12): la regola e sul pezzo, gia applicata a ogni presa; sulla frase sola resta un numero nel log
     mis = [(j + 1, s) for j, s in enumerate(valori) if s is not None and math.isfinite(s)]
     it = lambda x: f'{x:.3f}'.replace('.', ',')
     basse = [f'frase {n} ({it(s)})' for n, s in mis if s < SOMIGLIANZA_FRASE]
@@ -1085,7 +1089,7 @@ def controlla_principale(video, tempi, clip, uscita, r):
     def riprendi(j):
         try:
             genera(MIX['m'], MIX['wm'], MIX['testi'], 'reel', solo=j, tentativi=1); s = SIM['f'](clip[j]) if SIM['f'] else None
-            if s is not None and s < SOMIGLIANZA_FRASE: print(f'frase {j + 1} ripresa per la musica: somiglianza {s:.3f}, presa non valida', flush=True); return False
+            if s is not None and not VOCE4[0] and s < SOMIGLIANZA_FRASE: print(f'frase {j + 1} ripresa per la musica: somiglianza {s:.3f}, presa non valida', flush=True); return False
             return True
         except Paracadute as e: print(f'frase {j + 1} ripresa per la musica: presa non valida ({e})', flush=True); return False
     voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, R[0][0], clip, R[0][1]), rimixa, riprendi=riprendi if MIX.get('m') else None)
@@ -1172,7 +1176,10 @@ def main(voce_f, rif, lora=None):
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
     FASE[0] = 'riferimento della voce non leggibile'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
+    if os.environ.get('VOCE_RIF') == '4':   # il riferimento scelto da Dino il 27/12 si usa com e; se manca niente voce vecchia di nascosto
+        FASE[0] = 'riferimento della voce 4 mancante'; import voce4; VOCE4[0] = voce4.Voce4(sys.modules[__name__], '/tmp/voce4/rif.flac', '/tmp/voce4/centro.json')
+        if not os.path.exists('/tmp/voce4/rif.flac'): raise Paracadute(FASE[0])
+    else: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
     SIM['f'] = prepara_somiglianza()   # prima dei modelli grandi: senza lo strumento il reel esce subito solo musica
     if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     if not SIM['f']: raise Paracadute(NON_MISURATA)
@@ -1916,7 +1923,7 @@ def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voc
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); import voce4; voce4.prova(sys.modules[__name__]); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):
