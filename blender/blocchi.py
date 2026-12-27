@@ -63,7 +63,7 @@ def blocco(nome, z, cifre):
     for i, c in enumerate(cifre):                                                                       # una faccia ogni 60 gradi, la prima verso la camera
         f = link(bpy.data.objects.new('faccia', None), t); f.rotation_euler = (math.radians(60 * i), 0, 0)
         rossa = nome == 'SITO' and c == '1'; cubo('smalto', 0.78, 0.02, 0.52, ROSSO if rossa else SMALTO if c != ' ' else SPENTO, 0.03, f, (0, -FACCIA - 0.004, 0), 3); c == ' ' or scritta(c, 0.40, AVORIO if rossa else BLU, f, (0, -FACCIA - 0.022, -0.20), 0.010)
-    scritta(nome, 0.235, AVORIO, p, (-1.44, -D / 2 - 0.012, -0.1175), 0.014, False)
+    scritta(nome, 0.224, AVORIO, p, (-1.53, -D / 2 - 0.012, -0.112), 0.014, False)
     return p, t, esa
 B = {n: blocco(n, z, c) for n, z, c in (('NEGOZIO', -PASSO, '0     '), ('MAGAZZINO', 0, '0     '), ('SITO', PASSO, '01    '))}
 # esagono: con create_cone la prima faccia piatta va portata davanti (-y)
@@ -73,7 +73,7 @@ nz = min((p for p in me.polygons if abs(p.normal.x) < 0.1), key=lambda p: p.norm
 for b in B.values(): b[2].rotation_euler = (GIRO, 0, 0)
 UNO = math.radians(-60)                          # la faccia 1 davanti
 ASTA = prisma('asta', 48, 0.085, 5.2, ORO_L, 0.03, None, (0, 0, 0), 'z'); PUNTA = 2.6
-XA = 0.42
+XA = 0.45
 
 # ---------- fondo e luci: tre softbox lunghi, come sul set di un orologio ----------
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); o.data.materials.append(m); return o
@@ -86,6 +86,8 @@ for v in g.data.vertices:
 for p in g.data.polygons: p.use_smooth = True
 g.data.materials.append(mat('fondo', '16233F' if NOTTE else 'EADFC8', Roughness=0.32 if NOTTE else 0.5))
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = lin('22345C' if NOTTE else 'F6EEDD'); w.node_tree.nodes['Background'].inputs[1].default_value = 0.10 if NOTTE else 0.5
+if '--hdri' in A:                                # solo confronto: luce da studio di Poly Haven al posto del colore pieno del mondo
+    e_ = w.node_tree.nodes.new('ShaderNodeTexEnvironment'); e_.image = bpy.data.images.load(os.path.abspath(arg('hdri', ''))); w.node_tree.links.new(e_.outputs[0], w.node_tree.nodes['Background'].inputs[0]); w.node_tree.nodes['Background'].inputs[1].default_value = float(arg('hforza', '0.35'))
 def luce(nome, pos, mira, w_, h_, pot, col):
     L = bpy.data.lights.new(nome, 'AREA'); L.shape = 'RECTANGLE'; L.size, L.size_y = w_, h_; L.energy = pot; L.color = lin(col)[:3]; o = link(bpy.data.objects.new(nome, L)); o.location = pos
     o.rotation_euler = (Vector(mira) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler(); return o
