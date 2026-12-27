@@ -30,6 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Q="${GITHUB_REF_NAME#prova-voce-mnt-}"; echo "Q=$Q" >> "$GITHUB_ENV"; cp m42/piano.json piano.json; gh run download "$(cat m42/run-$Q)" -R "$GITHUB_REPOSITORY" -D /tmp/z; find /tmp/z -name esito.p7 | wc -l
+          if [ "$Q" = rd ]; then gh run download 52077176821 -R "$GITHUB_REPOSITORY" -D /tmp/z1; gh run download 52077178210 -R "$GITHUB_REPOSITORY" -D /tmp/z2; fi
       - name: Materiale
         env:
           NV_N: "79"
@@ -116,11 +117,11 @@ jobs:
           NV_78: ${{ secrets.NV_78 }}
           NV_79: ${{ secrets.NV_79 }}
         run: |
-          bash prepara.sh; umask 077; mkdir -p /tmp/q; printf %s "$NV_PRIV" > /tmp/k.pem; openssl smime -decrypt -binary -inform DER -in "$(find /tmp/z -name esito.p7)" -inkey /tmp/k.pem -out /tmp/q.tar; rm -f /tmp/k.pem; tar xf /tmp/q.tar -C /tmp/q; rm -rf /tmp/q.tar /tmp/z
+          bash prepara.sh; umask 077; mkdir -p /tmp/q; printf %s "$NV_PRIV" > /tmp/k.pem; openssl smime -decrypt -binary -inform DER -in "$(find /tmp/z -name esito.p7)" -inkey /tmp/k.pem -out /tmp/q.tar; for i in 1 2; do [ -d /tmp/z$i ] || continue; mkdir -p /tmp/c$i; openssl smime -decrypt -binary -inform DER -in "$(find /tmp/z$i -name esito.p7)" -inkey /tmp/k.pem -out /tmp/c.tar; tar xf /tmp/c.tar -C /tmp/c$i; rm -rf /tmp/c.tar /tmp/z$i; done; rm -f /tmp/k.pem; tar xf /tmp/q.tar -C /tmp/q; rm -rf /tmp/q.tar /tmp/z
       - name: Montaggio e misure, senza rete
         timeout-minutes: 45
         run: |
-          cd m42; sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 node monta42.js "$Q" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }; cd ..
+          cd m42; sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 node monta42.js "$Q" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }; if [ "$Q" = rd ]; then node coppie.js; fi; cd ..
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python misura_racc.py oggi 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python lettura2.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python timbri.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
@@ -138,4 +139,4 @@ jobs:
           retention-days: 1
       - name: Pulizia
         if: always()
-        run: rm -rf /tmp/altre /tmp/y.wav /tmp/y2.wav /tmp/q /tmp/z /tmp/mo /tmp/k.pem /tmp/ten48.flac /tmp/mat /tmp/fin /tmp/r /tmp/u.tar /tmp/err.txt /tmp/cvk
+        run: rm -rf /tmp/c1 /tmp/c2 /tmp/z1 /tmp/z2 /tmp/c.tar /tmp/altre /tmp/y.wav /tmp/y2.wav /tmp/q /tmp/z /tmp/mo /tmp/k.pem /tmp/ten48.flac /tmp/mat /tmp/fin /tmp/r /tmp/u.tar /tmp/err.txt /tmp/cvk
