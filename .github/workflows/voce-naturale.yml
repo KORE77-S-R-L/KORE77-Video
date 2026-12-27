@@ -36,8 +36,8 @@ jobs:
           tar xzf p.tgz -C bin --strip-components=1; rm p.tgz; LD_LIBRARY_PATH=bin bin/llama-tts --help 2>&1 | grep -iE -A1 "^ *(--temp|--top-p|--top-k|--min-p|--tts-|--repeat-penalty)" | head -60 || true
       - name: Materiale
         env:
-          NV_N: "64"
-          NV_SHA: fccef689752d9ecbdb1d5249b68c91bbb8ae5fb9bb181315f4198931cd74b6cc
+          NV_N: "66"
+          NV_SHA: 7a53910d0cc3767c9709b451fa9222f49ad5fd91ae97ede1c7c66af7c2592f11
           NV_CHIAVE: ${{ secrets.NV_CHIAVE }}
           NV_01: ${{ secrets.NV_01 }}
           NV_02: ${{ secrets.NV_02 }}
@@ -103,6 +103,8 @@ jobs:
           NV_62: ${{ secrets.NV_62 }}
           NV_63: ${{ secrets.NV_63 }}
           NV_64: ${{ secrets.NV_64 }}
+          NV_65: ${{ secrets.NV_65 }}
+          NV_66: ${{ secrets.NV_66 }}
         run: |
           bash prepara.sh && bash tagli.sh; umask 077; 
       - name: Prese e misure, senza rete
