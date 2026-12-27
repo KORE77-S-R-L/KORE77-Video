@@ -11,7 +11,7 @@ const lungo = (c, es) => c.tipo === 'testo' ? testo(c.max) : c.tipo === 'elenco'
 const righe = (n, x) => Array.from({ length: n }, (y, i) => [testo(18), i === n - 1 ? x : testo(18)]);
 const VARIANTI = { tabella: { fascia: { colonne: [testo(18), testo(18)], righe: righe(5, ''), vuota: [4, 1], scritta: testo(40), fascia: true }, risposta: { vuota: undefined, scritta: undefined, colonne: [testo(18), testo(18)], righe: righe(5, '1.290€'), riempie: [4, 1], risposta: true } },
   misura: { tira: { prima: undefined, voce2: undefined, voce: testo(12), valore: '11.190 €', fumetto: testo(28), esito: testo(32), tira: true } },
-  capi: { valori: { domanda: undefined, risposta: undefined, trovati: undefined, voce: testo(12), valori: [testo(10), testo(10), ''] }, regola: { domanda: undefined, risposta: undefined, trovati: undefined, regola: [[testo(16), testo(10)], [testo(16), testo(10)]] } },
+  capi: { valori: { domanda: undefined, risposta: undefined, trovati: undefined, voce: testo(12), valori: [testo(10), testo(10), ''] }, prima: { domanda: undefined, risposta: undefined, trovati: undefined, voce: testo(12), valori: [testo(10), testo(10), testo(10)], prima: ['Verde notte', 'Verde 402', ''].map(x => x.slice(0, 10)), vocePrima: 'Vecchia' }, regola: { domanda: undefined, risposta: undefined, trovati: undefined, regola: [[testo(16), testo(10)], [testo(16), testo(10)]] } },
   accesso: { torna: { torna: testo(10) } }, propaga: { tutti: { ferma: undefined } },
   corsa: { sbaglia: { corsie: [[testo(22), testo(28), true], [testo(22), testo(28), false]], sbaglia: true } } };
 

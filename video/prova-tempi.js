@@ -3,8 +3,8 @@
  * apertura e nei punti, con i tagli di tutte le musiche, reel standard e breve:
  * - tutto resta fermo almeno 1 secondo pieno prima che la scena esca, senza eccezioni (conta tutto tranne i segni che pulsano);
  * - dove i tempi si stringono (stringi in scene/index.js) l ordine non cambia e fra un elemento e il successivo restano almeno 0,25 s, o quelli di prima se erano meno;
- * - dove non ci sta, controllaScena rifiuta la scena nel reel breve (maxBreve e soloStandard in catalogo.json);
- * - nel reel breve ogni testo che sparisce o viene sostituito a meta scena si legge almeno 1 secondo, dalla fine dell ingresso (disegni/spariti.js);
+ * - dove non ci sta, controllaScena rifiuta la scena nel reel breve (maxBreve e soloStandard in catalogo.json) o in tutti (maiNeiReel); i tipi fuori sono scritti in FUORI;
+ * - nei reel ogni testo che sparisce o viene sostituito a meta scena si legge almeno 1 secondo, dalla fine dell ingresso (disegni/spariti.js);
  * - nei reel la frase finale piu lunga ammessa resta di almeno 40 px;
  * - le scene che non si stringono sono quelle di sempre, byte per byte: impronte in prova-impronte.json, su sei durate fisse. Se una scena cambia apposta:
  *   node video/prova-tempi.js scrivi, e la differenza si legge nel commit.
@@ -29,27 +29,35 @@ function conRighe(s, k, n) {
   ['allarme', 'giusto', 'accesa'].forEach(q => { if (v[q] >= n) v[q] = n - 1; });
   return v;
 }
+// i tipi che non si usano, scritti qui apposta: se un altro smette di passare con i dati d esempio la prova diventa rossa, invece di avere solo meno casi (audit, 2026-12-27)
+const FUORI = { standard: ['promo'], breve: ['ordini', 'promo', 'strati'] }, ammessi = { standard: new Set(), breve: new Set() }, motivi = {}, vieta = (t, b, no) => { motivi[(b ? 'breve ' : 'standard ') + t] = no[0]; };
 for (const t of Object.keys(tipi)) for (const misura of ['corti', 'lunghi'].concat(Object.keys(VARIANTI[t] || {}))) {
   const s0 = dati(tipi, t, misura, Object.assign({ tipo: t }, tipi[t].esempio)), k = ['righe', 'voci', 'canali', 'passi', 'messaggi', 'strati'].find(q => Array.isArray(s0[q]) && tipi[t].campi[q] && tipi[t].campi[q].min);
   for (let righe = k ? s0[k].length : 1; righe >= (k ? Math.min(s0[k].length, tipi[t].campi[k].min) : 1); righe--) {
     const s = k && righe < s0[k].length ? conRighe(s0, k, righe) : s0, chi = [t, misura].concat(k ? [righe, k] : []).join(' '); if (M.controllaScena(s).length) { if (s === s0) { n++; male(chi + ': dati della prova sbagliati'); } continue; }
     const h = crypto.createHash('sha256'); let quante = 0;
     FISSE.forEach(([D, apre]) => { const o = { apre, scritta: 'si', eventi: [] }; if (M.fineLibera(s, r, D, o).stretta) return; const tl = [], p = M.scena('p', s, r, 0, D, tl, false, o); h.update(JSON.stringify([D, p, tl, o.eventi])); quante++; });
+    // schede e video lunghi (senza scritta): identici sempre, anche in 16:9 e quando i tempi si stringono
+    const h2 = crypto.createHash('sha256'); [r, { x: 80, y: 120, w: 1120, h: 480 }].forEach(z => [[3.5, false], [4.5, false], [5.6, true], [7, false]].forEach(([D, apre]) => { const tl = [], e = [], p = M.scena('p', s, z, 1.5, D, tl, false, { apre, eventi: e }); h2.update(JSON.stringify([p, tl, e])); })); impronte['scheda ' + chi] = h2.digest('hex').slice(0, 16);
     if (quante) impronte[chi] = quante + ' ' + h.digest('hex').slice(0, 16);
     for (const q of durate.values()) {
-      if (q.breve && M.controllaScena(s, true).length) continue;
+      const no = M.controllaScena(s, q.breve ? 'breve' : 'standard'); if (no.length) { if (misura === 'corti') vieta(t, q.breve, no); continue; }
+      if (misura === 'corti') ammessi[q.breve ? 'breve' : 'standard'].add(t);
       const o = { apre: q.apre, scritta: 'si', breve: q.breve }, tl = [], libera = M.fineLibera(s, r, q.D, o); M.scena('p', s, r, 0, q.D, tl, false, o);
       const l = mosse(tl), resta = q.D - USCITA - ferma(l), nome = [chi, q.breve ? 'breve' : 'standard', q.apre ? 'apertura' : 'punto', q.D].join(' '); n++;
       if (resta < 0.985) male(nome + ': la frase finale resta ferma ' + resta.toFixed(2) + ' s');
-      if (q.breve) M.testiSpariti(s, q.D, o).forEach(x => { if (x.secondi < 0.98) male(nome + ': "' + x.testo + '" si legge solo ' + x.secondi + ' s prima di sparire'); });
+      M.testiSpariti(s, q.D, o).forEach(x => { if (x.secondi < 0.98) male(nome + ': "' + x.testo + '" si legge solo ' + x.secondi + ' s prima di sparire'); });
       if (!libera.stretta) continue;
       strette++; const prima = [...ingressi(mosse(libera.tl))].sort((a, b) => a[1] - b[1]), dopo = ingressi(l);
       prima.forEach(([e, x], i) => { if (!i) return; const g = x - prima[i - 1][1], v = dopo.get(e) - dopo.get(prima[i - 1][0]); if (v < Math.min(0.25, g) - (g < 0.26 ? 0.021 : 0.011)) male(nome + ': ' + prima[i - 1][0] + ' e ' + e + ' troppo vicini, ' + v.toFixed(2) + ' s'); });
     }
   }
 }
+Object.keys(FUORI).forEach(d => Object.keys(tipi).forEach(t => { n++; const fuori = FUORI[d].indexOf(t) >= 0; if (ammessi[d].has(t) === fuori) male(t + ' nel reel ' + d + (fuori ? ': ora passa, togliere da FUORI' : ': non passa piu, ' + (motivi[d + ' ' + t] || 'dati d esempio rifiutati'))); }));
+// controllaScena misura sulle durate piu corte: devono essere quelle vere, con tutte le musiche
+['breve', 'standard'].forEach(d => [false, true].forEach(apre => { n++; const min = Math.min(...[...durate.values()].filter(q => q.breve === (d === 'breve') && q.apre === apre).map(q => q.D)), c = M.CORTI[d].find(q => q[1] === apre)[0]; if (Math.abs(min - c) > 0.005) male('CORTI ' + d + (apre ? ' apertura ' : ' punto ') + c + ', ma la musica piu corta da ' + min); }));
 // l ultima frase di un reel non scende sotto 40 px, in ogni formato, con il testo piu lungo ammesso (limitiReel)
-const FRASI = { accesso: ['esito'], codice: ['ok', 'ko'], errore: ['nota'], facciata: ['esito'], flusso: ['domanda'], liste: ['scritta'], margine: ['scritta'], messaggi: ['esito'], misura: ['esito'], ordini: ['esito'], passi: ['conclusione'], promo: ['scritta'], propaga: ['nota'], strati: ['sola'], tabella: ['scritta'], capi: ['risposta'] };
+const FRASI = { accesso: ['esito'], codice: ['ok', 'ko'], errore: ['nota'], facciata: ['esito'], flusso: ['domanda'], liste: ['scritta'], margine: ['scritta'], messaggi: ['esito'], misura: ['esito'], ordini: ['esito'], passi: ['conclusione'], propaga: ['nota'], strati: ['sola'], tabella: ['scritta'], capi: ['risposta'] };
 Object.keys(FRASI).forEach(t => FRASI[t].forEach(q => ['corti', 'lunghi'].concat(Object.keys(VARIANTI[t] || {})).forEach(misura => Object.keys(H.GEO).forEach(formato => [true, false].forEach(apre => {
   const G = H.GEO[formato], s = dati(tipi, t, misura, Object.assign({ tipo: t }, tipi[t].esempio)), c = tipi[t].campi[q]; if (misura !== 'lunghi' && s[q] == null) return;
   s[q] = 'Zeta commerciale nuovo di Milano centro storico'.slice(0, c.maxReel || c.max).replace(/ $/, 'e');

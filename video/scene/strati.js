@@ -22,7 +22,7 @@ module.exports = {
     box('o', b.x, terra - hs - 170, b.w, 60, 'mo mo-f mo-l', `color:${C.ko};font-size:${riga(s.sola, b.w - 40, 42, 0.62)}px;opacity:0;`, esc(s.sola));
     if (!entra('c', { opacity: 0, y: -220 }, { opacity: 1, y: 0, duration: 0.35, ease: 'bounce.out' }, 0.05)) ev('comparsa', 'c');
     to('c', { rotation: -11, borderColor: C.ko, duration: 0.35, ease: 'power2.in' }, 0.6 * k); ev('errore', 'c'); tw('o', { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0.75 * k);
-    to('o', { opacity: 0, duration: 0.2 }, 1.55 * k); c.tieni(0.75 * k, 1.55 * k, 1);   // la scritta si legge prima di sparire
+    to('o', { opacity: 0, duration: 0.2 }, 1.55 * k); c.tieni(0.75 * k + (c.reel ? 0.25 : 0), 1.55 * k, 1);   // la scritta si legge prima di sparire
     to('c', { rotation: 0, y: -m * (hs + g) - 40, borderColor: C.bordo, duration: 0.4, ease: 'power2.out' }, 1.6 * k);
     to('c', { y: -m * (hs + g), duration: 0.25, ease: 'bounce.out' }, (1.75 + m * 0.4) * k + 0.1);
     to('c', { backgroundColor: C.pieno, color: C.suPieno, borderColor: C.pieno, duration: 0.25 }, (1.75 + m * 0.4) * k + 0.3); ev('conferma', 'c');
