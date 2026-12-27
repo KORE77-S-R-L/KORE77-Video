@@ -1,0 +1,123 @@
+name: Prova della voce naturale (temporanea)
+# 26/12: misure su racconto e parlato vero. Materiale solo da segreti temporanei con una chiave propria; misure senza rete; parole e tempi in un
+# artefatto cifrato di un giorno; nel log solo numeri.
+on:
+  push:
+    branches: ["prova-voce-nat-*"]
+permissions:
+  contents: read
+concurrency: { group: "prova-${{ github.ref_name }}", cancel-in-progress: false }
+jobs:
+  voce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Strumenti e modelli, prima del materiale di Dino
+        timeout-minutes: 15
+        run: |
+          python -m py_compile *.py video/voce.py; bash video/ffmpeg.sh installa; bash tutorial/installa_voce.sh
+          python -c "from faster_whisper import WhisperModel; WhisperModel('medium', device='cpu', compute_type='int8')"
+      - name: Motore di questo ramo
+        timeout-minutes: 10
+        run: |
+          B="${GITHUB_REF_NAME#prova-voce-nat-}"; M="${B%%-*}"; echo "MOTORE=$M" >> "$GITHUB_ENV"; cp "piani/$B.json" piano.json; case "$B" in *-d?2) echo GIRI=3;; *-d?) echo GIRI=3;; *) echo GIRI=9;; esac >> "$GITHUB_ENV"
+          if [ "$M" = oggi ]; then python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as C; C.from_pretrained(device='cpu')" > /dev/null 2>&1; exit 0; fi
+          prendi(){ curl -fsSL --retry 2 -o "$2" "$1"; echo "$3  $2" | sha256sum -c --quiet; echo "ok $2"; }
+          mkdir -p /tmp/z/bin; cd /tmp/z; H=https://huggingface.co/ggml-org/ZONOS3-Mini-GGUF/resolve/932e429e3c75b5eda8325bf9c21f6c3d2b3059e2
+          prendi https://github.com/ggml-org/llama.cpp/releases/download/b13718/llama-b13718-bin-ubuntu-x64.tar.gz p.tgz 0aeb71e7a2227da4e52ce64b9af50a5eb7d232730f846cd3d586392cbd50e0ff
+          prendi $H/ZONOS3-Mini-Q8_0.gguf m.gguf 60568efc88e2f9231f4f5c061e246421f575986642d72ab9ae68f77d6cf76be4
+          prendi $H/mmproj-ZONOS3-Mini-F32.gguf mm.gguf aeeb92325b4b6927bef656390b78e1246148065f947d8b59c2663557a809414d
+          tar xzf p.tgz -C bin --strip-components=1; rm p.tgz; LD_LIBRARY_PATH=bin bin/llama-tts --help 2>&1 | grep -iE -A1 "^ *(--temp|--top-p|--top-k|--min-p|--tts-|--repeat-penalty)" | head -60 || true
+      - name: Materiale
+        env:
+          NV_N: "60"
+          NV_SHA: e6c815e8c681e6ae497c21adeac2452fbe0ed8897d8f926637fb76a956518763
+          NV_CHIAVE: ${{ secrets.NV_CHIAVE }}
+          NV_01: ${{ secrets.NV_01 }}
+          NV_02: ${{ secrets.NV_02 }}
+          NV_03: ${{ secrets.NV_03 }}
+          NV_04: ${{ secrets.NV_04 }}
+          NV_05: ${{ secrets.NV_05 }}
+          NV_06: ${{ secrets.NV_06 }}
+          NV_07: ${{ secrets.NV_07 }}
+          NV_08: ${{ secrets.NV_08 }}
+          NV_09: ${{ secrets.NV_09 }}
+          NV_10: ${{ secrets.NV_10 }}
+          NV_11: ${{ secrets.NV_11 }}
+          NV_12: ${{ secrets.NV_12 }}
+          NV_13: ${{ secrets.NV_13 }}
+          NV_14: ${{ secrets.NV_14 }}
+          NV_15: ${{ secrets.NV_15 }}
+          NV_16: ${{ secrets.NV_16 }}
+          NV_17: ${{ secrets.NV_17 }}
+          NV_18: ${{ secrets.NV_18 }}
+          NV_19: ${{ secrets.NV_19 }}
+          NV_20: ${{ secrets.NV_20 }}
+          NV_21: ${{ secrets.NV_21 }}
+          NV_22: ${{ secrets.NV_22 }}
+          NV_23: ${{ secrets.NV_23 }}
+          NV_24: ${{ secrets.NV_24 }}
+          NV_25: ${{ secrets.NV_25 }}
+          NV_26: ${{ secrets.NV_26 }}
+          NV_27: ${{ secrets.NV_27 }}
+          NV_28: ${{ secrets.NV_28 }}
+          NV_29: ${{ secrets.NV_29 }}
+          NV_30: ${{ secrets.NV_30 }}
+          NV_31: ${{ secrets.NV_31 }}
+          NV_32: ${{ secrets.NV_32 }}
+          NV_33: ${{ secrets.NV_33 }}
+          NV_34: ${{ secrets.NV_34 }}
+          NV_35: ${{ secrets.NV_35 }}
+          NV_36: ${{ secrets.NV_36 }}
+          NV_37: ${{ secrets.NV_37 }}
+          NV_38: ${{ secrets.NV_38 }}
+          NV_39: ${{ secrets.NV_39 }}
+          NV_40: ${{ secrets.NV_40 }}
+          NV_41: ${{ secrets.NV_41 }}
+          NV_42: ${{ secrets.NV_42 }}
+          NV_43: ${{ secrets.NV_43 }}
+          NV_44: ${{ secrets.NV_44 }}
+          NV_45: ${{ secrets.NV_45 }}
+          NV_46: ${{ secrets.NV_46 }}
+          NV_47: ${{ secrets.NV_47 }}
+          NV_48: ${{ secrets.NV_48 }}
+          NV_49: ${{ secrets.NV_49 }}
+          NV_50: ${{ secrets.NV_50 }}
+          NV_51: ${{ secrets.NV_51 }}
+          NV_52: ${{ secrets.NV_52 }}
+          NV_53: ${{ secrets.NV_53 }}
+          NV_54: ${{ secrets.NV_54 }}
+          NV_55: ${{ secrets.NV_55 }}
+          NV_56: ${{ secrets.NV_56 }}
+          NV_57: ${{ secrets.NV_57 }}
+          NV_58: ${{ secrets.NV_58 }}
+          NV_59: ${{ secrets.NV_59 }}
+          NV_60: ${{ secrets.NV_60 }}
+        run: |
+          bash prepara.sh && bash tagli.sh; umask 077; 
+      - name: Prese e misure, senza rete
+        timeout-minutes: 52
+        run: |
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 MINUTI=45 python gen_racc.py "$MOTORE" "$GIRI" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python misura_racc.py "$MOTORE" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+      - name: Cifra
+        if: always()
+        run: |
+          ls /tmp/r/gen/*.wav > /dev/null 2>&1 || exit 0; mkdir -p /tmp/fin; rm -f /tmp/fin/*.wav; tar cf /tmp/u.tar -C /tmp r/gen fin
+          openssl smime -encrypt -aes256 -binary -outform DER -in /tmp/u.tar -out esito.p7 pub.pem; rm -f /tmp/u.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ${{ github.ref_name }}
+          path: esito.p7
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Pulizia
+        if: always()
+        run: rm -rf /tmp/mat /tmp/fin /tmp/r /tmp/u.tar /tmp/err.txt /tmp/cvk

@@ -1,0 +1,61 @@
+{
+ "rif": {
+  "c": "c",
+  "r1": "r1w",
+  "r2": "r2w",
+  "r3": "r3w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "r1w": [
+   "r1",
+   0,
+   10
+  ],
+  "r2w": [
+   "r2",
+   0,
+   9.1
+  ],
+  "r3w": [
+   "r3",
+   0,
+   9.2
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "In quel progetto la grafica è rimasta esattamente com'era. Noi abbiamo lavorato dietro: abbiamo creato un punto unico, dove i dati arrivano prima. Giacenze, prezzi, disponibilità nei negozi: finisce tutto lì, e viene messo d'accordo.",
+   "E non è la copia di prima: quella conservava la pagina, qui si parte dai dati. Così, quando qualcuno apre la pagina, il sito legge da una parte sola."
+  ]
+ },
+ "modo": "converti",
+ "condizioni": {
+  "oggi": [
+   [
+    "r1",
+    "parlato",
+    {}
+   ],
+   [
+    "r2",
+    "parlato",
+    {}
+   ],
+   [
+    "r3",
+    "parlato",
+    {}
+   ],
+   [
+    "c",
+    "parlato",
+    {}
+   ]
+  ]
+ }
+}
