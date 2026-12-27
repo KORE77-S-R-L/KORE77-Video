@@ -172,6 +172,7 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/prog
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
+          node lungo/prendi-estratti.js --prova   # ritiro cifrato dal sito: tentativi, gettone mai nel log, senza file resta la voce (27/12)
           node lungo/prova-estratti.js   # voce vera nel mix con file finti: volume, fondo, sincronia, ritorno alla voce (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
@@ -387,6 +388,14 @@ jobs:
       - name: Whisper per le frasi con la musica sotto
         timeout-minutes: 10
         run: pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt   # le stesse del collaudo dell esempio
+      # 27/12: riprese vere di Dino, cifrate, dal sito con un gettone chiuso nella busta di K-Hub. Quella che non arriva resta alla voce
+      - name: Frasi vere di Dino
+        if: fromJSON(inputs.dati).consegna != null
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node lungo/prendi-estratti.js veri
       - name: Frasi, musica e mix (un difetto del controllo ferma il video qui)
         timeout-minutes: 85
         env:
@@ -536,6 +545,14 @@ jobs:
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV; mkdir -p lavoro/media
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in media.enc | tar -C lavoro/media -xf -
           rm -f /tmp/k media.enc
+      # 27/12: le stesse riprese per le immagini, solo se nel mix ce n e almeno una
+      - name: Frasi vere di Dino
+        if: fromJSON(inputs.dati).consegna != null && hashFiles('tempi-veri.json') != ''
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node lungo/prendi-estratti.js veri
       - name: Montaggio
         timeout-minutes: 60
         env:
