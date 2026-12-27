@@ -14,7 +14,7 @@ const risorse = path.join(__dirname, '../tutorial/assets'), mus = path.join(__di
 const FERMO = 0.25, BORDO = 8;   // secondi fermi prima e dopo (0,3 quasi ovunque: il minimo e propaga ed errore a fondi pieni nel reel breve piu corto); margine in px nel taglio
 const SFONDO = /-mo-z$|^#b\d|^\.pf\d|^#logo|^#glow/;   // si muovono sempre un po e non sono testo: camera e fondi pieni, barra, alone
 // scene dove si muove ancora solo un segno che pulsa, con i testi gia fermi: il segnale della corsia ferma, la casella vuota (tempi delle scene lunghe: prova-tempi.js)
-const NOTE = { 'corsa corti': 1, 'corsa lunghi': 1, 'corsa sbaglia': 1, 'tabella corti': 1, 'tabella lunghi': 1, 'tabella fascia': 1 };
+const NOTE = { 'corsa corti': 1, 'corsa lunghi': 1, 'corsa sbaglia': 1, 'tabella corti': 1 };
 const brani = [null].concat(fs.readdirSync(mus).filter(f => /\.json$/.test(f)).sort().map(f => JSON.parse(fs.readFileSync(path.join(mus, f), 'utf8'))).filter(m => m.bpm));
 let n = 0, ko = 0; const male = x => { ko++; console.log('KO  ' + x); };
 
