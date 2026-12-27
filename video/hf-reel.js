@@ -484,7 +484,7 @@ function storia(d, assets) {
   h += `<div class="riga" id="st-riga" style="left:80px;top:${yB + 50}px;width:120px;"></div>`;
   h += `<div class="occ" id="st-occ" style="left:80px;top:${yB + 80}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
   h += `<div class="col" style="left:80px;top:${yB + 136}px;width:${L}px;"><div class="tit" id="st-tit" style="width:${L}px;font-size:${titPt}px;">${parole(String(d.titolo || '').toUpperCase())}</div>` +
-    `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;">${esc(d.sottotitolo)}</div></div>`;
+    `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;text-wrap:pretty;">${sotHtml(d.sottotitolo)}</div></div>`;
   h += `<div class="btn" id="st-b" style="left:${(W - 640) / 2}px;top:1590px;width:640px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`;
   el.push(`<div id="s-st" class="clip" data-start="0" data-duration="${r2(S.FINE + 0.6)}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:2;">${h}</div>`);
   tl.push(`tl.fromTo('#st-ph', { opacity: 0.55, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0);`);   // attacco: la foto c e dal primo fotogramma
