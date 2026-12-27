@@ -72,7 +72,7 @@ for f in range(-2, FINE + 1):
     if LUOGO == 2:
         k = dolce((f - 12.5) / 30); TAG.location.z = Z0 - 1.50 * k; TAG.keyframe_insert('location', frame=f)
         for i, u in enumerate(RULLI): u.rotation_euler = ((1 if i else -1) * 1.50 * k / 0.10, 0, 0); u.keyframe_insert('rotation_euler', frame=f)
-    if LUOGO == 3: TARGA.rotation_euler = (math.pi * dolce((f - 23.5) / 13), 0, 0); TARGA.keyframe_insert('rotation_euler', frame=f)
+    if LUOGO == 3: TARGA.rotation_euler = (math.pi * dolce((f - 15.5) / 13), 0, 0); TARGA.keyframe_insert('rotation_euler', frame=f)
 # avanzata continua del 3% verso il cartellino, con lo stesso orientamento: il suo centro resta nello stesso punto del quadro
 C0 = co.location.copy(); MIRA = Vector((0, 0, Z0))
 for f in range(-2, FINE + 1):
