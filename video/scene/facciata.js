@@ -19,6 +19,7 @@ module.exports = {
         `<div class="mo" style="left:0;top:0;width:100%;height:58%;background:${nuova ? C.pieno : C.velaTesto(0.18)};opacity:${nuova ? 0.85 - i * 0.2 : 1};"></div><div class="mo" style="left:12%;top:66%;width:${nuova ? 62 : 76}%;height:7%;border-radius:4px;background:${C.velaTesto(nuova ? 0.75 : 0.35)};"></div>` +
         `<div class="mo" style="left:12%;top:80%;width:${nuova ? 44 : 50}%;height:${nuova ? 12 : 7}%;border-radius:${nuova ? 20 : 4}px;background:${nuova ? C.pieno : C.velaTesto(0.35)};"></div></div>`).join('');
     box('v', b.x, b.y, b.w, hf, 'mo-c', 'box-sizing:border-box;', finestra(false));
+    c.tieni(0, t0, 1);   // la piattaforma vecchia si legge prima di essere coperta
     box('n', b.x, b.y, b.w, hf, 'mo-c', `box-sizing:border-box;border-color:${C.oro};clip-path:inset(0 100% 0 0);`, finestra(true));
     tw('n', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.7, ease: 'power2.inOut' }, t0); ev('conferma', 'n');
     const yl = b.y + hf + 8, yp = yl + hl, wp = (b.w - 40) / 3, fp = riga(s.dietro.reduce((m, v) => (v.length > m.length ? v : m), ''), wp - 30, 38, 0.64);

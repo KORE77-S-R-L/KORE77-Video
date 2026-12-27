@@ -13,7 +13,7 @@
     "torna": {"tipo":"testo","max":10,"facoltativo":true},
     "esito": {"tipo":"testo","max":32}
    },
-   "regole": ["nostro: il nome che conta come proprio, uguale a uno dei \"chi\"","torna: le chiavi passano a questo nome","voci: [bene, chi]"],
+   "regole": ["nostro: il nome che conta come proprio, uguale a uno dei \"chi\"","torna: le chiavi passano a questo nome (non nel reel breve: i nomi di prima sparirebbero troppo presto)","voci: [bene, chi]"],
    "esempio": {"tipo":"accesso","titolo":"Chi ha le chiavi","voci":[["Codice","Agenzia"],["Accessi","Agenzia"],["Dati","Voi"]],"nostro":"Voi","esito":"Senza di loro non si lavora"}
   },
   "attesa": {
@@ -37,7 +37,7 @@
    "apertura": true,
    "campi": {
     "file": {"tipo":"testo","max":24},
-    "righe": {"tipo":"elenco","min":3,"max":6,"maxBreve":4,"voce":{"tipo":"testo","max":38,"facoltativo":true}},
+    "righe": {"tipo":"elenco","min":3,"max":6,"maxBreve":3,"voce":{"tipo":"testo","max":38,"facoltativo":true}},
     "allarme": {"tipo":"indice","di":"righe"},
     "ok": {"tipo":"testo","max":38,"maxReel":29},
     "ko": {"tipo":"testo","max":38,"maxReel":29}
@@ -158,7 +158,7 @@
    "apertura": true,
    "campi": {
     "nome": {"tipo":"testo","max":20},
-    "messaggi": {"tipo":"elenco","min":3,"max":4,"voce":[{"tipo":"scelta","valori":["noi","loro"]},{"tipo":"testo","max":30}]},
+    "messaggi": {"tipo":"elenco","min":3,"max":4,"maxBreve":3,"voce":[{"tipo":"scelta","valori":["noi","loro"]},{"tipo":"testo","max":30}]},
     "esito": {"tipo":"testo","max":34,"maxReel":28}
    },
    "regole": ["messaggi: [noi o loro, testo]","nome generico, mai un cliente o un fornitore vero"],
@@ -182,6 +182,7 @@
    "esempio": {"tipo":"misura","esempio":true,"disegno":"blazer blu","voce":"In scheda","prima":"52 cm","voce2":"In vendita","valore":"50 cm"}
   },
   "ordini": {
+   "soloStandard": true,
    "serve": "lo stesso ultimo pezzo venduto due volte",
    "evita": "se il tema non sono giacenze o ordini",
    "apertura": true,
@@ -210,6 +211,7 @@
    "esempio": {"tipo":"passi","voci":[["Prima","Strumento"],["Poi","Strategia"]],"detto":"Lo sistemiamo dopo","conclusione":"Il dopo non arriva"}
   },
   "promo": {
+   "soloStandard": true,
    "serve": "uno sconto che resta acceso in un canale",
    "evita": "se il testo non parla di sconti o saldi",
    "apertura": true,
@@ -245,6 +247,7 @@
    "esempio": {"tipo":"propaga","esempio":true,"fonte":"Gestionale","prima":"175 €","dopo":"189 €","canali":["Sito","Marketplace"],"ferma":1,"nota":"Il marketplace resta indietro"}
   },
   "strati": {
+   "soloStandard": true,
    "serve": "qualcosa costruito sopra basi che mancano",
    "evita": "se il testo non parla di fondamenta",
    "apertura": true,
