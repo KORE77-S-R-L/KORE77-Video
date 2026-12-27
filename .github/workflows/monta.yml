@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 52080601258 -R "$GITHUB_REPOSITORY" -D /tmp/z; find /tmp/z -name esito.p7 | wc -l
+          gh run download 52109577787 -R "$GITHUB_REPOSITORY" -D /tmp/z; find /tmp/z -name esito.p7 | wc -l
       - name: Materiale
         env:
           NV_N: "79"
