@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Strumenti
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
-          mkdir -p /tmp/hf && cd /tmp/hf && npm init -y > /dev/null && npm i --no-audit --no-fund hyperframes@0.10.33 gsap@3.15.0 puppeteer-core@24 > /dev/null
+          for i in 1 2 3; do timeout 150 sudo sh -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg" > /dev/null && break; echo "apt fermo, riprovo"; done; ffmpeg -version | head -1
+          mkdir -p /tmp/hf && cd /tmp/hf && npm init -y > /dev/null && timeout 240 npm i --no-audit --no-fund hyperframes@0.10.33 gsap@3.15.0 > /dev/null
       - name: Montaggio e controllo dei tagli
         env: { GH_TOKEN: "${{ github.token }}", HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1' }
         run: |
@@ -23,8 +23,8 @@ jobs:
           RUN=$(cat vetrina/da-run.txt); gh run download "$RUN" -D pezzi -p 'v-*'
           for s in a b; do mkdir -p tre/blocchi-$s; cp pezzi/v-$s*/q*.png tre/blocchi-$s/; done; ls tre/blocchi-a | wc -l; ls tre/blocchi-b | wc -l
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node vetrina/monta.js vetrina/scaletta.json prog vetrina/nessuna.json tre
-          export CHROME_PATH=$(which google-chrome) 
-          node vetrina/tagli/seam-gate.mjs verify --ledger prog/ledger.json --project prog --server-cmd "node /tmp/hf/node_modules/hyperframes/bin/hyperframes.mjs preview --foreground --no-open --port {port}" 2>&1 | tee fuori/tagli.txt || true
+          export CHROME_PATH=$(which google-chrome) HYPERFRAMES_BROWSER_PATH=$(which google-chrome) NODE_PATH=/tmp/hf/node_modules
+          timeout 400 node vetrina/tagli/seam-gate.mjs verify --ledger prog/ledger.json --project prog --server-cmd "node /tmp/hf/node_modules/hyperframes/bin/hyperframes.mjs preview --foreground --no-open --port {port}" 2>&1 | tee fuori/tagli.txt || true
           /tmp/hf/node_modules/.bin/hyperframes render prog -o "$PWD/fuori/muto.mp4" --fps 30 --quality delivery --quiet
           node video/suono.js fuori/muto.mp4 prog/tempi.json fuori/bozza.mp4 2>&1 | tee fuori/suono.txt || true
           ffmpeg -v error -y -i fuori/muto.mp4 -vf "fps=3,scale=216:-1,tile=15x6" -frames:v 1 fuori/striscia.jpg
