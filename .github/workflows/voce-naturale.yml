@@ -22,7 +22,7 @@ jobs:
         timeout-minutes: 15
         run: |
           python -m py_compile *.py video/voce.py; bash video/ffmpeg.sh installa; bash tutorial/installa_voce.sh
-          python -c "from faster_whisper import WhisperModel; WhisperModel('medium', device='cpu', compute_type='int8')"
+          python -c "from faster_whisper import WhisperModel; [WhisperModel(n, device='cpu', compute_type='int8') for n in ('medium', 'large-v3')]"
       - name: Motore di questo ramo
         timeout-minutes: 10
         run: |
@@ -94,6 +94,7 @@ jobs:
         run: |
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 MINUTI=45 python gen_racc.py "$MOTORE" "$GIRI" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python misura_racc.py "$MOTORE" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python lettura2.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
       - name: Cifra
         if: always()
         run: |
