@@ -146,7 +146,7 @@
    "apertura": true,
    "campi": {
     "esempio": {"tipo":"vero"},
-    "voci": {"tipo":"elenco","min":2,"max":3,"voce":[{"tipo":"testo","max":14},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":0,"max":999}]},
+    "voci": {"tipo":"elenco","min":2,"max":3,"maxBreve":2,"voce":[{"tipo":"testo","max":14},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":1,"max":999},{"tipo":"intero","min":0,"max":999}]},
     "scritta": {"tipo":"testo","max":36}
    },
    "regole": ["voci: [canale, prezzo, costo, commissioni] in euro","margine di ogni voce: almeno il 18% del prezzo piu alto"],
@@ -262,7 +262,7 @@
    "apertura": true,
    "campi": {
     "colonne": {"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}},
-    "righe": {"tipo":"elenco","min":2,"max":5,"voce":{"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}}},
+    "righe": {"tipo":"elenco","min":2,"max":5,"maxBreve":3,"voce":{"tipo":"elenco","min":2,"max":4,"voce":{"tipo":"testo","max":18}}},
     "vuota": {"tipo":"casella","facoltativo":true},
     "scritta": {"tipo":"testo","max":40,"facoltativo":true,"con":"vuota"},
     "esempio": {"tipo":"vero","facoltativo":true}

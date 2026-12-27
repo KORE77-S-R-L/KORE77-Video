@@ -18,6 +18,7 @@ module.exports = {
     box('c', xc, b.y, cw, H, 'mo-c', '', `<div class="mo" style="left:${r2((cw - px) / 2)}px;top:${yg}px;">${capo(s.disegno, px, C, c.id)}</div><div class="mo mo-t" style="left:0;width:100%;text-align:center;top:${yg + px + 14}px;font-size:${pn}px;">${esc(s.capo)}</div>` +
       `<div class="mo" style="left:0;width:100%;text-align:center;top:${yg + px + 66 + due}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">taglia ${esc(s.taglia)}${c.numeri ? `</div><div class="mo" style="left:0;width:100%;text-align:center;top:${yg + px + 66 + giu + due}px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio` : ', esempio'}</div>` +
       `<div class="mo mo-t" id="${id}-pa" style="left:0;width:100%;text-align:center;top:${yg + px + q}px;font-size:56px;color:${C.oro};">${pz(s.pezzi)}</div><div class="mo mo-t" id="${id}-pz" style="left:0;width:100%;text-align:center;top:${yg + px + q}px;font-size:56px;color:${C.ko};opacity:0;">${pz(s.pezzi - 1)}</div>`);
+    c.tieni(0, t0 + 0.35, 1);   // i pezzi di prima si leggono prima di cambiare
     entra('c', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0);
     s.canali.forEach((v, j) => {
       const x = j ? xc + cw + 24 : b.x, t = j ? t1 : t0, y = b.y + H / 2 - 130, ko = j === 1 && s.pezzi === 1, col = ko ? C.ko : C.ok;

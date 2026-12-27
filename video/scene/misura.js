@@ -13,6 +13,7 @@ const PIEGHE = LATO + `<g transform="translate(198.500 0) scale(-1 1)">${LATO}</
 function vicino(c, s) {
   const { ev, id, b, C, box, tw, entra, to, riga, esc } = c, quando = tempi(c, s), tira = s.tira === true, hf = s.fumetto ? (tira ? 212 : 104) : 0, he = s.esito ? (tira ? 92 : 104) : 0, gg = tira ? 14 : 18, h = b.h - 56 - (hf ? hf + gg : 0) - (he ? he + gg : 0);
   const px = Math.min(h * 1.08, b.w * 0.6), q = px / 200, x0 = 12 - px * 0.05 + (tira ? Math.max(0, (b.w - px * 0.95 - 240) / 2 - 12) : 0), y0 = (h - px) / 2 - px * 0.03, xc = x0 + px * 0.95 + 26, wc = b.w - xc - 30, t = quando(0, 0.3), t2 = Math.max(t + 1.65, quando(1, 1.95));   // il metro intero resta fermo almeno 1,2 s prima di accorciarsi
+  if (s.prima) c.tieni(t, t2, 1.5);
   const f = riga(s.valore, wc, tira ? 70 : 120, 0.68), riga1 = (k, y, hh, pt, col, x, op) => `<div class="mo mo-t" id="${id}-${k}" style="left:${xc}px;top:${y}px;width:${wc}px;height:${hh}px;white-space:nowrap;transform-origin:0% 50%;font-size:${pt}px;color:${col};${op ? 'opacity:0;' : ''}">${esc(x)}</div>`;
   const fv = Math.min(riga(s.voce, wc, 48, 0.66), s.voce2 ? riga(s.voce2, wc, 48, 0.66) : 48), yp = y0 + 99 * q, yv = tira ? Math.max(12, yp - 64 - f * 0.55) : h * (s.prima ? 0.14 : 0.3), yg = s.prima ? h * 0.54 : yv + 64;
   box('k', b.x, b.y, b.w, h, 'mo mo-k', `overflow:hidden;border-radius:30px;background:#FFFCF5;box-shadow:0 20px 50px ${C.ombra};`,
