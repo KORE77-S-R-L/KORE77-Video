@@ -1,0 +1,56 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "E a ogni apertura il sito li interrogava tutti e tre, sul momento. Se due rispondevano subito e il terzo no, la pagina restava lì ad aspettare. Con più visitatori le domande si moltiplicavano, e l'attesa si allungava.",
+   "Una taglia finita da un'ora risulta ancora disponibile, e qualcuno prova a ordinarla. La pagina è veloce, sì. Ma l'ordine va annullato.",
+   "Aprite la pagina che racconta l'azienda, poi la scheda di un prodotto. Se la prima è veloce e la seconda si fa aspettare, il sospetto cade sui dati. Seconda prova: riaprite la stessa scheda in momenti diversi della giornata.",
+   "Spesso il sito è solo il posto dove il problema si vede. Prima si mettono d'accordo i dati. Poi si decide se la grafica va rifatta. Domani chiedete queste tre cose a chi vi gestisce il sito."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w2",
+    "parlato",
+    {
+     "exaggeration": 0.65,
+     "cfg_weight": 0.3,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 8000
+}
