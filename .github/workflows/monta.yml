@@ -1,0 +1,140 @@
+name: Montaggio delle frasi (temporaneo)
+# 26/12: misure su racconto e parlato vero. Materiale solo da segreti temporanei con una chiave propria; misure senza rete; parole e tempi in un
+# artefatto cifrato di un giorno; nel log solo numeri.
+on:
+  push:
+    branches: ["prova-voce-mnt-*"]
+permissions:
+  contents: read
+  actions: read
+concurrency: { group: "prova-${{ github.ref_name }}", cancel-in-progress: false }
+jobs:
+  voce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Strumenti e modelli, prima del materiale di Dino
+        timeout-minutes: 15
+        run: |
+          python -m py_compile *.py video/voce.py; bash video/ffmpeg.sh installa; bash tutorial/installa_voce.sh
+          python -c "from faster_whisper import WhisperModel; [WhisperModel(n, device='cpu', compute_type='int8') for n in ('medium', 'large-v3')]"
+      - name: Prese del lavoro prima, ancora cifrate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Q="${GITHUB_REF_NAME#prova-voce-mnt-}"; echo "Q=$Q" >> "$GITHUB_ENV"; cp m42/piano.json piano.json; gh run download "$(cat m42/run-$Q)" -R "$GITHUB_REPOSITORY" -D /tmp/z; find /tmp/z -name esito.p7 | wc -l
+      - name: Materiale
+        env:
+          NV_N: "79"
+          NV_SHA: f048466031643be4073ead26c01f8e372af69af3f3383cd851db84a9b49c9e6e
+          NV_PRIV: ${{ secrets.NV_PRIV }}
+          NV_CHIAVE: ${{ secrets.NV_CHIAVE }}
+          NV_01: ${{ secrets.NV_01 }}
+          NV_02: ${{ secrets.NV_02 }}
+          NV_03: ${{ secrets.NV_03 }}
+          NV_04: ${{ secrets.NV_04 }}
+          NV_05: ${{ secrets.NV_05 }}
+          NV_06: ${{ secrets.NV_06 }}
+          NV_07: ${{ secrets.NV_07 }}
+          NV_08: ${{ secrets.NV_08 }}
+          NV_09: ${{ secrets.NV_09 }}
+          NV_10: ${{ secrets.NV_10 }}
+          NV_11: ${{ secrets.NV_11 }}
+          NV_12: ${{ secrets.NV_12 }}
+          NV_13: ${{ secrets.NV_13 }}
+          NV_14: ${{ secrets.NV_14 }}
+          NV_15: ${{ secrets.NV_15 }}
+          NV_16: ${{ secrets.NV_16 }}
+          NV_17: ${{ secrets.NV_17 }}
+          NV_18: ${{ secrets.NV_18 }}
+          NV_19: ${{ secrets.NV_19 }}
+          NV_20: ${{ secrets.NV_20 }}
+          NV_21: ${{ secrets.NV_21 }}
+          NV_22: ${{ secrets.NV_22 }}
+          NV_23: ${{ secrets.NV_23 }}
+          NV_24: ${{ secrets.NV_24 }}
+          NV_25: ${{ secrets.NV_25 }}
+          NV_26: ${{ secrets.NV_26 }}
+          NV_27: ${{ secrets.NV_27 }}
+          NV_28: ${{ secrets.NV_28 }}
+          NV_29: ${{ secrets.NV_29 }}
+          NV_30: ${{ secrets.NV_30 }}
+          NV_31: ${{ secrets.NV_31 }}
+          NV_32: ${{ secrets.NV_32 }}
+          NV_33: ${{ secrets.NV_33 }}
+          NV_34: ${{ secrets.NV_34 }}
+          NV_35: ${{ secrets.NV_35 }}
+          NV_36: ${{ secrets.NV_36 }}
+          NV_37: ${{ secrets.NV_37 }}
+          NV_38: ${{ secrets.NV_38 }}
+          NV_39: ${{ secrets.NV_39 }}
+          NV_40: ${{ secrets.NV_40 }}
+          NV_41: ${{ secrets.NV_41 }}
+          NV_42: ${{ secrets.NV_42 }}
+          NV_43: ${{ secrets.NV_43 }}
+          NV_44: ${{ secrets.NV_44 }}
+          NV_45: ${{ secrets.NV_45 }}
+          NV_46: ${{ secrets.NV_46 }}
+          NV_47: ${{ secrets.NV_47 }}
+          NV_48: ${{ secrets.NV_48 }}
+          NV_49: ${{ secrets.NV_49 }}
+          NV_50: ${{ secrets.NV_50 }}
+          NV_51: ${{ secrets.NV_51 }}
+          NV_52: ${{ secrets.NV_52 }}
+          NV_53: ${{ secrets.NV_53 }}
+          NV_54: ${{ secrets.NV_54 }}
+          NV_55: ${{ secrets.NV_55 }}
+          NV_56: ${{ secrets.NV_56 }}
+          NV_57: ${{ secrets.NV_57 }}
+          NV_58: ${{ secrets.NV_58 }}
+          NV_59: ${{ secrets.NV_59 }}
+          NV_60: ${{ secrets.NV_60 }}
+          NV_61: ${{ secrets.NV_61 }}
+          NV_62: ${{ secrets.NV_62 }}
+          NV_63: ${{ secrets.NV_63 }}
+          NV_64: ${{ secrets.NV_64 }}
+          NV_65: ${{ secrets.NV_65 }}
+          NV_66: ${{ secrets.NV_66 }}
+          NV_67: ${{ secrets.NV_67 }}
+          NV_68: ${{ secrets.NV_68 }}
+          NV_69: ${{ secrets.NV_69 }}
+          NV_70: ${{ secrets.NV_70 }}
+          NV_71: ${{ secrets.NV_71 }}
+          NV_72: ${{ secrets.NV_72 }}
+          NV_73: ${{ secrets.NV_73 }}
+          NV_74: ${{ secrets.NV_74 }}
+          NV_75: ${{ secrets.NV_75 }}
+          NV_76: ${{ secrets.NV_76 }}
+          NV_77: ${{ secrets.NV_77 }}
+          NV_78: ${{ secrets.NV_78 }}
+          NV_79: ${{ secrets.NV_79 }}
+        run: |
+          bash prepara.sh; umask 077; mkdir -p /tmp/q; printf %s "$NV_PRIV" > /tmp/k.pem; openssl smime -decrypt -binary -inform DER -in "$(find /tmp/z -name esito.p7)" -inkey /tmp/k.pem -out /tmp/q.tar; rm -f /tmp/k.pem; tar xf /tmp/q.tar -C /tmp/q; rm -rf /tmp/q.tar /tmp/z
+      - name: Montaggio e misure, senza rete
+        timeout-minutes: 45
+        run: |
+          cd m42; sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 node monta42.js "$Q" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }; cd ..
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python misura_racc.py oggi 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python lettura2.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python somi.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+      - name: Cifra
+        if: always()
+        run: |
+          ls /tmp/r/gen/*.wav > /dev/null 2>&1 || exit 0; mkdir -p /tmp/fin; rm -f /tmp/fin/*.wav; tar cf /tmp/u.tar -C /tmp r/gen fin
+          openssl smime -encrypt -aes256 -binary -outform DER -in /tmp/u.tar -out esito.p7 pub.pem; rm -f /tmp/u.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ${{ github.ref_name }}
+          path: esito.p7
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Pulizia
+        if: always()
+        run: rm -rf /tmp/q /tmp/z /tmp/mo /tmp/k.pem /tmp/ten48.flac /tmp/mat /tmp/fin /tmp/r /tmp/u.tar /tmp/err.txt /tmp/cvk

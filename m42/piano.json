@@ -1,0 +1,122 @@
+{
+ "rif": {
+  "c": "c",
+  "r4": "c"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Un cliente apre la pagina di una giacca, e aspetta. Un brand di moda ci ha chiesto di sistemare il sito, che era lento. Ma la causa era altrove. Vediamo dove si perdeva il tempo, e come capire se succede anche a voi.",
+   "Per mostrare un capo, quella pagina doveva sapere tre cose. Quanti pezzi ci sono, quanto costa, in quali negozi si trova.",
+   "E a ogni apertura il sito li interrogava tutti e tre, sul momento. Se due rispondevano subito e il terzo no, la pagina restava lì ad aspettare. Con più visitatori le domande si moltiplicavano, e l'attesa si allungava.",
+   "Quando un sito è lento, viene voglia di rifare la grafica. O di cambiare piattaforma. Sono lavori costosi. E se la causa è altrove, non la toccano. La pagina nuova fa le stesse domande agli stessi programmi.",
+   "C'è anche una scorciatoia: si conserva una copia della pagina, e si mostra quella. La copia si apre in fretta. Ma se il dato di partenza è vecchio, mostra in fretta un dato vecchio.",
+   "Una taglia finita da un'ora risulta ancora disponibile, e qualcuno prova a ordinarla. La pagina è veloce, sì. Ma l'ordine va annullato.",
+   "E non è la copia di prima: quella conservava la pagina, qui si parte dai dati. Così, quando qualcuno apre la pagina, il sito legge da una parte sola.",
+   "Chi visita il sito trova la stessa pagina di prima. Ma adesso arriva in fretta. Per capire se il vostro caso è simile, bastano tre prove. Prima prova: quali pagine sono lente? Spesso non tutte.",
+   "Aprite la pagina che racconta l'azienda, poi la scheda di un prodotto. Se la prima è veloce e la seconda si fa aspettare, il sospetto cade sui dati. Seconda prova: riaprite la stessa scheda in momenti diversi della giornata.",
+   "Usate ogni volta una finestra anonima nuova, se no rivedete la copia salvata sul vostro dispositivo. Una foto troppo pesante rallenta sempre, più o meno allo stesso modo.",
+   "Se la pagina dipende da altri programmi, invece, a volte è veloce e a volte no. Terza prova, la coerenza: guardate se il prezzo cambia da una pagina all'altra. Se succede insieme alla lentezza, spesso l'origine è la stessa.",
+   "Prima di approvare un rifacimento, chiedete tre cose a chi vi gestisce il sito. Fatevi dare l'elenco dei programmi da cui la pagina prodotto prende i dati.",
+   "Poi fatevi spiegare se la pagina li chiede sul momento, o li trova già pronti. E fatevi mostrare che cosa vede il cliente quando uno di quei programmi non risponde.",
+   "Se le risposte sono incerte, la grafica può aspettare. Le risposte stanno in una tabella di tre righe. Se una casella resta vuota, conviene cominciare proprio da lì. Vuol dire che nessuno sa con sicurezza come arriva quel dato.",
+   "Spesso il sito è solo il posto dove il problema si vede. Prima si mettono d'accordo i dati. Poi si decide se la grafica va rifatta. Domani chiedete queste tre cose a chi vi gestisce il sito.",
+   "Un cliente apre la pagina di una giacca, e aspetta.",
+   "Un brand di moda ci ha chiesto di sistemare il sito, che era lento. Ma la causa era altrove.",
+   "Vediamo dove si perdeva il tempo, e come capire se succede anche a voi.",
+   "Per mostrare un capo, quella pagina doveva sapere tre cose.",
+   "Quanti pezzi ci sono, quanto costa, in quali negozi si trova.",
+   "vuota",
+   "E a ogni apertura il sito li interrogava tutti e tre, sul momento.",
+   "Se due rispondevano subito e il terzo no, la pagina restava lì ad aspettare.",
+   "Con più visitatori le domande si moltiplicavano, e l'attesa si allungava.",
+   "vuota",
+   "Quando un sito è lento, viene voglia di rifare la grafica. O di cambiare piattaforma.",
+   "Sono lavori costosi. E se la causa è altrove, non la toccano.",
+   "La pagina nuova fa le stesse domande agli stessi programmi.",
+   "C'è anche una scorciatoia: si conserva una copia della pagina, e si mostra quella.",
+   "La copia si apre in fretta. Ma se il dato di partenza è vecchio, mostra in fretta un dato vecchio.",
+   "Una taglia finita da un'ora risulta ancora disponibile, e qualcuno prova a ordinarla.",
+   "La pagina è veloce, sì. Ma l'ordine va annullato.",
+   "In quel progetto la grafica è rimasta esattamente com'era.",
+   "Noi abbiamo lavorato dietro: abbiamo creato un punto unico, dove i dati arrivano prima.",
+   "Giacenze, prezzi, disponibilità nei negozi: finisce tutto lì, e viene messo d'accordo.",
+   "E non è la copia di prima: quella conservava la pagina, qui si parte dai dati.",
+   "Così, quando qualcuno apre la pagina, il sito legge da una parte sola.",
+   "vuota",
+   "vuota",
+   "Chi visita il sito trova la stessa pagina di prima. Ma adesso arriva in fretta.",
+   "Per capire se il vostro caso è simile, bastano tre prove.",
+   "Prima prova: quali pagine sono lente? Spesso non tutte.",
+   "Aprite la pagina che racconta l'azienda, poi la scheda di un prodotto.",
+   "Se la prima è veloce e la seconda si fa aspettare, il sospetto cade sui dati.",
+   "Seconda prova: riaprite la stessa scheda in momenti diversi della giornata.",
+   "Usate ogni volta una finestra anonima nuova, se no rivedete la copia salvata sul vostro dispositivo.",
+   "Una foto troppo pesante rallenta sempre, più o meno allo stesso modo.",
+   "Se la pagina dipende da altri programmi, invece, a volte è veloce e a volte no.",
+   "Terza prova, la coerenza: guardate se il prezzo cambia da una pagina all'altra.",
+   "Se succede insieme alla lentezza, spesso l'origine è la stessa.",
+   "Prima di approvare un rifacimento, chiedete tre cose a chi vi gestisce il sito.",
+   "Fatevi dare l'elenco dei programmi da cui la pagina prodotto prende i dati.",
+   "Poi fatevi spiegare se la pagina li chiede sul momento, o li trova già pronti.",
+   "E fatevi mostrare che cosa vede il cliente quando uno di quei programmi non risponde.",
+   "Se le risposte sono incerte, la grafica può aspettare.",
+   "Le risposte stanno in una tabella di tre righe.",
+   "Se una casella resta vuota, conviene cominciare proprio da lì.",
+   "Vuol dire che nessuno sa con sicurezza come arriva quel dato.",
+   "Spesso il sito è solo il posto dove il problema si vede.",
+   "Prima si mettono d'accordo i dati. Poi si decide se la grafica va rifatta.",
+   "Domani chiedete queste tre cose a chi vi gestisce il sito."
+  ]
+ },
+ "modo": "dodici",
+ "condizioni": {
+  "oggi": [
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ],
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ],
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ],
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ]
+  ]
+ },
+ "seme": 900,
+ "quante": 0,
+ "due": true
+}

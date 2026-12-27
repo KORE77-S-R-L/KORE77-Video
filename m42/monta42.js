@@ -1,0 +1,22 @@
+// node blocco.js qa [qb qc]: prese ancora in gara -> montate come la 4 -> tagliate a frasi. Scrive mat/mnt_<pezzo>_<n>.ogg (pezzi 1-15) e mat/mnt_<15+frase>_<n>.ogg, prese42.json e il piano di misura
+const fs=require('fs'),{execFileSync:ex}=require('child_process'),L=require('./ltas.js'),{scatti}=require('./scatto.js'),SR=48000,MAX=+(process.env.MAX||4),Q='/tmp/q/',G='/tmp/r/gen/';
+const mappa=JSON.parse(fs.readFileSync('mappa42.json')),PZ=[],FR=Array(46).fill('vuota');for(let i=0;i<5;i++)for(const q of['qa','qb','qc'])PZ.push(mappa[q][i]);PZ.sort((a,b)=>a[0]-b[0]);
+const T={};for(const q of['qa','qb','qc']){const p=JSON.parse(fs.readFileSync(`../piani/oggi-${q}.json`));mappa[q].forEach((n,i)=>T[n[0]]=p.testi.parlato[i])}
+const frasi=JSON.parse(fs.readFileSync('frasi.json'));for(const n in frasi)FR[n-1]=frasi[n];
+const {nn,uguale}=require('./uguale.js');const med=a=>{a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2},sil=w=>(w.toLowerCase().match(/[aeiouàèéìòù]+/g)||[]).length;
+const ST={};let n=0;fs.mkdirSync(G,{recursive:true});fs.mkdirSync('/tmp/fin',{recursive:true});
+for(const q of process.argv.slice(2)){const base=q.slice(0,2),R=JSON.parse(fs.readFileSync(Q+'fin/misure.json','utf8').replace(/NaN/g,'null')).filter(r=>r.cond);
+ for(let i=0;i<5;i++){const N=mappa[base][i],at=T[N[0]],v=R.filter(r=>r.pezzo===i+1);let c=0,par=0;const ok=v.filter(r=>{if(r.errore)return false;r.t=med(r.sim_oggi5);const p=uguale(at,r.testo_letto);if(p)par++;return p&&r.spicco_st<=5.5&&r.t>=.785&&Math.min(...r.sim_oggi5)>=.74}).sort((a,b)=>b.t-a.t).slice(0,MAX);
+  console.log(q,'pezzo',N[0]+'-'+N.at(-1),'prese',v.length,'parole giuste',par,'in gara',ok.length,'timbro',v.map(r=>r.t?.toFixed(2)).sort().reverse().slice(0,4).join(' '));
+  for(const r of ok){n++;const vel=Math.min(1.12,Math.max(.9,7.2/r.sillabe_s)).toFixed(3),src=Q+`r/gen/${r.cond}-${r.pezzo}-${r.presa}.wav`,O=`/tmp/mo/Q${n}`;fs.writeFileSync('/tmp/q.json',JSON.stringify({[N[0]-1]:[src]}));ex('node',['monta-fin.js','/tmp/q.json',O,'lento',vel]);const f=`${O}/p${String(N[0]).padStart(2,'0')}.wav`,x=L.pcm(f);
+   // confini fra le frasi: dal tempo delle parole lette, poi il silenzio piu lungo li vicino
+   const W=r.parole,tot=W.at(-1)[2]-W[0][1],fraz=[];let k=0;const conta=N.map(z=>nn(frasi[z]).split(' ').length);const pl=[];W.forEach(w=>{nn(w[0]).split(' ').filter(Boolean).forEach(()=>pl.push(w))});for(let z=0;z<N.length-1;z++){k+=conta[z];const a=pl[k-1],b=pl[k];fraz.push(((a[2]+b[1])/2-W[0][1])/tot)}
+   const d=[];for(let j=0;j+960<=x.length;j+=480){let e=0;for(let m=0;m<960;m++)e+=x[j+m]**2;d.push(10*Math.log10(e/960+1e-14))}const pk=[...d].sort((a,b)=>a-b)[d.length*.95|0],S=[];for(let j=0;j<d.length;){if(d[j]>=pk-30){j++;continue}let e=j;while(e<d.length&&d[e]<pk-30)e++;if(e-j>=8)S.push([j,e]);j=e}
+   const conf=fraz.map(z=>{const t=z*d.length;const c=S.filter(([a,b])=>a>3&&b<d.length-3&&Math.abs((a+b)/2-t)<d.length*.09).sort((A,B)=>(B[1]-B[0])-(A[1]-A[0]));return c[0]});
+   if(conf.some(c=>!c)||conf.some((c,i)=>i&&c[0]<=conf[i-1][0])){console.log('   presa',n,'confine non trovato, scartata');continue}
+   const cl=x.reduce((s,v)=>s+(Math.abs(v)>=.999),0),sc=scatti(x)[0][0];ST[n]={q,src,N,vel,f,t_grezzo:r.t,durata:+(x.length/SR).toFixed(2),scatto:+sc.toFixed(1),clip:cl,frasi:{}};let da=0;
+   N.forEach((z,i)=>{const c=conf[i],a=da,b=c?(c[0]+4)*480+480:x.length,y=x.slice(a,Math.min(b,x.length));for(let j=0;j<240;j++){if(i)y[j]*=j/240;if(c)y[y.length-1-j]*=j/240}const g=`${O}/${String(z).padStart(2,'0')}.wav`;ex('ffmpeg',['-v','error','-y','-f','f32le','-ar','48000','-ac','1','-i','-','-c:a','pcm_s24le',g],{input:Buffer.from(new Float32Array(y).buffer),maxBuffer:1e9});let pausa=null;if(c){da=Math.max(b,(c[1]-4)*480);pausa=+((da-b)/SR).toFixed(2)}ST[n].frasi[z]={g,pausa,s:+(y.length/SR).toFixed(2)};fs.copyFileSync(g,`${G}4-${15+z}-${n}.wav`)});
+   fs.copyFileSync(f,`${G}4-${1+PZ.findIndex(p=>p[0]===N[0])}-${n}.wav`);console.log('   presa',n,src.split('/').at(-1),'t',r.t.toFixed(3),'vel',vel,ST[n].durata+' s scatto',ST[n].scatto,'clip',cl,'pause',Object.values(ST[n].frasi).map(z=>z.pausa).join(' '))}}}
+fs.writeFileSync('/tmp/fin/prese42.json',JSON.stringify(ST,null,1));
+// le frasi 18-20 gia' approvate, solo da rileggere una per una
+if(process.argv[2]==='qa')for(const z of[18,19,20])ex('ffmpeg',['-nostdin','-v','error','-y','-i','/tmp/mat/fin_'+z+'.ogg','-ar','48000','-ac','1',G+'4-'+(15+z)+'-99.wav']);
