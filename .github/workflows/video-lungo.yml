@@ -167,7 +167,7 @@ jobs:
           node -e "const o=require('./video/prepara.js').voceDati({voce:{testi:['a b','c d','e f','g h','i j'], diz:[['lock-in','lochin']], dino:['lock-in']}}); if (!o || JSON.stringify(o.dino) !== JSON.stringify(['lock-in'])) { console.log('dino non arrivato nel voce.json dei reel'); process.exit(1); }"
           node -e "const c=require('./lungo/esempio.json'); c.scene[0].frasi=['troppo corta']; require('fs').writeFileSync('/tmp/ev2.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'x', copione:c})}}))"
           r=0; node lungo/prepara.js /tmp/ev2.json /tmp/lav2 || r=$?; test "$r" = 3; grep -q "NON PASSA" /tmp/lav2/misura.json
-          mkdir -p /tmp/hf; (cd /tmp/hf; npm init -y > /dev/null; npm i --no-audit --no-fund gsap@3.15.0 > /dev/null)
+          mkdir -p /tmp/hf; (cd /tmp/hf; npm init -y > /dev/null; npm i --no-audit --no-fund gsap@3.15.0 puppeteer-core@26.3.0 > /dev/null)
           node -e "let t=0.8,s=[],f=[];for(const x of require('/tmp/lav/copione.json').scene){if(x.tipo==='capitolo'){s.push({start:t,dur:2.6});t+=2.6;continue}const a=t;for(const y of x.frasi){const d=y.split(' ').length*0.38;f.push({start:t,dur:d});t+=d+0.45}t+=0.6;if(x.tipo==='finale')t+=4.5;s.push({start:a,dur:t-a})}require('fs').writeFileSync('/tmp/tempi.json',JSON.stringify({dur:t,scene:s,frasi:f}))"
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/prog
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
@@ -177,7 +177,7 @@ jobs:
           node lungo/blocco.js --prova   # volto di Dino mai in un artefatto in chiaro (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
-          node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
+          NODE_PATH=/tmp/hf/node_modules node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
           node -e "const l=require('./lungo/limiti.json');if(!(l.mediaMaxByte>1e6&&l.altezzaMin>=720&&l.salta>=0))process.exit(1)"   # letto dal passo dei media e da K-Hub
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
