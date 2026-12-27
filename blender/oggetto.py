@@ -44,10 +44,10 @@ if LUOGO == 1:
         if i == 0: scritta('NEGOZIO', 0.224, AVORIO, p, (0.72, -1.115, 0.41), 0.014)
 elif LUOGO == 2:
     TOP = -0.86; p = link(bpy.data.objects.new('cassa', None)); p.location = (0, 0, TOP - 0.76)
-    cubo('vetro', 3.42, 1.7, 1.52, VETRO, 0.10, p, seg=6)
-    for s in (-1, 1): cubo('labbro', 1.72, 0.07, 0.07, ORO_L, 0.02, p, (0, s * 0.135, 0.785)); cubo('testata', 0.07, 0.34, 0.07, ORO_L, 0.02, p, (s * 0.86, 0, 0.785)); RULLI.append(prisma('rullo', 48, 0.10, 1.9, ORO, 0.01, p, (0, s * 0.19, 0.42)))
-    for s in (-1, 1): cubo('spalla', 0.05, 0.80, 0.5, PIASTRA, 0.02, p, (s * 0.98, 0, 0.38))
-    scritta('CASSA', 0.224, AVORIO, p, (0, -0.862, -0.58), 0.014)
+    cubo('vetro', 3.24, 1.7, 1.52, VETRO, 0.10, p, seg=6)
+    for s in (-1, 1): cubo('labbro', 1.72, 0.07, 0.07, ORO_L, 0.02, p, (0, s * 0.135, 0.785)); cubo('testata', 0.07, 0.34, 0.07, ORO_L, 0.02, p, (s * 0.86, 0, 0.785)); RULLI.append(prisma('rullo', 48, 0.10, 1.9, ORO, 0.01, p, (0, s * 0.19, 0.60)))
+    for s in (-1, 1): cubo('spalla', 0.05, 0.80, 0.5, PIASTRA, 0.02, p, (s * 0.98, 0, 0.46))
+    scritta('CASSA', 0.19, AVORIO, p, (-1.52, -0.862, -0.60), 0.014, False)
 else:
     p = link(bpy.data.objects.new('telefono', None)); p.location = (0, 0.30, 0.02)
     cubo('scocca', 2.62, 0.24, 4.82, ORO, 0.11, p, seg=8); cubo('schermo', 2.50, 0.03, 4.70, SCHERMO, 0.012, p, (0, -0.115, 0))
@@ -63,16 +63,21 @@ cam.dof.use_dof = True; cam.dof.aperture_fstop = 0.2; cam.dof.aperture_blades = 
 dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al))); co.location = Vector((0, 0, 0.10)) + dire * 13.6; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y')
 cam.dof.focus_distance = (Vector((0, -0.06, 0.2)) - co.location).dot(-dire); VIVA.data.energy = 90; VIVA.location = (-1.8, -4.4, 0.8); VIVA.rotation_euler = (Vector((0, 0, 0.4)) - VIVA.location).to_track_quat('-Z', 'Y').to_euler()
 # ---------- movimento: uno per scena, il resto e fermo ----------
-FINE = {1: 45, 2: 60, 3: 66}[LUOGO]; Z0 = TAG.location.z
-def molla(x): x = max(0, min(1, x)); return 1 - math.exp(-7 * x) * math.cos(8 * x) * (1 - x)
+FINE = {1: 49, 2: 64, 3: 76}[LUOGO]; Z0 = TAG.location.z
+def molla(x): x = max(0, min(1, x)); return 1 - math.exp(-4.4 * x) * math.cos(5.4 * x) * (1 - x)
 for f in range(-2, FINE + 1):
     if LUOGO == 1:                               # arriva dall alto gia in corsa, supera di poco e si ferma
         k = molla((f + 3) / 23); TAG.location.z = Z0 + 3.4 * (1 - k); TAG.keyframe_insert('location', frame=f)
         TAG.rotation_euler = (0, 0, math.radians(26 * (1 - dolce((f + 3) / 23)))); TAG.keyframe_insert('rotation_euler', frame=f)
     if LUOGO == 2:
-        k = dolce((f - 12.5) / 30); TAG.location.z = Z0 - 1.02 * k; TAG.keyframe_insert('location', frame=f)
-        for i, u in enumerate(RULLI): u.rotation_euler = ((1 if i else -1) * 1.02 * k / 0.10, 0, 0); u.keyframe_insert('rotation_euler', frame=f)
-    if LUOGO == 3: TARGA.rotation_euler = (math.pi * molla((f - 23.5) / 14), 0, 0); TARGA.keyframe_insert('rotation_euler', frame=f)
+        k = dolce((f - 12.5) / 30); TAG.location.z = Z0 - 1.50 * k; TAG.keyframe_insert('location', frame=f)
+        for i, u in enumerate(RULLI): u.rotation_euler = ((1 if i else -1) * 1.50 * k / 0.10, 0, 0); u.keyframe_insert('rotation_euler', frame=f)
+    if LUOGO == 3: TARGA.rotation_euler = (math.pi * dolce((f - 23.5) / 13), 0, 0); TARGA.keyframe_insert('rotation_euler', frame=f)
+# avanzata continua del 3% verso il cartellino, con lo stesso orientamento: il suo centro resta nello stesso punto del quadro
+C0 = co.location.copy(); MIRA = Vector((0, 0, Z0))
+for f in range(-2, FINE + 1):
+    co.location = MIRA + (C0 - MIRA) / (1 + 0.03 * max(-0.05, f / FINE)); co.keyframe_insert('location', frame=f)
+    cam.dof.focus_distance = (Vector((0, -0.06, 0.2)) - co.location).dot(-dire); cam.dof.keyframe_insert('focus_distance', frame=f)
 for a in bpy.data.actions:
     for c in a.fcurves:
         for k in c.keyframe_points: k.interpolation = 'LINEAR'
