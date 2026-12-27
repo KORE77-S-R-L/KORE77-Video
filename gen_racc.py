@@ -42,6 +42,16 @@ if P.get('modo') == 'conferma':   # condizione 3 = prese della ricetta della 2; 
         for j in (0, 1): torch.manual_seed(10 * (j + 1)); x = vc.generate(w, target_voice_path=f'/tmp/mat/{P["rif"][C[0][0]]}.wav').squeeze().numpy(); sf.write(f'{O}/1-1-{2 * k + j + 1}.wav', x, 24000)
     for k in range(9): presa(1, k)
     raise SystemExit(0)
+if P.get('modo') == 'finale':   # condizione 4 = file montati, presa = numero; condizioni 1-3 = KORE77 sulle due strade (3 = prese di partenza della 1)
+    import glob; from chatterbox.vc import ChatterboxVC
+    for w in sorted(glob.glob('/tmp/mat/mnt_*.ogg')): subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', w, '-ar', '48000', '-ac', '1', f'{O}/4-1-{w[-5]}.wav'], check=True)
+    vc = ChatterboxVC(m.s3gen, 'cpu'); C = P['condizioni']['oggi']
+    def presa(c, p, k):
+        f = f'{O}/{c + 1}-{p + 1}-{k + 1}.wav'; torch.manual_seed(P['seme'] + 1000 * c + 100 * p + k); t = P['testi']['kore'][p]; x = m.generate(D('kore', p, t), language_id='it', audio_prompt_path=f'/tmp/mat/{P["rif"][C[c][0]]}.wav', **C[c][2]).squeeze().numpy(); sf.write(f, x, m.sr); print(f'cond {c + 1} pezzo {p + 1} presa {k + 1}: {time.time() - t0:.0f} s', flush=True); return f
+    for p in (0, 1):
+        for k in range(4):
+            w = presa(2, p, k); torch.manual_seed(10); x = vc.generate(w, target_voice_path=f'/tmp/mat/{P["rif"][C[0][0]]}.wav').squeeze().numpy(); sf.write(f'{O}/1-{p + 1}-{k + 1}.wav', x, 24000); presa(1, p, k)
+    raise SystemExit(0)
 mista = {}
 if P.get('modo') == 'mista':   # ritmo e intonazione dal riferimento dell intervista, timbro dal racconto di oggi
     from chatterbox.mtl_tts import Conditionals
