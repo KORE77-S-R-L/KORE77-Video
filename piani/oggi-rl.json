@@ -1,0 +1,45 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Così una taglia esaurita può sembrare ancora disponibile, e qualcuno potrebbe ordinarla. La pagina si apre subito, ma quell'ordine andrebbe annullato.",
+   "Per capire se il vostro caso è simile, partite da tre prove. Prima prova: quali pagine sono lente? Spesso non tutte."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 18000
+}
