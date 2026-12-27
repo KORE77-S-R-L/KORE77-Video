@@ -38,7 +38,7 @@ def vista(t):
     if PEZZO == 'V1': return Vector((0.12, 0, Z0 + 0.10)), 14.6 - 1.2 * d, -8 + 13 * d, 7 + 3 * d, 0.24
     if PEZZO == 'V2': j = dolce((t - 3.0) / 3.2); return Vector((0.35 - 4.35 * j, 0.6 * j, Z0 + 0.1)), 14.9 - 0.5 * k - 7.0 * j, 6 - 4 * k - 8 * j, 9 - 3 * j, 0.24
     if PEZZO == 'V4': return Vector((0, 0, Z0 + 0.10)), 14.4 - 2.2 * dolce(t / 6.5) - 0.3 * k, 10 - 25 * d, 7 + 5 * d, 0.24
-    if PEZZO == 'V5': return Vector((0, 0.3, Z0 + 0.1)), 13.6 - 0.8 * d, 12 - 8 * d, 10, 0.24
+    if PEZZO == 'V5': return Vector((0, 0.3, Z0 + 0.1)), 14.3 - 0.6 * d, 12 - 8 * d, 10, 0.24
     return Vector((0, 0, Z0 + 0.45)), 15.0 - 1.5 * d, -7 + 12 * d, 13 - 2 * d, 0.22
 cam = bpy.data.cameras.new('cam'); cam.lens = 70; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.clip_end = 200; co = link(bpy.data.objects.new('cam', cam)); sc.camera = co; co.rotation_mode = 'QUATERNION'; cam.dof.use_dof = True; cam.dof.aperture_blades = 9
 VIVA.data.energy = 0; bpy.data.lights['chiave'].energy *= 0.7

@@ -1,10 +1,346 @@
 [
  {
-  "n": "p-V5",
-  "a": "--pezzo V5 --quadri 5,35,55,80,110,130,170 --campioni 16 --scala 40"
+  "n": "V5-0",
+  "a": "--pezzo V5 --da-a 0,16 --campioni 16 --scala 100"
  },
  {
-  "n": "p-V6",
-  "a": "--pezzo V6 --quadri 5,60,130,145,165,190,265 --campioni 16 --scala 40"
+  "n": "V5-1",
+  "a": "--pezzo V5 --da-a 16,32 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-2",
+  "a": "--pezzo V5 --da-a 32,48 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-3",
+  "a": "--pezzo V5 --da-a 48,64 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-4",
+  "a": "--pezzo V5 --da-a 64,80 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-5",
+  "a": "--pezzo V5 --da-a 80,96 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-6",
+  "a": "--pezzo V5 --da-a 96,112 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-7",
+  "a": "--pezzo V5 --da-a 112,128 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-8",
+  "a": "--pezzo V5 --da-a 128,144 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-9",
+  "a": "--pezzo V5 --da-a 144,160 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-10",
+  "a": "--pezzo V5 --da-a 160,176 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V5-11",
+  "a": "--pezzo V5 --da-a 176,177 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-0",
+  "a": "--pezzo V6 --da-a 0,16 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-1",
+  "a": "--pezzo V6 --da-a 16,32 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-2",
+  "a": "--pezzo V6 --da-a 32,48 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-3",
+  "a": "--pezzo V6 --da-a 48,64 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-4",
+  "a": "--pezzo V6 --da-a 64,80 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-5",
+  "a": "--pezzo V6 --da-a 80,96 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-6",
+  "a": "--pezzo V6 --da-a 96,112 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-7",
+  "a": "--pezzo V6 --da-a 112,128 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-8",
+  "a": "--pezzo V6 --da-a 128,144 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-9",
+  "a": "--pezzo V6 --da-a 144,160 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-10",
+  "a": "--pezzo V6 --da-a 160,176 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-11",
+  "a": "--pezzo V6 --da-a 176,192 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-12",
+  "a": "--pezzo V6 --da-a 192,208 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-13",
+  "a": "--pezzo V6 --da-a 208,224 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-14",
+  "a": "--pezzo V6 --da-a 224,240 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-15",
+  "a": "--pezzo V6 --da-a 240,256 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-16",
+  "a": "--pezzo V6 --da-a 256,272 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V6-17",
+  "a": "--pezzo V6 --da-a 272,276 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-0",
+  "a": "--pezzo V1 --da-a 0,16 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-1",
+  "a": "--pezzo V1 --da-a 16,32 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-2",
+  "a": "--pezzo V1 --da-a 32,48 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-3",
+  "a": "--pezzo V1 --da-a 48,64 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-4",
+  "a": "--pezzo V1 --da-a 64,80 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-5",
+  "a": "--pezzo V1 --da-a 80,96 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-6",
+  "a": "--pezzo V1 --da-a 96,112 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-7",
+  "a": "--pezzo V1 --da-a 112,128 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-8",
+  "a": "--pezzo V1 --da-a 128,144 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-9",
+  "a": "--pezzo V1 --da-a 144,160 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-10",
+  "a": "--pezzo V1 --da-a 160,176 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-11",
+  "a": "--pezzo V1 --da-a 176,192 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-12",
+  "a": "--pezzo V1 --da-a 192,208 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-13",
+  "a": "--pezzo V1 --da-a 208,224 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-14",
+  "a": "--pezzo V1 --da-a 224,240 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-15",
+  "a": "--pezzo V1 --da-a 240,256 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-16",
+  "a": "--pezzo V1 --da-a 256,272 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-17",
+  "a": "--pezzo V1 --da-a 272,288 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-18",
+  "a": "--pezzo V1 --da-a 288,304 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V1-19",
+  "a": "--pezzo V1 --da-a 304,309 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-0",
+  "a": "--pezzo V2 --da-a 0,16 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-1",
+  "a": "--pezzo V2 --da-a 16,32 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-2",
+  "a": "--pezzo V2 --da-a 32,48 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-3",
+  "a": "--pezzo V2 --da-a 48,64 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-4",
+  "a": "--pezzo V2 --da-a 64,80 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-5",
+  "a": "--pezzo V2 --da-a 80,96 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-6",
+  "a": "--pezzo V2 --da-a 96,112 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-7",
+  "a": "--pezzo V2 --da-a 112,128 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-8",
+  "a": "--pezzo V2 --da-a 128,144 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-9",
+  "a": "--pezzo V2 --da-a 144,160 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-10",
+  "a": "--pezzo V2 --da-a 160,176 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-11",
+  "a": "--pezzo V2 --da-a 176,192 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-12",
+  "a": "--pezzo V2 --da-a 192,208 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V2-13",
+  "a": "--pezzo V2 --da-a 208,216 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-0",
+  "a": "--pezzo V4 --da-a 0,16 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-1",
+  "a": "--pezzo V4 --da-a 16,32 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-2",
+  "a": "--pezzo V4 --da-a 32,48 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-3",
+  "a": "--pezzo V4 --da-a 48,64 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-4",
+  "a": "--pezzo V4 --da-a 64,80 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-5",
+  "a": "--pezzo V4 --da-a 80,96 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-6",
+  "a": "--pezzo V4 --da-a 96,112 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-7",
+  "a": "--pezzo V4 --da-a 112,128 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-8",
+  "a": "--pezzo V4 --da-a 128,144 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-9",
+  "a": "--pezzo V4 --da-a 144,160 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-10",
+  "a": "--pezzo V4 --da-a 160,176 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-11",
+  "a": "--pezzo V4 --da-a 176,192 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-12",
+  "a": "--pezzo V4 --da-a 192,208 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-13",
+  "a": "--pezzo V4 --da-a 208,224 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-14",
+  "a": "--pezzo V4 --da-a 224,240 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-15",
+  "a": "--pezzo V4 --da-a 240,256 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-16",
+  "a": "--pezzo V4 --da-a 256,272 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-17",
+  "a": "--pezzo V4 --da-a 272,288 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-18",
+  "a": "--pezzo V4 --da-a 288,304 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-19",
+  "a": "--pezzo V4 --da-a 304,320 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-20",
+  "a": "--pezzo V4 --da-a 320,336 --campioni 16 --scala 100"
+ },
+ {
+  "n": "V4-21",
+  "a": "--pezzo V4 --da-a 336,345 --campioni 16 --scala 100"
  }
 ]
