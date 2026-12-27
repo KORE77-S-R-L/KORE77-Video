@@ -1,0 +1,54 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Intanto una taglia esaurita sembra ancora disponibile, e c'è chi la ordina. La pagina si è aperta subito, ma l'ordine va annullato.",
+   "E non è la copia di prima: quella conservava la pagina, qui si parte dai dati. Così, quando qualcuno apre la pagina, il sito legge da una parte sola."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w2",
+    "parlato",
+    {
+     "exaggeration": 0.65,
+     "cfg_weight": 0.3,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 10000
+}

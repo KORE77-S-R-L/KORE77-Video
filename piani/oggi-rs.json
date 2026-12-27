@@ -1,0 +1,54 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Il sito è nuovo, ma nelle schede mancano ancora i colori. Ogni reparto ha un obiettivo diverso. Prima di firmare, sceglietene uno comune. Poi scrivete un nome accanto a ogni sistema: è la persona che ne risponde.",
+   "E decidete dove nasce ogni dato: quei colori non li seguiva nessuno. Prima sistemate i dati, poi rifate il sito."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w2",
+    "parlato",
+    {
+     "exaggeration": 0.65,
+     "cfg_weight": 0.3,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 12000
+}
