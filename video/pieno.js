@@ -26,7 +26,8 @@ function misura(s, w, h, max, min, f, inter) {
   return 0;
 }
 /** "Numeri di esempio" piu grande dove ha una riga tutta sua, sotto il disegno. */
-const grande = h => h.replace(/font-size:32px;(line-height:\d+px;[^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'font-size:44px;$1');
+const grande = h => h.replace(/font-size:32px;(line-height:\d+px;[^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'font-size:44px;$1')
+  .replace(/color:#2A2411;([^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'color:#120E04;$1');   // sull oro, nei punti scuri del riflesso, il marrone staccava solo 3,8 a 1 (prova-misura.js)
 const CODA = 4.2, CUORE = 300;   // secondi dopo la chiusura: cuore pulito e ritorno all apertura
 
 function controlla(d, M) {

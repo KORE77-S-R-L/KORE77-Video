@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const M = require('./scene');
+const VERA = require('./scene/disegni/spazio.js').vera;
 const EV = require('./scene/disegni/eventi.js');
 const RA = require('./racconto/index.js');   // reel a racconto, a tutto schermo e a pezzi: solo con d.racconto
 const PI = require('./pieno.js');   // reel a fondi pieni, solo se i dati lo chiedono
@@ -112,6 +113,8 @@ const profilo = d => /^(collaudo-)?profilo-/.test(String((d && d.id) || ''));
 // Indirizzo sotto il pulsante del finale: per i post del profilo nessuno (decisione di Dino del 2026-12-21: SEGUI KORE77 e basta, niente dominio)
 const urlFinale = d => profilo(d) ? '' : 'KORE77.COM/INSIGHTS';
 
+/** Occhiello su una riga: 32 px; uno piu largo del riquadro scende quanto basta, mai sotto 30 (audit, 2026-12-27). Maiuscolo e spaziato 0,18 em, misurato con il font vero. */
+const occPt = (d, L) => { const t = String(d.occhiello || 'KORE77 Insights').toUpperCase(), w = p => VERA(t, p, 'l') + t.length * p * 0.18; let p = 32; while (p > 30 && w(p) > L) p--; return p < 32 ? `font-size:${p}px;` : ''; };
 /** Corpo piu grande (da max a min, a passi di 2) con cui il testo sta in maxRighe, con una stima della larghezza dei caratteri. */
 function corpo(testo, larghezza, max, min, em, maxRighe) {
   const parole = String(testo || '').split(/\s+/).filter(Boolean);
@@ -247,7 +250,7 @@ function css(T) {
   .col > * { position: relative !important; left: auto !important; top: auto !important; }
   .pm { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; }
   .pi { display: inline-block; }
-  .occ { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: ${T.accento}; font-size: 30px; }
+  .occ { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: ${T.accento}; font-size: 32px; } #st-occ { font-size: 30px; }
   .tit { position: absolute; font-family: Montserrat, sans-serif; font-weight: 800; text-transform: uppercase; color: ${T.titolo}; line-height: 1.12; letter-spacing: -0.01em; }
   .txt { position: absolute; color: ${T.testo}; line-height: 1.42; font-weight: 400; }
   .num { position: absolute; font-family: Montserrat, sans-serif; font-weight: 800; color: ${T.accento}; line-height: 1; }
@@ -255,7 +258,7 @@ function css(T) {
   .barra { position: absolute; height: 4px; border-radius: 2px; background: rgba(201,169,98,0.28); overflow: hidden; }
   .barra i { position: absolute; left: 0; top: 0; height: 100%; width: 100%; background: ${T.accento}; transform-origin: 0 50%; }
   .btn { position: absolute; height: 100px; border-radius: 50px; background: ${T.bottone}; color: ${T.bottoneTesto}; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 32px; letter-spacing: 0.06em; display: flex; align-items: center; justify-content: center; }
-  .url { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.12em; color: ${T.accento}; }
+  .url { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 32px; letter-spacing: 0.12em; color: ${T.accento}; }
   .glow { position: absolute; width: 1400px; height: 1400px; border-radius: 50%; background: radial-gradient(circle, rgba(201,169,98,0.22) 0%, rgba(201,169,98,0) 62%); }
   `;
 }
@@ -306,23 +309,23 @@ function reel(d, assets) {
     const fh = mis.h, fw = mis.w, fx = fotoX(fw), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
     h += riquadroFoto('cop-ph', cop, d.fotoBox, fx, y0, fw, fh, 20, true);
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
-    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     // ritorno (2026-12-19): la stessa apertura com e nel primo fotogramma, per l ultimo istante del reel (vedi anello)
     ritorno = riquadroFoto('rit-ph', cop, d.fotoBox, fx, y0, fw, fh, 20, true) +
       `<div class="riga" id="rit-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>` +
-      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = y0 + fh + 118;
   } else if (mo) {
     const b = { x: SX, y: G.copTop, w: L, h: G.moCop }, y1 = G.copTop + G.moCop;
-    const sotto = p => `<div class="riga" id="${p}-riga" style="left:${SX}px;top:${y1 + 42}px;width:120px;"></div><div class="occ" id="${p}-occ" style="left:${SX}px;top:${y1 + 64}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    const sotto = p => `<div class="riga" id="${p}-riga" style="left:${SX}px;top:${y1 + 42}px;width:120px;"></div><div class="occ" id="${p}-occ" style="left:${SX}px;top:${y1 + 64}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     h += M.scena('cop-mo', mo.copertina, b, 0, R.COP, tl, false, { tema: d.modello, breve: d.durata === 'breve', eventi: EVENTI, apre: true, scritta: M.scritte(mo)[0] }) + sotto('cop');
     ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello, breve: d.durata === 'breve', apre: true, scritta: M.scritte(mo)[0] }) + sotto('rit');
     yT = y1 + 118;
   } else {
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
-    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     ritorno = `<div class="riga" id="rit-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>` +
-      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
     yT = G.copRiga + 110;
   }
   h += `<div class="col" style="left:${SX}px;top:${yT}px;width:${L}px;">` +
