@@ -12,6 +12,11 @@ def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v] + [1]
 def dolce(x): x = max(0, min(1, x)); return x * x * x * (x * (6 * x - 15) + 10)
+def pesa(x):                                    # un oggetto con peso: si carica all indietro, parte, arriva veloce, batte e si assesta appena
+    if x <= 0: return 0.0
+    if x < 0.22: return -0.07 * (1 - math.cos(math.pi * x / 0.22)) / 2
+    if x < 0.60: return -0.07 + 1.07 * ((x - 0.22) / 0.38) ** 2.2
+    u = x - 0.60; return 1 - 0.030 * math.exp(-11 * u) * abs(math.sin(16 * u))
 def scatta(x):                                  # arriva deciso, supera di poco e si ferma
     x = max(0, min(1, x)); return 1 - math.exp(-6.5 * x) * math.cos(7.5 * x) * (1 - x)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -99,19 +104,24 @@ VIVA = luce('viva', (-3, -4.2, 0), (0, 0, 0), 1.1, 6.5, 0, 'FFE9BF')            
 # ---------- movimento ----------
 def stato(t):                                    # 1 = tutto fuori asse, 0 = allineato
     if SCENA != 'b': return 1.0
-    return 1 - scatta((t - 0.85) / 1.25)
+    return 1 - pesa((t - 0.20) / 0.90)            # attesa 0,2 s, carica, colpo a 0,74 s
 for f in range(N + 1):
     t = f / FPS; s = stato(t); p, tam, _ = B['SITO']; respiro = 0.012 * math.sin(t * 1.7)
     p.rotation_euler = (0, 0, math.radians(-11 * s)); p.location = (0.30 * s, -0.12 * s, PASSO + 0.40 * s + respiro * s); p.keyframe_insert('location', frame=f); p.keyframe_insert('rotation_euler', frame=f)
-    giro = dolce((t - 1.05) / 0.75) if SCENA == 'b' else 0
+    giro = scatta((t - 0.74) / 0.42) if SCENA == 'b' else 0
     tam.rotation_euler = (UNO * (1 - giro), 0, 0); tam.keyframe_insert('rotation_euler', frame=f)
-    sp = dolce((t - 1.45) / 0.5) if SCENA == 'b' else 0                                                # girato via, il rosso si spegne: sotto lo zero non resta un 1 deformato
+    sp = dolce((t - 1.00) / 0.35) if SCENA == 'b' else 0                                                # girato via, il rosso si spegne: sotto lo zero non resta un 1 deformato
     for m_, h_, e_ in ((ROSSO, 'C22A20', 0.35), (UNO_M, 'F6EEDD', 0.25)):
         b_ = m_.node_tree.nodes['Principled BSDF'].inputs
         for n_, v_ in (('Base Color', [x + (y - x) * sp for x, y in zip(lin(h_), lin('24365C'))]), ('Emission Color', lin(h_)), ('Emission Strength', e_ * (1 - sp))): b_[n_].default_value = v_; b_[n_].keyframe_insert('default_value', frame=f)
-    su = dolce((t - 1.95) / 0.7) if SCENA == 'b' else 0                                                # l asta sale quando il foro torna in linea
+    for nome_, forza_ in ('MAGAZZINO', 0.022), ('NEGOZIO', 0.010):                                   # il colpo si sente anche sotto
+        if SCENA != 'b': break
+        q_ = B[nome_][0]; z_ = q_.get('z0', None)
+        if z_ is None: z_ = q_.location.z; q_['z0'] = z_
+        u_ = t - 0.74; q_.location.z = z_ - (forza_ * math.exp(-10 * u_) * math.sin(26 * u_) if u_ > 0 else 0); q_.keyframe_insert('location', frame=f)
+    su = dolce((t - 1.20) / 0.6) if SCENA == 'b' else 0                                                # l asta sale quando il foro torna in linea
     ASTA.location = (XA, 0.30, PASSO / 2 - 0.02 - PUNTA + su * (PASSO + 0.30)); ASTA.keyframe_insert('location', frame=f)
-    k = (t - 2.45) / 1.3 if SCENA == 'b' else (t - 0.5) / 2.2 if SCENA == 'a' else t / 2.4
+    k = (t - 1.70) / 1.3 if SCENA == 'b' else (t - 0.5) / 2.2 if SCENA == 'a' else t / 2.4
     VIVA.data.energy = (150 if SCENA == 'b' else 110) * max(0, math.sin(math.pi * max(0, min(1, k)))) ** 1.5; VIVA.data.keyframe_insert('energy', frame=f)
     VIVA.location = (-4.5 + 9 * k, -4.4, 0.4); VIVA.rotation_euler = (Vector((0, 0, 0.2)) - VIVA.location).to_track_quat('-Z', 'Y').to_euler(); VIVA.keyframe_insert('location', frame=f); VIVA.keyframe_insert('rotation_euler', frame=f)
 
@@ -121,7 +131,7 @@ def vista(t):                                    # centro, distanza, azimut, alz
     k = t / (N / FPS); d = dolce(k) * 0.55 + k * 0.45
     if SCENA == 'm': return Vector((1.05 - 0.22 * d, -0.6, PASSO + 0.40)), 5.4 - 0.7 * d, 26 - 20 * d, 7 + 3 * d, Vector((1.1, -0.95, PASSO + 0.40))
     if SCENA == 'a': j = dolce(t / 2.1); return Vector((0.95 - 0.79 * j, 0, PASSO + 0.30 - 1.26 * j)), 7.6 + 8.0 * j + 0.5 * k, 15 - 9 * j - 2 * k, 9 - 1 * j, Vector((0.9, -0.85, PASSO + 0.35 - 0.9 * j))     # una sola carrellata: dal numero rosso ai tre blocchi
-    return Vector((0.05, 0, 0.62)), 17.6 - 1.4 * d, 8 - 15 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
+    j = dolce((t - 0.10) / 1.15); return Vector((0.05 + 0.80 * j, 0, 0.62 + 0.52 * j)), 17.6 - 7.4 * j - 0.7 * k, 8 - 11 * j - 5 * k, 8 + 3 * j + 2 * k, Vector((0.4 + 0.6 * j, -0.85, PASSO))     # parte larga, stringe sullo zero mentre scatta, poi avanza piano
 for f in range(N + 1):
     c, dist, az, al, fu = vista(f / FPS); az, al = math.radians(az), math.radians(al); dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al)))
     co.location = c + dire * dist; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (fu - co.location).dot(-dire)

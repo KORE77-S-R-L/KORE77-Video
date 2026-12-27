@@ -1,58 +1,10 @@
 [
  {
-  "n": "a-0",
-  "a": "--scena a --da-a 0,16 --campioni 20 --scala 100"
+  "n": "fermb1",
+  "a": "--scena b --quadri 6,18,22,26 --campioni 12 --scala 40"
  },
  {
-  "n": "a-1",
-  "a": "--scena a --da-a 16,32 --campioni 20 --scala 100"
- },
- {
-  "n": "a-2",
-  "a": "--scena a --da-a 32,48 --campioni 20 --scala 100"
- },
- {
-  "n": "a-3",
-  "a": "--scena a --da-a 48,64 --campioni 20 --scala 100"
- },
- {
-  "n": "a-4",
-  "a": "--scena a --da-a 64,80 --campioni 20 --scala 100"
- },
- {
-  "n": "a-5",
-  "a": "--scena a --da-a 80,96 --campioni 20 --scala 100"
- },
- {
-  "n": "b-0",
-  "a": "--scena b --da-a 0,16 --campioni 20 --scala 100"
- },
- {
-  "n": "b-1",
-  "a": "--scena b --da-a 16,32 --campioni 20 --scala 100"
- },
- {
-  "n": "b-2",
-  "a": "--scena b --da-a 32,48 --campioni 20 --scala 100"
- },
- {
-  "n": "b-3",
-  "a": "--scena b --da-a 48,64 --campioni 20 --scala 100"
- },
- {
-  "n": "b-4",
-  "a": "--scena b --da-a 64,80 --campioni 20 --scala 100"
- },
- {
-  "n": "b-5",
-  "a": "--scena b --da-a 80,96 --campioni 20 --scala 100"
- },
- {
-  "n": "b-6",
-  "a": "--scena b --da-a 96,112 --campioni 20 --scala 100"
- },
- {
-  "n": "b-7",
-  "a": "--scena b --da-a 112,126 --campioni 20 --scala 100"
+  "n": "fermb2",
+  "a": "--scena b --quadri 30,45,75,120 --campioni 12 --scala 40"
  }
 ]
