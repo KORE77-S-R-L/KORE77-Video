@@ -562,6 +562,7 @@ CODA_M1, CODA_M6, CODA_DOPO = 0.30, 0.15, 0.45   # taratura del 23/12 (24 frasi 
 SCATTI = {'max': None, 'rifatte': 0}   # per lo stato della voce in K-Hub (riepilogo settimanale dal 28/12): scatto piu alto fra le prese misurate, prese rifatte per scatto
 
 
+INIZIO = {}   # file con la voce -> secondi in cui si sente la prima parola clonata (27/12): da li parte la scritta "Voce generata con AI"
 AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
 
 
@@ -569,6 +570,8 @@ def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
     if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
     if VOCE4[0]: dati = VOCE4[0].esito(dati)
+    da = {f: INIZIO[f] for f in dati.get('file', []) if f in INIZIO}   # solo i file che escono con la voce; paracadute = nessun campo
+    if da: dati = dict(dati, voce_da=da)
     if SCATTI['max'] is not None: dati = dict(dati, coda=dict(CODA))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
@@ -771,6 +774,13 @@ def chiave_duck(ini, fini, durata_s, tono_db=TENUTA_DB):
             '[v1][tk]amix=inputs=2:normalize=0:duration=longest[key];')
 
 
+def primo_suono(f):
+    """Secondi di silenzio prima del parlato: primo blocco di 10 ms sopra -40 dB dal piu forte, come isole()."""
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(f, dtype='float32', always_2d=True); n = sr // 100; x = x[:, 0][:len(x) // n * n].reshape(-1, n)
+    e = np.sqrt((x ** 2).mean(axis=1)); return float(np.argmax(e > e.max() * 0.01)) / 100
+
+
 def mixa(video, tempi, clip, uscita):
     start = inizi(tempi)
     if not start: raise Paracadute('tempi delle scene mancanti per ' + video)
@@ -805,6 +815,9 @@ def mixa(video, tempi, clip, uscita):
         if abs(v2['lufs'] + 14) > 0.5: raise Paracadute(f'volume di {video} a {v2["lufs"]:.1f} LUFS dopo la seconda passata del picco')
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
     scatti_mix_ko(video, uscita, ini, clip, tempo)   # 24/12: anche ai bordi delle frasi e dopo il loudnorm del mix
+    INIZIO.pop(uscita, None)   # vale sempre l ultimo mix; se non si misura il campo manca e la scritta non si mette
+    try: INIZIO[uscita] = round(ini[0] + primo_suono(clip[0]) / tempo, 2)
+    except Exception as e: print(f'{video}: inizio della voce non misurato,', type(e).__name__, flush=True)
     return ini, tempo
 
 
@@ -1817,7 +1830,14 @@ def prova():
     DIZ[:] = [(k, t0 if k == 'team' else b) for k, b in DIZ]
     # scatti nello stato (23/12): in voce.json solo se misurati, con un decimale (in una cartella a parte: il voce.json del workflow resta)
     import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
-    esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json'))
+    esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json')) and 'voce_da' not in json.load(open('voce.json'))
+    INIZIO.update({'reel-voce.mp4': 2.41, 'reel-tt-voce.mp4': 1.9}); esito({'esito': 'ok', 'file': ['reel-voce.mp4']}); assert json.load(open('voce.json'))['voce_da'] == {'reel-voce.mp4': 2.41}   # 27/12: solo i file usciti con la voce
+    esito({'esito': 'paracadute', 'motivo': 'prova'}); assert 'voce_da' not in json.load(open('voce.json')); INIZIO.clear()
+    with tempfile.TemporaryDirectory() as td:   # 0,3 s di silenzio, poi suono: 0,3
+        with wave.open(td + '/s.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes(b'\0\0' * 14400 + struct.pack('<h', 9000) * 48000)
+        try: import soundfile
+        except ImportError: soundfile = None
+        if soundfile: assert abs(primo_suono(td + '/s.wav') - 0.3) <= 0.011, primo_suono(td + '/s.wav')
     SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'prova (autotest)'})
     assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
     SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
