@@ -22,9 +22,9 @@ jobs:
       - name: Strumenti e modelli, prima del materiale di Dino
         timeout-minutes: 15
         run: |
-          python -m py_compile *.py video/*.py; bash video/ffmpeg.sh installa; python video/riferimento.py --prova; python video/voce.py --prova; bash tutorial/installa_voce.sh
+          python -m py_compile *.py video/*.py; bash video/ffmpeg.sh installa; python video/riferimento.py --prova; python video/voce.py --prova; VOCE_RIF=4 python video/voce.py --prova > /tmp/p4.txt; tail -1 /tmp/p4.txt; bash tutorial/installa_voce.sh
           python -c "from faster_whisper import WhisperModel; [WhisperModel(n, device='cpu', compute_type='int8') for n in ('medium', 'large-v3')]"
-          python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as C; C.from_pretrained(device='cpu')" > /dev/null 2>&1; python video/voce.py --prova; cat GENERA >> "$GITHUB_ENV"
+          python -c "import sys; sys.path.insert(0, 'video'); import voce4; from chatterbox.mtl_tts import ChatterboxMultilingualTTS as C; voce4.carica(C); print('MODELLO alla versione fissata, pesi uguali', file=sys.stderr)" 2>&1 > /dev/null | grep MODELLO; python video/voce.py --prova; VOCE_RIF=4 python video/voce.py --prova > /tmp/p4.txt; tail -1 /tmp/p4.txt; echo ACCESA prove ok; cat GENERA >> "$GITHUB_ENV"
       - name: Prese del lavoro prima, ancora cifrate
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1196,8 +1196,8 @@ def main(voce_f, rif, lora=None):
     if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     if not SIM['f']: raise Paracadute(NON_MISURATA)
     FASE[0] = 'modello della voce non caricato'
-    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
-    if lora: adatta(m, lora)
+    m = voce4.carica(ChatterboxMultilingualTTS) if VOCE4[0] else ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+    if lora and not VOCE4[0]: adatta(m, lora)   # la voce 4 e stata scelta con il modello di serie
     wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm; MIX['m'] = m
     FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
@@ -1349,10 +1349,14 @@ def prova_somiglianza_reel():
              "os.path.exists = lambda p, f=os.path.exists: f(finto(p)); os.remove = lambda p, f=os.remove: f(finto(p)); "
              "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
     r = subprocess.run([sys.executable, '-c', avvio,
-                        os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, PYTHONPATH=d + '/finti', PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
+                        os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, VOCE_RIF='', PYTHONPATH=d + '/finti', PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
     e = json.load(open(d + '/voce.json'))
     assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == NON_MISURATA and open(d + '/reel.mp4').read() == 'x' and not os.path.exists(d + '/reel-45-voce.mp4') and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stdout[-300:], r.stderr[-300:])
     assert not os.path.exists(d + '/tenuto-finto.flac'), 'il main non cancella piu il campione tenuto'
+    if not os.path.exists('/tmp/voce4'):   # voce 4 accesa ma senza riferimento: paracadute con il suo motivo, mai la voce vecchia
+        r = subprocess.run([sys.executable, '-c', avvio, os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, VOCE_RIF='4', PYTHONPATH=d + '/finti:' + os.path.dirname(os.path.abspath(__file__)),
+                            PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
+        e = json.load(open(d + '/voce.json')); assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == 'riferimento della voce 4 mancante' and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stderr[-300:])
     src = inspect.getsource(main)
     assert "clip = genera(m, wm, v['testi'], 'reel'); controlla_voce([f.get('somiglianza') for f in FRASI])" in src and src.index('REEL[0] = True') < src.index('clip = genera('), 'main senza la regola della somiglianza'
     assert 'if gr: v = min(v, SOGLIA - 0.01)' in inspect.getsource(genera), 'genera senza la parola mancante'

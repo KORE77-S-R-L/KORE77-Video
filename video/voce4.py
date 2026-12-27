@@ -23,6 +23,24 @@ SR = 48000
 NUMERI = 'zero uno due tre quattro cinque sei sette otto nove dieci'.split()
 
 
+# il modello con cui e stata scelta la voce: la libreria di suo prende sempre l ultima versione pubblicata, che potrebbe cambiare voce
+MODELLO, REVISIONE = 'ResembleAI/chatterbox', '5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18'
+PESI = {'t3_mtl23ls_v2.safetensors': 'b1237586127ce98e7800a68e49938eb5092846862aabcb6e17b2fda7889a6c75', 's3gen.pt': '9b9ff07e60b20c136e2b1b3d7563a24604e8d2c4c267888d1ee929dd0151d2a3',
+        've.pt': '4b16d836bc598509860f6fa068165a8bb5e9ac84f05582dfcf278a5a372879f1', 'conds.pt': '6552d70568833628ba019c6b03459e77fe71ca197d5c560cef9411bee9d87f4e'}
+
+
+def carica(Modello):
+    """Chatterbox alla versione della scelta, con i pesi controllati. Se non torna si ferma tutto: mai un modello diverso."""
+    import hashlib
+    from huggingface_hub import snapshot_download
+    d = snapshot_download(MODELLO, revision=REVISIONE, allow_patterns=[*PESI, 'grapheme_mtl_merged_expanded_v1.json', 'Cangjie5_TC.json'])
+    for n, sha in PESI.items():
+        with open(os.path.join(d, n), 'rb') as f:
+            if hashlib.file_digest(f, 'sha256').hexdigest() != sha: raise ValueError('pesi del modello diversi: ' + n)
+    from pathlib import Path
+    return Modello.from_local(Path(d), 'cpu')
+
+
 # ---- testo ----
 def _pulito(s):
     s = re.sub(r'\b(10|\d)\b', lambda m: NUMERI[int(m[0])], s.lower().replace('\u2019', "'").replace('`', "'"))
@@ -200,8 +218,8 @@ def giudica(r):
 
 class Voce4:
     def __init__(self, V, rif, centro):
-        import numpy as np
         if not os.path.exists(rif): raise V.Paracadute('riferimento della voce 4 mancante')
+        import numpy as np
         self.V, self.rif = V, rif; self.U = np.array(json.load(open(centro)), dtype=np.float32); self.U /= np.linalg.norm(self.U)
         self.ec = self.wl = None; self.tenute = {}; self.pezzi_fatti = []; self.contatore = 0
 

@@ -7,7 +7,7 @@ nel paracadute con il motivo, che K-Hub avvisa: mai la voce vecchia di nascosto.
 """
 import base64, hashlib, io, os, shutil, sys, zipfile
 
-SHA = '0' * 64   # sha256 dello zip caricato nei segreti
+SHA = '7e397be738430634afe098c13fa6eeeef8cf84694e847c3a8575b416b48d6b76'   # sha256 dello zip caricato nei segreti
 NOMI = ('rif.flac', 'centro.json')
 
 

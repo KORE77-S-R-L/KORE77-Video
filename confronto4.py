@@ -42,7 +42,7 @@ for k in [(1, 1, 1), (1, 1, 2), (1, 3, 1), (1, 4, 2)]:
 esito['ricetta'] = R
 if os.environ.get('GENERA') == '1':
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS; F = json.load(open('m42/frasi.json')); T = [F[str(z)] for z in range(51, 56)]; torch.set_num_threads(os.cpu_count())
-    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu'); V4.dividi = lambda t: [[0, 1, 2], [3, 4]]; V.REEL[0] = True; V.VOCE4[0] = v; V.AVVIO[0] = time.monotonic()
+    m = V4.carica(ChatterboxMultilingualTTS); V4.dividi = lambda t: [[0, 1, 2], [3, 4]]; V.REEL[0] = True; V.VOCE4[0] = v; V.AVVIO[0] = time.monotonic()
     try: c = V.genera(m, wm, T, 'reel'); [shutil.copyfile(f, f'{O}/reel-{i}.wav') for i, f in enumerate(c)]; print('REEL durate', [round(V.durata(f), 2) for f in c], flush=True)
     except V.Paracadute as e: print('REEL paracadute:', e, flush=True)
     esito['reel'] = {n: [[{k: x for k, x in r.items()} for r in p] for p in t['prese']] for n, t in v.tenute.items()}; esito['pezzi'] = v.pezzi_fatti
