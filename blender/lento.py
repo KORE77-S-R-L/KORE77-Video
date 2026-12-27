@@ -43,7 +43,7 @@ def vista(t):
 cam = bpy.data.cameras.new('cam'); cam.lens = 70; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.clip_end = 200; co = link(bpy.data.objects.new('cam', cam)); sc.camera = co; co.rotation_mode = 'QUATERNION'; cam.dof.use_dof = True; cam.dof.aperture_blades = 9
 VIVA.data.energy = 0; bpy.data.lights['chiave'].energy *= 0.7
 for n_ in ('dietro', 'taglio', 'chiave', 'alone'): bpy.data.objects[n_].visible_transmission = False      # dietro il vetro si vedevano le lampade: MAGAZZINO sembrava acceso anche da spento
- AV, RO, OR = lin('F6EEDD'), lin('E5342A'), lin('F2C464')
+AV, RO, OR = lin('F6EEDD'), lin('E5342A'), lin('F2C464')
 def chiave(m, col, f, e): b = m.node_tree.nodes['Principled BSDF']; s_, c_ = b.inputs['Emission Strength'], b.inputs['Emission Color']; s_.default_value = e; c_.default_value = col; s_.keyframe_insert('default_value', frame=f); c_.keyframe_insert('default_value', frame=f)
 for f in range(N + 1):
     t = f / FPS
