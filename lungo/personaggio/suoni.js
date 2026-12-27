@@ -10,7 +10,7 @@ const TABELLA = [[/^(tʃ|ts|dz)/, 'C'], [/^dʒ/, 'J'], [/^[ʃʒ]/, 'S'], [/^[ɛe
   [/^[nɲŋ]/, 'n'], [/^[lʎ]/, 'l'], [/^t/, 't'], [/^d/, 'd'], [/^[rɾ]/, 'r'], [/^[kc]/, 'k'], [/^[gɡɟ]/, 'g']];
 const VOC = 'aeiou';
 /** Tipo di suono; null se l allineatore non ha capito (spn) o il simbolo e nuovo. */
-function tipo(f) { if (!f || /^(sil|sp|<eps>)$/.test(f)) return '_'; if (f === 'spn') return null; const p = f.replace(/[ˈˌ‿]/g, ''), r = TABELLA.find(x => x[0].test(p)); return r ? r[1] : null; }
+function tipo(f) { if (!f || /^(sil|sp|<eps>)$/.test(f)) return '_'; if (f === 'spn') return null; const p = f.replace(/[ˈˌ‿\u0361]/g, ''), r = TABELLA.find(x => x[0].test(p)); return r ? r[1] : null; }
 /** Vocale accentata di ogni parola: l ultima se e scritta con l accento, se no la piu lunga fra le ultime tre, con un vantaggio alla penultima. */
 function accenti(S, parole) {
   for (const [a, b, testo] of parole) {

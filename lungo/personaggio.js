@@ -43,4 +43,7 @@ function disegna(x, { el, tl, assets }) {
   el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline ${tempi} data-media-start="0" data-track-index="43" style="position:absolute;left:${Q.x}px;top:${Q.y}px;width:${Q.d}px;height:${Q.d}px;object-fit:cover;clip-path:circle(${Q.d / 2}px at 50% 50%);z-index:100;"></video>`);
   tl.push(`tl.fromTo(["#${id}-c", "#${id}-v"], { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, ${t});`);
 }
-module.exports = { scegli, disegna, SCARTO };
+/** Dopo il montaggio: scelta.json dice se nel video c e il personaggio, letto dai file davvero montati. blocco.js ferma ogni uscita in chiaro. */
+function segna(prog, scelta) { const j = JSON.parse(fs.readFileSync(scelta, 'utf8')); j.personaggio = fs.readdirSync(path.join(prog, 'assets')).some(f => /^pd\d+\.mp4$/.test(f)); fs.writeFileSync(scelta, JSON.stringify(j)); return j.personaggio; }
+module.exports = { scegli, disegna, segna, SCARTO };
+if (require.main === module) { const [c, a, b] = process.argv.slice(2); if (c !== 'segna' || !a || !b) { console.log('uso: personaggio.js segna <progetto> <scelta.json>'); process.exit(2); } console.log('personaggio nel video: ' + (segna(a, b) ? 'si' : 'no')); }

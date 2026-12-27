@@ -1,7 +1,7 @@
 /** Prova del personaggio disegnato con un volto FINTO e suoni inventati: node lungo/prova-personaggio.js (Chrome, ffmpeg, GSAP). */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { execFileSync } = require('child_process');
-const { prepara, controlla, difetti } = require('./personaggio/movimento.js'), SU = require('./personaggio/suoni.js'), G = require('./personaggio/gira.js'), PE = require('./personaggio.js');
+const { prepara, controlla, difetti } = require('./personaggio/movimento.js'), SU = require('./personaggio/suoni.js'), PR = require('./personaggio/pronunce.js'), G = require('./personaggio/gira.js'), PE = require('./personaggio.js');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'pers-')), copia = x => JSON.parse(JSON.stringify(x)), cop0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'esempio.json'), 'utf8')), DUR = 1.6;
 const si = cop0.scene.findIndex((s, i) => i && s.frasi && s.frasi.length > 2 && s.tipo !== 'finale'), N = cop0.scene.slice(0, si).reduce((n, s) => n + (s.frasi || []).length, 0) + 1;
 // "mamma, papa": chiuse vere, una pausa in mezzo
@@ -22,6 +22,10 @@ const prove = [
     assert.deepStrictEqual(['tʃː', 'dʒ', 'ʎː', 'pː', 'ɔ', 'w', 'ʃː', 'ɾ', '', 'spn', '@'].map(SU.tipo), ['C', 'J', 'l', 'p', 'o', 'u', 'S', 'r', '_', null, null]);
     const j = (ph, w, end) => ({ end, tiers: { phones: { entries: ph }, words: { entries: w } } }), ph = [[0, 0.1, 'p'], [0.1, 0.2, 'e'], [0.2, 0.3, 'r'], [0.3, 0.4, 'o'], [0.4, 0.5, '']], a = SU.leggi(j(ph, [[0, 0.4, 'però']], 0.5), 0.5), b = SU.leggi(j(ph, [[0, 0.4, 'pero']], 0.5), 0.5);
     assert.deepStrictEqual([a, b].map(x => x.S.filter(s => s.acc).map(s => s.p).join()), ['o', 'e']); assert.ok(SU.leggi(j([[0, 0.5, 'spn']], [], 0.5), 0.5).ko); assert.ok(SU.leggi(j(ph, [], 0.5), 0.9).ko); assert.ok(SU.leggi({}, 1).ko); }],
+  ['pronunce: parole fuori dal dizionario lette con le regole, quelle che ci sono restano, simboli che suoni.js conosce', () => {
+    const p = PR.pronuncia, dove = { fatevi: 'f a t e v i', chiesa: 'k i e s a', sceglie: 'ʃ e ʎ e', città: 't͡ʃ i tː a', oggi: 'o d͡ʒː i', aglio: 'a ʎ o', acqua: 'a k k u a', perché: 'p e r k e', ghiaccio: 'ɡ i a t͡ʃː o' };
+    for (const w of Object.keys(dove)) { assert.strictEqual(p(w), dove[w], w); assert.ok(p(w).split(' ').every(x => SU.tipo(x)), w); } assert.deepStrictEqual(['t͡ʃ', 'd͡ʒː', 't͡s', 'ʎ'].map(SU.tipo), ['C', 'J', 'C', 'l']); assert.strictEqual(p('ab3'), '');
+    assert.deepStrictEqual(PR.mancanti('fate\tf a t e', ["Fate, fatevi! L'ora"]), ['fatevi\tf a t e v i', 'l\'\tl', 'ora\to r a']); }],
   ['tratti: frasi vicine in un filmato solo con la pausa vera, lontane in due, una senza suoni salta', () => {
     const t = G.tratti(con(DUE), T0, suoni); assert.deepStrictEqual([t.ok.length, t.ok[0].frasi, +t.ok[0].dur.toFixed(2)], [1, [N, N + 1], 3.5]); assert.strictEqual(G.tratti(con([{ frase: 0 }, { frase: 2 }]), T0, { frasi: { ...suoni.frasi, [N + 2]: { S: SUONI } } }).ok.length, 2); assert.strictEqual(G.tratti(con([{ frase: 2 }]), T0, suoni).no.length, 1); }],
   ['filmato vero dal volto finto, durata e movimento controllati', async () => { const r = await G.gira(volto, con(DUE), T0, suoni, pronta); assert.deepStrictEqual(r.no, []); assert.deepStrictEqual(r.fatti.map(x => x.frasi), [[N, N + 1]]); assert.deepStrictEqual(G.guarda(path.join(pronta, `p${N}.mp4`), 3.5), []); assert.ok(G.guarda(path.join(pronta, `p${N}.mp4`), 4).length); }],
@@ -35,6 +39,9 @@ const prove = [
     const sempre = monta(con()).html, resta = (c, d, r) => { const m = monta(c, d); assert.deepStrictEqual(m.asset, []); assert.ok(m.rip.length === 1 && r.test(m.rip[0]), m.rip.join()); return m.html; };
     assert.strictEqual(resta(con(DUE), null, /assenti/), sempre); const x = path.join(base, 'cambiato'); fs.cpSync(pronta, x, { recursive: true }); fs.appendFileSync(path.join(x, `p${N}.mp4`), 'x'); assert.strictEqual(resta(con(DUE), x, /senza filmato valido/), sempre);
     assert.strictEqual(resta(con([...DUE, { frase: 2 }]), pronta, /senza filmato valido/), sempre); assert.strictEqual(resta(con([{ frase: 99 }]), pronta, /non validi/), sempre); resta(con(DUE, c => { delete c.scene[si].mostra; }), pronta, /senza immagini/); }],
+  ['scelta.json: con il personaggio montato il blocco ferma le uscite in chiaro, senza no', () => { const d = path.join(base, 'segna'), f = path.join(d, 's.json'), BL = require('./blocco.js'); fs.mkdirSync(path.join(d, 'assets'), { recursive: true }); fs.writeFileSync(f, '{"veri":false}');
+    assert.strictEqual(PE.segna(d, f), false); assert.strictEqual(BL.senzaDino(f), true); fs.writeFileSync(path.join(d, 'assets', 'pd3.mp4'), 'x'); assert.strictEqual(PE.segna(d, f), true); assert.strictEqual(BL.senzaDino(f), false); }],
+  ['frasi per l allineatore: solo quelle chieste, con il file della voce, numerate come nel video', () => { const F = require('./personaggio/frasi.js'), c = con([{ frase: 1 }, { frase: 0 }, { frase: 1 }, { frase: 99 }]); assert.deepStrictEqual(F.chieste(c).map(x => x.n), [N, N + 1]); assert.strictEqual(F.chieste(c)[0].testo, String(c.scene[si].frasi[0])); assert.deepStrictEqual(F.chieste(cop0), []); }],
   ['mai nella scena di una ripresa vera, ne in quella prima o dopo', () => { const c = con(DUE); for (const [s, ok] of [[si, 0], [si + 1, 0], [si + 2, 0], [si + 3, 1]]) assert.strictEqual(PE.scegli(c, T0, pronta, [{ scena: s }], { [si]: 1 }).ok.length, ok, String(s)); }]
 ];
 (async () => { let ko = 0; for (const [nome, f] of prove) { try { await f(); console.log('ok  ' + nome); } catch (e) { ko++; console.log('KO  ' + nome + ': ' + String(e.message).slice(0, 400)); } } fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); console.log(`${prove.length - ko}/${prove.length}`); process.exit(ko ? 1 : 0); })();

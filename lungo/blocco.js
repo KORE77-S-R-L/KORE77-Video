@@ -10,8 +10,8 @@
 const fs = require('fs'), path = require('path');
 const MAX_KO = 200 * 1024;
 const cifrata = () => fs.existsSync(path.join(__dirname, 'consegna.pub'));
-/** true solo se si sa per certo che nel video non c e nessuna ripresa vera: un file che manca o illeggibile ferma il lavoro. */
-function senzaDino(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')).veri === false; } catch (e) { return false; } }
+/** true solo se si sa per certo che nel video non c e Dino, ne vero ne disegnato: un file che manca o illeggibile ferma il lavoro. */
+function senzaDino(f) { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return j.veri === false && (j.personaggio === undefined || j.personaggio === false); } catch (e) { return false; } }
 function pulisciKo(dir) {
   let via = 0; if (!fs.existsSync(dir)) return via;
   for (const x of fs.readdirSync(dir)) { const f = path.join(dir, x), s = fs.lstatSync(f); if (s.isFile() && /\.(txt|json)$/.test(x) && s.size <= MAX_KO) continue; fs.rmSync(f, { recursive: true, force: true }); via++; }
@@ -20,6 +20,7 @@ function pulisciKo(dir) {
 function prova() {
   const assert = require('assert'), W = fs.mkdtempSync(path.join(require('os').tmpdir(), 'bl-')), f = path.join(W, 's.json'), scrivi = t => { fs.writeFileSync(f, t); return senzaDino(f); };
   try {
+    assert.strictEqual(scrivi('{"veri":false,"personaggio":true}'), false); assert.strictEqual(scrivi('{"veri":false,"personaggio":"si"}'), false); assert.strictEqual(scrivi('{"veri":false,"personaggio":false}'), true);
     assert.strictEqual(scrivi('{"veri": false}'), true); assert.strictEqual(scrivi('{"veri":false,"no":{"E1":"assente"}}'), true);
     ['{"veri":true,"no":{}}', '{}', 'null', '', '{"veri":"false"}', '{"veri":0}'].forEach(t => assert.strictEqual(scrivi(t), false, t)); assert.strictEqual(senzaDino(path.join(W, 'manca.json')), false);
     const k = path.join(W, 'ko'); assert.strictEqual(pulisciKo(k), 0); fs.mkdirSync(path.join(k, 'dentro.txt'), { recursive: true });

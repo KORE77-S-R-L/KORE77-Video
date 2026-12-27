@@ -174,6 +174,7 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
           node lungo/prendi-estratti.js --prova   # ritiro cifrato dal sito: tentativi, gettone mai nel log, senza file resta la voce (27/12)
           node lungo/prova-estratti.js   # voce vera nel mix con file finti: volume, fondo, sincronia, ritorno alla voce (27/12)
+          GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-personaggio.js   # personaggio disegnato con un volto finto: spento pagina identica, ogni ripiego provato (27/12)
           node lungo/blocco.js --prova   # volto di Dino mai in un artefatto in chiaro (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
@@ -508,8 +509,61 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  montaggio:
+  # personaggio disegnato (27/12): parte solo se K-Hub lo chiede. Le frasi arrivano cifrate come al montaggio, l allineamento gira senza rete, i filmati
+  # escono cifrati. Un errore, un segreto che manca o la consegna cifrata non ancora pronta tolgono il personaggio, mai il video
+  personaggio:
     needs: audio
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.audio.result == 'success' && contains(inputs.dati, '"personaggio"') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Consegna cifrata pronta
+        run: test -f lungo/consegna.pub || { echo "senza consegna cifrata il disegno uscirebbe in chiaro: video senza personaggio"; exit 1; }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - name: Allineatore dei suoni (prima della voce)
+        timeout-minutes: 12
+        run: bash lungo/personaggio/fai.sh prepara
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lavoro
+          path: lavoro
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mix
+      - name: Suoni e filmati
+        timeout-minutes: 28
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+          PERSONAGGIO_VOLTO: ${{ secrets.PERSONAGGIO_VOLTO }}
+        run: |
+          set -euo pipefail; umask 077
+          printf '%s' "$CV" > /tmp/k; unset CV; mkdir -p mix
+          openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf - ./frasi
+          bash lungo/personaggio/fai.sh gira lavoro/copione.json tempi.json mix/frasi personaggio
+          tar -C personaggio -cf /tmp/p.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/p.tar -out personaggio.enc
+      - name: Pulizia
+        if: always()
+        run: rm -rf /tmp/k /tmp/p.tar mix mix.enc personaggio
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: personaggio
+          path: personaggio.enc
+          retention-days: 1
+          if-no-files-found: error
+
+  montaggio:
+    needs: [audio, personaggio]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.audio.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -544,6 +598,11 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: media
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.personaggio.result == 'success'
+        continue-on-error: true
+        with:
+          name: personaggio
       - name: Apri i media
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}
@@ -551,7 +610,9 @@ jobs:
           set -o pipefail   # un file troncato o una chiave sbagliata fermano il montaggio, anche se tar legge qualcosa
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV; mkdir -p lavoro/media
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in media.enc | tar -C lavoro/media -xf -
-          rm -f /tmp/k media.enc
+          # filmati del personaggio: se mancano o non si aprono il video esce senza, con il motivo in ripieghi.json
+          if [ -f personaggio.enc ]; then mkdir -p personaggio; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in personaggio.enc | tar -C personaggio -xf - || { echo "personaggio: filmati illeggibili"; rm -rf personaggio; }; fi
+          rm -f /tmp/k media.enc personaggio.enc
       # 27/12: le stesse riprese per le immagini, solo se nel mix ce n e almeno una
       - name: Frasi vere di Dino
         if: fromJSON(inputs.dati).consegna != null && hashFiles('tempi-veri.json') != ''
@@ -564,6 +625,7 @@ jobs:
         timeout-minutes: 60
         env:
           VERI_DIR: ${{ github.workspace }}/veri
+          PERSONAGGIO_DIR: ${{ github.workspace }}/personaggio
         run: |
           # 27/12: volto e audio di Dino insieme o nessuno dei due. Con una ripresa che manca o diversa si torna ai tempi della voce, tutti
           echo '{"veri": false}' > scelta.json
@@ -575,6 +637,7 @@ jobs:
           node lungo/controllo.js prog/scaletta.json prog/ripieghi.json "$(node -p "require('./tempi.json').dur")" || true   # solo numeri nel log per ora: non ferma il run (25/12)
           PALCO=$(node -p "require('./lavoro/copione.json').palco || ''")
           if [ -n "$PALCO" ]; then node lungo/palco.js monta lavoro/copione.json tempi.json prog; fi   # 26/12: una pagina sola animata
+          node lungo/personaggio.js segna prog scelta.json   # con il personaggio nel video la consegna e cifrata come con Dino vero (blocco.js)
           node lungo/montaggio.js lavoro/copione.json tempi.json mini miniatura
           S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa del video: $(( $(date +%s) - S )) s"
           $HYPERFRAMES_BIN render mini -o "$PWD/mini.mp4" --fps 30 --quality delivery --quiet

@@ -6,7 +6,7 @@
  */
 'use strict';
 const ANTICIPO = 0.03, MORBIDO = 0.03, SALITA = 0.09;
-const RIPOSO = { w: 69, a: 0, s: 11, su: 7, d: 0, g: 0, t: 0, f: 0 };   // larghezza, apertura, spessore, angoli, denti, lingua, tondo, labbro sotto i denti
+const RIPOSO = { w: 69, a: 0, s: 11, su: 9, d: 0, g: 0, t: 0, f: 0 };   // mezzo sorriso: larghezza, apertura, spessore, angoli, denti, lingua, tondo, labbro sotto i denti
 const VOCALI = {
   a: { w: 62, a: 40, s: 12, su: 0, d: 9, g: 0.24, t: 0, f: 0 }, e: { w: 69, a: 24, s: 11, su: 1, d: 9, g: 0.24, t: 0, f: 0 }, i: { w: 74, a: 13, s: 9, su: 2, d: 9, g: 0.1, t: 0, f: 0 },
   o: { w: 43, a: 33, s: 9, su: 0, d: 3, g: 0, t: 1, f: 0 }, u: { w: 34, a: 17, s: 13, su: 0, d: 0, g: 0, t: 1, f: 0 }, j: { w: 72, a: 14, s: 9, su: 2, d: 9, g: 0.1, t: 0, f: 0 }
@@ -59,8 +59,8 @@ function prepara(suoni, dur, seme = 1) {
     o.a *= c; if (o.a < 0.8) o.a = 0; return o;
   }
   const caso = sorte(seme * 7919 + Math.round(dur * 100)), pause = S.filter(s => s.p === '_' && s.b - s.a >= 0.25 && s.a > 0.3 && s.b < dur - 0.2), acc = S.filter(s => s.acc);
-  // battiti ogni 3-5 s, mai uguali, spostati nella pausa se ce n e una vicina
-  const battiti = []; for (let t = 1.4 + caso() * 1.6; t < dur - 0.3; t += 3 + caso() * 2) { const p = pause.find(q => Math.abs((q.a + q.b) / 2 - t) < 0.7); if (p) t = p.a + 0.1; battiti.push(t); }
+  // battiti ogni 3-5 s, mai uguali, nella pausa vicina o dove la bocca e piu chiusa: a occhi chiusi e bocca aperta sembra una smorfia
+  const battiti = []; for (let t = 1.4 + caso() * 1.6; t < dur - 0.3; t += 3 + caso() * 2) { const p = pause.find(q => Math.abs((q.a + q.b) / 2 - t) < 0.7); if (p) t = p.a + 0.1; else { let m = 1e9, x = t; for (let u = Math.max(0.4, t - 0.6); u <= Math.min(dur - 0.3, t + 0.6); u += 0.02) { const a = bocca(u).a + bocca(u + 0.07).a + 2 * Math.abs(u - t); if (a < m) { m = a; x = u; } } t = x; } battiti.push(t); }
   // cenni piccoli sulle sillabe accentate piu lunghe, almeno 0,9 s fra uno e l altro; sopracciglia sui piu forti, ogni 2,5 s
   const cenni = [], alza = []; for (const s of [...acc].sort((x, y) => (y.b - y.a) - (x.b - x.a) || x.a - y.a)) { const t = (s.a + s.b) / 2; if (cenni.every(c => Math.abs(c.t - t) >= 0.9)) { cenni.push({ t, h: 3.2 + caso() }); if (alza.every(x => Math.abs(x - t) >= 2.5)) alza.push(t); } }
   const f1 = caso() * 6.28, f2 = caso() * 6.28, f3 = caso() * 6.28, onda = t => 1.9 * Math.sin(t * 0.62 + f1) + Math.sin(t * 1.37 + f2);
