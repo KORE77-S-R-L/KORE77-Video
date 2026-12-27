@@ -258,7 +258,7 @@ function css(T) {
   .col > * { position: relative !important; left: auto !important; top: auto !important; }
   .pm { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; }
   .pi { display: inline-block; }
-  .occ { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: ${T.accento}; font-size: 32px; } #st-occ { font-size: 30px; }
+  .occ { position: absolute; font-family: Montserrat, sans-serif; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: ${T.accento}; font-size: 32px; }
   .tit { position: absolute; font-family: Montserrat, sans-serif; font-weight: 800; text-transform: uppercase; color: ${T.titolo}; line-height: 1.12; letter-spacing: -0.01em; }
   .txt { position: absolute; color: ${T.testo}; line-height: 1.42; font-weight: 400; }
   .num { position: absolute; font-family: Montserrat, sans-serif; font-weight: 800; color: ${T.accento}; line-height: 1; }
@@ -477,12 +477,13 @@ function storia(d, assets) {
   const el = [], tl = [];
   el.push(`<div class="fill" style="background:${T.fondo};"></div>`);
   el.push(`<img class="fill" src="${cop.sfocata}" alt="" style="object-fit:cover;opacity:0.5;"><div class="fill" style="background:${T.velo};"></div>`);
-  const titPt = corpo(String(d.titolo || '').toUpperCase(), L, 66, 46, 0.72, 4), sotPt = corpo(d.sottotitolo, L, 34, 28, 0.53, 3);
+  const titPt = corpo(String(d.titolo || '').toUpperCase(), L, 66, 46, 0.72, 4), sotPt = 40;   // sottotitolo a 40 px come nel reel, e almeno 40 px liberi sopra il pulsante (1590): se serve la foto si accorcia (audit, 2026-12-27)
+  const altaFoto = Math.min(700, Math.floor(1550 - 250 - 136 - righeVere(String(d.titolo || '').toUpperCase(), L, titPt, 't') * titPt * 1.21 - 26 - (d.sottotitolo ? righeVere(uniti(d.sottotitolo), L, sotPt, 'i') : 0) * sotPt * 1.42));
   // riquadro con le proporzioni della foto, come nel reel: riga e testi la seguono e, con una foto bassa, il blocco scende verso il centro
-  const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, L, 700) : { w: L, h: 700 }, yF = 250 + Math.round((700 - mis.h) * 0.65), yB = yF + mis.h;
+  const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, L, altaFoto) : { w: L, h: altaFoto }, yF = 250 + Math.round((altaFoto - mis.h) * 0.65), yB = yF + mis.h;
   let h = riquadroFoto('st-ph', cop, d.fotoBox, 80, yF, mis.w, mis.h, 20, true);
   h += `<div class="riga" id="st-riga" style="left:80px;top:${yB + 50}px;width:120px;"></div>`;
-  h += `<div class="occ" id="st-occ" style="left:80px;top:${yB + 80}px;width:${L}px;">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+  h += `<div class="occ" id="st-occ" style="left:80px;top:${yB + 80}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
   h += `<div class="col" style="left:80px;top:${yB + 136}px;width:${L}px;"><div class="tit" id="st-tit" style="width:${L}px;font-size:${titPt}px;">${parole(String(d.titolo || '').toUpperCase())}</div>` +
     `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;text-wrap:pretty;">${sotHtml(d.sottotitolo)}</div></div>`;
   h += `<div class="btn" id="st-b" style="left:${(W - 640) / 2}px;top:1590px;width:640px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`;
