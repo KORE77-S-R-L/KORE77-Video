@@ -54,6 +54,9 @@ for (const t of Object.keys(tipi)) for (const misura of ['corti', 'lunghi'].conc
   }
 }
 Object.keys(FUORI).forEach(d => Object.keys(tipi).forEach(t => { n++; const fuori = FUORI[d].indexOf(t) >= 0; if (ammessi[d].has(t) === fuori) male(t + ' nel reel ' + d + (fuori ? ': ora passa, togliere da FUORI' : ': non passa piu, ' + (motivi[d + ' ' + t] || 'dati d esempio rifiutati'))); }));
+// i limiti di righe del breve, scritti anche qui: se uno cambia per sbaglio la prova lo dice (codice: con 4 righe la frase finale resta 0,93 s)
+const RIGHE = { codice: ['righe', 3], confronto: ['canali', 3], liste: ['righe', 3], margine: ['voci', 2], messaggi: ['messaggi', 3], tabella: ['righe', 3] };
+Object.keys(tipi).forEach(t => Object.entries(tipi[t].campi).forEach(([q, c]) => { n++; const v = RIGHE[t] && RIGHE[t][0] === q ? RIGHE[t][1] : undefined; if (c.maxBreve !== v) male(t + ' ' + q + ': maxBreve ' + c.maxBreve + ' invece di ' + v); }));
 // controllaScena misura sulle durate piu corte: devono essere quelle vere, con tutte le musiche
 ['breve', 'standard'].forEach(d => [false, true].forEach(apre => { n++; const min = Math.min(...[...durate.values()].filter(q => q.breve === (d === 'breve') && q.apre === apre).map(q => q.D)), c = M.CORTI[d].find(q => q[1] === apre)[0]; if (Math.abs(min - c) > 0.005) male('CORTI ' + d + (apre ? ' apertura ' : ' punto ') + c + ', ma la musica piu corta da ' + min); }));
 // l ultima frase di un reel non scende sotto 40 px, in ogni formato, con il testo piu lungo ammesso (limitiReel)
