@@ -38,20 +38,20 @@ filo([(0, -0.085, ZF - 0.10), (0.02, 0.06, ZF - 0.02), (0.006, 0.03, ZF + 0.35),
 if LUOGO == 1:
     for i, (n, x, g) in enumerate((('42', 0.10, 3), ('41', -0.06, -2.5), ('40', 0.04, 1.5))):
         p = link(bpy.data.objects.new('scatola' + n, None)); z = -2.42 + 1.42 * i; p.location = (x, 1.38, z); p.rotation_euler = (0, 0, math.radians(g))
-        cubo('corpo', 3.42, 2.2, 1.06, CARTA, 0.025, p, (0, 0, 0.53)); cubo('coperchio', 3.54, 2.32, 0.36, COPERCHIO, 0.03, p, (0, 0, 1.23)); cubo('filetto', 3.56, 2.34, 0.022, ORO, 0.006, p, (0, 0, 1.06))
-        if i != 1: cubo('etichetta', 0.62, 0.02, 0.44, SMALTO, 0.02, p, (-1.25, -1.115, 0.52), 3); scritta(n, 0.22, BLU, p, (-1.25, -1.135, 0.41), 0.004)
-    scritta('NEGOZIO', 0.224, AVORIO, None, (0, -0.3, -2.40), 0.05)
+        cubo('corpo', 3.12, 2.2, 1.06, CARTA, 0.025, p, (0, 0, 0.53)); cubo('coperchio', 3.24, 2.32, 0.36, COPERCHIO, 0.03, p, (0, 0, 1.23)); cubo('filetto', 3.26, 2.34, 0.022, ORO, 0.006, p, (0, 0, 1.06))
+        if i != 1: cubo('etichetta', 0.62, 0.02, 0.44, SMALTO, 0.02, p, (-1.13, -1.115, 0.52), 3); scritta(n, 0.22, BLU, p, (-1.13, -1.135, 0.41), 0.004)
+        if i == 0: scritta('NEGOZIO', 0.224, AVORIO, p, (0.72, -1.115, 0.41), 0.014)
 elif LUOGO == 2:
     TOP = -0.36; p = link(bpy.data.objects.new('cassa', None)); p.location = (0, 0, TOP - 0.86)
     cubo('vetro', 3.42, 1.7, 1.72, VETRO, 0.10, p, seg=6)
     for s in (-1, 1): cubo('labbro', 1.72, 0.07, 0.07, ORO_L, 0.02, p, (0, s * 0.135, 0.885)); cubo('testata', 0.07, 0.34, 0.07, ORO_L, 0.02, p, (s * 0.86, 0, 0.885)); prisma('rullo', 48, 0.10, 1.9, ORO, 0.01, p, (0, s * 0.30, -0.28))
     for s in (-1, 1): cubo('spalla', 0.05, 0.95, 0.9, PIASTRA, 0.02, p, (s * 0.98, 0, -0.18))
-    scritta('CASSA', 0.224, AVORIO, p, (0, -0.862, -0.70), 0.014)
+    scritta('CASSA', 0.224, AVORIO, p, (0, -0.862, -0.60), 0.014)
 else:
     p = link(bpy.data.objects.new('telefono', None)); p.location = (0, 0.30, 0.02)
     cubo('scocca', 2.62, 0.24, 4.82, ORO, 0.11, p, seg=8); cubo('schermo', 2.50, 0.03, 4.70, SCHERMO, 0.012, p, (0, -0.115, 0))
-    scritta('SITO', 0.224, AVORIO, p, (0, -0.15, 1.72), 0.008)
-    cubo('scheda', 1.86, 0.02, 2.52, BLU, 0.009, p, (0, -0.135, 0.30)); cubo('avviso', 1.86, 0.05, 0.52, ROSSO, 0.024, p, (0, -0.15, -1.46), 4); scritta('ESAURITO', 0.17, AVORIO, p, (0, -0.19, -1.545), 0.008)
+    scritta('SITO', 0.224, AVORIO, p, (-0.93, -0.15, 1.78), 0.008, False); cubo('barra', 0.8, 0.02, 0.035, AVORIO, 0.009, p, (0, -0.137, -2.16))
+    cubo('scheda', 1.86, 0.02, 2.52, BLU, 0.009, p, (0, -0.135, 0.30)); cubo('avviso', 1.86, 0.05, 0.52, ORO, 0.024, p, (0, -0.15, -1.46), 4); scritta('ESAURITO', 0.17, BLU, p, (0, -0.19, -1.545), 0.008)
 
 # ---------- camera: uguale nelle tre scene, cosi al taglio il cartellino non si sposta ----------
 cam = bpy.data.cameras.new('cam'); cam.lens = 70; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.clip_end = 200; co = link(bpy.data.objects.new('cam', cam)); sc.camera = co; co.rotation_mode = 'QUATERNION'
