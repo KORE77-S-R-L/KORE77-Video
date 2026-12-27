@@ -68,7 +68,10 @@ function metti(copF, frasi, veri, esclF, uscF) {
   });
   const nuovi = ok.map(x => x.n);
   const pronti = ok.filter(x => {
-    const sr = 48000, dest = path.join(frasi, `f-${x.n - 1}.wav`), v = pcm(x.f, sr), L = livello(v, sr); let picco = 0; for (const c of v) picco = Math.max(picco, Math.abs(c));
+    const sr = 48000, dest = path.join(frasi, `f-${x.n - 1}.wav`), mono = path.join(frasi, 'mono.wav');
+    // le riprese sono stereo: ffmpeg porta a mono con 3 dB in piu in virgola mobile che negli interi. Si misura il file mono gia scritto (27/12)
+    ff(['-i', x.f, '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'pcm_s16le', mono]);
+    const v = pcm(mono, sr), L = livello(v, sr); let picco = 0; for (const c of v) picco = Math.max(picco, Math.abs(c));
     // volume: quello delle frasi con la voce della stessa scena, o di tutto il video se nella scena non ce ne sono
     let base = 0; for (let i = 0; i < x.scena; i++) base += (cop.scene[i].frasi || []).length;
     let vic = (cop.scene[x.scena].frasi || []).map((_, i) => base + i + 1).filter(n => nuovi.indexOf(n) < 0); if (!vic.length) vic = tutte.map((_, i) => i + 1).filter(n => nuovi.indexOf(n) < 0);
@@ -76,11 +79,11 @@ function metti(copF, frasi, veri, esclF, uscF) {
     const mira = mediana(vic.map(n => livello(pcm(path.join(frasi, `f-${n - 1}.wav`), sr), sr))), g = Math.min(mira - L, -1 - db(picco));
     if (Math.abs(L + g - mira) > LIVELLO_DB) { fuori(x, `volume ${(L + g - mira).toFixed(1)} dB lontano dalla voce`); return false; }
     const d = Math.min(x.m.d, v.length / sr);
-    ff(['-i', x.f, '-vn', '-af', `volume=${g.toFixed(2)}dB,atrim=0:${d.toFixed(4)},afade=t=in:d=0.012,afade=t=out:st=${(d - 0.02).toFixed(4)}:d=0.02`, '-ac', '1', '-ar', '48000', '-c:a', 'pcm_s16le', dest]);
+    ff(['-i', mono, '-af', `volume=${g.toFixed(2)}dB,atrim=0:${d.toFixed(4)},afade=t=in:d=0.012,afade=t=out:st=${(d - 0.02).toFixed(4)}:d=0.02`, '-ac', '1', '-ar', '48000', '-c:a', 'pcm_s16le', dest]);
     try { fs.unlinkSync(path.join(frasi, `orig-${x.n - 1}.wav`)); } catch (e) { /* non c e */ }
-    x.mira = mira; console.log(`estratto ${x.id} alla frase ${x.n}: ${d.toFixed(2)} s, guadagno ${g.toFixed(1)} dB`); return true;
+    x.vic = vic; console.log(`estratto ${x.id} alla frase ${x.n}: ${d.toFixed(2)} s, guadagno ${g.toFixed(1)} dB`); return true;
   });
-  js(esclF, no); js(uscF, pronti.map(x => ({ n: x.n, id: x.id, sha256: crypto.createHash('sha256').update(fs.readFileSync(x.f)).digest('hex'), mira: x.mira })));
+  js(esclF, no); js(uscF, pronti.map(x => ({ n: x.n, id: x.id, sha256: crypto.createHash('sha256').update(fs.readFileSync(x.f)).digest('hex'), vic: x.vic })));
   js(path.join(path.dirname(uscF), 'copione-veri.json'), testi(cop, pronti));
 }
 /** Fotogrammi in grigio 80x90 di un file; filtro: ritaglio del riquadro o niente. */
@@ -107,12 +110,14 @@ function verifica(mix, frasi, uscF, esclF) {
   const T = jl(path.join(mix, 'tempi.json')), messi = jl(uscF), no = jl(esclF), sr = 48000, mu = path.join(mix, 'musica.wav'); let ko = 0;
   messi.forEach(x => {
     const f = T.frasi[x.n - 1], v = pcm(path.join(mix, 'voce-sola.wav'), sr, f.start, f.dur), L = livello(v, sr), fo = fondo(v, sr), perche = [];
-    if (Math.abs(L - x.mira) > LIVELLO_DB) perche.push(`volume ${(L - x.mira).toFixed(1)} dB lontano dalla voce`);
+    // confronto con le frasi vicine lette dallo stesso mix: stessa misura per tutte, e livella() puo averle spostate
+    const mira = mediana(x.vic.map(n => livello(pcm(path.join(mix, 'voce-sola.wav'), sr, T.frasi[n - 1].start, T.frasi[n - 1].dur), sr)));
+    if (Math.abs(L - mira) > LIVELLO_DB) perche.push(`volume ${(L - mira).toFixed(1)} dB lontano dalla voce`);
     // il fondo della stanza non deve comparire e sparire ai bordi: o e gia quasi silenzio, o sta sotto la musica
     const m = fs.existsSync(mu) ? Math.min(...[[f.start - 0.3, 0.3], [f.start + f.dur, 0.3]].map(([a, t]) => { const y = pcm(mu, sr, a, t); return db(rms(y, 0, y.length)); })) : -200;
     if (fo > Math.max(FONDO_DB, m - SOPRA_DB)) perche.push(`fondo a ${fo.toFixed(0)} dB, si sentirebbe ai bordi`);
     const s = sincronia(path.join(frasi, `f-${x.n - 1}.wav`), path.join(mix, 'audio.wav'), f.start); if (s) perche.push('fuori sincrono: ' + s);
-    console.log(`estratto ${x.id} alla frase ${x.n}: volume ${(L - x.mira).toFixed(1)} dB, fondo ${fo.toFixed(0)} dB, ${perche.length ? 'NO, ' + perche.join('; ') : 'ok'}`);
+    console.log(`estratto ${x.id} alla frase ${x.n}: volume ${(L - mira).toFixed(1)} dB, fondo ${fo.toFixed(0)} dB, ${perche.length ? 'NO, ' + perche.join('; ') : 'ok'}`);
     if (perche.length) { no[x.id] = perche.join('; '); ko++; }
   });
   js(esclF, no);

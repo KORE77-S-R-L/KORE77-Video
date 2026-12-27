@@ -397,7 +397,9 @@ jobs:
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           T0=$(date +%s)   # durata del passo nel log (audit 24/12: margine sul timeout di 110 minuti)
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/k /tmp/km /tmp/kt; unset CV CM TK
+          set -o pipefail   # voce troncata o chiave sbagliata: ci si ferma qui
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
+          set +o pipefail
           python tutorial/bordi.py frasi || echo "bordi delle prese: non misurati (errore)"   # 26/12: impulso a 40 ms dai bordi, solo informativo
           for m in $(python3 -c "import json; print(' '.join(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
@@ -611,8 +613,10 @@ jobs:
         run: |
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV
           mkdir -p mix frasi uscita
+          set -o pipefail   # come per i media: un pacchetto troncato ferma il video
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf -
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
+          set +o pipefail
           rm -f /tmp/k *.enc; mv uscita/scelta.json scelta.json
           cp mix/veri-no.json veri-no.json 2>/dev/null || echo '{}' > veri-no.json
           cp lavoro/copione.json copione-chiesto.json   # con i campi veri, per la nota a K-Hub
