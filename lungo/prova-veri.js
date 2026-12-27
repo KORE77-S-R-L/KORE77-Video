@@ -9,8 +9,8 @@ const finta = (nome, s, o) => { const f = path.join(base, nome), v = Object.assi
 const si = cop0.scene.findIndex((s, i) => i && s.frasi && s.frasi.length > 2), prima = cop0.scene.slice(0, si).reduce((n, s) => n + (s.frasi || []).length, 0), N = prima + 2;   // seconda frase della scena si
 const DUR = 3, vera = x => Object.assign({ frase: 1, id: 'collaudo-1', testo: 'il sito era solo il sintomo, non la causa', fonte: FONTE, durata: DUR }, x || {});
 let n = 0; const impronta = f => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-function monta(veri, file, audio, nome) {
-  const c = copia(cop0), d = path.join(base, nome || String(++n)); fs.rmSync(d, { recursive: true, force: true }); if (veri) c.scene[si].veri = veri;
+function monta(veri, file, audio, nome, mostra) {
+  const c = copia(cop0), d = path.join(base, nome || String(++n)); fs.rmSync(d, { recursive: true, force: true }); if (veri) c.scene[si].veri = veri; if (mostra) c.scene[si].mostra = mostra;
   fs.mkdirSync(path.join(d, 'veri'), { recursive: true }); for (const k of Object.keys(file || {})) fs.copyFileSync(file[k], path.join(d, 'veri', k + '.mp4'));
   let t = 0.8; const scene = [], frasi = [];
   c.scene.forEach(x => { if (x.tipo === 'capitolo') { scene.push({ start: t, dur: 2.6 }); t += 2.6; return; } const a = t; x.frasi.forEach(() => { frasi.push({ start: t, dur: DUR }); t += DUR + 0.35; }); scene.push({ start: a, dur: t - a }); });
@@ -22,10 +22,10 @@ function monta(veri, file, audio, nome) {
 const E1 = finta('e1.mp4', DUR), sempre = monta(), resta = (m, r) => { assert.strictEqual(m.html, sempre.html, 'scena di sempre'); assert.strictEqual(m.srt, sempre.srt); assert.deepStrictEqual(m.asset, []); assert.ok(m.rip.length >= 1 && r.test(m.rip.join(' | ')), JSON.stringify(m.rip)); };
 const prove = [
   ['senza veri: progetto identico, nessun ripiego', () => { const m = monta(null, { 'collaudo-1': E1 }, [N]); assert.strictEqual(m.html, sempre.html); assert.deepStrictEqual(m.rip, []); }],
-  ['frase vera: ripresa muta al secondo esatto, frase e nome scritti, fonte mai, sottotitolo con le sue parole, il resto uguale', () => {
+  ['frase vera: ripresa muta al secondo esatto, nel cerchio in basso a destra, nome e fonte mai, sottotitolo con le sue parole, il resto uguale', () => {
     const m = monta([vera()], { 'collaudo-1': E1 }, [N], tieni && 'vista'), t = Math.round(m.t * 100) / 100; assert.deepStrictEqual(m.rip, []); assert.deepStrictEqual(m.asset, [`dv${N}.mp4`]);
     assert.ok(m.html.includes(`<video id="dv${N}-v" class="clip" src="assets/dv${N}.mp4" muted playsinline data-start="${t}" data-duration="3"`), 'ripresa');
-    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1040px;top:60px;width:800px;height:900px', '>Nome Cognome<'].forEach(x => assert.ok(m.html.includes(x), x)); assert.ok(!/intervista di prova|agosto 2026/i.test(m.html + m.srt), 'la fonte non si scrive');
+    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1547px;top:788px;width:250px;height:250px;border-radius:50%', 'clip-path:circle(116px at 134.71px 138.45px)'].forEach(x => assert.ok(m.html.includes(x), x)); assert.ok(!/Nome Cognome|intervista di prova|agosto 2026/i.test(m.html + m.srt), 'la fonte non si scrive');
     assert.ok(m.srt.split('\n\n')[N - 1].endsWith('Il sito era solo il sintomo, non la causa.')); assert.strictEqual(m.srt.split('\n\n').filter((x, i) => x !== sempre.srt.split('\n\n')[i]).length, 1);
     assert.strictEqual(m.html.split('\n').filter(r => !/dv\d+/.test(r)).join('\n'), sempre.html, 'la scena sotto non cambia');
   }],
@@ -40,10 +40,16 @@ const prove = [
   ['la stessa ripresa due volte, o due sulla stessa frase: solo la prima', () => { const a = monta([vera(), vera({ frase: 2 })], { 'collaudo-1': E1 }, [N, N + 1]); assert.deepStrictEqual(a.asset, [`dv${N}.mp4`]); assert.ok(/ripetuta/.test(a.rip.join())); const b = monta([vera(), vera({ id: 'collaudo-2' })], { 'collaudo-1': E1, 'collaudo-2': E1 }, [N]); assert.strictEqual(b.asset.length, 1); }],
   ['fonte vera obbligatoria: con un id vero serve il nome di Dino e il luogo, se no resta la voce', () => {
     ['Nome Cognome, intervista di prova', 'Dino Allodi', 'Dino Allodi, ', 'Intervista a Dino Allodi, radio'].forEach(fonte => resta(monta([vera({ id: 'E9', fonte })], { E9: E1 }, [N]), /fonte senza il nome/));
-    const d = monta([vera({ id: 'E9', fonte: 'Dino Allodi, collaudo' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]); assert.deepStrictEqual(d.rip, []); assert.ok(d.html.includes('>Dino Allodi, founder di KORE77<'), 'chi parla'); assert.ok(!/collaudo/i.test(d.html), 'fonte non scritta');
+    const d = monta([vera({ id: 'E9', fonte: 'Dino Allodi, collaudo' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]); assert.deepStrictEqual(d.rip, []); assert.ok(!/collaudo|Dino Allodi/i.test(d.html), 'nome e fonte non scritti');
   }],
   ['immagine e suono della ripresa sfasati di 100 ms: resta la voce', () => {
     const f = path.join(base, 'sfasata.mp4'); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-itsoffset', '0.1', '-i', E1, '-i', E1, '-map', '0:v', '-map', '1:a', '-c', 'copy', f]); resta(monta([vera()], { 'collaudo-1': f }, [N]), /partono a 100 ms/);
+  }],
+  ['sopra un immagine della libreria: solo il cerchio, e il disegno si stringe a sinistra per tutta l immagine; le altre immagini no', () => {
+    const im = (da, testo) => ({ da: [da], tempi: [[da]], scena: { tipo: 'frase', testo } }), mostra = [im(1, 'Dove nasce il dato'), im(4, 'Chi decide')], scala = h => (h.match(/transform:scale\(0\.83\)/g) || []).length;
+    const con = monta([vera()], { 'collaudo-1': E1 }, [N], null, mostra), senza = monta(null, {}, null, null, mostra); assert.deepStrictEqual([con.rip, senza.rip], [[], []]);
+    assert.ok(con.html.includes(`id="dv${N}-c"`) && con.html.includes(`id="dv${N}-v"`) && !con.html.includes(`id="dv${N}-t"`) && !/sintomo, non la causa/.test(con.html), 'solo il cerchio'); assert.deepStrictEqual([scala(con.html), scala(senza.html)], [1, 0]);
+    assert.ok(con.html.split(`id="m${si}-0"`)[1].split(`id="m${si}-1"`)[0].includes('scale(0.83)'), 'la prima immagine');
   }],
   ['testo con segni: mai codice nella pagina', () => { const m = monta([vera({ testo: 'a <b>x</b> & "y"' })], { 'collaudo-1': E1 }, [N]); assert.ok(!m.html.includes('<b>x') && m.html.includes('&lt;b&gt;x')); }]
 ];

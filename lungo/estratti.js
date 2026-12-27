@@ -93,8 +93,8 @@ const diff2 = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const 
 /** Labbra (audit, 26/12): in tre punti della frase, 5 fotogrammi l uno, il riquadro del video deve somigliare di piu alla ripresa dello stesso istante che a
  *  quella di prima o di dopo. Il montaggio va a 30 al secondo, la ripresa a 25: scarto ammesso un fotogramma. Vuoto se va bene. */
 function immagine(video, ripresa, start, d) {
-  const Q = VE.RIQUADRO, FV = 30, FR = 25, C = foto(ripresa, `fps=${FR},`), k0 = Math.ceil(start * FV - 1e-6);
-  const V = foto(video, `fps=${FV},crop=${Q.w}:${Q.h}:${Q.x}:${Q.y},`, (k0 - 0.5) / FV, d), male = [];
+  const Q = VE.CONFRONTO, FV = 30, FR = 25, C = foto(ripresa, `fps=${FR},${Q.ripresa}`), k0 = Math.ceil(start * FV - 1e-6);
+  const V = foto(video, `fps=${FV},${Q.video}`, (k0 - 0.5) / FV, d), male = [];
   [0.15, 0.5, 0.8].forEach((p, i) => {
     const j0 = Math.floor(p * V.length), err = {};
     for (let ms = -200; ms <= 200; ms += 20) { let s = 0, n = 0; for (let j = j0; j < j0 + 5 && j < V.length; j++) { const c = C[Math.floor(((k0 + j) / FV - start + ms / 1000) * FR + 1e-6)]; if (c) { s += diff2(V[j], c); n++; } } if (n >= 4) err[ms] = s / n; }

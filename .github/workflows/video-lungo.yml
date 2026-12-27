@@ -177,6 +177,7 @@ jobs:
           node lungo/blocco.js --prova   # volto di Dino mai in un artefatto in chiaro (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
+          node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
           node -e "const l=require('./lungo/limiti.json');if(!(l.mediaMaxByte>1e6&&l.altezzaMin>=720&&l.salta>=0))process.exit(1)"   # letto dal passo dei media e da K-Hub
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)

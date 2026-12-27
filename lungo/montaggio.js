@@ -148,6 +148,7 @@ function main() {
 
   const mo = MO.scegli(cop, T), conMostra = Object.keys(mo.ok).length > 0, tema = cop.tema || 'notte', scaletta = [], colonna = MO.colonne(cop, mo), scritte = MO.scritte(cop, mo.ok), parti = [];
   if (conMostra) MO.font(assets);
+  const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri')), fineMostra = {};   // frasi vere di Dino: solo dove l audio e gia il suo
   let nf = 0, capitolo = null;
   const capitoli = [{ t: 0, titolo: 'Introduzione' }];
   cop.scene.forEach((s, i) => {
@@ -164,7 +165,8 @@ function main() {
     const fineSc = i < cop.scene.length - 1 ? T.scene[i + 1].start : sc.start + sc.dur, ultima = F[F.length - 1];
     // finale con le immagini: restano fino a marchio e indirizzo, che entrano con l ultima parola (il cuore dura 3 s e non 4)
     const marchio = mo.ok[i] && s.tipo === 'finale' ? MO.fineImmagini(cop, T, i) : null;
-    if (mo.ok[i]) { MO.disegna({ s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, scritte, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(sc.start), a: r2(marchio || fineSc) }); if (marchio == null) return; }
+    if (mo.ok[i]) fineMostra[i] = marchio || fineSc;
+    if (mo.ok[i]) { MO.disegna({ stringi: VE.STRINGI, veri: ve.ok.filter(x => x.scena === i + 1).map(x => [x.f.start, x.f.start + x.d]), s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, scritte, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(sc.start), a: r2(marchio || fineSc) }); if (marchio == null) return; }
     let h = '';
     if (media[i] && s.tipo !== 'capitolo' && s.tipo !== 'finale') {
       h += `<img class="foto" id="${id}-fo" src="${media[i]}"><div class="velo"></div>`;
@@ -301,8 +303,7 @@ function main() {
   if (!conMostra) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
   if (!conMostra) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:97;">`);
 
-  const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri'));   // frasi vere di Dino: solo dove l audio e gia il suo
-  ve.ok.forEach(x => VE.disegna(x, { C, W, H, esc, corpo, el, tl, assets })); mo.ripieghi.push(...ve.ripieghi);
+  ve.ok.forEach(x => VE.disegna(x, { C, H, esc, corpo, el, tl, assets, sopra: x.f.start + x.d <= (fineMostra[x.scena - 1] || 0) + 0.01 })); mo.ripieghi.push(...ve.ripieghi);
   if (ve.ok.length) console.log('riprese di Dino: ' + ve.ok.map(x => `${x.e.id} alla frase ${x.n}`).join(', '));
   if (conMostra || mo.ripieghi.length) {
     fs.writeFileSync(path.join(dir, 'scaletta.json'), JSON.stringify(scaletta, null, 1)); fs.writeFileSync(path.join(dir, 'ripieghi.json'), JSON.stringify(mo.ripieghi, null, 1));

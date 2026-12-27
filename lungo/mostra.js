@@ -139,7 +139,7 @@ function colonne(cop, mo) {
 
 /** Disegna le immagini di una scena: aggiunge gli elementi a el, le animazioni a tl, le righe alla scaletta. */
 function disegna(o) {
-  const { s, i, F, sc, fine, tema, media, assets, el, tl, scaletta, ripieghi } = o, C = M.TEMI[tema], fr = s.frasi, B = o.colonna ? BOX_COLONNA : BOX;
+  const { s, i, F, sc, fine, tema, media, assets, el, tl, scaletta, ripieghi } = o, C = M.TEMI[tema], fr = s.frasi, B = o.colonna ? BOX_COLONNA : BOX, veri = o.veri || [];
   let usata = 0;   // secondi di ripresa gia mostrati: due immagini della stessa scena non rivedono lo stesso pezzo
   s.mostra.forEach((x, k) => {
     const a = k ? istante(x.da, fr, F) : sc.start, b = k < s.mostra.length - 1 ? istante(s.mostra[k + 1].da, fr, F) : fine, D = b - a, id = `m${i}-${k}`, z = 2 + i * 10 + k;
@@ -156,11 +156,13 @@ function disegna(o) {
         if (foto) { fs.copyFileSync(g, path.join(assets, `${id}.jpg`)); fondo = `<img src="assets/${id}.jpg" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;">`; } else clip = false;
       }
     }
-    const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true && !o.colonna, clip }, o.colonna ? { stretta: true } : null);
+    // Dino nel cerchio durante questa immagine (27/12): tutto il disegno si stringe a sinistra per l intera immagine, senza salti. Accanto alla colonna e gia stretto
+    const dino = !o.colonna && veri.some(q => q[0] < b - 0.01 && q[1] > a + 0.01), stretto = h => dino ? `<div style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform:scale(${o.stringi});transform-origin:${B.x}px ${B.y}px;">${h}</div>` : h;
+    const tempi = x.tempi.map(q => r2(Math.max(0, istante(q, fr, F) - a))), dati = Object.assign({ larga: true }, x.scena, { tempi, cerchio: x.cerchio === true && !o.colonna && !dino, clip }, o.colonna ? { stretta: true } : null);
     const tit = x.titolo ? `<div id="${id}-h" class="mo mo-t" style="left:${BOX.x}px;top:${clip ? 60 : 76}px;font-size:${o.colonna ? corpoTitolo(x.titolo) : 68}px;white-space:nowrap;${clip ? `background:${C.carta};border-radius:18px;padding:14px 32px;` : ''}">${esc(x.titolo)}</div>` : '';
     if (tit) tl.push(`tl.fromTo('#${id}-h', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${r2(a + 0.05)});`);
     const prima = tl.length;
-    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5, scritta: o.scritte[`${i}-${k}`] })}</div>`);
+    el.push(`<div id="${id}" class="clip sc" data-start="${r2(a)}" data-duration="${r2(D)}" data-track-index="${12 + (z % 2)}" style="z-index:${z};">${fondo}${tit}${stretto(M.scena(id + 's', dati, B, a, D, tl, false, { tema, scala: 1.5, scritta: o.scritte[`${i}-${k}`] }))}</div>`);
     scaletta.push({ scena: i + 1, immagine: k + 1, tipo: x.scena.tipo, titolo: x.titolo || '', testi: parole(x.scena), da: r2(a), a: r2(b), clip, ingressi: ingressi(tl.slice(prima), a, b), voce: fr.filter((f, j) => F[j].start < b - 0.05 && F[j].start + F[j].dur > a + 0.05) });
   });
 }
