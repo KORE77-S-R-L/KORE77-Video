@@ -33,11 +33,11 @@ let H = 1920;
 // sx/dx: colonna dei testi e dei loghi; fx/fw: riquadro delle foto. Nel 4:5 (2026-12-18) testi e loghi stanno tra 130 e 950 px
 // (12% per lato): l app LinkedIn da telefono mostra il video nel feed a circa 0,69 e ne taglia il 7% per lato; regge anche il 2:3.
 const GEO = {
-  reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copCentra: 0.65, copRiga: 600, moCop: 700, moTop: 370, moH: 760, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 770, fTesto: 1150, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
-  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copCentra: 0.5, copRiga: 330, moCop: 560, moTop: 186, moH: 640, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 660, fTesto: 880, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 },
+  reel:   { sx: 72, dx: 960, fx: 72, fw: 936, H: 1920, copTop: 250, copFoto: 790, copGiu: 1576, copCentra: 0.65, copRiga: 600, moCop: 700, moTop: 370, moH: 760, barra: 250, logo: 278, pTop: 330, pAlt: 1150, fTop: 350, fH: 770, fTesto: 1150, num: 220, tit: 72, txt: 50, cTop: 330, cAlt: 1150, cTit: 80 },
+  reel45: { sx: 130, dx: 950, fx: 80, fw: 920, H: 1350, copTop: 80, copFoto: 560, copGiu: 1240, copCentra: 0.5, copRiga: 330, moCop: 560, moTop: 186, moH: 640, barra: 70, logo: 96, pTop: 190, pAlt: 1080, fTop: 190, fH: 660, fTesto: 880, num: 160, tit: 64, txt: 44, cTop: 120, cAlt: 1110, cTit: 72 },
   // tiktok (2026-12-22, solo se richiesto): zone sicure di TikTok, piu larghe di quelle di Instagram: libera la fascia alta (240 px,
   // schede Per te e Seguiti), la colonna destra (170 px: cuore, commenti, condividi) e il basso (480 px: nome, didascalia, suono)
-  tiktok: { sx: 72, dx: 900, fx: 72, fw: 828, H: 1920, copTop: 250, copFoto: 600, copCentra: 0.5, copRiga: 560, moCop: 640, moTop: 290, moH: 680, barra: 250, logo: 278, pTop: 290, pAlt: 1100, fTop: 290, fH: 600, fTesto: 930, num: 200, tit: 68, txt: 48, cTop: 290, cAlt: 1100, cTit: 76 }
+  tiktok: { sx: 72, dx: 900, fx: 72, fw: 828, H: 1920, copTop: 250, copFoto: 600, copGiu: 1442, copCentra: 0.5, copRiga: 560, moCop: 640, moTop: 290, moH: 680, barra: 250, logo: 278, pTop: 290, pAlt: 1100, fTop: 290, fH: 600, fTesto: 930, num: 200, tit: 68, txt: 48, cTop: 290, cAlt: 1100, cTit: 76 }
 };
 // profilo tiktok attivo (main, tipo 'tiktok'): gancio a schermo come titolo della copertina, schede di 3 s, testi piu corti, niente
 // logo piccolo durante i punti e logo nel finale sotto il cuore. Spento per reel, reel45 e storia: per loro il progetto resta identico.
@@ -127,6 +127,14 @@ function corpo(testo, larghezza, max, min, em, maxRighe) {
   }
   return min;
 }
+
+/** Sottotitolo: e-commerce non si spezza sul trattino e l ultima riga ha almeno 12 caratteri (le ultime parole vanno a capo insieme). */
+const LEGA = String.fromCharCode(160);
+function uniti(s) { const p = String(s || '').split(/ +/); while (p.length > 1 && p[p.length - 1].length < 12) p.push(p.splice(-2).join(LEGA)); return p.join(' '); }
+const sotHtml = s => esc(uniti(s)).replace(/[^ ]*e-commerce[^ ]*/gi, '<span style="white-space:nowrap;">$&</span>');
+
+/** Righe vere di un testo in una larghezza, con il font della classe (t titolo, i testo). */
+function righeVere(s, w, pt, f) { let n = 1, x = ''; String(s || '').split(/[ \n]+/).filter(Boolean).forEach(p => { const y = x ? x + ' ' + p : p; if (x && VERA(y.split(LEGA).join(' '), pt, f) > w) { n++; x = p; } else x = y; }); return n; }
 
 /** Larghezza e altezza di un immagine (ffprobe, che arriva con ffmpeg). */
 function misure(file) {
@@ -300,13 +308,15 @@ function reel(d, assets) {
   const titCop = TT && d.gancio ? d.gancio : d.titolo;
   const titPt = corpo(String(titCop || '').toUpperCase(), L, formato === 'testo' ? 96 : 66, 44, 0.72, formato === 'testo' ? 5 : TT ? 4 : 3);
   const sot = TT && d.gancio ? breve(d.titolo, 90) : breve(d.sottotitolo, 120);
-  const sotPt = corpo(sot, L, formato === 'testo' ? 40 : 36, 30, 0.53, 3);
+  // sottotitolo a 40 px, si legge dal telefono (audit, 2026-12-27; con le scene resta com era): se prende una riga in piu la foto si accorcia, o senza foto i testi salgono, e il fondo non passa copGiu, il punto piu basso di prima
+  const sotPt = mo ? corpo(sot, L, 36, 30, 0.53, 3) : 40, altoTesti = 118 + righeVere(String(titCop || '').toUpperCase(), L, titPt, 't') * titPt * 1.21 + 28 + (sot ? righeVere(uniti(sot), L, sotPt, 'i') : 0) * sotPt * 1.42;
+  const copFoto = Math.min(G.copFoto, Math.floor(G.copGiu - G.copTop - altoTesti)), copRiga = Math.min(G.copRiga, Math.floor(G.copGiu + 8 - altoTesti));
   let h = '';
   let yT, ritorno = '';
   if (cop) {
     // foto bassa (16:9): il blocco foto e testi scende verso il centro della zona sicura invece di lasciare vuota la meta in basso
-    const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, FW, G.copFoto) : { w: FW, h: altezzaRiquadro(cop, d.fotoBox, FW, G.copFoto) };
-    const fh = mis.h, fw = mis.w, fx = fotoX(fw), y0 = G.copTop + Math.round((G.copFoto - fh) * G.copCentra);
+    const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, FW, copFoto) : { w: FW, h: altezzaRiquadro(cop, d.fotoBox, FW, copFoto) };
+    const fh = mis.h, fw = mis.w, fx = fotoX(fw), y0 = G.copTop + Math.round((copFoto - fh) * G.copCentra);
     h += riquadroFoto('cop-ph', cop, d.fotoBox, fx, y0, fw, fh, 20, true);
     h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${y0 + fh + 42}px;width:120px;"></div>`;
     h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${y0 + fh + 64}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
@@ -322,15 +332,15 @@ function reel(d, assets) {
     ritorno = M.scena('rit-mo', mo.copertina, b, 0, R.COP, tl, true, { tema: d.modello, breve: d.durata === 'breve', apre: true, scritta: M.scritte(mo)[0] }) + sotto('rit');
     yT = y1 + 118;
   } else {
-    h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>`;
-    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
-    ritorno = `<div class="riga" id="rit-riga" style="left:${SX}px;top:${G.copRiga}px;width:160px;"></div>` +
-      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${G.copRiga + 40}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
-    yT = G.copRiga + 110;
+    h += `<div class="riga" id="cop-riga" style="left:${SX}px;top:${copRiga}px;width:160px;"></div>`;
+    h += `<div class="occ" id="cop-occ" style="left:${SX}px;top:${copRiga + 40}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    ritorno = `<div class="riga" id="rit-riga" style="left:${SX}px;top:${copRiga}px;width:160px;"></div>` +
+      `<div class="occ" id="rit-occ" style="left:${SX}px;top:${copRiga + 40}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
+    yT = copRiga + 110;
   }
   h += `<div class="col" style="left:${SX}px;top:${yT}px;width:${L}px;">` +
     `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;text-align:${al};">${parole(String(titCop || '').toUpperCase())}</div>` +
-    `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;">${esc(sot)}</div></div>`;
+    `<div class="txt" id="cop-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:28px;${mo ? '' : 'text-wrap:pretty;'}">${mo ? esc(sot) : sotHtml(sot)}</div></div>`;
   clip('s-cop', 0, R.COP, h, '', 2);
   if (cop) {
     // attacco (2026-12-19): la foto c e gia nel primo fotogramma (chi scorre decide in un secondo e mezzo), sale di poco mentre il riquadro comincia a crescere
