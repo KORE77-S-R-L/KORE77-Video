@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const RIPRESA = { w: 800, h: 900 };   // misura delle riprese ritagliate da K-Hub, e la minima accettata
 // il volto nel video, senza il bordo (x, y, d), e il quadrato della ripresa che ci finisce dentro (dx, dy, lato): testa e cuffie intere, senza la parete di legno
-const CERCHIO = { x: 1556, y: 797, d: 232, bordo: 9, dx: 50, dy: 60, lato: 620 };
+const CERCHIO = { x: 1556, y: 797, d: 232, bordo: 9, dx: 70, dy: 60, lato: 620 };
 const STRINGI = 0.83;   // quanto si stringe a sinistra l immagine sotto: tutta la libreria finisce prima del cerchio (misurato su ogni tipo, prova-cerchio.js)
 const TRACCE = 0.04;   // secondi fra l inizio dell immagine e quello del suono nella ripresa: oltre, le labbra sono fuori
 const SCARTO = 0.12;   // secondi fra la ripresa e la frase nel mix: oltre, l audio non e quello della ripresa

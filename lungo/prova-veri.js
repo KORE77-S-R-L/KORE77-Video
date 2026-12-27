@@ -25,7 +25,7 @@ const prove = [
   ['frase vera: ripresa muta al secondo esatto, nel cerchio in basso a destra, nome e fonte mai, sottotitolo con le sue parole, il resto uguale', () => {
     const m = monta([vera()], { 'collaudo-1': E1 }, [N], tieni && 'vista'), t = Math.round(m.t * 100) / 100; assert.deepStrictEqual(m.rip, []); assert.deepStrictEqual(m.asset, [`dv${N}.mp4`]);
     assert.ok(m.html.includes(`<video id="dv${N}-v" class="clip" src="assets/dv${N}.mp4" muted playsinline data-start="${t}" data-duration="3"`), 'ripresa');
-    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1547px;top:788px;width:250px;height:250px;border-radius:50%', 'clip-path:circle(116px at 134.71px 138.45px)'].forEach(x => assert.ok(m.html.includes(x), x)); assert.ok(!/Nome Cognome|intervista di prova|agosto 2026/i.test(m.html + m.srt), 'la fonte non si scrive');
+    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1547px;top:788px;width:250px;height:250px;border-radius:50%', 'clip-path:circle(116px at 142.19px 138.45px)'].forEach(x => assert.ok(m.html.includes(x), x)); assert.ok(!/Nome Cognome|intervista di prova|agosto 2026/i.test(m.html + m.srt), 'la fonte non si scrive');
     assert.ok(m.srt.split('\n\n')[N - 1].endsWith('Il sito era solo il sintomo, non la causa.')); assert.strictEqual(m.srt.split('\n\n').filter((x, i) => x !== sempre.srt.split('\n\n')[i]).length, 1);
     assert.strictEqual(m.html.split('\n').filter(r => !/dv\d+/.test(r)).join('\n'), sempre.html, 'la scena sotto non cambia');
   }],
