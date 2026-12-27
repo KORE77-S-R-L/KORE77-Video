@@ -77,7 +77,8 @@ function reel(d, o) {
   // arrivo con l elenco da salvare (rc.arrivo.lista, solo nei collaudi): tre battiti passano dai primi due punti all arrivo, che va letto con calma
   const elenco = /^collaudo-/.test(d.id || '') && Array.isArray(rc.arrivo.lista) && rc.arrivo.lista.length >= 3 && rc.arrivo.lista.length <= 5 ? rc.arrivo.lista.map(String) : null;
   if (elenco) { R.TAGLI = [r2(R.COP + R.PUNTO - 2 * p), r2(R.COP + 2 * R.PUNTO - 3 * p)]; R.C0 = r2(R.COP + 3 * R.PUNTO - 3 * p); }
-  const C0 = R.C0, ora = i => !elenco ? r2(R.COP + i * R.PUNTO) : [R.COP].concat(R.TAGLI, C0)[i], sim = rc.blocco.simbolo;
+  if (rc.arrivo.tipo === 'schermi in uno') R.C0 = r2(R.COP + 3 * R.PUNTO - p);   // i tre schermi si uniscono prima che arrivi il testo: un battito passa dall ultimo punto al finale, che si legge per almeno 2 secondi
+  const C0 = R.C0, ora = i => i === 3 ? C0 : !elenco ? r2(R.COP + i * R.PUNTO) : [R.COP].concat(R.TAGLI, C0)[i], sim = rc.blocco.simbolo;
   const ft = (s, da, al, t) => tl.push(`tl.fromTo('${s}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(t)});`);
   const to = (s, al, t) => tl.push(`tl.to('${s}', ${JSON.stringify(al)}, ${r2(t)});`);
   const clip = (id, a, b, html, z, traccia) => el.push(`<div id="${id}" class="clip" data-start="${r2(a)}" data-duration="${r2(b - a)}" data-track-index="${traccia}" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;z-index:${z};">${html}</div>`);
