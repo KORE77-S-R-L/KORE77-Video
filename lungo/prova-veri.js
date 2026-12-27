@@ -25,7 +25,7 @@ const prove = [
   ['frase vera: ripresa muta al secondo esatto, frase e fonte scritte, sottotitolo con le sue parole, il resto uguale', () => {
     const m = monta([vera()], { 'collaudo-1': E1 }, [N], tieni && 'vista'), t = Math.round(m.t * 100) / 100; assert.deepStrictEqual(m.rip, []); assert.deepStrictEqual(m.asset, [`dv${N}.mp4`]);
     assert.ok(m.html.includes(`<video id="dv${N}-v" class="clip" src="assets/dv${N}.mp4" muted playsinline data-start="${t}" data-duration="3"`), 'ripresa');
-    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1040px;top:90px;width:800px;height:900px', '>Nome Cognome<', '>Intervista di prova, agosto 2026<'].forEach(x => assert.ok(m.html.includes(x), x));
+    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1040px;top:60px;width:800px;height:900px', '>Nome Cognome<', '>Intervista di prova, agosto 2026<'].forEach(x => assert.ok(m.html.includes(x), x));
     assert.ok(m.srt.split('\n\n')[N - 1].endsWith('Il sito era solo il sintomo, non la causa.')); assert.strictEqual(m.srt.split('\n\n').filter((x, i) => x !== sempre.srt.split('\n\n')[i]).length, 1);
     assert.strictEqual(m.html.split('\n').filter(r => !/dv\d+/.test(r)).join('\n'), sempre.html, 'la scena sotto non cambia');
   }],

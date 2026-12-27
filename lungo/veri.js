@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const RIQUADRO = { x: 1040, y: 90, w: 800, h: 900 };   // dove sta Dino, a destra: guarda verso le parole. Misura della ripresa nei reel, senza sgranarla
+const RIQUADRO = { x: 1040, y: 60, w: 800, h: 900 };   // dove sta Dino, a destra: guarda verso le parole. Misura della ripresa nei reel, senza sgranarla
 const TRACCE = 0.04;   // secondi fra l inizio dell immagine e quello del suono nella ripresa: oltre, le labbra sono fuori
 const SCARTO = 0.12;   // secondi fra la ripresa e la frase nel mix: oltre, l audio non e quello della ripresa
 
