@@ -4,7 +4,7 @@
 'use strict';
 const { capo, CAPI } = require('./disegni/capo.js');
 const { tempi, esempio } = require('./disegni/tempi.js');
-const { largo, fondo, stringhe } = require('./disegni/spazio.js');
+const { largo, fondo, stringhe, vera, entro } = require('./disegni/spazio.js');
 module.exports = {
   tipo: 'promo',
   controlla(s, t, ko) {
@@ -17,7 +17,8 @@ module.exports = {
   disegna(c, s) {
     const { ev, id, b, C, box, tw, entra, to, riga, esc, r2 } = c, quando = tempi(c, s), nomi = s.canali.concat(s.fisso ? [s.fisso[0]] : []), n = nomi.length, W = largo(c), hg = 96, hs = W ? 0 : 84, gap = 18, x = b.x, w = b.w, y0 = b.y + hg + 20, h = (b.h - hg - 20 - (W ? 0 : hs + 20) - gap * (n - 1)) / n;
     const t0 = quando(0, 0.6), t1 = Math.max(t0 + 0.8, quando(1, 1.9)), t2 = quando(2, 2.8), px = Math.round(hg), fn = riga(nomi.reduce((m, q) => (q.length > m.length ? q : m), ''), w * (W ? 0.3 : 0.42), 50, 0.64), fp = Math.min(72, Math.round(h * 0.6));
-    box('g', x, b.y, w, hg, 'mo', '', `<div class="mo" style="left:0;top:0;">${capo(s.disegno, px, C, c.id)}</div><div class="mo mo-t" style="left:${px + 24}px;top:4px;font-size:42px;">${esc(s.capo)}</div><div class="mo" style="left:${px + 24}px;top:54px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>` +
+    const fc = entro(s.capo, w - px - 24 - 84 - Math.max(vera('Promozione', 36, 't'), vera(s.giorno, 36, 't')), 42, 't');   // il nome del capo non finisce sotto l etichetta a destra
+    box('g', x, b.y, w, hg, 'mo', '', `<div class="mo" style="left:0;top:0;">${capo(s.disegno, px, C, c.id)}</div><div class="mo mo-t" style="left:${px + 24}px;top:4px;font-size:${fc}px;">${esc(s.capo)}</div><div class="mo" style="left:${px + 24}px;top:54px;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};">esempio</div>` +
       `<div class="mo mo-f mo-t" id="${id}-gp" style="right:0;top:12px;height:72px;padding:0 30px;border-radius:36px;background:${C.pieno};color:${C.suPieno};font-size:36px;opacity:0;">Promozione</div><div class="mo mo-f mo-t" id="${id}-gl" style="right:0;top:12px;height:72px;padding:0 30px;border-radius:36px;border:4px solid ${C.oro};box-sizing:border-box;font-size:36px;opacity:0;">${esc(s.giorno)}</div>`);
     entra('g', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0);
     tw('gp', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(1.6)' }, t0); ev('comparsa', 'gp'); to('gp', { opacity: 0, duration: 0.15 }, t1); tw('gl', { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: 0.25 }, t1 + 0.15);
