@@ -26,7 +26,7 @@ def graffi(m, forza, scala):                   # satinatura: la rugosita cambia 
     u.inputs[3].default_value, u.inputs[4].default_value = base * (1 - forza), base * (1 + forza)
     t.links.new(c.outputs['Object'], p.inputs[0]); t.links.new(p.outputs[0], r.inputs['Vector']); t.links.new(r.outputs[0], u.inputs[0]); t.links.new(u.outputs[0], b.inputs['Roughness']); return m
 ORO = graffi(mat('oro', 'D9B25F', Metallic=1.0, Roughness=0.22), 0.45, (1, 14, 14)); ORO_L = mat('oro_lucido', 'E2BD6B', Metallic=1.0, Roughness=0.09)
-SMALTO = mat('smalto', 'FBF3E2', Roughness=0.25); BLU = mat('blu', '0F1E3D', Roughness=0.2); AVORIO = mat('avorio', 'F6EEDD', Roughness=0.35); ROSSO = mat('rosso', 'B3261E', Roughness=0.22)
+PIASTRA = mat('piastra', '1A2B52', Metallic=0.9, Roughness=0.42); SMALTO = mat('smalto', 'FBF3E2', Roughness=0.25); BLU = mat('blu', '0F1E3D', Roughness=0.2); AVORIO = mat('avorio', 'F6EEDD', Roughness=0.35); ROSSO = mat('rosso', 'B3261E', Roughness=0.22); SPENTO = mat('spento', '24365C', Roughness=0.3)
 for m_, h_, e_ in ((SMALTO, 'FBF3E2', 0.22), (ROSSO, 'C22A20', 0.35), (AVORIO, 'F6EEDD', 0.25)): m_.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lin(h_); m_.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = e_   # dentro il vetro la luce arriva poca: i numeri si devono leggere
 VETRO = mat('vetro', 'FFFFFF', Roughness=0.0, IOR=1.46); VETRO.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 1
 va = VETRO.node_tree.nodes.new('ShaderNodeVolumeAbsorption'); va.inputs['Color'].default_value = lin('4F86E8'); va.inputs['Density'].default_value = float(arg('tinta', '0.85'))
@@ -51,21 +51,21 @@ def scritta(testo, alt, m, padre, pos, spess=0.012, centro=True, rot=(math.pi / 
     c.space_character = 1.06; o = link(bpy.data.objects.new(testo, c), padre); o.rotation_euler = rot; o.location = pos; return o
 
 # ---------- un blocco: vetro, anima d oro, contatore a sei facce ----------
-W, D, H, PASSO, RT, XT = 3.0, 1.5, 1.42, 1.58, 0.62, 0.90
+W, D, H, PASSO, RT, XT = 3.3, 1.5, 1.42, 1.58, 0.62, 1.06
 FACCIA = RT * math.cos(math.pi / 6)
 def blocco(nome, z, cifre):
     p = link(bpy.data.objects.new('perno_' + nome, None)); p.location = (0, 0, z)
     cubo('vetro_' + nome, W, D, H, VETRO, 0.10, p, seg=6)
-    for s in (-1, 1): cubo('guancia', 0.05, 1.12, 1.12, ORO, 0.02, p, (XT + s * 0.48, 0, 0))           # le due piastre che reggono il contatore
+    for s in (-1, 1): cubo('guancia', 0.05, 1.12, 1.12, PIASTRA, 0.02, p, (XT + s * 0.48, 0, 0))           # le due piastre che reggono il contatore
     prisma('perno', 32, 0.07, 1.16, ORO_L, 0.01, p, (XT, 0, 0))
     t = link(bpy.data.objects.new('tamburo_' + nome, None), p); t.location = (XT, 0, 0); esa = prisma('esagono', 6, RT, 0.88, ORO, 0.018, t)
     esa.rotation_euler = (0, 0, 0)
     for i, c in enumerate(cifre):                                                                       # una faccia ogni 60 gradi, la prima verso la camera
         f = link(bpy.data.objects.new('faccia', None), t); f.rotation_euler = (math.radians(60 * i), 0, 0)
-        rossa = nome == 'SITO' and c == '1'; cubo('smalto', 0.78, 0.02, 0.52, ROSSO if rossa else SMALTO, 0.03, f, (0, -FACCIA - 0.004, 0), 3); scritta(c, 0.40, AVORIO if rossa else BLU, f, (0, -FACCIA - 0.022, -0.20), 0.010)
-    scritta(nome, 0.200, AVORIO, p, (-1.36, -D / 2 - 0.012, -0.106), 0.014, False)
+        rossa = nome == 'SITO' and c == '1'; cubo('smalto', 0.78, 0.02, 0.52, ROSSO if rossa else SMALTO if c != ' ' else SPENTO, 0.03, f, (0, -FACCIA - 0.004, 0), 3); c == ' ' or scritta(c, 0.40, AVORIO if rossa else BLU, f, (0, -FACCIA - 0.022, -0.20), 0.010)
+    scritta(nome, 0.235, AVORIO, p, (-1.44, -D / 2 - 0.012, -0.1175), 0.014, False)
     return p, t, esa
-B = {n: blocco(n, z, c) for n, z, c in (('NEGOZIO', -PASSO, '012345'), ('MAGAZZINO', 0, '012345'), ('SITO', PASSO, '012345'))}
+B = {n: blocco(n, z, c) for n, z, c in (('NEGOZIO', -PASSO, '0     '), ('MAGAZZINO', 0, '0     '), ('SITO', PASSO, '01    '))}
 # esagono: con create_cone la prima faccia piatta va portata davanti (-y)
 import itertools
 me = B['SITO'][2].data
@@ -73,7 +73,7 @@ nz = min((p for p in me.polygons if abs(p.normal.x) < 0.1), key=lambda p: p.norm
 for b in B.values(): b[2].rotation_euler = (GIRO, 0, 0)
 UNO = math.radians(-60)                          # la faccia 1 davanti
 ASTA = prisma('asta', 48, 0.085, 5.2, ORO_L, 0.03, None, (0, 0, 0), 'z'); PUNTA = 2.6
-XA = 0.22
+XA = 0.42
 
 # ---------- fondo e luci: tre softbox lunghi, come sul set di un orologio ----------
 def piano(nome, w, h, m, pos, rot): bpy.ops.mesh.primitive_plane_add(size=1, location=pos, rotation=rot); o = bpy.context.object; o.scale = (w, h, 1); o.data.materials.append(m); return o
@@ -100,7 +100,7 @@ def stato(t):                                    # 1 = tutto fuori asse, 0 = all
     return 1 - scatta((t - 0.85) / 1.25)
 for f in range(N + 1):
     t = f / FPS; s = stato(t); p, tam, _ = B['SITO']; respiro = 0.012 * math.sin(t * 1.7)
-    p.rotation_euler = (0, 0, math.radians(-15 * s)); p.location = (0.30 * s, -0.12 * s, PASSO + 0.40 * s + respiro * s); p.keyframe_insert('location', frame=f); p.keyframe_insert('rotation_euler', frame=f)
+    p.rotation_euler = (0, 0, math.radians(-11 * s)); p.location = (0.30 * s, -0.12 * s, PASSO + 0.40 * s + respiro * s); p.keyframe_insert('location', frame=f); p.keyframe_insert('rotation_euler', frame=f)
     giro = dolce((t - 1.05) / 0.75) if SCENA == 'b' else 0
     tam.rotation_euler = (UNO * (1 - giro), 0, 0); tam.keyframe_insert('rotation_euler', frame=f)
     su = dolce((t - 1.95) / 0.7) if SCENA == 'b' else 0                                                # l asta sale quando il foro torna in linea
@@ -114,8 +114,8 @@ cam.dof.use_dof = True; cam.dof.aperture_fstop = {'a': 0.16, 'b': 0.16, 'm': 0.1
 def vista(t):                                    # centro, distanza, azimut, alzo, punto a fuoco: sempre in movimento, mai fermo
     k = t / (N / FPS); d = dolce(k) * 0.55 + k * 0.45
     if SCENA == 'm': return Vector((1.05 - 0.22 * d, -0.6, PASSO + 0.40)), 5.4 - 0.7 * d, 26 - 20 * d, 7 + 3 * d, Vector((1.1, -0.95, PASSO + 0.40))
-    if SCENA == 'a': j = dolce(t / 2.9); return Vector((0.95 - 0.79 * j, 0, PASSO + 0.30 - 1.26 * j)), 7.4 + 7.5 * j + 0.5 * k, 20 - 13 * j - 2 * k, 9 - 1 * j, Vector((0.9, -0.85, PASSO + 0.35 - 0.9 * j))     # una sola carrellata: dal numero rosso ai tre blocchi
-    return Vector((0.05, 0, 0.50)), 14.6 - 1.4 * d, 11 - 19 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
+    if SCENA == 'a': j = dolce(t / 2.9); return Vector((0.95 - 0.79 * j, 0, PASSO + 0.30 - 1.26 * j)), 7.6 + 8.0 * j + 0.5 * k, 15 - 9 * j - 2 * k, 9 - 1 * j, Vector((0.9, -0.85, PASSO + 0.35 - 0.9 * j))     # una sola carrellata: dal numero rosso ai tre blocchi
+    return Vector((0.05, 0, 0.50)), 15.6 - 1.4 * d, 8 - 15 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
 for f in range(N + 1):
     c, dist, az, al, fu = vista(f / FPS); az, al = math.radians(az), math.radians(al); dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al)))
     co.location = c + dire * dist; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (fu - co.location).dot(-dire)

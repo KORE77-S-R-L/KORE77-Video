@@ -1,1 +1,1 @@
-[{"n":"pa","a":"--scena a --quadri 0,15,30,45,60,80,119 --campioni 12 --scala 35"},{"n":"pb","a":"--scena b --quadri 82,92,102,134 --campioni 12 --scala 35"}]
+[{"n":"pa","a":"--scena a --quadri 0,30,60,119 --campioni 14 --scala 40"},{"n":"pb","a":"--scena b --quadri 0,45,60,134 --campioni 14 --scala 40"}]
