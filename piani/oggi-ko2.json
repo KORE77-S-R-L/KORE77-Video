@@ -1,0 +1,92 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "a": [
+   "Siamo KORE77: partiamo dai dati, e solo dopo dalla grafica.",
+   "Chi lavora con KORE77 parte dai dati, e solo dopo dalla grafica.",
+   "Siamo KORE77."
+  ],
+  "b": [
+   "Siamo KORE77: partiamo dai dati, e solo dopo dalla grafica.",
+   "Chi lavora con KORE77 parte dai dati, e solo dopo dalla grafica.",
+   "Siamo KORE77."
+  ],
+  "c": [
+   "Siamo KORE77: partiamo dai dati, e solo dopo dalla grafica.",
+   "Chi lavora con KORE77 parte dai dati, e solo dopo dalla grafica.",
+   "Siamo KORE77."
+  ]
+ },
+ "detti": {
+  "a": [
+   "Siamo kòresettantasette: partiamo dai dati, e solo dopo dalla grafica.",
+   "Chi lavora con kòresettantasette parte dai dati, e solo dopo dalla grafica.",
+   "Siamo kòresettantasette."
+  ],
+  "b": [
+   "Siamo còresettantasette: partiamo dai dati, e solo dopo dalla grafica.",
+   "Chi lavora con còresettantasette parte dai dati, e solo dopo dalla grafica.",
+   "Siamo còresettantasette."
+  ],
+  "c": [
+   "Siamo kòre-settantasette: partiamo dai dati, e solo dopo dalla grafica.",
+   "Chi lavora con kòre-settantasette parte dai dati, e solo dopo dalla grafica.",
+   "Siamo kòre-settantasette."
+  ]
+ },
+ "modo": "rimisura",
+ "due": true,
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "a",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w1",
+    "b",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w1",
+    "c",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 7000
+}

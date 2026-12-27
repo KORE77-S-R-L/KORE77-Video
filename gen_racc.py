@@ -8,6 +8,10 @@ if motore == 'oggi':
     torch.set_num_threads(os.cpu_count()); m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
 D = lambda n, p, t: (P.get('detti', {}).get(n) or {p: None})[p] or V.pron(t)   # grafia di K-Hub se c e, altrimenti quella di voce.py
 fatte = 0; peggio = 0
+if P.get('modo') == 'rimisura':   # prese gia fatte: solo misure e seconda lettura
+    import glob
+    for w in sorted(glob.glob('/tmp/mat/ri_*.ogg')): subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', w, '-ar', '24000', '-ac', '1', f'{O}/{os.path.basename(w)[3:-4]}.wav'], check=True)
+    raise SystemExit(0)
 if P.get('modo') == 'converti':   # prese gia scelte portate sul timbro del riferimento, con la conversione dello stesso motore; l ultima condizione e la presa com era
     import glob, re; from chatterbox.vc import ChatterboxVC
     vc = ChatterboxVC(m.s3gen, 'cpu')
