@@ -177,6 +177,8 @@ jobs:
           node lungo/blocco.js --prova   # volto di Dino mai in un artefatto in chiaro (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
+          node lungo/controllo-finito.js --prova   # tracce, durata, salti e buchi del file finito (27/12)
+          node lungo/scene-finite.js --prova
           NODE_PATH=/tmp/hf/node_modules node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
           node -e "const l=require('./lungo/limiti.json');if(!(l.mediaMaxByte>1e6&&l.altezzaMin>=720&&l.salta>=0))process.exit(1)"   # letto dal passo dei media e da K-Hub
@@ -692,6 +694,8 @@ jobs:
         run: |
           set -o pipefail
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
+          node lungo/controllo-finito.js uscita/video.mp4 mix/tempi.json ko/finale.txt   # 27/12: tracce, durata, salti e buchi nel suono fermano qui
+          node lungo/scene-finite.js uscita/video.mp4 lavoro/copione.json mix/tempi.json uscita ko/finale.txt   # un fotogramma per ogni scena, a disegno finito (li guarda K-Hub)
           node lungo/estratti.js video uscita/video.mp4 frasi mix/tempi.json || { mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: suono' > ko/finale.txt; exit 1; }   # 27/12
           cp mix/voti-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
