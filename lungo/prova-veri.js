@@ -22,10 +22,10 @@ function monta(veri, file, audio, nome) {
 const E1 = finta('e1.mp4', DUR), sempre = monta(), resta = (m, r) => { assert.strictEqual(m.html, sempre.html, 'scena di sempre'); assert.strictEqual(m.srt, sempre.srt); assert.deepStrictEqual(m.asset, []); assert.ok(m.rip.length >= 1 && r.test(m.rip.join(' | ')), JSON.stringify(m.rip)); };
 const prove = [
   ['senza veri: progetto identico, nessun ripiego', () => { const m = monta(null, { 'collaudo-1': E1 }, [N]); assert.strictEqual(m.html, sempre.html); assert.deepStrictEqual(m.rip, []); }],
-  ['frase vera: ripresa muta al secondo esatto, frase e fonte scritte, sottotitolo con le sue parole, il resto uguale', () => {
+  ['frase vera: ripresa muta al secondo esatto, frase e nome scritti, fonte mai, sottotitolo con le sue parole, il resto uguale', () => {
     const m = monta([vera()], { 'collaudo-1': E1 }, [N], tieni && 'vista'), t = Math.round(m.t * 100) / 100; assert.deepStrictEqual(m.rip, []); assert.deepStrictEqual(m.asset, [`dv${N}.mp4`]);
     assert.ok(m.html.includes(`<video id="dv${N}-v" class="clip" src="assets/dv${N}.mp4" muted playsinline data-start="${t}" data-duration="3"`), 'ripresa');
-    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1040px;top:60px;width:800px;height:900px', '>Nome Cognome<', '>Intervista di prova, agosto 2026<'].forEach(x => assert.ok(m.html.includes(x), x));
+    ['&quot;Il sito era solo il sintomo, non la causa.&quot;', 'left:1040px;top:60px;width:800px;height:900px', '>Nome Cognome<'].forEach(x => assert.ok(m.html.includes(x), x)); assert.ok(!/intervista di prova|agosto 2026/i.test(m.html + m.srt), 'la fonte non si scrive');
     assert.ok(m.srt.split('\n\n')[N - 1].endsWith('Il sito era solo il sintomo, non la causa.')); assert.strictEqual(m.srt.split('\n\n').filter((x, i) => x !== sempre.srt.split('\n\n')[i]).length, 1);
     assert.strictEqual(m.html.split('\n').filter(r => !/dv\d+/.test(r)).join('\n'), sempre.html, 'la scena sotto non cambia');
   }],
@@ -40,7 +40,7 @@ const prove = [
   ['la stessa ripresa due volte, o due sulla stessa frase: solo la prima', () => { const a = monta([vera(), vera({ frase: 2 })], { 'collaudo-1': E1 }, [N, N + 1]); assert.deepStrictEqual(a.asset, [`dv${N}.mp4`]); assert.ok(/ripetuta/.test(a.rip.join())); const b = monta([vera(), vera({ id: 'collaudo-2' })], { 'collaudo-1': E1, 'collaudo-2': E1 }, [N]); assert.strictEqual(b.asset.length, 1); }],
   ['fonte vera obbligatoria: con un id vero serve il nome di Dino e il luogo, se no resta la voce', () => {
     ['Nome Cognome, intervista di prova', 'Dino Allodi', 'Dino Allodi, ', 'Intervista a Dino Allodi, radio'].forEach(fonte => resta(monta([vera({ id: 'E9', fonte })], { E9: E1 }, [N]), /fonte senza il nome/));
-    const d = monta([vera({ id: 'E9', fonte: 'Dino Allodi, collaudo' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]); assert.deepStrictEqual(d.rip, []); assert.ok(d.html.includes('>Dino Allodi, founder di KORE77<'), 'chi parla');
+    const d = monta([vera({ id: 'E9', fonte: 'Dino Allodi, collaudo' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]); assert.deepStrictEqual(d.rip, []); assert.ok(d.html.includes('>Dino Allodi, founder di KORE77<'), 'chi parla'); assert.ok(!/collaudo/i.test(d.html), 'fonte non scritta');
   }],
   ['immagine e suono della ripresa sfasati di 100 ms: resta la voce', () => {
     const f = path.join(base, 'sfasata.mp4'); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-itsoffset', '0.1', '-i', E1, '-i', E1, '-map', '0:v', '-map', '1:a', '-c', 'copy', f]); resta(monta([vera()], { 'collaudo-1': f }, [N]), /partono a 100 ms/);
