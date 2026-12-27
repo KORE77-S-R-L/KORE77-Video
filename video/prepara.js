@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const SCENE = require('./scene');
+const SCENE = require('./scene'), PIENO = require('./pieno.js');
 const RACCONTO = require('./racconto/index.js');
 // testi e dati delle scene: niente caratteri di controllo, lunghezze e profondita limitate
 const pulisciDati = (v, max = 60) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, max) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(x => pulisciDati(x, max)) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k], max); return o; }, {}) : '';
@@ -303,6 +303,8 @@ async function main() {
     let m = null, ko;
     try { m = pulisciDati(d.mostra); ko = problemiScene(m, dati.durata); } catch (e) { ko = ['controllo delle scene non riuscito']; }
     if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else dati.mostra = m;
+    // fondi pieni che non reggono: restano le scene di sempre, e anche questo si scrive in regia.json invece che solo nel log (audit 2026-12-27)
+    if (dati.mostra) { const p = motivoPieno(dati); if (p) { ripiego = p; delete dati.mostra.pieno; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'pieno', motivo: p })); } }
   }
   if (racconto) dati.racconto = racconto;
   else if (koRacconto.length) { ripiego = 'racconto non valido: ' + koRacconto.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'racconto', motivo: koRacconto.join('; ') })); }
@@ -318,7 +320,7 @@ async function main() {
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
   // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
   const senzaVoce = (!!dati.mostra || !!dati.racconto) && !!(d.voce && typeof d.voce === 'object');
-  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.racconto ? 'racconto' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
+  if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); if (ripiego) console.log('regia.json resta quello del ripiego'); else fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.racconto ? 'racconto' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
   const voce = reel && !scaletta && !senzaVoce && !voceSenzaConsegna(d) ? voceDati(d) : null;
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
   // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo
@@ -334,6 +336,12 @@ async function main() {
 }
 /** Le scene con le regole dei reel e la durata vera, le stesse di hf-reel.js: se no il reel le scarta dopo, senza regia.json, e K-Hub non avvisa (2026-12-27). */
 function problemiScene(m, durata) { return SCENE.controlla({ mostra: m, durata }, true); }
+/** Perche i fondi pieni non si usano ('' se vanno bene o non ci sono): breve, K-Hub ne tiene 120 caratteri, e senza i testi. */
+function motivoPieno(dati) {
+  if (!dati.mostra || !dati.mostra.pieno) return '';
+  let ko; try { ko = PIENO.controlla(dati, SCENE); } catch (e) { ko = ['controllo non riuscito']; }
+  return ko.length ? ('fondi pieni scartati (' + ko.length + '): ' + ko[0].replace(/^pieno[:,] /, '').replace(/(grande|lungo): .*$/, '$1').replace(/"[^"]*"/, 'un testo')).slice(0, 118) : '';
+}
 /** Prova senza rete: node video/prepara.js --prova (motivi del paracadute della voce, mai i testi nel motivo). */
 function prova() {
   const assert = require('assert'), cinque = ['uno', 'due', 'tre', 'quattro', 'cinque'], lunga = new Array(17).fill('parola').join(' ');
@@ -355,6 +363,10 @@ function prova() {
   // le regole dei reel arrivano fin qui: promo mai, strati solo nello standard, codice al massimo 3 righe nel breve
   const es = require('./scene/catalogo.json').tipi, con = (t, x) => ({ copertina: buona, punti: [buona, Object.assign({}, es[t].esempio, x), buona] }), righe = n => ({ righe: Array.from({ length: n }, (x, i) => 'riga ' + i), allarme: 1 });
   assert.deepStrictEqual([['promo', {}], ['strati', {}], ['codice', righe(3)], ['codice', righe(4)]].map(([t, x]) => ['standard', 'breve'].map(d => problemiScene(con(t, x), d).length > 0)), [[true, true], [false, true], [false, false], [false, true]]);
+  // fondi pieni: buoni, assenti, fondo ripetuto, titolo troppo lungo, chiusura non ammessa nei reel; il motivo e breve e senza i testi
+  const pn = (x, y) => Object.assign({ titolo: 'Un titolo', chiusuraTitolo: 'Fine', chiusuraTesto: 'Testo.', durata: 'standard', punti: [1, 2, 3].map(i => ({ titolo: 'Punto ' + i, testo: 'Testo.' })), mostra: Object.assign(con('corsa', {}), { pieno: Object.assign({ fondi: ['notte', 'oro', 'notte', 'avorio', 'notte'] }, x) }) }, y), lungo_ = 'parolaccia '.repeat(30);
+  assert.strictEqual(motivoPieno({ mostra: con('corsa', {}) }) + motivoPieno(pn()), '');
+  [[{ fondi: ['notte', 'notte', 'oro', 'avorio', 'notte'] }], [{}, { titolo: lungo_ }], [{ chiusura: es.promo }], [{ fondi: 3 }]].forEach(a => { const x = motivoPieno(pn(...a)); assert.ok(/^fondi pieni scartati/.test(x) && x.length < 120 && !/parolaccia/.test(x), x); });
   // foto ammesse (2026-12-26): copertine del sito, Drive e video/foto di questo repository al commit intero, niente altro
   const c40 = 'a10a2ce'.padEnd(40, '0'), repo = 'https://raw.githubusercontent.com/KORE77-S-R-L/KORE77-Video/';
   ['https://www.kore77.com/images/blog/covers/1-1-og.jpg', 'https://lh3.googleusercontent.com/d/' + 'A'.repeat(33), repo + c40 + '/video/foto/giacca-grigia.jpg'].forEach(u => assert.ok(fotoOk(u), 'da ammettere: ' + u));

@@ -82,7 +82,7 @@ module.exports = {
           entra('v' + j, { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0);
           to('p' + j, { opacity: 0, duration: 0.05 }, t + 0.6 * c.k); tw('n' + j, { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.18, ease: 'power3.out' }, t + 0.6 * c.k + 0.06); ev('conferma', 'n' + j);
           if (s.vocePrima) { to('w' + j, { opacity: 0, duration: 0.05 }, t + 0.6 * c.k); to('u' + j, { opacity: 1, duration: 0.12 }, t + 0.6 * c.k + 0.06); }
-          if (vuoto) { box('z' + j, X(j), yv, w, hv, 'mo', `box-sizing:border-box;border-radius:14px;border:5px solid ${C.ok};opacity:0;`); to('z' + j, { opacity: 1, duration: 0.15 }, t + 0.6 * c.k + 0.06); }   // il campo compilato non resta tratteggiato
+          if (vuoto) { box('z' + j, X(j), yv, w, hv, 'mo', `box-sizing:border-box;border-radius:14px;border:5px solid ${C.ok};opacity:0;`); to('z' + j, { opacity: 1, duration: 0.15 }, t + 0.6 * c.k + 0.06); if (c.reel) to('v' + j, { borderColor: 'rgba(0,0,0,0)', duration: 0.15 }, t + 0.6 * c.k + 0.06); }   // il campo compilato non resta tratteggiato
           else to('v' + j, { borderColor: C.ok, duration: 0.15 }, t + 0.6 * c.k + 0.06);
         } else { tw('v' + j, { opacity: 0, rotationY: 90 }, { opacity: 1, rotationY: 0, duration: 0.3, ease: 'power2.out' }, t); ev(vuoto ? 'errore' : 'comparsa', 'v' + j); }
       });
