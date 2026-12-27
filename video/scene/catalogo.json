@@ -37,7 +37,7 @@
    "apertura": true,
    "campi": {
     "file": {"tipo":"testo","max":24},
-    "righe": {"tipo":"elenco","min":3,"max":6,"voce":{"tipo":"testo","max":38,"facoltativo":true}},
+    "righe": {"tipo":"elenco","min":3,"max":6,"maxBreve":4,"voce":{"tipo":"testo","max":38,"facoltativo":true}},
     "allarme": {"tipo":"indice","di":"righe"},
     "ok": {"tipo":"testo","max":38},
     "ko": {"tipo":"testo","max":38}

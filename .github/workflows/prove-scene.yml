@@ -68,5 +68,8 @@ jobs:
       - name: Numeri di esempio, la scritta non tocca altri testi
         run: node video/prova-scritta.js
 
+      - name: Frase finale ferma prima che la scena esca
+        run: node video/prova-tempi.js
+
       - name: Copertina, primo punto fermo e intero nella griglia
         run: node video/prova-copertina.js
