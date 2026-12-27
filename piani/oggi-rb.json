@@ -1,0 +1,56 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Usate ogni volta una finestra anonima nuova, se no rivedete la copia salvata sul vostro dispositivo. Una foto troppo pesante rallenta sempre, più o meno allo stesso modo.",
+   "Poi fatevi spiegare se la pagina li chiede sul momento, o li trova già pronti. E fatevi mostrare che cosa vede il cliente quando uno di quei programmi non risponde.",
+   "Se le risposte sono incerte, la grafica può aspettare. Le risposte stanno in una tabella di tre righe.",
+   "Se una casella resta vuota, conviene cominciare proprio da lì. Vuol dire che nessuno sa con sicurezza come arriva quel dato."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w2",
+    "parlato",
+    {
+     "exaggeration": 0.65,
+     "cfg_weight": 0.3,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 7000
+}

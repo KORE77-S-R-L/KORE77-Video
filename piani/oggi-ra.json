@@ -1,0 +1,55 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Quando un sito è lento, viene voglia di rifare la grafica. O di cambiare piattaforma. Sono lavori costosi. E se la causa è altrove, non la toccano. La pagina nuova fa le stesse domande agli stessi programmi.",
+   "C'è anche una scorciatoia: si conserva una copia della pagina, e si mostra quella. La copia si apre in fretta. Ma se il dato di partenza è vecchio, mostra in fretta un dato vecchio.",
+   "Chi visita il sito trova la stessa pagina di prima. Ma adesso arriva in fretta. Per capire se il vostro caso è simile, bastano tre prove. Prima prova: quali pagine sono lente? Spesso non tutte."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w2",
+    "parlato",
+    {
+     "exaggeration": 0.65,
+     "cfg_weight": 0.3,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 6000
+}
