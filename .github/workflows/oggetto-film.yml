@@ -20,7 +20,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
           mkdir -p fuori
-          C='eq=contrast=1.05:saturation=0.92,vignette=PI/6,noise=alls=4:allf=t+u,format=yuv420p'   # la stessa correzione della vetrina
+          C='eq=gamma=1.10:saturation=0.96,noise=alls=4:allf=t+u,format=yuv420p'   # la correzione del 3D della vetrina (monta.js, 4076d06)
           for s in 1 2 3; do
             mkdir -p t/$s; cp pezzi/v-$s*/q*.png t/$s/ ; echo "scena $s: $(ls t/$s | wc -l) fotogrammi"
             ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf "$C" -c:v libx264 -preset slow -crf 14 -movflags +faststart fuori/cartellino-$s.mp4
