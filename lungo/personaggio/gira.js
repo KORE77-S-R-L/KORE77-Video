@@ -40,7 +40,7 @@ async function browser(pagina) {
     // il testo di un errore della pagina non va mai nel log: potrebbe contenere pezzi del volto
     const val = async x => { const r = await cmd('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error('errore nella pagina del volto'); return r.result.value; };
     await cmd('Page.navigate', { url: 'file:///' + path.join(dir, 'v.html').replace(/\\/g, '/').replace(/^\//, '') }); const t0 = Date.now(); while (await val('document.title') !== 'fatto') { if (rotta) throw new Error('errore nella pagina del volto'); if (Date.now() - t0 > 240000) throw new Error('volto non pronto'); await new Promise(o => setTimeout(o, 300)); }
-    if (!await val("typeof disegna==='function'&&Array.isArray(INQUADRA)&&INQUADRA.length===3&&INQUADRA.every(Number.isFinite)")) throw new Error('volto fuori contratto');
+    if (!await val("typeof disegna==='function'&&Array.isArray(INQUADRA)&&INQUADRA.length===3&&INQUADRA.every(Number.isFinite)&&INQUADRA[0]>=0&&INQUADRA[1]>=0&&INQUADRA[2]>0&&INQUADRA[0]+INQUADRA[2]<=c.width&&INQUADRA[1]+INQUADRA[2]<=c.height")) throw new Error('volto fuori contratto');
     await val(`window.__o=document.createElement('canvas');__o.width=__o.height=${LATO};window.__x=__o.getContext('2d');__x.imageSmoothingQuality='high';window.__f=q=>{disegna(q);const [x,y,l]=INQUADRA;__x.drawImage(c,x,y,l,l,0,0,${LATO},${LATO});return __o.toDataURL('image/png').slice(22)};1`);
     return { foto: async q => { const b = Buffer.from(await val('__f(' + JSON.stringify(q) + ')'), 'base64'); if (fuori.length) throw new Error('la pagina del volto cerca la rete'); return b; }, via };
   } catch (e) { await via(); throw e; }
