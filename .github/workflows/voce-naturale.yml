@@ -37,7 +37,7 @@ jobs:
       - name: Materiale
         env:
           NV_N: "79"
-          NV_SHA: f048466031643be4073ead26c01f8e372af69af3f3383cd851db84a9b49c9e6e
+          NV_SHA: 5c4b969d5fdfc9ff80794e644ddc0ff767795f1ab7a2f9a53c9b2599d3aec2aa
           NV_CHIAVE: ${{ secrets.NV_CHIAVE }}
           NV_01: ${{ secrets.NV_01 }}
           NV_02: ${{ secrets.NV_02 }}
@@ -123,7 +123,7 @@ jobs:
       - name: Prese e misure, senza rete
         timeout-minutes: 52
         run: |
-          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 MINUTI=36 python gen_racc.py "$MOTORE" "$GIRI" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 MINUTI=28 python gen_racc.py "$MOTORE" "$GIRI" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python misura_racc.py "$MOTORE" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python lettura2.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
       - name: Cifra
