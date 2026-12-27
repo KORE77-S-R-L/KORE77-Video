@@ -1,7 +1,7 @@
 /**
  * Ultimo blocco prima degli artefatti (27/12, audit): repository pubblico, il volto e la voce vera di Dino non escono mai in chiaro, nemmeno in
  * un fotogramma di controllo, e non basta che K-Hub non lo chieda. Un video con frasi vere passa solo con la consegna cifrata (lungo/consegna.pub);
- * la consegna privata dei video lunghi, quando ci sara, avra la sua strada prima dei file in chiaro e il suo caso in "cifrata".
+ * o con la consegna privata chiesta da K-Hub (lungo/privata.sh), che ha la sua strada prima dei file in chiaro.
  *   node lungo/blocco.js video scelta.json   uscita 1 se nel video c e Dino, o se non si sa, e i file uscirebbero in chiaro
  *   node lungo/blocco.js ko <cartella>       negli artefatti dei difetti restano solo testi piccoli (.txt e .json)
  *   node lungo/blocco.js --prova
@@ -9,7 +9,9 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const MAX_KO = 200 * 1024;
-const cifrata = () => fs.existsSync(path.join(__dirname, 'consegna.pub'));
+/** Consegna privata chiesta nei dati del lancio, nella forma giusta: qualunque dubbio vale no. */
+function privata(f) { try { const c = JSON.parse(JSON.parse(fs.readFileSync(f || '', 'utf8')).inputs.dati).consegna; return c.v === 1 && /^[0-9a-f]{32}$/.test(String(c.lancio)) && Array.isArray(c.blocchi) && c.blocchi.length > 0; } catch (e) { return false; } }
+const cifrata = () => fs.existsSync(path.join(__dirname, 'consegna.pub')) || privata(process.env.GITHUB_EVENT_PATH);
 /** true solo se si sa per certo che nel video non c e nessuna ripresa vera: un file che manca o illeggibile ferma il lavoro. */
 function senzaDino(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')).veri === false; } catch (e) { return false; } }
 function pulisciKo(dir) {
@@ -22,13 +24,15 @@ function prova() {
   try {
     assert.strictEqual(scrivi('{"veri": false}'), true); assert.strictEqual(scrivi('{"veri":false,"no":{"E1":"assente"}}'), true);
     ['{"veri":true,"no":{}}', '{}', 'null', '', '{"veri":"false"}', '{"veri":0}'].forEach(t => assert.strictEqual(scrivi(t), false, t)); assert.strictEqual(senzaDino(path.join(W, 'manca.json')), false);
+    const ev = c => { fs.writeFileSync(f, JSON.stringify({ inputs: { dati: JSON.stringify({ id: 'x', consegna: c }) } })); return privata(f); }, L = 'a'.repeat(32);
+    assert.strictEqual(ev({ v: 1, lancio: L, blocchi: ['x'] }), true); [undefined, null, true, {}, { v: 2, lancio: L, blocchi: ['x'] }, { v: 1, lancio: 'x', blocchi: ['x'] }, { v: 1, lancio: L, blocchi: [] }, { v: 1, lancio: L }].forEach(c => assert.strictEqual(ev(c), false)); assert.strictEqual(privata(undefined), false); assert.strictEqual(privata(path.join(W, 'manca.json')), false);
     const k = path.join(W, 'ko'); assert.strictEqual(pulisciKo(k), 0); fs.mkdirSync(path.join(k, 'dentro.txt'), { recursive: true });
     ['finale.txt', 'riparate-finale.json', 'verifica-1.jpg', 'video.mp4', 'pezzo.wav', 'x.txt.png'].forEach(x => fs.writeFileSync(path.join(k, x), 'x')); fs.writeFileSync(path.join(k, 'grosso.txt'), Buffer.alloc(MAX_KO + 1));
     assert.strictEqual(pulisciKo(k), 6); assert.deepStrictEqual(fs.readdirSync(k).sort(), ['finale.txt', 'riparate-finale.json']);
   } finally { fs.rmSync(W, { recursive: true, force: true }); }
   console.log('blocco.js: prova ok');
 }
-module.exports = { senzaDino, pulisciKo };
+module.exports = { senzaDino, pulisciKo, privata };
 if (require.main === module) {
   const [c, a] = process.argv.slice(2);
   if (c === '--prova') prova();
