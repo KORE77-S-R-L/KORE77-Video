@@ -25,6 +25,7 @@ const VERA = require('./scene/disegni/spazio.js').vera;
 const EV = require('./scene/disegni/eventi.js');
 const RA = require('./racconto/index.js');   // reel a racconto, a tutto schermo e a pezzi: solo con d.racconto
 const PI = require('./pieno.js');   // reel a fondi pieni, solo se i dati lo chiedono
+const TAGLIO = require('./taglio.js');   // taglio veloce fra i punti, solo se i dati lo chiedono
 
 const W = 1080, FPS = 30;
 let H = 1920;
@@ -383,7 +384,8 @@ function reel(d, assets) {
   const ENTRA = mo ? 0.05 : 0;   // con le scene: la nuova entra appena la vecchia e uscita, senza scritte sovrapposte e con un vuoto mai sopra 0,3 s (audit 2026-12-25)
   const PRIMA = mo || R.RAF ? 0 : 0.1;   // senza scene la chiusura parte mentre l ultima scheda esce: niente schermo vuoto; tagli, voce e musica restano ai loro tempi (audit 2026-12-25)
   punti.forEach((p, k) => {
-    const a = R.COP + k * R.PUNTO - ENTRA, b = R.COP + (k + 1) * R.PUNTO, id = 'p' + k;
+    const TG = mo && mo.passaggio === 'corsa', arriva = TG && k > 0, corre = TG && k < 2;   // taglio veloce fra i punti (video/taglio.js)
+    const a = R.COP + k * R.PUNTO - (arriva ? 0 : ENTRA), b = R.COP + (k + 1) * R.PUNTO, id = 'p' + k;
     const conFoto = scene ? p.f : null, ms = mo ? mo.punti[k] : null;
     let x = '';
     let y0;
@@ -392,7 +394,7 @@ function reel(d, assets) {
       x += riquadroFoto(id + '-ph', conFoto, p.box, fotoX(mis.w), G.fTop, mis.w, mis.h, 20, true);
       y0 = G.fTesto - (G.fH - mis.h);   // il testo segue la foto
     } else if (ms) {
-      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello, breve: d.durata === 'breve', eventi: EVENTI, scritta: M.scritte(mo)[k + 1] })}</div>`;
+      x += `<div id="${id}-mo" class="mo-s" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;">${M.scena(id + '-m', ms, { x: SX, y: G.moTop, w: L, h: G.moH }, a, b - a, tl, false, { tema: d.modello, breve: d.durata === 'breve', eventi: EVENTI, scritta: M.scritte(mo)[k + 1], ...(TG ? M.inCorsa(k) : {}) })}</div>`;
       y0 = G.moTop + G.moH + 44;
     } else y0 = G.pTop;
     const nPt = conFoto ? 64 : G.num;
@@ -402,7 +404,7 @@ function reel(d, assets) {
     const xPt = corpo(testo, L, conFoto ? 38 : G.txt, 30, 0.53, conFoto ? 3 : 4);
     x += `<div class="tit" id="${id}-t" style="width:${L}px;font-size:${tPt}px;text-transform:none;">${parole(p.titolo)}</div>`;
     x += `<div class="txt" id="${id}-x" style="width:${L}px;font-size:${xPt}px;margin-top:22px;">${esc(testo)}</div></div>`;
-    clip('s-' + id, a, b, x, '', 2);
+    clip('s-' + id, a, b, TG ? TAGLIO.avvolgi(id, x, W, H) : x, '', 2);
     if (conFoto) {
       tl.push(`tl.fromTo('#${id}-ph', { opacity: 0, clipPath: 'inset(0 0 100% 0 round 20px)' }, { opacity: 1, clipPath: 'inset(0 0 0% 0 round 20px)', duration: 0.8, ease: 'power3.out' }, ${r2(a)});`);
       tl.push(avvicina(id + '-ph', PARTE, R.PUNTO, r2(a)));
@@ -410,10 +412,13 @@ function reel(d, assets) {
     }
     if (!ms) tl.push(`tl.fromTo('#${id}-n', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, ${r2(a + 0.15)});`);
     segna(a + 0.15, 'power3.out'); segna(a + 0.7, 'power2.out');
+    if (arriva) tl.push(...TAGLIO.entra(id, a)); else {   // in corsa titolo e testo sono gia a schermo al taglio
     tl.push(`tl.fromTo('#${id}-t .pi', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.05 }, ${r2(a + (ms ? 0.1 : 0.35))});`);
     tl.push(`tl.fromTo('#${id}-x', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${r2(a + (ms ? 0.5 : TT ? 0.7 : 1.0))});`);
+    }
+    if (corre) tl.push(...TAGLIO.esce(id, b)); else
     tl.push(`tl.to('#s-${id} .ph, #s-${id} .col${ms ? ', #s-' + id + ' .mo-s' : ''}', { opacity: 0, y: -24, duration: ${ms ? 0.15 : k === 2 && PRIMA ? 0.22 : 0.35}, ease: 'power2.in' }, ${r2(b - (ms ? 0.2 : k === 2 && PRIMA ? 0.24 : 0.4))});`);
-    if (ms) tl.push(`tl.fromTo('#${id}-mo', { opacity: 0 }, { opacity: 1, duration: 0.12, ease: 'none' }, ${r2(a)});`);
+    if (ms && !arriva) tl.push(`tl.fromTo('#${id}-mo', { opacity: 0 }, { opacity: 1, duration: 0.12, ease: 'none' }, ${r2(a)});`);
   });
 
   // 2b) sequenza rapida (momento della squadra, 2026-12-20): le altre foto a tutto schermo, una per battito, prima della chiusura
@@ -572,8 +577,10 @@ function main() {
     if (d.scene && new Set(d.scene.map(s => s.file)).size < 2) delete d.scene;
     // sequenza rapida: solo con le scene e con almeno 2 foto che ci sono davvero
     if (d.altre) { d.altre = d.scene && Array.isArray(d.altre) ? d.altre.filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 5) : []; if (d.altre.length < 2) delete d.altre; }
-    if (d.mostra) { const ko = M.controlla(d, true), oltre = [d.mostra.copertina].concat(d.mostra.punti).reduce((l, s) => l.concat(M.limitiReel(s, d.durata === 'breve')), []); if (!ko.length && oltre.length) console.log('scene oltre i limiti dei reel, montate lo stesso: ' + oltre.join('; ')); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
-    if (d.mostra && d.mostra.pieno) { const ko = d.scene ? ['ci sono le foto'] : PI.controlla(d, M); if (ko.length) { console.log('fondi pieni scartati, scene di sempre: ' + ko.join('; ')); delete d.mostra.pieno; } }
+    const fermati = ko => { const x = TAGLIO.ferma(d.mostra, ko); if (x) throw new Error(x); };
+    fermati(d.scene ? ['ci sono le foto'] : []);
+    if (d.mostra) { const ko = M.controlla(d, true), oltre = [d.mostra.copertina].concat(d.mostra.punti).reduce((l, s) => l.concat(M.limitiReel(s, d.durata === 'breve')), []); if (!ko.length && oltre.length) console.log('scene oltre i limiti dei reel, montate lo stesso: ' + oltre.join('; ')); fermati(ko); if (ko.length) { console.log('scene mostra scartate, reel di sempre: ' + ko.join('; ')); delete d.mostra; } }
+    if (d.mostra && d.mostra.pieno) { const ko = d.scene ? ['ci sono le foto'] : PI.controlla(d, M); fermati(ko); if (ko.length) { console.log('fondi pieni scartati, scene di sempre: ' + ko.join('; ')); delete d.mostra.pieno; } }
     if (d.racconto) { const x = RA.conTesti(d), ko = d.scene ? ['ci sono le foto'] : RA.controlla(x); if (ko.length) { console.log('racconto scartato: ' + ko.join('; ')); delete d.racconto; } else Object.assign(d, x); }
     TTM = TT && (!!d.mostra || !!d.racconto) && !d.scene;
     const p = (Array.isArray(d.punti) ? d.punti : []).filter(x => x && x.titolo);

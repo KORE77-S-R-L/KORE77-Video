@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const SCENE = require('./scene'), PIENO = require('./pieno.js');
+const TAGLIO = require('./taglio.js');   // taglio veloce fra i punti
 const RACCONTO = require('./racconto/index.js');
 // testi e dati delle scene: niente caratteri di controllo, lunghezze e profondita limitate
 const pulisciDati = (v, max = 60) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, max) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(x => pulisciDati(x, max)) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k], max); return o; }, {}) : '';
@@ -299,12 +300,15 @@ async function main() {
   // formato testo (2026-12-11): solo parole animate, video/hf-reel.js
   if (!scaletta && !dati.scene && regia.formato === 'testo' && reel) dati.formato = 'testo';
   // scene che mostrano l esempio (2026-12-25, video/scene): solo dati, testi ripuliti e controllati; se non reggono il reel resta quello di sempre
+  const fermati = ko => { const x = TAGLIO.ferma(d.mostra, ko); if (x) errore(x); };   // taglio veloce: mai un altro stile in silenzio (audit, 2026-12-27)
+  if (reel && !racconto && (scaletta || dati.scene)) fermati(['ci sono le foto o il video del sito']);
   if (!scaletta && !dati.scene && !racconto && reel && d.mostra && typeof d.mostra === 'object') {
     let m = null, ko;
     try { m = pulisciDati(d.mostra); ko = problemiScene(m, dati.durata); } catch (e) { ko = ['controllo delle scene non riuscito']; }
+    fermati(ko);
     if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else dati.mostra = m;
     // fondi pieni che non reggono: restano le scene di sempre, e anche questo si scrive in regia.json invece che solo nel log (audit 2026-12-27)
-    if (dati.mostra) { const p = motivoPieno(dati); if (p) { ripiego = p; delete dati.mostra.pieno; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'pieno', motivo: p })); } }
+    if (dati.mostra) { const p = motivoPieno(dati); fermati(p ? [p] : []); if (p) { ripiego = p; delete dati.mostra.pieno; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'pieno', motivo: p })); } }
   }
   if (racconto) dati.racconto = racconto;
   else if (koRacconto.length) { ripiego = 'racconto non valido: ' + koRacconto.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'racconto', motivo: koRacconto.join('; ') })); }
