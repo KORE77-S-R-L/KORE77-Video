@@ -36,8 +36,8 @@ jobs:
           tar xzf p.tgz -C bin --strip-components=1; rm p.tgz; LD_LIBRARY_PATH=bin bin/llama-tts --help 2>&1 | grep -iE -A1 "^ *(--temp|--top-p|--top-k|--min-p|--tts-|--repeat-penalty)" | head -60 || true
       - name: Materiale
         env:
-          NV_N: "77"
-          NV_SHA: 5875375f779934aef79a9d1bd878147f8f48ca51ad350b593c6f597f188a3664
+          NV_N: "59"
+          NV_SHA: bc76ac66f1cca54fbb10fea341716d487762279c06a0330af63fdc3357e617cf
           NV_CHIAVE: ${{ secrets.NV_CHIAVE }}
           NV_01: ${{ secrets.NV_01 }}
           NV_02: ${{ secrets.NV_02 }}
@@ -98,24 +98,6 @@ jobs:
           NV_57: ${{ secrets.NV_57 }}
           NV_58: ${{ secrets.NV_58 }}
           NV_59: ${{ secrets.NV_59 }}
-          NV_60: ${{ secrets.NV_60 }}
-          NV_61: ${{ secrets.NV_61 }}
-          NV_62: ${{ secrets.NV_62 }}
-          NV_63: ${{ secrets.NV_63 }}
-          NV_64: ${{ secrets.NV_64 }}
-          NV_65: ${{ secrets.NV_65 }}
-          NV_66: ${{ secrets.NV_66 }}
-          NV_67: ${{ secrets.NV_67 }}
-          NV_68: ${{ secrets.NV_68 }}
-          NV_69: ${{ secrets.NV_69 }}
-          NV_70: ${{ secrets.NV_70 }}
-          NV_71: ${{ secrets.NV_71 }}
-          NV_72: ${{ secrets.NV_72 }}
-          NV_73: ${{ secrets.NV_73 }}
-          NV_74: ${{ secrets.NV_74 }}
-          NV_75: ${{ secrets.NV_75 }}
-          NV_76: ${{ secrets.NV_76 }}
-          NV_77: ${{ secrets.NV_77 }}
         run: |
           bash prepara.sh && bash tagli.sh; umask 077; 
       - name: Prese e misure, senza rete

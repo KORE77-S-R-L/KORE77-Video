@@ -56,6 +56,9 @@ if P.get('modo') == 'dodici':   # ultimo giro: file montati (condizione 4) e con
     import glob, re
     for w in sorted(glob.glob('/tmp/mat/mnt_*.ogg')):
         p, n = re.findall(r'\d+', os.path.basename(w)); subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', w, '-ar', '48000', '-ac', '1', f'{O}/4-{p}-{n}.wav'], check=True)
+    if P.get('poi'):   # KORE77 con la ricetta scelta, 6 prese per frase
+        for k in range(6):
+            for p, t in enumerate(P['testi']['kore']): torch.manual_seed(P['seme'] + 100 * p + k); x = m.generate(D('kore', p, t), language_id='it', audio_prompt_path='/tmp/mat/w1w.wav', **P['condizioni']['oggi'][0][2]).squeeze().numpy(); sf.write(f'{O}/1-{p + 1}-{k + 1}.wav', x, m.sr); print(f'kore {p + 1} {k + 1}: {time.time() - t0:.0f} s', flush=True)
     if P['quante']:
         from chatterbox.vc import ChatterboxVC
         vc = ChatterboxVC(m.s3gen, 'cpu'); w = '/tmp/mat/src.wav'; subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', '/tmp/mat/src_1-1-8.ogg', '-ar', '24000', '-ac', '1', w], check=True)
