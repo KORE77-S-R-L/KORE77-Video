@@ -4,7 +4,8 @@
  */
 'use strict';
 const VUOTI = /^(path|circle|rect|br|img|line)$/i, COPRE = { facciata: [['n', 'v']] };   // la finestra nuova copre la vecchia
-const DA_SOLI = { ordini: ['ov1'] };   // la stessa parola altrove dice un altra cosa: il Venduto del primo ordine non e quello del secondo
+// la stessa parola altrove dice un altra cosa: il Venduto del secondo ordine, la riga verde del codice, il nome della piattaforma vecchia
+const DA_SOLI = { ordini: ['ov1'], codice: ['ok'], facciata: ['v'] };
 /** Dalla pagina: per ogni elemento con id il testo che contiene, gli elementi che lo contengono e se nasce nascosto. */
 function elementi(html) {
   const tutti = new Map(), pila = [];

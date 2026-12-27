@@ -211,7 +211,7 @@
    "esempio": {"tipo":"passi","voci":[["Prima","Strumento"],["Poi","Strategia"]],"detto":"Lo sistemiamo dopo","conclusione":"Il dopo non arriva"}
   },
   "promo": {
-   "soloStandard": true,
+   "maiNeiReel": true,
    "serve": "uno sconto che resta acceso in un canale",
    "evita": "se il testo non parla di sconti o saldi",
    "apertura": true,

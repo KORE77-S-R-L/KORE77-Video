@@ -35,7 +35,7 @@ function controlla(d, M) {
   if (q.fondi.some((f, i) => i && f === q.fondi[i - 1])) ko.push('pieno: due scene di seguito sullo stesso fondo');
   if (q.tiktok !== undefined && (typeof q.tiktok !== 'string' || !q.tiktok || !misura(q.tiktok, 820, 140, 54, 42, INTER, 1.28))) ko.push('pieno: testo di chiusura per TikTok assente o troppo lungo');
   if (q.segui !== undefined && q.segui !== true) ko.push('pieno: segui solo true');
-  if (q.chiusura !== undefined) M.controllaScena(q.chiusura, d.durata === 'breve').forEach(x => ko.push('pieno, chiusura: ' + x));
+  if (q.chiusura !== undefined) M.controllaScena(q.chiusura, d.durata === 'breve' ? 'breve' : 'standard').forEach(x => ko.push('pieno, chiusura: ' + x));
   // la colonna piu stretta e quella del 4:5: se un testo non sta li, il reel non si fa in questo stile
   [[d.titolo, 330, 60], [d.chiusuraTitolo, 380, 60]].concat((d.punti || []).map(p => [p.titolo, 250, 60])).forEach(([s, h, min]) => { if (!s || !misura(s, 820, h, 124, min, FONT, 1.06)) ko.push('pieno: titolo che non sta grande: ' + s); });
   [[d.chiusuraTesto]].concat((d.punti || []).map(p => [p.testo])).forEach(([s]) => { if (!s || !misura(s, 820, 140, 54, 42, INTER, 1.28)) ko.push('pieno: testo troppo lungo: ' + s); });

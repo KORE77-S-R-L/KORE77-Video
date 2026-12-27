@@ -62,7 +62,7 @@ function etichetta(h, q) { let n = 0; const v = q === 'dati' ? 'Dati' : 'Numeri'
  * Frase finale sempre leggibile (2026-12-27): con le righe al massimo, e in quasi tutto il reel breve, restava ferma meno di un secondo. Se l ultimo
  * movimento finisce dopo D - LEGGI (l uscita comincia 0,24 prima del taglio: resta 1 secondo pieno) la scena intera si stringe, inizi e durate insieme:
  * l ordine non cambia mai. Fra un elemento e il successivo restano almeno PASSO secondi, o quelli di prima se erano meno; i tratti di c.tieni non scendono
- * sotto il loro minimo, e nel reel breve (o.breve) ci arrivano se erano piu corti. Le altre scene non cambiano. Dove non basta: maxBreve in catalogo.json. I video con la voce (tempi) non si toccano. Prova: prova-tempi.js.
+ * sotto il loro minimo, e nei reel (o.scritta) ci arrivano se erano piu corti. Le altre scene non cambiano. Dove non basta: maxBreve in catalogo.json. I video con la voce (tempi) non si toccano. Prova: prova-tempi.js.
  */
 const LEGGI = 1.24, PASSO = 0.25;
 /** Funzione t => nuovo t, crescente. inizi: quando entra ogni elemento; tieni: [da, a, minimo]. */
@@ -78,9 +78,9 @@ function stringi(inizi, tieni, q, allunga) {
 /** La scena con i suoi tempi: fine (quando si ferma tutto) e, solo se finisce tardi, stretta: come stringerla (usata da scena e da prova-tempi.js). */
 function fineLibera(s, b, D, o, chi) {
   const [id, a, fermo] = chi || ['p', 0, false], v = disegna(id, s, b, a, D, fermo, o);
-  const breve = !!(o && o.breve), corti = breve && v.tieni.some(x => x[1] - x[0] < x[2] - 1e-6);
+  const reel = !!(o && o.scritta), corti = reel && v.tieni.some(x => x[1] - x[0] < x[2] - 1e-6);
   if (v.fine <= D - LEGGI + 1e-6 && !corti || Array.isArray(s.tempi)) return v;
-  for (let q = 1; q > 0.3; q -= 0.01) { v.stretta = stringi(v.inizi, v.tieni, q, breve); v.q = q; if (v.stretta(v.fine) <= D - LEGGI + 1e-6) break; }
+  for (let q = 1; q > 0.3; q -= 0.01) { v.stretta = stringi(v.inizi, v.tieni, q, reel); v.q = q; if (v.stretta(v.fine) <= D - LEGGI + 1e-6) break; }
   return v;
 }
 
@@ -119,21 +119,26 @@ function disegna(id, s, b, a, D, fermo, o, stretta) {   // c.nota(w): spazio per
   return { tl, eventi, fine, inizi, tieni, html: z === 1 ? c.html : `<div style="position:absolute;left:0;top:0;transform:scale(${z});transform-origin:0 0;">${c.html}</div>` };
 }
 
-const CORTI = [[3.19, false], [3.56, true]];   // punto e apertura piu corti del reel breve, con tutte le musiche (prova-tempi.js)
+// punto e apertura piu corti, con tutte le musiche (prova-tempi.js controlla che siano questi)
+const CORTI = { breve: [[3.19, false], [3.56, true]], standard: [[4.29, false], [5.41, true]] };
 /** Testi che spariscono a meta scena, con i secondi in cui si leggono (disegni/spariti.js). */
 function testiSpariti(s, D, o) { const tl = [], html = scena('p', s, { x: 72, y: 470, w: 888, h: 680 }, 0, D, tl, false, o); return spariti(s.tipo, html, tl, 'p'); }
 
-/** Problemi di una scena (vuoto se va bene). breve: nel reel breve alcuni elenchi hanno meno righe (maxBreve), alcuni tipi non si usano (soloStandard) e nessun testo sparisce prima di 1 secondo. */
-function controllaScena(s, breve) {
-  const m = s && SCENE[s.tipo], ko = [];
+/**
+ * Problemi di una scena (vuoto se va bene). reel: 'standard' o 'breve' (true vale breve): nessun testo sparisce prima di 1 secondo; nel breve alcuni elenchi hanno
+ * meno righe (maxBreve) e alcuni tipi non si usano (soloStandard); promo non si usa in nessun reel (maiNeiReel). Senza reel (schede, video lunghi) niente di tutto questo.
+ */
+function controllaScena(s, reel) {
+  const breve = reel === true || reel === 'breve', m = s && SCENE[s.tipo], ko = [];
   if (!m) return ['tipo sconosciuto'];
   // un errore nel controllo o nel disegno vale come dato non valido: mai un montaggio fermo
   try {
     m.controlla(s, (q, max) => { if (typeof s[q] !== 'string' || !s[q] || s[q].length > max) ko.push(`${q} manca o supera ${max} caratteri`); }, ko);
     if (breve) Object.entries(CAMPI[s.tipo].campi).forEach(([q, x]) => { if (x.maxBreve && Array.isArray(s[q]) && s[q].length > x.maxBreve) ko.push(`${q}: al massimo ${x.maxBreve} nel reel breve`); });
     if (!ko.length) scena('prova', s, { x: 130, y: 80, w: 820, h: 560 }, 0, 4.5, [], false, {});
-    if (breve && CAMPI[s.tipo].soloStandard) ko.push('non si usa nel reel breve');
-    else if (breve && !ko.length) CORTI.forEach(([D, apre]) => testiSpariti(s, D, { apre, breve: true, scritta: 'si' }).forEach(x => { if (x.secondi < 0.98) ko.push(`nel reel breve "${x.testo}" resta leggibile solo ${x.secondi} s`); }));
+    if (reel && CAMPI[s.tipo].maiNeiReel) ko.push('non si usa nei reel');
+    else if (breve && CAMPI[s.tipo].soloStandard) ko.push('non si usa nel reel breve');
+    else if (reel && !ko.length) CORTI[breve ? 'breve' : 'standard'].forEach(([D, apre]) => testiSpariti(s, D, { apre, breve, scritta: 'si' }).forEach(x => { if (x.secondi < 0.98) ko.push(`nel reel ${breve ? 'breve' : 'standard'} "${x.testo}" resta leggibile solo ${x.secondi} s`); }));
   } catch (e) { ko.push('dati che la scena non riesce a disegnare'); }
   return ko;
 }
@@ -155,7 +160,7 @@ function limitiReel(s, breve) {
 function controlla(d, reel) {
   const m = d && d.mostra;
   if (!m || !m.copertina || !Array.isArray(m.punti) || m.punti.length !== 3) return ['servono copertina e 3 punti'];
-  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, !!reel && d.durata === 'breve').map(x => 'scena ' + i + ': ' + x)), []);
+  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, reel && (d.durata === 'breve' ? 'breve' : 'standard')).map(x => 'scena ' + i + ': ' + x)), []);
 }
 
-module.exports = { scena, fineLibera, scritte, css, font, controlla, controllaScena, limitiReel, testiSpariti, TIPI: Object.keys(SCENE), TEMI };
+module.exports = { scena, fineLibera, scritte, css, font, controlla, controllaScena, limitiReel, testiSpariti, CORTI, TIPI: Object.keys(SCENE), TEMI };
