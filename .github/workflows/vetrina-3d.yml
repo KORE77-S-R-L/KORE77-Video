@@ -59,12 +59,12 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
           mkdir -p fuori
-          for s in a b; do
-            mkdir -p t/$s; cp pezzi/v-$s[0-9]*/q*.png t/$s/ 2>/dev/null || continue
+          for s in $(ls pezzi | sed -E "s/^v-(.*)-[0-9]+$/\1/;t;d" | sort -u); do
+            mkdir -p t/$s; cp pezzi/v-$s-*/q*.png t/$s/ 2>/dev/null || continue
             C='eq=contrast=1.05:saturation=0.92,vignette=PI/6,noise=alls=4:allf=t+u,format=yuv420p'
             ls t/$s | wc -l
             ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf "$C" -c:v libx264 -preset slow -crf 14 -movflags +faststart fuori/scena-$s.mp4
-            ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf 'fps=6,scale=200:-1,tile=9x3' -frames:v 1 fuori/striscia-$s.png
+            ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf 'fps=6,scale=240:-1,tile=9x8' -frames:v 1 fuori/striscia-$s.png
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: film, path: fuori, retention-days: 2 }

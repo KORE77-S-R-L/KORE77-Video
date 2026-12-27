@@ -26,7 +26,7 @@ def graffi(m, forza, scala):                   # satinatura: la rugosita cambia 
     u.inputs[3].default_value, u.inputs[4].default_value = base * (1 - forza), base * (1 + forza)
     t.links.new(c.outputs['Object'], p.inputs[0]); t.links.new(p.outputs[0], r.inputs['Vector']); t.links.new(r.outputs[0], u.inputs[0]); t.links.new(u.outputs[0], b.inputs['Roughness']); return m
 ORO = graffi(mat('oro', 'D9B25F', Metallic=1.0, Roughness=0.22), 0.45, (1, 14, 14)); ORO_L = mat('oro_lucido', 'E2BD6B', Metallic=1.0, Roughness=0.09)
-PIASTRA = mat('piastra', '1A2B52', Metallic=0.9, Roughness=0.42); SMALTO = mat('smalto', 'FBF3E2', Roughness=0.25); BLU = mat('blu', '0F1E3D', Roughness=0.2); AVORIO = mat('avorio', 'F6EEDD', Roughness=0.35); ROSSO = mat('rosso', 'B3261E', Roughness=0.22); SPENTO = mat('spento', '24365C', Roughness=0.3)
+PIASTRA = mat('piastra', '1A2B52', Metallic=0.9, Roughness=0.42); SMALTO = mat('smalto', 'FBF3E2', Roughness=0.25); BLU = mat('blu', '0F1E3D', Roughness=0.2); AVORIO = mat('avorio', 'F6EEDD', Roughness=0.35); ROSSO = mat('rosso', 'B3261E', Roughness=0.22); SPENTO = mat('spento', '24365C', Roughness=0.3); UNO_M = mat('uno', 'F6EEDD', Roughness=0.35)
 for m_, h_, e_ in ((SMALTO, 'FBF3E2', 0.22), (ROSSO, 'C22A20', 0.35), (AVORIO, 'F6EEDD', 0.25)): m_.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = lin(h_); m_.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = e_   # dentro il vetro la luce arriva poca: i numeri si devono leggere
 VETRO = mat('vetro', 'FFFFFF', Roughness=0.0, IOR=1.46); VETRO.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 1
 va = VETRO.node_tree.nodes.new('ShaderNodeVolumeAbsorption'); va.inputs['Color'].default_value = lin('4F86E8'); va.inputs['Density'].default_value = float(arg('tinta', '0.85'))
@@ -62,7 +62,7 @@ def blocco(nome, z, cifre):
     esa.rotation_euler = (0, 0, 0)
     for i, c in enumerate(cifre):                                                                       # una faccia ogni 60 gradi, la prima verso la camera
         f = link(bpy.data.objects.new('faccia', None), t); f.rotation_euler = (math.radians(60 * i), 0, 0)
-        rossa = nome == 'SITO' and c == '1'; cubo('smalto', 0.78, 0.02, 0.52, ROSSO if rossa else SMALTO if c != ' ' else SPENTO, 0.03, f, (0, -FACCIA - 0.004, 0), 3); c == ' ' or scritta(c, 0.40, AVORIO if rossa else BLU, f, (0, -FACCIA - 0.022, -0.20), 0.010)
+        rossa = nome == 'SITO' and c == '1'; cubo('smalto', 0.78, 0.02, 0.52, ROSSO if rossa else SMALTO if c != ' ' else SPENTO, 0.03, f, (0, -FACCIA - 0.004, 0), 3); c == ' ' or scritta(c, 0.40, UNO_M if rossa else BLU, f, (0, -FACCIA - 0.022, -0.20), 0.010)
     scritta(nome, 0.224, AVORIO, p, (-1.53, -D / 2 - 0.012, -0.112), 0.014, False)
     return p, t, esa
 B = {n: blocco(n, z, c) for n, z, c in (('NEGOZIO', -PASSO, '0     '), ('MAGAZZINO', 0, '0     '), ('SITO', PASSO, '01    '))}
@@ -105,6 +105,10 @@ for f in range(N + 1):
     p.rotation_euler = (0, 0, math.radians(-11 * s)); p.location = (0.30 * s, -0.12 * s, PASSO + 0.40 * s + respiro * s); p.keyframe_insert('location', frame=f); p.keyframe_insert('rotation_euler', frame=f)
     giro = dolce((t - 1.05) / 0.75) if SCENA == 'b' else 0
     tam.rotation_euler = (UNO * (1 - giro), 0, 0); tam.keyframe_insert('rotation_euler', frame=f)
+    sp = dolce((t - 1.45) / 0.5) if SCENA == 'b' else 0                                                # girato via, il rosso si spegne: sotto lo zero non resta un 1 deformato
+    for m_, h_, e_ in ((ROSSO, 'C22A20', 0.35), (UNO_M, 'F6EEDD', 0.25)):
+        b_ = m_.node_tree.nodes['Principled BSDF'].inputs
+        for n_, v_ in (('Base Color', [x + (y - x) * sp for x, y in zip(lin(h_), lin('24365C'))]), ('Emission Color', lin(h_)), ('Emission Strength', e_ * (1 - sp))): b_[n_].default_value = v_; b_[n_].keyframe_insert('default_value', frame=f)
     su = dolce((t - 1.95) / 0.7) if SCENA == 'b' else 0                                                # l asta sale quando il foro torna in linea
     ASTA.location = (XA, 0.30, PASSO / 2 - 0.02 - PUNTA + su * (PASSO + 0.55)); ASTA.keyframe_insert('location', frame=f)
     k = (t - 2.45) / 1.3 if SCENA == 'b' else (t - 0.5) / 2.6 if SCENA == 'a' else t / 2.4
