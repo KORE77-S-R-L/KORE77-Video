@@ -19,6 +19,19 @@ if P.get('modo') == 'converti':   # prese gia scelte portate sul timbro del rife
             else: torch.manual_seed(1); x = vc.generate(w, target_voice_path=f'/tmp/mat/{P["rif"][rif]}.wav').squeeze().numpy()
             sf.write(f, x, 24000); print(f'converti {c + 1}-{p}-{k}: {time.time() - a:.0f} s', flush=True)
     raise SystemExit(0)
+if P.get('modo') == 'converti2':   # secondo giro: condizioni 1-4 conversione semplice, 5-8 ripetuta sul risultato; prese 1 e 2 con semi diversi
+    import glob, re; from chatterbox.vc import ChatterboxVC
+    vc = ChatterboxVC(m.s3gen, 'cpu')
+    for src in sorted(glob.glob('/tmp/mat/src_*.ogg')):
+        p = re.findall(r'\d+', os.path.basename(src))[1]; w = src[:-4] + '.wav'; subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', src, '-ar', '24000', '-ac', '1', w], check=True)
+        for c, (rif, _, _) in enumerate(P['condizioni']['oggi'][:4]):
+            g = f'/tmp/mat/{P["rif"][rif]}.wav'
+            for k in (1, 2):
+                da = w
+                for giro in (0, 1):
+                    f = f'{O}/{c + 1 + 4 * giro}-{p}-{k}.wav'; torch.manual_seed(10 * k + giro); x = vc.generate(da, target_voice_path=g).squeeze().numpy(); sf.write(f, x, 24000); da = f
+                print(f'converti {c + 1}-{p}-{k}', flush=True)
+    raise SystemExit(0)
 mista = {}
 if P.get('modo') == 'mista':   # ritmo e intonazione dal riferimento dell intervista, timbro dal racconto di oggi
     from chatterbox.mtl_tts import Conditionals
