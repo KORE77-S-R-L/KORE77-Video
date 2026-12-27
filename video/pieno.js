@@ -35,7 +35,7 @@ function controlla(d, M) {
   if (q.fondi.some((f, i) => i && f === q.fondi[i - 1])) ko.push('pieno: due scene di seguito sullo stesso fondo');
   if (q.tiktok !== undefined && (typeof q.tiktok !== 'string' || !q.tiktok || !misura(q.tiktok, 820, 140, 54, 42, INTER, 1.28))) ko.push('pieno: testo di chiusura per TikTok assente o troppo lungo');
   if (q.segui !== undefined && q.segui !== true) ko.push('pieno: segui solo true');
-  if (q.chiusura !== undefined) M.controllaScena(q.chiusura).forEach(x => ko.push('pieno, chiusura: ' + x));
+  if (q.chiusura !== undefined) M.controllaScena(q.chiusura, d.durata === 'breve').forEach(x => ko.push('pieno, chiusura: ' + x));
   // la colonna piu stretta e quella del 4:5: se un testo non sta li, il reel non si fa in questo stile
   [[d.titolo, 330, 60], [d.chiusuraTitolo, 380, 60]].concat((d.punti || []).map(p => [p.titolo, 250, 60])).forEach(([s, h, min]) => { if (!s || !misura(s, 820, h, 124, min, FONT, 1.06)) ko.push('pieno: titolo che non sta grande: ' + s); });
   [[d.chiusuraTesto]].concat((d.punti || []).map(p => [p.testo])).forEach(([s]) => { if (!s || !misura(s, 820, 140, 54, 42, INTER, 1.28)) ko.push('pieno: testo troppo lungo: ' + s); });
@@ -59,7 +59,7 @@ function reel(d, o) {
   const testo = (k, s, y, h, c) => zona(k, y, h, 'pi-t', `font-size:${misura(s, L, h, 54, 40, INTER, 1.28)}px;color:${c};`, esc(s), true);
   // "Numeri di esempio" una volta sola, dove compare il primo numero inventato (M.scritte); dove la scritta ha una riga sua si deve leggere anche dal telefono
   const scritte = M.scritte(mo);
-  const disegno = (id, s, y, h, a, D, f, fermo, apre) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no' })) + '</div>';
+  const disegno = (id, s, y, h, a, D, f, fermo, apre) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, breve: d.durata === 'breve', eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no' })) + '</div>';
 
   const tempi = [0, R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE];
   // apertura: gia tutta leggibile al primo fotogramma, uguale a quella che torna alla fine

@@ -3,7 +3,8 @@
  * apertura e nei punti, con i tagli di tutte le musiche, reel standard e breve:
  * - tutto resta fermo almeno 1 secondo pieno prima che la scena esca, senza eccezioni (conta tutto tranne i segni che pulsano);
  * - dove i tempi si stringono (stringi in scene/index.js) l ordine non cambia e fra un elemento e il successivo restano almeno 0,25 s, o quelli di prima se erano meno;
- * - dove non ci sta, controllaScena rifiuta la scena nel reel breve (maxBreve in catalogo.json);
+ * - dove non ci sta, controllaScena rifiuta la scena nel reel breve (maxBreve e soloStandard in catalogo.json);
+ * - nel reel breve ogni testo che sparisce o viene sostituito a meta scena si legge almeno 1 secondo, dalla fine dell ingresso (disegni/spariti.js);
  * - nei reel la frase finale piu lunga ammessa resta di almeno 40 px;
  * - le scene che non si stringono sono quelle di sempre, byte per byte: impronte in prova-impronte.json, su sei durate fisse. Se una scena cambia apposta:
  *   node video/prova-tempi.js scrivi, e la differenza si legge nel commit.
@@ -37,9 +38,10 @@ for (const t of Object.keys(tipi)) for (const misura of ['corti', 'lunghi'].conc
     if (quante) impronte[chi] = quante + ' ' + h.digest('hex').slice(0, 16);
     for (const q of durate.values()) {
       if (q.breve && M.controllaScena(s, true).length) continue;
-      const o = { apre: q.apre, scritta: 'si' }, tl = [], libera = M.fineLibera(s, r, q.D, o); M.scena('p', s, r, 0, q.D, tl, false, o);
+      const o = { apre: q.apre, scritta: 'si', breve: q.breve }, tl = [], libera = M.fineLibera(s, r, q.D, o); M.scena('p', s, r, 0, q.D, tl, false, o);
       const l = mosse(tl), resta = q.D - USCITA - ferma(l), nome = [chi, q.breve ? 'breve' : 'standard', q.apre ? 'apertura' : 'punto', q.D].join(' '); n++;
       if (resta < 0.985) male(nome + ': la frase finale resta ferma ' + resta.toFixed(2) + ' s');
+      if (q.breve) M.testiSpariti(s, q.D, o).forEach(x => { if (x.secondi < 0.98) male(nome + ': "' + x.testo + '" si legge solo ' + x.secondi + ' s prima di sparire'); });
       if (!libera.stretta) continue;
       strette++; const prima = [...ingressi(mosse(libera.tl))].sort((a, b) => a[1] - b[1]), dopo = ingressi(l);
       prima.forEach(([e, x], i) => { if (!i) return; const g = x - prima[i - 1][1], v = dopo.get(e) - dopo.get(prima[i - 1][0]); if (v < Math.min(0.25, g) - (g < 0.26 ? 0.021 : 0.011)) male(nome + ': ' + prima[i - 1][0] + ' e ' + e + ' troppo vicini, ' + v.toFixed(2) + ' s'); });
