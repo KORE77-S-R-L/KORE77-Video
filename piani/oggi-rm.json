@@ -1,0 +1,45 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Se una casella resta vuota, conviene cominciare proprio da lì. Può voler dire che nessuno sa con sicurezza come arriva quel dato.",
+   "Ogni volta chiudete la finestra anonima e apritene una nuova, altrimenti potreste rivedere la copia salvata. Una foto troppo pesante rallenta sempre, più o meno allo stesso modo."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 19000
+}
