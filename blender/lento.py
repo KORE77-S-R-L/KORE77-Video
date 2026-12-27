@@ -35,19 +35,21 @@ def posa(n, t):                                  # x, y, z, giro, acceso 0-1, ro
     return x, y, z, g, a, r
 def vista(t):
     k = t / DUR; d = dolce(k) * 0.4 + k * 0.6
-    if PEZZO == 'V1': return Vector((0, 0, Z0 + 0.10)), 13.7 - 1.3 * d, -9 + 16 * d, 7 + 3 * d, 0.24
-    if PEZZO == 'V2': j = dolce((t - 3.0) / 3.2); return Vector((-4.0 * j, 0.6 * j, Z0 + 0.1)), 14.2 - 0.5 * k - 7.0 * j, 6 - 4 * k - 8 * j, 9 - 3 * j, 0.24
+    if PEZZO == 'V1': return Vector((0.12, 0, Z0 + 0.10)), 14.6 - 1.2 * d, -8 + 13 * d, 7 + 3 * d, 0.24
+    if PEZZO == 'V2': j = dolce((t - 3.0) / 3.2); return Vector((0.35 - 4.35 * j, 0.6 * j, Z0 + 0.1)), 14.9 - 0.5 * k - 7.0 * j, 6 - 4 * k - 8 * j, 9 - 3 * j, 0.24
     if PEZZO == 'V4': return Vector((0, 0, Z0 + 0.10)), 14.4 - 2.2 * dolce(t / 6.5) - 0.3 * k, 10 - 25 * d, 7 + 5 * d, 0.24
     if PEZZO == 'V5': return Vector((0, 0.3, Z0 + 0.1)), 13.6 - 0.8 * d, 12 - 8 * d, 10, 0.24
     return Vector((0, 0, Z0 + 0.45)), 15.0 - 1.5 * d, -7 + 12 * d, 13 - 2 * d, 0.22
 cam = bpy.data.cameras.new('cam'); cam.lens = 70; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.clip_end = 200; co = link(bpy.data.objects.new('cam', cam)); sc.camera = co; co.rotation_mode = 'QUATERNION'; cam.dof.use_dof = True; cam.dof.aperture_blades = 9
-VIVA.data.energy = 0; bpy.data.lights['chiave'].energy *= 0.7; AV, RO, OR = lin('F6EEDD'), lin('E5342A'), lin('F2C464')
+VIVA.data.energy = 0; bpy.data.lights['chiave'].energy *= 0.7
+for n_ in ('dietro', 'taglio', 'chiave', 'alone'): bpy.data.objects[n_].visible_transmission = False      # dietro il vetro si vedevano le lampade: MAGAZZINO sembrava acceso anche da spento
+ AV, RO, OR = lin('F6EEDD'), lin('E5342A'), lin('F2C464')
 def chiave(m, col, f, e): b = m.node_tree.nodes['Principled BSDF']; s_, c_ = b.inputs['Emission Strength'], b.inputs['Emission Color']; s_.default_value = e; c_.default_value = col; s_.keyframe_insert('default_value', frame=f); c_.keyframe_insert('default_value', frame=f)
 for f in range(N + 1):
     t = f / FPS
     for n in NOMI:
         x, y, z, g, a, r = posa(n, t); p, m, k, L = B[n]; p.location = (x, y, z); p.rotation_euler = (0, 0, math.radians(g)); p.keyframe_insert('location', frame=f); p.keyframe_insert('rotation_euler', frame=f)
-        chiave(m, mist(AV, lin('FFB9A8'), r), f, 0.10 + 0.75 * max(a, r)); chiave(k, mist(OR, RO, r), f, 6.0 * max(a, 0.55 * r)); L.energy = 95 * max(a, r); L.color = mist(OR, RO, r)[:3]; L.keyframe_insert('energy', frame=f); L.keyframe_insert('color', frame=f)
+        chiave(m, mist(AV, lin('FFB9A8'), r), f, 0.02 + 0.80 * max(a, r)); bc = m.node_tree.nodes['Principled BSDF'].inputs['Base Color']; bc.default_value = mist(lin('8490AC'), AV, max(a, r)); bc.keyframe_insert('default_value', frame=f); chiave(k, mist(OR, RO, r), f, 6.0 * max(a, 0.55 * r)); L.energy = 95 * max(a, r); L.color = mist(OR, RO, r)[:3]; L.keyframe_insert('energy', frame=f); L.keyframe_insert('color', frame=f)
     s = dolce((t - 4.35) / 1.3) if PEZZO == 'V4' else 0; ASTA.location = (14 * (1 - s), 0.18, Z0 + 0.12); ASTA.hide_render = PEZZO != 'V4'; ASTA.keyframe_insert('location', frame=f)
     c, dist, az, al, st = vista(t); az, al = math.radians(az), math.radians(al); dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al)))
     co.location = c + dire * dist; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y'); cam.dof.aperture_fstop = st; cam.dof.focus_distance = (Vector((c.x, -2.6 - LD / 2 if PEZZO == 'V6' else c.y - LD / 2, c.z)) - co.location).dot(-dire)

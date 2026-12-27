@@ -26,7 +26,10 @@ d.scene.forEach((s, i) => {
   if (s.tipo !== 'cuore') {
     const out = path.join(A, s.id + '.mp4'), r = rip[s.id];
     if (s.tipo === '3d' && TRE && fs.existsSync(path.join(TRE, s.id))) ff('-framerate', String(FPS), '-i', path.join(TRE, s.id, 'q%04d.png'), '-t', String(dur + 0.1), '-vf', `scale=${W}:${H}:flags=lanczos,` + COLORE, ...CODA, out);
-    else if (r && fs.existsSync(r.file)) ff('-ss', String(r.da || 0), '-i', r.file, '-t', String(dur + 0.1), '-vf', `setpts=PTS/${r.svelto || 1},fps=${FPS},scale=${larga}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${larga}:${H}:(iw-ow)*${r.x === undefined ? 0.5 : r.x}:(ih-oh)*${r.y === undefined ? 0.5 : r.y},eq=brightness=${r.luce || 0}:gamma=${r.gamma || 1}:saturation=${r.sat || 1},` + COLORE, ...CODA, out);
+    else if (r && fs.existsSync(r.file) && r.fascia) {   // sorgente HD: ingrandita al massimo 1,5 volte, occupa la parte alta e sfuma nel fondo
+      const h = Math.round(1080 * r.fascia / 2) * 2;
+      ff('-ss', String(r.da || 0), '-i', r.file, '-t', String(dur + 0.1), '-vf', `fps=${FPS},scale=-2:${h}:flags=lanczos,crop=${larga}:${h}:(iw-ow)*${r.x}:0,` + COLORE + `,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*clip((${h}-Y)/520,0,1)'[k];color=0x0B1426:s=${larga}x${H}:r=${FPS}[f];[f][k]overlay=0:0:shortest=1,format=yuv420p`, ...CODA, out);
+    } else if (r && fs.existsSync(r.file)) ff('-ss', String(r.da || 0), '-i', r.file, '-t', String(dur + 0.1), '-vf', `setpts=PTS/${r.svelto || 1},fps=${FPS},scale=${larga}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${larga}:${H}:(iw-ow)*${r.x === undefined ? 0.5 : r.x}:(ih-oh)*${r.y === undefined ? 0.5 : r.y},eq=brightness=${r.luce || 0}:gamma=${r.gamma || 1}:saturation=${r.sat || 1}${r.tinta ? ',colorbalance=' + r.tinta : ''},` + COLORE, ...CODA, out);
     else { manca.push(s.id); ff('-f', 'lavfi', '-i', `gradients=s=${larga}x${H}:c0=0x2b3a55:c1=0x6b5b45:duration=${dur + 0.1}:speed=0.05:r=${FPS}`, ...CODA, out); }
     dentro += `<video id="v-${s.id}" class="clip" src="assets/${s.id}.mp4" muted playsinline data-start="${n(s.a)}" data-duration="${dur}" data-track-index="${1 + i % 2}" style="position:absolute;left:${(W - larga) / 2}px;top:0;width:${larga}px;height:${H}px;"></video>`;
     if (manca.includes(s.id)) dentro += `<div style="position:absolute;left:100px;top:760px;width:880px;font:700 44px Inter;color:#fff8;">${s.tipo === '3d' ? '3D' : 'RIPRESA'}: ${esc(s.cerca || s.id)}</div>`;
@@ -34,7 +37,7 @@ d.scene.forEach((s, i) => {
   }
   const attesa = s.ritardo || (i ? 0.12 : 0.1); let k = 0, passo = 0;
   if (s.righe) {
-    dentro += `<div class="testo ${s.alto ? 'su' : 'giu'}" style="font-size:${s.piccolo ? 84 : 104}px">` + s.righe.map(r => '<div>' + r.split(' ').map(p => `<span class="p" id="p-${s.id}-${k++}">${esc(p)}</span>`).join(' ') + '</div>').join('') + '</div>';
+    dentro += `<div class="testo ${s.alto ? 'su' : 'giu'}" style="font-size:${s.corpo || (s.piccolo || s.alto ? 84 : 104)}px">` + s.righe.map(r => '<div>' + r.split(' ').map(p => `<span class="p" id="p-${s.id}-${k++}">${esc(p)}</span>`).join(' ') + '</div>').join('') + '</div>';
     for (let j = 0, g = 0.07; j < k; j++, g *= 0.84) { const at = n(s.a + attesa + passo); tl.push(`tl.set('#p-${s.id}-${j}',{opacity:1},${at});tl.fromTo('#p-${s.id}-${j}',{y:${j ? 48 : 72}},{y:0,duration:${j ? 0.18 : 0.22},ease:'power4.out'},${at});`); passo += g; }
     if (!i) eventi.push({ t: n(s.a + attesa), tipo: 'comparsa' });
   }
@@ -68,7 +71,7 @@ const css = `@font-face{font-family:Mont;src:url(assets/Montserrat-ExtraBold.otf
 *{box-sizing:border-box;margin:0}body{background:#0B1426}#root{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:#0B1426}
 .w{position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:50% 45%}
 .ombra{position:absolute;left:-${LARGO}px;width:${W + 2 * LARGO}px;height:1000px}.ombra.giu{bottom:0;background:linear-gradient(to top,rgba(8,14,28,.86) 0,rgba(8,14,28,.70) 45%,rgba(8,14,28,0) 100%)}.ombra.su{top:0;height:620px;background:linear-gradient(to bottom,rgba(8,14,28,.72) 0,rgba(8,14,28,0) 100%)}
-.testo{position:absolute;left:84px;width:876px;font-family:Mont;font-weight:800;line-height:1.06;color:#F6EEDD;letter-spacing:-.01em}.testo.giu{bottom:470px}.testo.su{top:262px;font-size:84px!important}
+.testo{position:absolute;left:84px;width:876px;font-family:Mont;font-weight:800;line-height:1.06;color:#F6EEDD;letter-spacing:-.01em}.testo.giu{bottom:470px}.testo.su{top:262px}
 .p{display:inline-block;opacity:0;will-change:transform}
 .esempio{position:absolute;left:84px;bottom:470px;font:700 34px Inter;color:#F6EEDD;opacity:.85}
 .scheda{position:absolute;left:84px;bottom:470px;width:760px;padding:48px 52px;border-radius:36px;background:#F6EEDD;color:#0F172A;opacity:0;box-shadow:0 30px 80px rgba(0,0,0,.45)}
