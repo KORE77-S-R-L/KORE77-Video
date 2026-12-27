@@ -1,9 +1,9 @@
-name: Prova del commit della voce 4 (temporaneo)
+name: Quattro decimali del pezzo 44-46 (temporaneo)
 # 26/12: misure su racconto e parlato vero. Materiale solo da segreti temporanei con una chiave propria; misure senza rete; parole e tempi in un
 # artefatto cifrato di un giorno; nel log solo numeri.
 on:
   push:
-    branches: ["prova-voce-v4-*"]
+    branches: ["prova-voce-decimali"]
 permissions:
   contents: read
   actions: read
@@ -11,7 +11,7 @@ concurrency: { group: "prova-${{ github.ref_name }}", cancel-in-progress: false 
 jobs:
   voce:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -22,14 +22,12 @@ jobs:
       - name: Strumenti e modelli, prima del materiale di Dino
         timeout-minutes: 15
         run: |
-          python -m py_compile *.py video/*.py; bash video/ffmpeg.sh installa; python video/riferimento.py --prova; python video/voce.py --prova; bash tutorial/installa_voce.sh
-          python -c "from faster_whisper import WhisperModel; [WhisperModel(n, device='cpu', compute_type='int8') for n in ('medium', 'large-v3')]"
-          python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as C; C.from_pretrained(device='cpu')" > /dev/null 2>&1; python video/voce.py --prova; cat GENERA >> "$GITHUB_ENV"
+          python -m py_compile decimali.py; bash video/ffmpeg.sh installa; bash tutorial/installa_voce.sh
       - name: Prese del lavoro prima, ancora cifrate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 52080601258 -R "$GITHUB_REPOSITORY" -D /tmp/z; find /tmp/z -name esito.p7 | wc -l
+          gh run download 52079217046 -R "$GITHUB_REPOSITORY" -D /tmp/z; find /tmp/z -name esito.p7 | wc -l
       - name: Materiale
         env:
           NV_N: "79"
@@ -117,22 +115,10 @@ jobs:
           NV_79: ${{ secrets.NV_79 }}
         run: |
           cp piani/oggi-rd.json piano.json; bash prepara.sh; bash tagli.sh; umask 077; mkdir -p /tmp/q; printf %s "$NV_PRIV" > /tmp/k.pem; openssl smime -decrypt -binary -inform DER -in "$(find /tmp/z -name esito.p7)" -inkey /tmp/k.pem -out /tmp/q.tar; for i in 1 2; do [ -d /tmp/z$i ] || continue; mkdir -p /tmp/c$i; openssl smime -decrypt -binary -inform DER -in "$(find /tmp/z$i -name esito.p7)" -inkey /tmp/k.pem -out /tmp/c.tar; tar xf /tmp/c.tar -C /tmp/c$i; rm -rf /tmp/c.tar /tmp/z$i; done; rm -f /tmp/k.pem; tar xf /tmp/q.tar -C /tmp/q; rm -rf /tmp/q.tar /tmp/z
-      - name: Montaggio e misure, senza rete
+      - name: Misura, senza rete
         timeout-minutes: 45
         run: |
-          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 GENERA="$GENERA" python confronto4.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)|line [0-9]+" /tmp/err.txt | cut -c1-200 | tail -6; exit 1; }
-      - name: Cifra
-        if: always()
-        run: |
-          mkdir -p /tmp/fin; rm -f /tmp/fin/*.wav; tar cf /tmp/u.tar -C /tmp r/gen fin
-          openssl smime -encrypt -aes256 -binary -outform DER -in /tmp/u.tar -out esito.p7 pub.pem; rm -f /tmp/u.tar
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: ${{ github.ref_name }}
-          path: esito.p7
-          if-no-files-found: ignore
-          retention-days: 1
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python decimali.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)|line [0-9]+" /tmp/err.txt | cut -c1-200 | tail -6; exit 1; }
       - name: Pulizia
         if: always()
         run: rm -rf /tmp/voce4 /tmp/v4* /tmp/mj /tmp/mp.wav /tmp/ra.wav /tmp/voce-* /tmp/c1 /tmp/c2 /tmp/z1 /tmp/z2 /tmp/c.tar /tmp/altre /tmp/y.wav /tmp/y2.wav /tmp/q /tmp/z /tmp/mo /tmp/k.pem /tmp/ten48.flac /tmp/mat /tmp/fin /tmp/r /tmp/u.tar /tmp/err.txt /tmp/cvk
