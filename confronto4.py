@@ -33,7 +33,7 @@ print('PACCHETTO', os.path.getsize('/tmp/fin/voce4.zip'), 'byte, riferimento ide
 v = V4.Voce4(V, D + '/rif.flac', D + '/centro.json'); from faster_whisper import WhisperModel; wm = WhisperModel('medium', device='cpu', compute_type='int8')
 subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', '/tmp/mat/tenuto.ogg', '-ar', '48000', '-ac', '1', '/tmp/ten48.flac'], check=True); V.SIM['f'] = V.prepara_somiglianza('/tmp/ten48.flac')
 MIS = {(r['cond'], r['pezzo'], r['presa']): r for r in json.load(open('/tmp/q/fin/misure.json')) if 'cond' in r}; R = []
-for k in [(1, 1, 1), (1, 1, 2), (1, 3, 1), (1, 4, 2)]:
+for k in [(1, 1, 2)]:
     f = '/tmp/q/r/gen/%d-%d-%d.wav' % k; q = MIS[k]; V.rifinisci(f, '/tmp/ra.wav'); W, _ = v.leggi(wm, '/tmp/ra.wav'); s = V4.ritmo(W); vel = min(1.12, max(.9, 7.2 / s))
     json.dump({'0': [f]}, open('/tmp/qq.json', 'w')); subprocess.run(['node', 'm42/monta-fin.js', '/tmp/qq.json', '/tmp/mj', 'lento', f'{vel:.3f}'], check=True, stdout=subprocess.DEVNULL); V4.monta_pezzo(V, f, '/tmp/mp.wav', vel)
     A, B = V4._leggi('/tmp/mj/p01.wav'), V4._leggi('/tmp/mp.wav'); n = min(len(A), len(B)); r = dict(k=k, ritmo=round(s, 2), ritmo_prima=q['sillabe_s'], enf=V4.enfasi(w16('/tmp/ra.wav'), W), enf_prima=q['spicco_st'], durata=(round(len(A) / 48000, 3), round(len(B) / 48000, 3)),
