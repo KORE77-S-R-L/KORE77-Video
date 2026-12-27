@@ -136,6 +136,14 @@ const sotHtml = s => esc(uniti(s)).replace(/[^ ]*e-commerce[^ ]*/gi, '<span styl
 /** Righe vere di un testo in una larghezza, con il font della classe (t titolo, i testo). */
 function righeVere(s, w, pt, f) { let n = 1, x = ''; String(s || '').split(/[ \n]+/).filter(Boolean).forEach(p => { const y = x ? x + ' ' + p : p; if (x && VERA(y.split(LEGA).join(' '), pt, f) > w) { n++; x = p; } else x = y; }); return n; }
 
+/** Sottotitolo nelle righe che lasciano alla foto 490 px (spazio: altezza per foto e sottotitolo), 4 al massimo: prepara.js ammette 260 caratteri, K-Hub ne chiede 140. Se non ci sta restano le prime frasi intere, poi le prime parole, e il log lo dice. */
+function accorcia(s, L, spazio) {
+  s = String(s || '').trim(); const max = Math.max(1, Math.min(4, Math.floor((spazio - 490) / 56.8))), sta = x => righeVere(uniti(x), L, 40, 'i') <= max; if (sta(s)) return s;
+  const taglia = (p, fine) => { while (p.length > 1 && !sta(p.join(' ') + fine)) p.pop(); return p.join(' ') + fine; };
+  let t = taglia(s.split(/(?<=[.!?]) +/), ''); if (!sta(t)) t = taglia(t.split(/ +/), '…').replace(/[,;:.]…$/, '…');
+  console.log('sottotitolo accorciato, piu di ' + max + ' righe: ' + t); return t;
+}
+
 /** Larghezza e altezza di un immagine (ffprobe, che arriva con ffmpeg). */
 function misure(file) {
   const o = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', file], { encoding: 'utf8' }).trim();
@@ -307,9 +315,9 @@ function reel(d, assets) {
   // TikTok: il gancio (scritto per TikTok da K-Hub) e il titolo grande della copertina, il titolo dell articolo va sotto
   const titCop = TT && d.gancio ? d.gancio : d.titolo;
   const titPt = corpo(String(titCop || '').toUpperCase(), L, formato === 'testo' ? 96 : 66, 44, 0.72, formato === 'testo' ? 5 : TT ? 4 : 3);
-  const sot = TT && d.gancio ? breve(d.titolo, 90) : breve(d.sottotitolo, 120);
+  const sotTutto = TT && d.gancio ? breve(d.titolo, 90) : breve(d.sottotitolo, 120), altoTit = righeVere(String(titCop || '').toUpperCase(), L, titPt, 't') * titPt * 1.21, sot = mo ? sotTutto : accorcia(sotTutto, L, cop ? G.copGiu - G.copTop - 118 - 28 - altoTit : 2000);
   // sottotitolo a 40 px, si legge dal telefono (audit, 2026-12-27; con le scene resta com era): se prende una riga in piu la foto si accorcia, o senza foto i testi salgono, e il fondo non passa copGiu, il punto piu basso di prima
-  const sotPt = mo ? corpo(sot, L, 36, 30, 0.53, 3) : 40, altoTesti = 118 + righeVere(String(titCop || '').toUpperCase(), L, titPt, 't') * titPt * 1.21 + 28 + (sot ? righeVere(uniti(sot), L, sotPt, 'i') : 0) * sotPt * 1.42;
+  const sotPt = mo ? corpo(sot, L, 36, 30, 0.53, 3) : 40, altoTesti = 118 + altoTit + 28 + (sot ? righeVere(uniti(sot), L, sotPt, 'i') : 0) * sotPt * 1.42;
   const copFoto = Math.min(G.copFoto, Math.floor(G.copGiu - G.copTop - altoTesti)), copRiga = Math.min(G.copRiga, Math.floor(G.copGiu + 8 - altoTesti));
   let h = '';
   let yT, ritorno = '';
@@ -477,15 +485,15 @@ function storia(d, assets) {
   const el = [], tl = [];
   el.push(`<div class="fill" style="background:${T.fondo};"></div>`);
   el.push(`<img class="fill" src="${cop.sfocata}" alt="" style="object-fit:cover;opacity:0.5;"><div class="fill" style="background:${T.velo};"></div>`);
-  const titPt = corpo(String(d.titolo || '').toUpperCase(), L, 66, 46, 0.72, 4), sotPt = 40;   // sottotitolo a 40 px come nel reel, e almeno 40 px liberi sopra il pulsante (1590): se serve la foto si accorcia (audit, 2026-12-27)
-  const altaFoto = Math.min(700, Math.floor(1550 - 250 - 136 - righeVere(String(d.titolo || '').toUpperCase(), L, titPt, 't') * titPt * 1.21 - 26 - (d.sottotitolo ? righeVere(uniti(d.sottotitolo), L, sotPt, 'i') : 0) * sotPt * 1.42));
+  const titPt = corpo(String(d.titolo || '').toUpperCase(), L, 66, 46, 0.72, 4), sotPt = 40, altoTit = righeVere(String(d.titolo || '').toUpperCase(), L, titPt, 't') * titPt * 1.21, sot = accorcia(d.sottotitolo, L, 1550 - 250 - 136 - 26 - altoTit);   // sottotitolo a 40 px come nel reel, e almeno 40 px liberi sopra il pulsante (1590): se serve la foto si accorcia (audit, 2026-12-27)
+  const altaFoto = Math.min(700, Math.floor(1550 - 250 - 136 - altoTit - 26 - (sot ? righeVere(uniti(sot), L, sotPt, 'i') : 0) * sotPt * 1.42));
   // riquadro con le proporzioni della foto, come nel reel: riga e testi la seguono e, con una foto bassa, il blocco scende verso il centro
   const mis = SENZA_FASCE() ? misuraRiquadro(cop, d.fotoBox, L, altaFoto) : { w: L, h: altaFoto }, yF = 250 + Math.round((altaFoto - mis.h) * 0.65), yB = yF + mis.h;
   let h = riquadroFoto('st-ph', cop, d.fotoBox, 80, yF, mis.w, mis.h, 20, true);
   h += `<div class="riga" id="st-riga" style="left:80px;top:${yB + 50}px;width:120px;"></div>`;
   h += `<div class="occ" id="st-occ" style="left:80px;top:${yB + 80}px;width:${L}px;${occPt(d, L)}">${esc(d.occhiello || 'KORE77 Insights')}</div>`;
   h += `<div class="col" style="left:80px;top:${yB + 136}px;width:${L}px;"><div class="tit" id="st-tit" style="width:${L}px;font-size:${titPt}px;">${parole(String(d.titolo || '').toUpperCase())}</div>` +
-    `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;text-wrap:pretty;">${sotHtml(d.sottotitolo)}</div></div>`;
+    `<div class="txt" id="st-sot" style="width:${L}px;font-size:${sotPt}px;margin-top:26px;text-wrap:pretty;">${sotHtml(sot)}</div></div>`;
   h += `<div class="btn" id="st-b" style="left:${(W - 640) / 2}px;top:1590px;width:640px;">${profilo(d) ? 'SEGUI KORE77' : 'LEGGI SU KORE77.COM'}</div>`;
   el.push(`<div id="s-st" class="clip" data-start="0" data-duration="${r2(S.FINE + 0.6)}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:2;">${h}</div>`);
   tl.push(`tl.fromTo('#st-ph', { opacity: 0.55, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0);`);   // attacco: la foto c e dal primo fotogramma
