@@ -1,0 +1,44 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Sono lavori costosi. E se la causa è altrove, non la toccano. La pagina nuova rischia di fare le stesse domande agli stessi programmi."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 20000
+}
