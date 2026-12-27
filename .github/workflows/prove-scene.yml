@@ -4,7 +4,7 @@ name: Prove delle scene
 # fotogramma uguale al primo per ogni tipo di scena (video/prova-anello.js). Nessun segreto, solo dati di esempio del catalogo.
 on:
   push:
-    paths: ['video/scene/**', 'video/racconto/**', 'video/font/**', 'lungo/larghezza.js', 'video/hf-reel.js', 'video/suono.js', 'video/tempo-suono.js', 'video/prova-*.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml', '.github/workflows/video.yml', '.github/workflows/taratura.yml']
+    paths: ['video/scene/**', 'video/racconto/**', 'video/font/**', 'lungo/larghezza.js', 'video/hf-reel.js', 'video/suono.js', 'video/tempo-suono.js', 'video/prova-*.js', 'video/prova-misura.json', 'video/pieno.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml', '.github/workflows/video.yml', '.github/workflows/taratura.yml']
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   prove:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -73,3 +73,6 @@ jobs:
 
       - name: Copertina, primo punto fermo e intero nella griglia
         run: node video/prova-copertina.js
+
+      - name: Scritte dei reel almeno a 40 px, e quella di esempio staccata dal fondo
+        run: node video/prova-misura.js
