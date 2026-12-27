@@ -1,1 +1,1 @@
-[{"n":"a0","a":"--scena a --da-a 0,60 --campioni 10 --scala 30"},{"n":"a1","a":"--scena a --da-a 60,120 --campioni 10 --scala 30"},{"n":"b0","a":"--scena b --da-a 0,68 --campioni 10 --scala 30"},{"n":"b1","a":"--scena b --da-a 68,135 --campioni 10 --scala 30"}]
+[{"n":"pa","a":"--scena a --quadri 0,15,30,45,60,80,119 --campioni 12 --scala 35"},{"n":"pb","a":"--scena b --quadri 82,92,102,134 --campioni 12 --scala 35"}]

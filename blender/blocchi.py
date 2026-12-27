@@ -92,7 +92,7 @@ def luce(nome, pos, mira, w_, h_, pot, col):
 F = 1.0 if NOTTE else 0.75
 luce('chiave', (-5.5, -5.0, 5.5), (0, 0, 0.4), 2.2, 7.0, 900 * F, 'FFF1DA'); luce('taglio', (5.2, 1.5, 2.0), (0, 0, 0), 0.7, 8.0, 430 * F, 'CFE0FF'); luce('dietro', (-3.6, 4.2, 1.2), (0, 0, 0), 1.0, 7.0, 520 * F, 'FFDFA6')
 luce('alto', (0, 0.5, 7.5), (0, 0, 0), 5.0, 2.4, 420 * F, 'FFFFFF'); luce('alone', (0, 3.4, -1.6), (0, 11, 3.2), 5.0, 1.2, 900 if NOTTE else 200, '4F7BD8' if NOTTE else 'FFF4E0')
-VIVA = luce('viva', (-3, -4.2, 0), (0, 0, 0), 0.35, 6.5, 0, 'FFE9BF')                                  # la lama di luce che scorre sul vetro
+VIVA = luce('viva', (-3, -4.2, 0), (0, 0, 0), 1.1, 6.5, 0, 'FFE9BF')                                  # la lama di luce che scorre sul vetro
 
 # ---------- movimento ----------
 def stato(t):                                    # 1 = tutto fuori asse, 0 = allineato
@@ -106,7 +106,7 @@ for f in range(N + 1):
     su = dolce((t - 1.95) / 0.7) if SCENA == 'b' else 0                                                # l asta sale quando il foro torna in linea
     ASTA.location = (XA, 0.30, PASSO / 2 - 0.02 - PUNTA + su * (PASSO + 0.55)); ASTA.keyframe_insert('location', frame=f)
     k = (t - 2.45) / 1.3 if SCENA == 'b' else (t - 0.5) / 2.6 if SCENA == 'a' else t / 2.4
-    VIVA.data.energy = (420 if SCENA == 'b' else 240) * max(0, math.sin(math.pi * max(0, min(1, k)))) ** 1.5; VIVA.data.keyframe_insert('energy', frame=f)
+    VIVA.data.energy = (150 if SCENA == 'b' else 110) * max(0, math.sin(math.pi * max(0, min(1, k)))) ** 1.5; VIVA.data.keyframe_insert('energy', frame=f)
     VIVA.location = (-4.5 + 9 * k, -4.4, 0.4); VIVA.rotation_euler = (Vector((0, 0, 0.2)) - VIVA.location).to_track_quat('-Z', 'Y').to_euler(); VIVA.keyframe_insert('location', frame=f); VIVA.keyframe_insert('rotation_euler', frame=f)
 
 cam = bpy.data.cameras.new('cam'); cam.lens = 70; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36; cam.clip_end = 200; co = link(bpy.data.objects.new('cam', cam)); sc.camera = co; co.rotation_mode = 'QUATERNION'
@@ -114,7 +114,7 @@ cam.dof.use_dof = True; cam.dof.aperture_fstop = {'a': 0.16, 'b': 0.16, 'm': 0.1
 def vista(t):                                    # centro, distanza, azimut, alzo, punto a fuoco: sempre in movimento, mai fermo
     k = t / (N / FPS); d = dolce(k) * 0.55 + k * 0.45
     if SCENA == 'm': return Vector((1.05 - 0.22 * d, -0.6, PASSO + 0.40)), 5.4 - 0.7 * d, 26 - 20 * d, 7 + 3 * d, Vector((1.1, -0.95, PASSO + 0.40))
-    if SCENA == 'a': return Vector((0.16, 0, 0.72 - 0.10 * d)), 14.6 + 0.9 * d, 15 - 9 * d, 12 - 4 * d, Vector((0.6, -0.8, PASSO + 0.3 - 0.9 * d))
+    if SCENA == 'a': j = dolce(t / 2.9); return Vector((0.95 - 0.79 * j, 0, PASSO + 0.30 - 1.26 * j)), 7.4 + 7.5 * j + 0.5 * k, 20 - 13 * j - 2 * k, 9 - 1 * j, Vector((0.9, -0.85, PASSO + 0.35 - 0.9 * j))     # una sola carrellata: dal numero rosso ai tre blocchi
     return Vector((0.05, 0, 0.50)), 14.6 - 1.4 * d, 11 - 19 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
 for f in range(N + 1):
     c, dist, az, al, fu = vista(f / FPS); az, al = math.radians(az), math.radians(al); dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al)))
