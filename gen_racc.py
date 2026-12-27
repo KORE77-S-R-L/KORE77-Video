@@ -48,7 +48,7 @@ if P.get('modo') == 'finale':   # condizione 4 = file montati, presa = numero; c
     vc = ChatterboxVC(m.s3gen, 'cpu'); C = P['condizioni']['oggi']
     def presa(c, p, k):
         f = f'{O}/{c + 1}-{p + 1}-{k + 1}.wav'; torch.manual_seed(P['seme'] + 1000 * c + 100 * p + k); t = P['testi']['kore'][p]; x = m.generate(D('kore', p, t), language_id='it', audio_prompt_path=f'/tmp/mat/{P["rif"][C[c][0]]}.wav', **C[c][2]).squeeze().numpy(); sf.write(f, x, m.sr); print(f'cond {c + 1} pezzo {p + 1} presa {k + 1}: {time.time() - t0:.0f} s', flush=True); return f
-    for p in (0, 1):
+    for p in (() if P.get('solo') else (0, 1)):
         for k in range(4):
             w = presa(2, p, k); torch.manual_seed(10); x = vc.generate(w, target_voice_path=f'/tmp/mat/{P["rif"][C[0][0]]}.wav').squeeze().numpy(); sf.write(f'{O}/1-{p + 1}-{k + 1}.wav', x, 24000); presa(1, p, k)
     raise SystemExit(0)
