@@ -301,7 +301,7 @@ async function main() {
   // scene che mostrano l esempio (2026-12-25, video/scene): solo dati, testi ripuliti e controllati; se non reggono il reel resta quello di sempre
   if (!scaletta && !dati.scene && !racconto && reel && d.mostra && typeof d.mostra === 'object') {
     let m = null, ko;
-    try { m = pulisciDati(d.mostra); ko = SCENE.controlla({ mostra: m }); } catch (e) { ko = ['controllo delle scene non riuscito']; }
+    try { m = pulisciDati(d.mostra); ko = problemiScene(m, dati.durata); } catch (e) { ko = ['controllo delle scene non riuscito']; }
     if (ko.length) { ripiego = 'scene non valide: ' + ko.length + ' problemi'; console.log(ripiego); fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ripiego', formato: 'mostra', motivo: ko.join('; ') })); } else dati.mostra = m;
   }
   if (racconto) dati.racconto = racconto;
@@ -332,6 +332,8 @@ async function main() {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=' + (collaudo ? id : 'storia-' + id) + '\nguasto=' + guasto + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\nvoce=' + (voce ? 'true' : 'false') + (d.consegna !== undefined ? '\nconsegna=true' : '') + '\n');   // consegna privata (2026-12-26): anche se malfatta, niente artefatto in chiaro
   console.log('dati pronti per ' + id + (scaletta ? ' con il video del sito' : dati.scene ? ' con il racconto per immagini' : reel ? ' con il reel' : '') + (soloReel ? ', solo il reel' : '') + ' (' + dati.modello + ', movimento ' + dati.movimento + ', font ' + path.basename(dati.fontTitolo) + ' e ' + path.basename(dati.fontTesto) + ')');
 }
+/** Le scene con le regole dei reel e la durata vera, le stesse di hf-reel.js: se no il reel le scarta dopo, senza regia.json, e K-Hub non avvisa (2026-12-27). */
+function problemiScene(m, durata) { return SCENE.controlla({ mostra: m, durata }, true); }
 /** Prova senza rete: node video/prepara.js --prova (motivi del paracadute della voce, mai i testi nel motivo). */
 function prova() {
   const assert = require('assert'), cinque = ['uno', 'due', 'tre', 'quattro', 'cinque'], lunga = new Array(17).fill('parola').join(' ');
@@ -350,6 +352,9 @@ function prova() {
   SCENE.TIPI.forEach(t => assert.ok(SCENE.controlla(rotta({ tipo: t })).length, 'scena vuota da scartare: ' + t));
   [null, 'testo', 7, []].forEach(x => assert.ok(SCENE.controlla(rotta(x)).length));
   [undefined, null, {}, { mostra: 1 }, { mostra: { copertina: buona, punti: [buona] } }].forEach(x => assert.ok(SCENE.controlla(x).length));
+  // le regole dei reel arrivano fin qui: promo mai, strati solo nello standard, codice al massimo 3 righe nel breve
+  const es = require('./scene/catalogo.json').tipi, con = (t, x) => ({ copertina: buona, punti: [buona, Object.assign({}, es[t].esempio, x), buona] }), righe = n => ({ righe: Array.from({ length: n }, (x, i) => 'riga ' + i), allarme: 1 });
+  assert.deepStrictEqual([['promo', {}], ['strati', {}], ['codice', righe(3)], ['codice', righe(4)]].map(([t, x]) => ['standard', 'breve'].map(d => problemiScene(con(t, x), d).length > 0)), [[true, true], [false, true], [false, false], [false, true]]);
   // foto ammesse (2026-12-26): copertine del sito, Drive e video/foto di questo repository al commit intero, niente altro
   const c40 = 'a10a2ce'.padEnd(40, '0'), repo = 'https://raw.githubusercontent.com/KORE77-S-R-L/KORE77-Video/';
   ['https://www.kore77.com/images/blog/covers/1-1-og.jpg', 'https://lh3.googleusercontent.com/d/' + 'A'.repeat(33), repo + c40 + '/video/foto/giacca-grigia.jpg'].forEach(u => assert.ok(fotoOk(u), 'da ammettere: ' + u));
