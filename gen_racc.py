@@ -52,6 +52,15 @@ if P.get('modo') == 'finale':   # condizione 4 = file montati, presa = numero; c
         for k in range(4):
             w = presa(2, p, k); torch.manual_seed(10); x = vc.generate(w, target_voice_path=f'/tmp/mat/{P["rif"][C[0][0]]}.wav').squeeze().numpy(); sf.write(f'{O}/1-{p + 1}-{k + 1}.wav', x, 24000); presa(1, p, k)
     raise SystemExit(0)
+if P.get('modo') == 'dodici':   # ultimo giro: file montati (condizione 4) e conversioni semplici della presa gia ascoltata, semi 101 in poi
+    import glob, re
+    for w in sorted(glob.glob('/tmp/mat/mnt_*.ogg')):
+        p, n = re.findall(r'\d+', os.path.basename(w)); subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', w, '-ar', '48000', '-ac', '1', f'{O}/4-{p}-{n}.wav'], check=True)
+    if P['quante']:
+        from chatterbox.vc import ChatterboxVC
+        vc = ChatterboxVC(m.s3gen, 'cpu'); w = '/tmp/mat/src.wav'; subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', '/tmp/mat/src_1-1-8.ogg', '-ar', '24000', '-ac', '1', w], check=True)
+        for k in range(P['quante']): torch.manual_seed(101 + k); x = vc.generate(w, target_voice_path='/tmp/mat/r4w.wav').squeeze().numpy(); sf.write(f'{O}/1-1-{k + 1}.wav', x, 24000); print(f'converti {k + 1}: {time.time() - t0:.0f} s', flush=True)
+    raise SystemExit(0)
 mista = {}
 if P.get('modo') == 'mista':   # ritmo e intonazione dal riferimento dell intervista, timbro dal racconto di oggi
     from chatterbox.mtl_tts import Conditionals
