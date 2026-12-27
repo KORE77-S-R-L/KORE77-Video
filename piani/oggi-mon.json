@@ -1,0 +1,62 @@
+{
+ "rif": {
+  "c": "c",
+  "r4": "c"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "In quel progetto la grafica è rimasta esattamente com'era. Noi abbiamo lavorato dietro: abbiamo creato un punto unico, dove i dati arrivano prima. Giacenze, prezzi, disponibilità nei negozi: finisce tutto lì, e viene messo d'accordo.",
+   "Spesso il sito è solo il posto dove il problema si vede. Prima si mettono d'accordo i dati. Poi si decide se la grafica va rifatta. Domani chiedete queste tre cose a chi vi gestisce il sito."
+  ]
+ },
+ "modo": "dodici",
+ "condizioni": {
+  "oggi": [
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ],
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ],
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ],
+   [
+    "r4",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ]
+  ]
+ },
+ "seme": 900,
+ "quante": 0
+}
