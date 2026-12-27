@@ -109,6 +109,7 @@ def main(cop_f, mix_d):
     cop = json.load(open(cop_f, encoding='utf-8')); testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
     V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
     T = json.load(open(os.path.join(mix_d, 'tempi.json'))); vm, vs, lette, perse = {}, {}, {}, set()
+    veri = {int(x['n']) for x in T.get('veri') or []}   # 27/12 (audit): frasi vere di Dino, solo nel mix con gli estratti; altrimenti vuoto e non cambia niente
 
     def leggi(f, sorgente):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + TAGLIO_PRIMA + TAGLIO_DOPO:.3f}', '-i', os.path.join(mix_d, sorgente),
@@ -117,6 +118,9 @@ def main(cop_f, mix_d):
 
     for j, f in enumerate(T['frasi']):
         s = lettura(cop, j + 1, leggi(f, 'audio.wav')); vm[j + 1] = V.voto(testi[j], s)
+        if j + 1 in veri:
+            gv = SE.vere(testi[j], s)
+            if gv: perse.add(j + 1); print(f'musica sotto: frase vera {j + 1}, {SE.dice(gv)}: esce, resta la voce', flush=True)
         g = SE.gravi(testi[j], s)
         if vm[j + 1] < SOGLIA or g:
             lette[j + 1] = parole_lette(testi[j], s)
@@ -158,6 +162,39 @@ def gradino(liv, giu):
     return ','.join(f'{k}:{d[k]:g}' for k in sorted(d)) if mosse else ''
 
 
+def prova_vere():
+    """27/12 (audit): main vero con Whisper e ffmpeg finti. Una condizione persa in una frase vera la fa uscire; la stessa lettura su una frase della
+    voce, o in un mix senza estratti, lascia gli stessi file di sempre."""
+    import tempfile, shutil, types
+    frasi = ["Se i dati non sono a posto, inserire l'AI amplificherebbe ulteriormente il problema.", 'Il sito resta aperto anche durante il passaggio.']
+    d = tempfile.mkdtemp(); cop = os.path.join(d, 'c.json'); json.dump({'scene': [{'frasi': frasi}]}, open(cop, 'w', encoding='utf-8')); vero, fw, tg = subprocess.run, sys.modules.get('faster_whisper'), os.environ.pop('MUSICA_GIU', None)
+    def giro(veri, sente):
+        T = {'dur': 20, 'frasi': [{'start': 5.0, 'dur': 5.0}, {'start': 11.0, 'dur': 3.0}]}
+        if veri is not None: T['veri'] = veri
+        json.dump(T, open(os.path.join(d, 'tempi.json'), 'w')); ora = []
+        class WM:
+            def __init__(s, *a, **k): pass
+            def transcribe(s, *a, **k): return [types.SimpleNamespace(text=sente(ora[-1]))], None
+        def finto(c, **k): ora.append((0 if float(c[c.index('-ss') + 1]) < 10 else 1, 'sola' if 'voce-sola' in c[c.index('-i') + 1] else 'mix')); open('/tmp/sm.wav', 'w').close()
+        subprocess.run = finto; sys.modules['faster_whisper'] = types.SimpleNamespace(WhisperModel=WM)
+        try: main(cop, d)
+        finally:
+            subprocess.run = vero
+            if fw is None: sys.modules.pop('faster_whisper', None)
+            else: sys.modules['faster_whisper'] = fw
+        return {x: open(os.path.join(d, x), encoding='utf-8').read() for x in ('giu.txt', 'voce.txt', 'sopra.txt', 'lette.json')}
+    try:
+        giusta, senza = (lambda x: frasi[x[0]]), (lambda x: frasi[0][3:] if x[0] == 0 else frasi[1]); solo_mix = lambda x: frasi[0][3:] if x == (0, 'mix') else frasi[x[0]]
+        base = giro(None, senza); assert base == {'giu.txt': '', 'voce.txt': '', 'sopra.txt': '', 'lette.json': '{}'}, base   # il buco: il voto passa
+        assert giro([], senza) == base and giro([{'n': 2, 'id': 'E1'}], senza) == base, 'la voce ricreata non cambia'
+        assert giro([{'n': 1, 'id': 'E10'}], giusta) == base
+        assert giro([{'n': 1, 'id': 'E10'}], senza)['voce.txt'] == '1' and giro([{'n': 1, 'id': 'E10'}], solo_mix)['voce.txt'] == '1', 'esce anche se la parola si perde solo con la musica'
+    finally:
+        shutil.rmtree(d)
+        if tg is not None: os.environ['MUSICA_GIU'] = tg
+    print('prova delle frasi vere (condizioni perse): ok', flush=True)
+
+
 def prova():
     c_ = {'letture': {'18': [['come era', "com'era"]]}}; testo_ = "La grafica e rimasta com'era."
     assert lettura(c_, 18, 'La grafica e rimasta Come era.') == testo_ and lettura(c_, 17, 'rimasta come era') == 'rimasta come era' and lettura({}, 18, 'come era') == 'come era'
@@ -174,7 +211,7 @@ def prova():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--prova']: prova(); prova_parole(); sys.exit(0)
+    if sys.argv[1:] == ['--prova']: prova(); prova_parole(); prova_vere(); sys.exit(0)
     if sys.argv[1:] == ['--prova-sopra']: prova_sopra(); sys.exit(0)
     if sys.argv[1:2] == ['--gradino']: print(gradino(*sys.argv[2:4])); sys.exit(0)
     main(*sys.argv[1:3])
