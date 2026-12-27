@@ -87,11 +87,12 @@ function tempiReel() {
   return { dur: R.DUR, tagli: [R.COP].concat(R.TAGLI || [r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO)], raf, [R.C0, R.FINE]), cuore: battitiCuore(R.FINE, R.BATTITO), titolo: TITOLO };
 }
 /**
- * Secondo della copertina del reel, in millesimi (audit, 2026-12-25): K-Hub lo usa su Instagram al posto di un valore fisso. Con le scene di
- * video/scene l apertura completa, poco prima che esca; senza, il primo punto a testi entrati (entrano in 1,6 s ed escono 0,4 s prima della
- * fine), a meta del tempo in cui e tutto fermo: mai la copertina del carosello (decisione di Dino del 2026-12-21).
+ * Secondo della copertina del reel, in millesimi: K-Hub lo usa su Instagram e TikTok al posto di un valore fisso. Sempre il primo punto a testi
+ * entrati, mai il titolo, che nella griglia sta gia sul carosello accanto (decisione di Dino del 2026-12-21; dal 2026-12-27 anche con le scene,
+ * che prima mostravano l apertura). Senza scene i testi entrano in 1,6 s ed escono 0,4 s prima della fine: a meta del tempo in cui e tutto fermo.
+ * Con le scene il disegno si completa tardi: poco prima che il punto esca, quando ha finito (video/prova-copertina.js, ogni scena e ogni ritmo).
  */
-function copertinaMs(conScene) { return Math.round(1000 * (conScene ? R.COP - 0.3 : R.COP + 1.6 + (R.PUNTO - 2) / 2)); }
+function copertinaMs(conScene) { return Math.round(1000 * (conScene ? R.COP + R.PUNTO - 0.52 : R.COP + 1.6 + (R.PUNTO - 2) / 2)); }
 function scriviCopertina(dir, ms) { fs.writeFileSync(path.join(path.resolve(dir), 'copertina.json'), JSON.stringify({ ms })); }
 function tempiStoria() { return { dur: S.DUR, tagli: [S.FINE], cuore: battitiCuore(S.FINE, 0), titolo: TITOLO_ST }; }
 
@@ -561,4 +562,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { copertinaMs, scriviCopertina, GEO, formatoProva: f => { G = GEO[f]; H = G.H; TT = f === 'tiktok'; ritmo(null, 'racconto', 0); }, attivaTiktok: v => { TT = !!v; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
+module.exports = { copertinaMs, scriviCopertina, GEO, formatoProva: f => { G = GEO[f]; H = G.H; TT = f === 'tiktok'; ritmo(null, 'racconto', 0); }, attivaTiktok: (v, conScene) => { TT = !!v; TTM = TT && !!conScene; G = v ? GEO.tiktok : GEO.reel; H = G.H; }, urlFinale, inquadra, box, boxDaZoom, corpo, breve, progetto, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, battitiCuore, tempiReel };
