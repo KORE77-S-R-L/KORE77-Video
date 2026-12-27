@@ -83,6 +83,7 @@ PRESE_PIU, PRESE_MINUTI, AVVIO = 3, 18, [None]
 # frasi). Soglie della prova del 26/12: silenzio da 80 a 600 ms e volume del "no" da -8 a +10 dB sulla parola prima. Una presa fuori non vale:
 # fino a PRESE_NO prese in piu, sempre entro PRESE_MINUTI; se non ne passa nessuna il reel esce con la sola musica, mai con una presa scartata
 NO_PAUSA, NO_VOLUME, PRESE_NO = (80, 600), (-8.0, 10.0), 9
+VOCE4 = [None]   # voce 4 (27/12, video/voce4.py): solo con VOCE_RIF=4; None = tutto come prima, il file non si carica nemmeno
 REEL = [False]   # regole del 25/12 solo per i reel (main le accende): i video lunghi usano genera() con i loro criteri
 SIM = {'f': None}   # somiglianza alla voce vera (ECAPA): None se non disponibile, e la scelta della presa resta quella di prima
 
@@ -561,12 +562,16 @@ CODA_M1, CODA_M6, CODA_DOPO = 0.30, 0.15, 0.45   # taratura del 23/12 (24 frasi 
 SCATTI = {'max': None, 'rifatte': 0}   # per lo stato della voce in K-Hub (riepilogo settimanale dal 28/12): scatto piu alto fra le prese misurate, prese rifatte per scatto
 
 
+INIZIO = {}   # file con la voce -> secondi in cui si sente la prima parola clonata (27/12): da li parte la scritta "Voce generata con AI"
 AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
 
 
 def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
     if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
+    if VOCE4[0]: dati = VOCE4[0].esito(dati)
+    da = {f: INIZIO[f] for f in dati.get('file', []) if f in INIZIO}   # solo i file che escono con la voce; paracadute = nessun campo
+    if da: dati = dict(dati, voce_da=da)
     if SCATTI['max'] is not None: dati = dict(dati, coda=dict(CODA))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
@@ -637,6 +642,7 @@ def altra_presa(m, grave=False):
 
 def genera(m, wm, testi, nome, solo=None, tentativi=3):
     """Prese di ogni frase. Con solo=j rifa la sola frase j (ripresa per la musica, 23/12): stesso file, le altre restano."""
+    if VOCE4[0]: return VOCE4[0].genera(m, wm, testi, nome, solo, tentativi)
     import torch, torchaudio as ta
     clip = []
     if nome == 'reel' and solo is None: FRASI.clear(); MIX['testi'] = list(testi)   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
@@ -768,6 +774,13 @@ def chiave_duck(ini, fini, durata_s, tono_db=TENUTA_DB):
             '[v1][tk]amix=inputs=2:normalize=0:duration=longest[key];')
 
 
+def primo_suono(f):
+    """Secondi di silenzio prima del parlato: primo blocco di 10 ms sopra -40 dB dal piu forte, come isole()."""
+    import numpy as np, soundfile as sf
+    x, sr = sf.read(f, dtype='float32', always_2d=True); n = sr // 100; x = x[:, 0][:len(x) // n * n].reshape(-1, n)
+    e = np.sqrt((x ** 2).mean(axis=1)); return float(np.argmax(e > e.max() * 0.01)) / 100
+
+
 def mixa(video, tempi, clip, uscita):
     start = inizi(tempi)
     if not start: raise Paracadute('tempi delle scene mancanti per ' + video)
@@ -802,6 +815,9 @@ def mixa(video, tempi, clip, uscita):
         if abs(v2['lufs'] + 14) > 0.5: raise Paracadute(f'volume di {video} a {v2["lufs"]:.1f} LUFS dopo la seconda passata del picco')
     if extra or tempo != 1.0: print(f'{video}: scheda finale +{extra:.1f} s, voce a {tempo}x', flush=True)
     scatti_mix_ko(video, uscita, ini, clip, tempo)   # 24/12: anche ai bordi delle frasi e dopo il loudnorm del mix
+    INIZIO.pop(uscita, None)   # vale sempre l ultimo mix; se non si misura il campo manca e la scritta non si mette
+    try: INIZIO[uscita] = round(ini[0] + primo_suono(clip[0]) / tempo, 2)
+    except Exception as e: print(f'{video}: inizio della voce non misurato,', type(e).__name__, flush=True)
     return ini, tempo
 
 
@@ -999,6 +1015,7 @@ def controlla_voce(valori):
     almeno SOMIGLIANZA_MIN, altrimenti Paracadute: il reel intero esce con la sola musica, mai a meta. Il motivo dice frase e valore
     (K-Hub lo mette in Da sistemare). Una frase non misurata toglie la voce con un motivo suo, NON_MISURATA: e un guasto dello strumento,
     non della voce, e una regola che si spegne quando il controllo manca non e una regola."""
+    if VOCE4[0]: return None   # voce 4 (audit, 27/12): la regola e sul pezzo, gia applicata a ogni presa; sulla frase sola resta un numero nel log
     mis = [(j + 1, s) for j, s in enumerate(valori) if s is not None and math.isfinite(s)]
     it = lambda x: f'{x:.3f}'.replace('.', ',')
     basse = [f'frase {n} ({it(s)})' for n, s in mis if s < SOMIGLIANZA_FRASE]
@@ -1085,7 +1102,7 @@ def controlla_principale(video, tempi, clip, uscita, r):
     def riprendi(j):
         try:
             genera(MIX['m'], MIX['wm'], MIX['testi'], 'reel', solo=j, tentativi=1); s = SIM['f'](clip[j]) if SIM['f'] else None
-            if s is not None and s < SOMIGLIANZA_FRASE: print(f'frase {j + 1} ripresa per la musica: somiglianza {s:.3f}, presa non valida', flush=True); return False
+            if s is not None and not VOCE4[0] and s < SOMIGLIANZA_FRASE: print(f'frase {j + 1} ripresa per la musica: somiglianza {s:.3f}, presa non valida', flush=True); return False
             return True
         except Paracadute as e: print(f'frase {j + 1} ripresa per la musica: presa non valida ({e})', flush=True); return False
     voti, MIX['abbassata'] = con_musica(lambda: capisce(uscita, R[0][0], clip, R[0][1]), rimixa, riprendi=riprendi if MIX.get('m') else None)
@@ -1172,13 +1189,15 @@ def main(voce_f, rif, lora=None):
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
     FASE[0] = 'riferimento della voce non leggibile'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
+    if os.environ.get('VOCE_RIF') == '4':   # il riferimento scelto da Dino il 27/12 si usa com e; se manca niente voce vecchia di nascosto
+        FASE[0] = 'riferimento della voce 4 mancante'; import voce4; VOCE4[0] = voce4.Voce4(sys.modules[__name__], '/tmp/voce4/rif.flac', '/tmp/voce4/centro.json')
+    else: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
     SIM['f'] = prepara_somiglianza()   # prima dei modelli grandi: senza lo strumento il reel esce subito solo musica
     if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     if not SIM['f']: raise Paracadute(NON_MISURATA)
     FASE[0] = 'modello della voce non caricato'
-    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
-    if lora: adatta(m, lora)
+    m = voce4.carica(ChatterboxMultilingualTTS) if VOCE4[0] else ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+    if lora and not VOCE4[0]: adatta(m, lora)   # la voce 4 e stata scelta con il modello di serie
     wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm; MIX['m'] = m
     FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
@@ -1330,10 +1349,14 @@ def prova_somiglianza_reel():
              "os.path.exists = lambda p, f=os.path.exists: f(finto(p)); os.remove = lambda p, f=os.remove: f(finto(p)); "
              "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
     r = subprocess.run([sys.executable, '-c', avvio,
-                        os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, PYTHONPATH=d + '/finti', PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
+                        os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, VOCE_RIF='', PYTHONPATH=d + '/finti', PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
     e = json.load(open(d + '/voce.json'))
     assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == NON_MISURATA and open(d + '/reel.mp4').read() == 'x' and not os.path.exists(d + '/reel-45-voce.mp4') and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stdout[-300:], r.stderr[-300:])
     assert not os.path.exists(d + '/tenuto-finto.flac'), 'il main non cancella piu il campione tenuto'
+    if not os.path.exists('/tmp/voce4'):   # voce 4 accesa ma senza riferimento: paracadute con il suo motivo, mai la voce vecchia
+        r = subprocess.run([sys.executable, '-c', avvio, os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, VOCE_RIF='4', PYTHONPATH=d + '/finti:' + os.path.dirname(os.path.abspath(__file__)),
+                            PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
+        e = json.load(open(d + '/voce.json')); assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == 'riferimento della voce 4 mancante' and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stderr[-300:])
     src = inspect.getsource(main)
     assert "clip = genera(m, wm, v['testi'], 'reel'); controlla_voce([f.get('somiglianza') for f in FRASI])" in src and src.index('REEL[0] = True') < src.index('clip = genera('), 'main senza la regola della somiglianza'
     assert 'if gr: v = min(v, SOGLIA - 0.01)' in inspect.getsource(genera), 'genera senza la parola mancante'
@@ -1811,7 +1834,14 @@ def prova():
     DIZ[:] = [(k, t0 if k == 'team' else b) for k, b in DIZ]
     # scatti nello stato (23/12): in voce.json solo se misurati, con un decimale (in una cartella a parte: il voce.json del workflow resta)
     import tempfile; qui = os.getcwd(); os.chdir(tempfile.mkdtemp())
-    esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json'))
+    esito({'esito': 'ok'}); assert 'scatti' not in json.load(open('voce.json')) and 'voce_da' not in json.load(open('voce.json'))
+    INIZIO.update({'reel-voce.mp4': 2.41, 'reel-tt-voce.mp4': 1.9}); esito({'esito': 'ok', 'file': ['reel-voce.mp4']}); assert json.load(open('voce.json'))['voce_da'] == {'reel-voce.mp4': 2.41}   # 27/12: solo i file usciti con la voce
+    esito({'esito': 'paracadute', 'motivo': 'prova'}); assert 'voce_da' not in json.load(open('voce.json')); INIZIO.clear()
+    with tempfile.TemporaryDirectory() as td:   # 0,3 s di silenzio, poi suono: 0,3
+        with wave.open(td + '/s.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes(b'\0\0' * 14400 + struct.pack('<h', 9000) * 48000)
+        try: import soundfile
+        except ImportError: soundfile = None
+        if soundfile: assert abs(primo_suono(td + '/s.wav') - 0.3) <= 0.011, primo_suono(td + '/s.wav')
     SCATTI.update(max=31.27, rifatte=1); FRASI.append({'voto': 1.0, 'tentativi': 2, 'scatto': 18.2}); esito({'esito': 'paracadute', 'motivo': 'prova (autotest)'})
     assert json.load(open('voce.json'))['scatti'] == {'max': 31.3, 'rifatte': 1} and json.load(open('voce.json'))['frasi'][0]['tentativi'] == 2
     SCATTI.update(max=None, rifatte=0); FRASI.clear(); os.remove('voce.json'); os.chdir(qui)
@@ -1916,7 +1946,7 @@ def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voc
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); import voce4; voce4.prova(sys.modules[__name__]); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):

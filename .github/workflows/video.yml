@@ -16,6 +16,9 @@ on:
       dati:
         description: 'Dati in JSON: id, occhiello, titolo, sottotitolo, modello, foto (copertina -og.jpg di kore77.com); per il reel anche punti, chiusuraTitolo, chiusuraTesto, regia'
         required: true
+      rif:
+        description: 'Solo su un ramo di prova: 4 per la voce 4 (su main conta la variabile VOCE_RIF)'
+        required: false
 
 permissions:
   contents: read
@@ -25,6 +28,10 @@ permissions:
 concurrency:
   group: video-${{ github.ref }}-${{ github.event.client_payload.id || fromJSON(github.event.inputs.dati || '{}').id || github.run_id }}
   cancel-in-progress: true
+
+# voce 4 (27/12): spenta finche la variabile VOCE_RIF del repository non vale 4; su un ramo di prova la accende l input del lancio
+env:
+  VOCE_RIF: ${{ github.ref != 'refs/heads/main' && github.event.inputs.rif || vars.VOCE_RIF }}
 
 jobs:
   video:
@@ -187,6 +194,7 @@ jobs:
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 peft==0.13.2
           python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto (23/12)
+          if [ "$VOCE_RIF" = 4 ]; then python -c "from faster_whisper import WhisperModel; WhisperModel('large-v3', device='cpu', compute_type='int8')"; fi   # seconda lettura
 
       # somiglianza alla voce vera (23/12, voce.py prepara_somiglianza): ECAPA a revisione e sha256 fissati, speechbrain senza
       # dipendenze nuove (non cambia le librerie della voce). Se non riesce il reel esce solo musica (25/12, audit): per questo i file
@@ -220,6 +228,19 @@ jobs:
           sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
           python -c "import speechbrain.inference.speaker" || { rm -rf /tmp/ecapa-src; exit 1; }
 
+      # riferimento della voce 4: unico passo che vede i cinque segreti, solo libreria standard; al passo della voce arriva il file
+      - name: Voce 4, riferimento
+        if: env.VOCE_RIF == '4' && steps.librerie.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          VOCE4_RIF_1: ${{ secrets.VOCE4_RIF_1 }}
+          VOCE4_RIF_2: ${{ secrets.VOCE4_RIF_2 }}
+          VOCE4_RIF_3: ${{ secrets.VOCE4_RIF_3 }}
+          VOCE4_RIF_4: ${{ secrets.VOCE4_RIF_4 }}
+          VOCE4_RIF_5: ${{ secrets.VOCE4_RIF_5 }}
+        run: python3 -I -S video/riferimento.py /tmp/voce4
+
       # la chiave apre riferimento e voce addestrata e viene tolta subito, prima di caricare le librerie
       - name: Voce
         if: steps.librerie.outcome == 'success' && steps.dati.outputs.consegna == 'true'   # mai la chiave senza consegna privata (2026-12-27)
@@ -248,7 +269,7 @@ jobs:
       - name: Esito della voce
         if: always() && steps.dati.outputs.voce == 'true'
         run: |
-          rm -f /tmp/rif.flac /tmp/lora.pt /tmp/chiave-voce /tmp/tenuto.flac
+          rm -rf /tmp/rif.flac /tmp/lora.pt /tmp/chiave-voce /tmp/tenuto.flac /tmp/voce4 /tmp/v4-*
           grep -q '"esito": "ok"' voce.json 2>/dev/null || rm -f ./*-voce.mp4
           [ -f voce.json ] || echo '{"esito": "paracadute", "motivo": "voce non partita"}' > voce.json
           # nel log solo esito e motivo: le parole sbagliate restano nell artefatto (repo pubblico)
