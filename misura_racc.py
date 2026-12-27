@@ -19,4 +19,6 @@ for f in sorted(glob.glob('/tmp/r/gen/*.wav')):
                  sil_gruppo=[z['sil'] for z in G], est=m('est'), fin=m('fin'), pend=m('pend'), spicco_st=m('spicco_st'), var_db=m('var_db'))
     except Exception as e: r['errore'] = type(e).__name__
     R.append(r); print('PRESA', c, p, k, 'voto', r.get('voto'), 'grave', bool(r.get('grave')), 'diverse', len(r.get('diverse', [])), 'sim', r.get('sim'), 'scatto', r.get('scatto'), r.get('errore', ''), flush=True)   # nel log solo numeri: parole e testo nell artefatto cifrato
+for f in sorted(glob.glob('/tmp/mat/let_*.ogg')):   # controllo di chi rilegge: parole vere o gia confermate
+    s = ' '.join(z.text.strip() for z in wm.transcribe(f, language='it', beam_size=5)[0]); R.append(dict(lettore=os.path.basename(f)[4:-4], testo_letto=s)); print('LETTORE', len(R), flush=True)
 json.dump(R, open('/tmp/fin/misure.json', 'w'))

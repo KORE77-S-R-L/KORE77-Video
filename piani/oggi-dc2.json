@@ -1,0 +1,111 @@
+{
+ "rif": {
+  "a": "a",
+  "b": "b",
+  "c": "c"
+ },
+ "tagli": {
+  "a": [
+   "m2",
+   37.55,
+   46.5
+  ],
+  "b": [
+   "m3",
+   40.1,
+   52.03
+  ],
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ]
+ },
+ "parole": [
+  "know-how",
+  "KORE77",
+  "ROI",
+  "SEO",
+  "Digital Core",
+  "marketplace",
+  "UX",
+  "silos",
+  "lock-in",
+  "team",
+  "ERP",
+  "PIM",
+  "D2C",
+  "UI",
+  "CMS",
+  "IT",
+  "wholesale",
+  "KORE77 grafia 2",
+  "KORE77 grafia 3",
+  "know-how grafia 2",
+  "know-how grafia 3"
+ ],
+ "testi": {
+  "parole": [
+   "Il know-how tecnico deve restare dentro la vostra azienda.",
+   "Da anni KORE77 lavora con i brand della moda.",
+   "Prima di investire bisogna sapere quale ROI ci si aspetta.",
+   "Con il nuovo sito la SEO non deve perdere terreno.",
+   "Tutti i canali leggono gli stessi dati dal Digital Core.",
+   "Le stesse giacenze servono al negozio e al marketplace online.",
+   "Quando la pagina è lenta anche una buona UX non basta.",
+   "Se i reparti lavorano a silos i dati non tornano.",
+   "Con un sistema aperto si evita il lock-in del fornitore.",
+   "Il nostro team segue il progetto dalla prima analisi.",
+   "Gli ordini passano dal negozio al vostro ERP in automatico.",
+   "Le schede dei prodotti si preparano una volta nel PIM.",
+   "Per molti marchi il canale D2C vale più del negozio.",
+   "Una UI chiara aiuta il cliente a trovare il prodotto.",
+   "I testi della pagina si cambiano direttamente dal vostro CMS.",
+   "La scelta va fatta insieme al reparto IT della società.",
+   "Gli ordini del canale wholesale arrivano nello stesso posto.",
+   "Da anni KORE77 lavora con i brand della moda.",
+   "Da anni KORE77 lavora con i brand della moda.",
+   "Il know-how tecnico deve restare dentro la vostra azienda.",
+   "Il know-how tecnico deve restare dentro la vostra azienda."
+  ]
+ },
+ "detti": {
+  "parole": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "Quando la pagina è lenta anche una buona iuèx non basta.",
+   "Se i reparti lavorano a sí-los i dati non tornano.",
+   null,
+   null,
+   "Gli ordini passano dal negozio al vostro i àr-pì in automatico.",
+   "Le schede dei prodotti si preparano una volta nel pìmm.",
+   "Per molti marchi il canale dìtu-sì vale più del negozio.",
+   "Una iuài chiara aiuta il cliente a trovare il prodotto.",
+   "I testi della pagina si cambiano direttamente dal vostro cì-èmme-èsse.",
+   "La scelta va fatta insieme al reparto àittì della società.",
+   "Gli ordini del canale hóol seil arrivano nello stesso posto.",
+   "Da anni kòre settantasètte lavora con i brand della moda.",
+   "Da anni còre settanta sette lavora con i brand della moda.",
+   "Il nóu hau tecnico deve restare dentro la vostra azienda.",
+   "Il nòu-àu tecnico deve restare dentro la vostra azienda."
+  ]
+ },
+ "condizioni": {
+  "oggi": [
+   [
+    "c",
+    "parole",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ]
+  ]
+ },
+ "seme": 320
+}

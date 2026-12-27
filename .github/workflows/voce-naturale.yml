@@ -26,7 +26,7 @@ jobs:
       - name: Motore di questo ramo
         timeout-minutes: 10
         run: |
-          B="${GITHUB_REF_NAME#prova-voce-nat-}"; M="${B%%-*}"; echo "MOTORE=$M" >> "$GITHUB_ENV"; cp "piani/$B.json" piano.json; case "$B" in *-db2) echo GIRI=1;; *-d?) echo GIRI=3;; *) echo GIRI=9;; esac >> "$GITHUB_ENV"
+          B="${GITHUB_REF_NAME#prova-voce-nat-}"; M="${B%%-*}"; echo "MOTORE=$M" >> "$GITHUB_ENV"; cp "piani/$B.json" piano.json; case "$B" in *-d?2) echo GIRI=3;; *-d?) echo GIRI=3;; *) echo GIRI=9;; esac >> "$GITHUB_ENV"
           if [ "$M" = oggi ]; then python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as C; C.from_pretrained(device='cpu')" > /dev/null 2>&1; exit 0; fi
           prendi(){ curl -fsSL --retry 2 -o "$2" "$1"; echo "$3  $2" | sha256sum -c --quiet; echo "ok $2"; }
           mkdir -p /tmp/z/bin; cd /tmp/z; H=https://huggingface.co/ggml-org/ZONOS3-Mini-GGUF/resolve/932e429e3c75b5eda8325bf9c21f6c3d2b3059e2
@@ -69,7 +69,13 @@ jobs:
           NV_28: ${{ secrets.NV_28 }}
           NV_29: ${{ secrets.NV_29 }}
           NV_30: ${{ secrets.NV_30 }}
-        run: bash prepara.sh && bash tagli.sh
+          NV_LET_1: ${{ secrets.NV_LET_1 }}
+          NV_LET_2: ${{ secrets.NV_LET_2 }}
+          NV_LET_3: ${{ secrets.NV_LET_3 }}
+          NV_LET_4: ${{ secrets.NV_LET_4 }}
+        run: |
+          bash prepara.sh && bash tagli.sh; umask 077; printf '%s\r\n' "$NV_CHIAVE" > /tmp/cvk
+          printf '%s' "$NV_LET_1""$NV_LET_2""$NV_LET_3""$NV_LET_4" | base64 -d | openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/cvk | tar x -C /tmp/mat; rm -f /tmp/cvk; ls /tmp/mat | wc -l
       - name: Prese e misure, senza rete
         timeout-minutes: 52
         run: |
