@@ -7,7 +7,7 @@
 {"id":"uscita","dur":2,"tipo":"ripresa","cerca":"persona che esce, di spalle, mani vuote","righe":["Esce","a mani vuote."],"entra":"spinge"},
 {"id":"cassa","dur":2.2,"tipo":"ripresa","cerca":"pagamento alla cassa, primo piano","righe":["Sabato si vende","un'altra 41."],"entra":"x"},
 {"id":"tag-cassa","dur":2,"tipo":"3d","cerca":"cartellino 41 in cassa","entra":"tira"},
-{"id":"blocchi-b","dur":4.5,"tipo":"3d","righe":["La cassa avvisa","il sito."],"alto":true,"ritardo":0.5,"entra":"spinge"},
+{"id":"blocchi-b","dur":4,"tipo":"3d","righe":["La cassa avvisa","il sito."],"alto":true,"ritardo":0.5,"entra":"spinge"},
 {"id":"casa","dur":1.2,"tipo":"ripresa","cerca":"telefono in casa, luce calda","entra":"tira"},
 {"id":"tag-sito","dur":2.4,"tipo":"3d","cerca":"cartellino 41 sul sito","entra":"spinge"},
 {"id":"prova","dur":1.8,"tipo":"ripresa","cerca":"scarpe in negozio, altra inquadratura","righe":["Glielo dice il sito,","appena è venduta."],"entra":"tira"},

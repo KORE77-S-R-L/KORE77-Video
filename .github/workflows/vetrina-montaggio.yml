@@ -20,8 +20,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1' }
         run: |
           mkdir -p tre fuori
-          RUN=$(cat vetrina/da-run.txt); gh run download "$RUN" -D pezzi -p 'v-*'
-          for s in a b; do mkdir -p tre/blocchi-$s; cp pezzi/v-$s*/q*.png tre/blocchi-$s/; done; ls tre/blocchi-a | wc -l; ls tre/blocchi-b | wc -l
+          RUN=$(tr -cd 0-9 < vetrina/da-run.txt); gh run download "$RUN" -D pezzi -p 'v-*'
+          for s in a b; do if ls pezzi/v-$s*/q*.png > /dev/null 2>&1; then mkdir -p tre/blocchi-$s; cp pezzi/v-$s*/q*.png tre/blocchi-$s/; fi; done; ls tre
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node vetrina/monta.js vetrina/scaletta.json prog vetrina/nessuna.json tre
           export CHROME_PATH=$(which google-chrome) HYPERFRAMES_BROWSER_PATH=$(which google-chrome) NODE_PATH=/tmp/hf/node_modules
           timeout 400 node vetrina/tagli/seam-gate.mjs verify --ledger prog/ledger.json --project prog --server-cmd "node /tmp/hf/node_modules/hyperframes/bin/hyperframes.mjs preview --foreground --no-open --port {port}" 2>&1 | tee fuori/tagli.txt || true
