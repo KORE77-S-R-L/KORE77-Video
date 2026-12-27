@@ -52,8 +52,11 @@ function prepara(dati) {
     const validi = (Array.isArray(m[k]) ? m[k] : []).filter(x => x && (x.tipo === 'foto' || x.tipo === 'video') && PIXABAY.test(String(x.url || ''))).slice(0, 2);
     validi.forEach((scelta, c) => media.push({ scena: n, candidato: c + 1, tipo: scelta.tipo, url: String(scelta.url), id: scelta.id, autore: String(scelta.autore || ''), pagina: PIXABAY.test(String(scelta.pagina || '')) ? String(scelta.pagina) : '' }));
   }
+  // 27/12 (scelta di Dino): scritta della voce clonata, testo di K-Hub; assente o vuota = nessuna scritta (lungo/scritta.js)
+  const scritta = dati.scritta_ai == null ? '' : String(dati.scritta_ai);
+  if (scritta && !require('./scritta.js').TESTO_OK.test(scritta)) ko.push('scritta_ai non valida (3-60 caratteri, lettere, numeri, punti e virgole)');
   if (ko.length) return { ko };
-  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: Object.assign({}, cop, { diz, dino }), media };
+  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}), media };
 }
 
 function main() {
