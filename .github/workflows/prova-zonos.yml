@@ -1,0 +1,47 @@
+name: Prova di ZONOS3-Mini con voce pubblica (temporanea)
+# ramo prova-voce-zonos: motore nuovo; ramo prova-voce-zonos-c: motore della voce 4, stesse frasi e stessa voce pubblica
+on:
+  push:
+    branches: [prova-voce-zonos, prova-voce-zonos-c]
+permissions: {}
+concurrency:
+  group: ${{ github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MOTORE: ${{ github.ref_name == 'prova-voce-zonos' && 'zonos' || 'chatterbox' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Strumenti di misura e voce pubblica
+        timeout-minutes: 12
+        run: |
+          python -m py_compile prova_zonos.py prova/voce.py prova/voce4.py; bash video/ffmpeg.sh installa; bash tutorial/installa_voce.sh
+          mkdir -p /tmp/lor; cd /tmp/lor; H=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/Italian
+          for f in codes.npy embedding.npy mp3; do curl -fsSL --retry 2 -O $H/Lorenzo_it_M_1.$f; done
+          printf '%s\n' "e25cc35719d796ba7ace4a0ec563d159cfe31e978f78098b126b2a8c7f3fbc02  Lorenzo_it_M_1.codes.npy" "a355bb33b907130985b74eae3fa05e4aa19d7fe7233f26c0416afad0726c2367  Lorenzo_it_M_1.embedding.npy" "be0f69f123a15d1c7c1100abf94c6f1c649034f16239f2926a87f20550d2ebcb  Lorenzo_it_M_1.mp3" | sha256sum -c --quiet
+      - name: ZONOS3 ufficiale, versione fissa e impronte controllate
+        if: github.ref_name == 'prova-voce-zonos'
+        timeout-minutes: 15
+        run: |
+          git init -q /tmp/z3; cd /tmp/z3; git remote add o https://github.com/Zyphra/ZONOS3-Mini.git; git fetch -q --depth 1 o 9d9dfaae33f8b8303f22966e7b047fb976f261b2; git checkout -q FETCH_HEAD
+          git submodule update -q --init --depth 1 servers/ggml/ggml third_party/zyphra-textnorm
+          cd servers/ggml; cmake -B build -DCMAKE_BUILD_TYPE=Release > /tmp/cm.txt 2>&1 || { tail -15 /tmp/cm.txt; exit 1; }
+          cmake --build build -j 4 --target zonos3-cli > /tmp/cb.txt 2>&1 || { tail -15 /tmp/cb.txt; exit 1; }
+          H=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf; mkdir -p gguf; cd gguf
+          for f in backbone-ptq zac-keep2 zac; do curl -fsSL --retry 2 -O $H/$f.gguf; done
+          printf '%s\n' "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec  backbone-ptq.gguf" "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd  zac-keep2.gguf" "9dc8e29cb681dae320bd77329c0f7a39806ad5de6c231ad111adab1a1f6774d8  zac.gguf" | sha256sum -c --quiet && echo "pesi interi"
+          grep -oE '"(id|name)": *"[^"]{2,40}"' /tmp/z3/assets/steering/studio_bundle_mect60k_x10.json | sort -u | head -80 | tr '\n' ' ' || true
+      - name: Prese
+        timeout-minutes: 26
+        run: python prova_zonos.py genera "$MOTORE" 2> /tmp/err.txt || { tail -5 /tmp/err.txt; exit 1; }
+      - name: Misure
+        timeout-minutes: 26
+        run: python prova_zonos.py misura "$MOTORE" 2> /tmp/err.txt || { tail -5 /tmp/err.txt; exit 1; }
