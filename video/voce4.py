@@ -17,6 +17,7 @@ TIMBRO_PEZZO, TIMBRO_TRATTO, TIMBRO_FRASE, ENFASI_MAX = 0.813, 0.763, 0.580, 5.5
 VEL_BERSAGLIO, VEL_LIMITI = 7.2, (0.90, 1.12)
 PAUSA_MIN, PAUSA_MAX, PAUSA_GIRO = 0.25, 0.72, (1.6, 1.25, 1.9, 1.4)
 PEZZO_S, PAROLE_S = (8.0, 14.0), 3.3   # durata del pezzo e ritmo medio misurato sulle prime 30 frasi
+GREZZA_MIN = 0.80   # parole della presa grezza: sotto, non si monta nemmeno. Non e una soglia di uscita: quella resta parole uguali, due letture
 PRESE_PRIMA = 3   # prese di ogni pezzo prima di scegliere, anche se la prima e gia valida (vince il timbro piu alto)
 IMPOSTAZIONI = dict(exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
 SR = 48000
@@ -246,13 +247,18 @@ class Voce4:
     # ---- una presa ----
     def presa(self, m, wm, testi, base):
         """Genera, monta e misura una presa del pezzo. Torna un dizionario con 'ko' (misura caduta o None), 'file' e 'pause'."""
-        import numpy as np, soundfile as sf
-        V, testo = self.V, ' '.join(testi); r = {'ko': 'vuota', 'vera_min': V.SOMIGLIANZA_MIN, 'scatto_max': V.SCATTO_MAX}
-        w = m.generate(V.pron(testo), language_id='it', audio_prompt_path=self.rif, **IMPOSTAZIONI)
-        if V.presa_vuota(w, m.sr): return r
-        g = base + '-g.wav'; sf.write(g, w.squeeze().detach().cpu().numpy(), m.sr); V.rifinisci(g, base + '-a.wav')
-        W, s = self.leggi(wm, base + '-a.wav'); sil = ritmo(W)
-        if not uguale(V, testo, s) or not sil: r['ko'] = 'parole'; return r   # sbagliata gia da grezza: non si monta
+        import soundfile as sf
+        w = m.generate(self.V.pron(' '.join(testi)), language_id='it', audio_prompt_path=self.rif, **IMPOSTAZIONI)
+        if self.V.presa_vuota(w, m.sr): return {'ko': 'vuota'}
+        g = base + '-g.wav'; sf.write(g, w.squeeze().detach().cpu().numpy(), m.sr); return self.valuta(wm, testi, g, base)
+
+    def valuta(self, wm, testi, g, base):
+        """Monta e misura una presa grezza (g). Le parole decidono sul pezzo FINITO: la grezza letta male puo essere giusta (27/12, serie
+        della frase 31: 0 grezze su 9 lette giuste, una giusta per intero dopo il montaggio). Prima si ferma solo cio che e lontano."""
+        import numpy as np
+        V, testo = self.V, ' '.join(testi); r = {'ko': 'parole', 'vera_min': V.SOMIGLIANZA_MIN, 'scatto_max': V.SCATTO_MAX}
+        V.rifinisci(g, base + '-a.wav'); W, s = self.leggi(wm, base + '-a.wav'); sil = ritmo(W); r['grezza'] = uguale(V, testo, s)
+        if V.voto(testo, s) < GREZZA_MIN or not sil: return r
         r['vel'] = min(VEL_LIMITI[1], max(VEL_LIMITI[0], VEL_BERSAGLIO / sil)); f = base + '.wav'; monta_pezzo(V, g, f, r['vel'], base + '-m')
         x16 = _leggi(f, 16000); t = self.timbri(x16); W, s = self.leggi(wm, f); x = _leggi(f)
         r.update(timbro=float(np.median(t)), tratto=min(t), vera=V.SIM['f'](f) if V.SIM['f'] else None, scatto=float(V.scatto(f)[0]), clip=int((np.abs(x) >= .999).sum()),
