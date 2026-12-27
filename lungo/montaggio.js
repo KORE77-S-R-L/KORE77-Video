@@ -294,12 +294,12 @@ function main() {
   });
 
   const finale = T.scene[T.scene.length - 1].start;
-  let barra = `<div id="barra" class="clip ab" data-start="0" data-duration="${r2(finale)}" data-track-index="6" style="left:60px;top:${H - 34}px;width:${W - 120}px;height:4px;border-radius:2px;background:rgba(201,169,98,0.18);z-index:91;">` +
+  let barra = `<div id="barra" class="clip ab" data-start="0" data-duration="${r2(finale)}" data-track-index="6" style="left:60px;top:${H - 34}px;width:${W - 120}px;height:4px;border-radius:2px;background:rgba(201,169,98,0.18);z-index:97;">` +
     `<div id="barra-i" style="width:100%;height:100%;border-radius:2px;background:${C.oro};transform-origin:0 50%;"></div>`;
   capitoli.slice(1).forEach(c => { barra += `<div class="ab" style="left:${(c.t / T.dur) * (W - 120) - 2}px;top:-5px;width:4px;height:14px;background:${C.avorio};opacity:0.6;"></div>`; });
   if (!conMostra) el.push(barra + '</div>');   // con le immagini nuove niente barra ne logo piccolo: l angolo e del volto, il fondo dei sottotitoli
   if (!conMostra) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
-  if (!conMostra) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:92;">`);
+  if (!conMostra) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:97;">`);
 
   const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri'));   // frasi vere di Dino: solo dove l audio e gia il suo
   ve.ok.forEach(x => VE.disegna(x, { C, W, H, esc, corpo, el, tl, assets })); mo.ripieghi.push(...ve.ripieghi);

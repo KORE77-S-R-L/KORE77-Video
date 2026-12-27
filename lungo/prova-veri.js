@@ -40,7 +40,7 @@ const prove = [
   ['la stessa ripresa due volte, o due sulla stessa frase: solo la prima', () => { const a = monta([vera(), vera({ frase: 2 })], { 'collaudo-1': E1 }, [N, N + 1]); assert.deepStrictEqual(a.asset, [`dv${N}.mp4`]); assert.ok(/ripetuta/.test(a.rip.join())); const b = monta([vera(), vera({ id: 'collaudo-2' })], { 'collaudo-1': E1, 'collaudo-2': E1 }, [N]); assert.strictEqual(b.asset.length, 1); }],
   ['fonte vera obbligatoria: con un id vero serve il nome di Dino e il luogo, se no resta la voce', () => {
     ['Nome Cognome, intervista di prova', 'Dino Allodi', 'Dino Allodi, ', 'Intervista a Dino Allodi, radio'].forEach(fonte => resta(monta([vera({ id: 'E9', fonte })], { E9: E1 }, [N]), /fonte senza il nome/));
-    assert.deepStrictEqual(monta([vera({ id: 'E9', fonte: 'Dino Allodi, collaudo' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]).rip, []);
+    const d = monta([vera({ id: 'E9', fonte: 'Dino Allodi, collaudo' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]); assert.deepStrictEqual(d.rip, []); assert.ok(d.html.includes('>Dino Allodi, founder di KORE77<'), 'chi parla');
   }],
   ['immagine e suono della ripresa sfasati di 100 ms: resta la voce', () => {
     const f = path.join(base, 'sfasata.mp4'); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-itsoffset', '0.1', '-i', E1, '-i', E1, '-map', '0:v', '-map', '1:a', '-c', 'copy', f]); resta(monta([vera()], { 'collaudo-1': f }, [N]), /partono a 100 ms/);

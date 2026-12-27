@@ -58,13 +58,13 @@ function scegli(cop, T, cartella) {
 function disegna(x, o) {
   const { C, H, esc, corpo, el, tl, assets } = o, r2 = v => Math.round(v * 100) / 100, id = 'dv' + x.n, t = x.f.start;
   fs.copyFileSync(x.file, path.join(assets, id + '.mp4'));
-  const testo = frase(x.e.testo), v = String(x.e.fonte).indexOf(','), nome = v > 0 ? x.e.fonte.slice(0, v) : x.e.fonte;
+  const testo = frase(x.e.testo), v = String(x.e.fonte).indexOf(','), nome = v > 0 ? x.e.fonte.slice(0, v) : x.e.fonte, chi = nome === 'Dino Allodi' ? nome + ', founder di KORE77' : nome;
   const resto = v > 0 ? x.e.fonte.slice(v + 1).trim() : '', dove = resto.charAt(0).toUpperCase() + resto.slice(1), Q = RIQUADRO;
   el.push(`<div id="${id}" class="clip sc" data-start="${r2(t)}" data-duration="${r2(x.d)}" data-track-index="40" style="z-index:95;background:${C.fondo};">` +
     `<div class="ab" style="left:0;top:0;width:${RIQUADRO.x}px;height:${H}px;display:flex;flex-direction:column;justify-content:center;padding:0 90px 40px 110px;">` +
     `<div class="h2" id="${id}-t" style="font-size:${corpo(testo, 64, 44, 60)}px;line-height:1.2;">${esc('"' + testo + '"')}</div>` +
     `<div id="${id}-r" style="width:120px;height:5px;margin:52px 0 30px;background:${C.oro};transform-origin:0 50%;"></div>` +
-    `<div style="font-family:Montserrat, sans-serif;font-weight:700;font-size:34px;color:${C.avorio};">${esc(nome)}</div>` +
+    `<div style="font-family:Montserrat, sans-serif;font-weight:700;font-size:34px;color:${C.avorio};">${esc(chi)}</div>` +
     (dove ? `<div class="txt" style="font-size:30px;margin-top:8px;">${esc(dove)}</div>` : '') + '</div></div>');
   // muta: l audio vero e gia nel mix; elemento a se, come le clip della libreria
   el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline data-start="${r2(t)}" data-duration="${r2(x.d)}" data-media-start="0" data-track-index="41" style="position:absolute;left:${Q.x}px;top:${Q.y}px;width:${Q.w}px;height:${Q.h}px;object-fit:cover;z-index:96;"></video>`);

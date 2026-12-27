@@ -83,6 +83,7 @@ function metti(copF, frasi, veri, esclF, uscF) {
     try { fs.unlinkSync(path.join(frasi, `orig-${x.n - 1}.wav`)); } catch (e) { /* non c e */ }
     x.vic = vic; console.log(`estratto ${x.id} alla frase ${x.n}: ${d.toFixed(2)} s, guadagno ${g.toFixed(1)} dB`); return true;
   });
+  fs.rmSync(path.join(frasi, 'mono.wav'), { force: true });
   js(esclF, no); js(uscF, pronti.map(x => ({ n: x.n, id: x.id, sha256: crypto.createHash('sha256').update(fs.readFileSync(x.f)).digest('hex'), vic: x.vic })));
   js(path.join(path.dirname(uscF), 'copione-veri.json'), testi(cop, pronti));
 }
