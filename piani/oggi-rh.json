@@ -23,7 +23,8 @@
  },
  "testi": {
   "parlato": [
-   "A ogni apertura il sito chiedeva i dati a tutti e tre, sul momento. Se due rispondevano subito e il terzo no, la pagina restava lì ad aspettare."
+   "A ogni apertura il sito chiedeva i dati a tutti e tre, sul momento. Se due rispondevano subito e il terzo no, la pagina restava lì ad aspettare.",
+   "Aprite ogni volta una finestra anonima nuova, altrimenti vedete la copia salvata sul vostro dispositivo. Una foto troppo pesante rallenta sempre, più o meno allo stesso modo."
   ]
  },
  "modo": "genera",
