@@ -568,7 +568,7 @@ AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
 def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
     if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
-    if VOCE4[0]: dati = dict(dati, voce=4, pezzi=VOCE4[0].pezzi_fatti)
+    if VOCE4[0]: dati = VOCE4[0].esito(dati)
     if SCATTI['max'] is not None: dati = dict(dati, coda=dict(CODA))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
     with open('voce.json', 'w') as f: json.dump(dati, f)
@@ -1178,7 +1178,6 @@ def main(voce_f, rif, lora=None):
     FASE[0] = 'riferimento della voce non leggibile'
     if os.environ.get('VOCE_RIF') == '4':   # il riferimento scelto da Dino il 27/12 si usa com e; se manca niente voce vecchia di nascosto
         FASE[0] = 'riferimento della voce 4 mancante'; import voce4; VOCE4[0] = voce4.Voce4(sys.modules[__name__], '/tmp/voce4/rif.flac', '/tmp/voce4/centro.json')
-        if not os.path.exists('/tmp/voce4/rif.flac'): raise Paracadute(FASE[0])
     else: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
     SIM['f'] = prepara_somiglianza()   # prima dei modelli grandi: senza lo strumento il reel esce subito solo musica
     if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza

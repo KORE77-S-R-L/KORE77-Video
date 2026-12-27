@@ -201,6 +201,7 @@ def giudica(r):
 class Voce4:
     def __init__(self, V, rif, centro):
         import numpy as np
+        if not os.path.exists(rif): raise V.Paracadute('riferimento della voce 4 mancante')
         self.V, self.rif = V, rif; self.U = np.array(json.load(open(centro)), dtype=np.float32); self.U /= np.linalg.norm(self.U)
         self.ec = self.wl = None; self.tenute = {}; self.pezzi_fatti = []; self.contatore = 0
 
@@ -282,6 +283,13 @@ class Voce4:
         if not p or p[0]['ko']: return {'motivo': self.motivo(p), 'prese': len(p)}
         r = p[0]; return {'file': r['file'], 'pause': r['pause'], 'misure': {k: r.get(k) for k in ('timbro', 'tratto', 'vera', 'enfasi', 'scatto', 'vel', 'durata')}, 'frasi': r['frasi'], 'prese': len(p)}
 
+    def esito(self, dati):
+        """voce.json: misure dei pezzi; quella della frase sola cambia nome, perche K-Hub riscrive le frasi con somiglianza sotto la regola
+        della voce di prima, che qui non vale."""
+        d = dict(dati, voce=4, pezzi=self.pezzi_fatti)
+        if 'frasi' in d: d['frasi'] = [{('somiglianza_frase' if k == 'somiglianza' else k): x for k, x in f.items()} for f in d['frasi']]
+        return d
+
     # ---- reel: stessa firma di voce.genera ----
     def _metti(self, nome, i, r):
         g = self.tenute[nome]['gruppi'][i]
@@ -303,7 +311,7 @@ class Voce4:
                 for j in G[i]:
                     if nome == 'reel': V.FRASI[j]['tentativi'] = len(p)
             for i, p in enumerate(P):
-                if not p or p[0]['ko']: raise V.Paracadute(f'voce 4, pezzo {i + 1} di {len(P)} senza presa valida ({len(p)} prese: {self.motivo(p)})')
+                if not p or p[0]['ko']: raise V.Paracadute(f'voce 4, frasi da {G[i][0] + 1} a {G[i][-1] + 1} senza presa valida ({len(p)} prese: {self.motivo(p)})')
             for i, p in enumerate(P): self._metti(nome, i, p[0])
             if nome == 'reel': self.pezzi_fatti = [{'frasi': [j + 1 for j in g], 'prese': len(p), 'valide': sum(not r['ko'] for r in p), **{k: round(p[0][k], 3) for k in ('timbro', 'tratto', 'vera', 'vel', 'durata')}} for g, p in zip(G, P)]
         return [f'/tmp/voce-{nome}-{j}.wav' for j in range(len(testi))]
@@ -341,13 +349,14 @@ def prova_giro(V):
     try:
         fine({T[0]: [(None, .82), ('timbro', .80), (None, .85)], T[2]: [('parole', .9), ('enfasi', .9), (None, .84)]}); c = v.genera(None, None, T, 'reel')
         assert len(c) == 4 and [p['prese'] for p in v.pezzi_fatti] == [3, 3] and v.pezzi_fatti[0]['timbro'] == .85 and all('voto' in f for f in V.FRASI), v.pezzi_fatti
+        e = v.esito({'esito': 'ok', 'frasi': V.FRASI}); assert e['voce'] == 4 and len(e['pezzi']) == 2 and all('somiglianza' not in f and 'somiglianza_frase' in f for f in e['frasi'])
         copie.clear(); v.genera(None, None, T, 'reel', solo=1); assert len(copie) == 2, 'si cambia il pezzo intero'
         for s in (1, 2):
             try: v.genera(None, None, T, 'reel', solo=s); assert False
             except V.Paracadute as e: assert 'nessuna altra presa' in str(e)
         fine({T[0]: [(None, .82)] * 3, T[2]: [('timbro', .80)] * 99})
         try: v.genera(None, None, T, 'reel'); assert False
-        except V.Paracadute as e: assert 'pezzo 2 di 2' in str(e) and 'timbro 40' in str(e) and 'parola' not in str(e), str(e)
+        except V.Paracadute as e: assert 'frasi da 3 a 4' in str(e) and 'timbro 40' in str(e) and 'parola' not in str(e), str(e)
     finally: V.FRASI[:], V.AVVIO[0], V.MIX['testi'], shutil.copyfile = salva; os.rmdir(d)
 
 
