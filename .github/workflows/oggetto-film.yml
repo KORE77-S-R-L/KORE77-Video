@@ -13,19 +13,15 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - id: r
-        run: read -r A B < blender/film.txt; echo "a=$A" >> "$GITHUB_OUTPUT"; echo "b=$B" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { path: pezzi, pattern: 'v-*', run-id: "${{ steps.r.outputs.a }}", github-token: "${{ github.token }}" }
-      - if: steps.r.outputs.b != ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { path: dopo, pattern: 'v-*', run-id: "${{ steps.r.outputs.b }}", github-token: "${{ github.token }}" }
+      - name: Pezzi di tutti i giri scritti in film.txt, in ordine
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: for r in $(cat blender/film.txt); do gh run download "$r" -p 'v-*' -D "pezzi/$((n=n+1))"; done
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
           mkdir -p fuori
           C='eq=gamma=1.10:saturation=0.96,noise=alls=4:allf=t+u,format=yuv420p'   # la correzione del 3D della vetrina (monta.js, 4076d06)
           for s in 1 2 3; do
-            mkdir -p t/$s; cp pezzi/v-$s*/q*.png t/$s/ ; cp dopo/v-$s*/q*.png t/$s/ 2>/dev/null || true; echo "scena $s: $(ls t/$s | wc -l) fotogrammi"
+            mkdir -p t/$s; for d in pezzi/*/; do cp "$d"v-$s-*/q*.png t/$s/ 2>/dev/null || true; done; echo "scena $s: $(ls t/$s | wc -l) fotogrammi"
             ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf "$C" -c:v libx264 -preset slow -crf 14 -movflags +faststart fuori/cartellino-$s.mp4
             ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf 'fps=10,scale=200:-1,tile=9x3' -frames:v 1 fuori/striscia-$s.png
             echo "blocchi: $(ffmpeg -hide_banner -i fuori/cartellino-$s.mp4 -vf freezedetect=n=0.0003:d=0.3 -f null - 2>&1 | grep -c freeze_start)"
