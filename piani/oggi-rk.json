@@ -1,0 +1,45 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Un cliente apre la pagina di una giacca, e aspetta. Un brand di moda ci ha chiesto di sistemare il sito, che era lento. Ma la causa era altrove. Vediamo dove si perdeva il tempo, e come capire se succede anche a voi.",
+   "Un cliente apre la pagina di una giacca, e aspetta. Un brand di moda ci ha chiesto di sistemare il sito, che era lento. Ma la causa era altrove."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 17000
+}
