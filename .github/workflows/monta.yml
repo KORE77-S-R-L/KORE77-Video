@@ -24,6 +24,7 @@ jobs:
         run: |
           python -m py_compile *.py video/voce.py; bash video/ffmpeg.sh installa; bash tutorial/installa_voce.sh
           python -c "from faster_whisper import WhisperModel; [WhisperModel(n, device='cpu', compute_type='int8') for n in ('medium', 'large-v3')]"
+          bash altre.sh
       - name: Prese del lavoro prima, ancora cifrate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,7 +123,7 @@ jobs:
           cd m42; sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 node monta42.js "$Q" 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }; cd ..
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python misura_racc.py oggi 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
           sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python lettura2.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
-          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python somi.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
+          sudo unshare -n sudo -u "$USER" env PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" HF_HUB_OFFLINE=1 python timbri.py 2> /tmp/err.txt || { grep -aE "^[A-Za-z.]*(Error|Exception)" /tmp/err.txt | cut -c1-200 | tail -3; exit 1; }
       - name: Cifra
         if: always()
         run: |
@@ -137,4 +138,4 @@ jobs:
           retention-days: 1
       - name: Pulizia
         if: always()
-        run: rm -rf /tmp/q /tmp/z /tmp/mo /tmp/k.pem /tmp/ten48.flac /tmp/mat /tmp/fin /tmp/r /tmp/u.tar /tmp/err.txt /tmp/cvk
+        run: rm -rf /tmp/altre /tmp/y.wav /tmp/y2.wav /tmp/q /tmp/z /tmp/mo /tmp/k.pem /tmp/ten48.flac /tmp/mat /tmp/fin /tmp/r /tmp/u.tar /tmp/err.txt /tmp/cvk

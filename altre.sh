@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Voci di altre persone per il controllo contrario: letture LibriVox di pubblico dominio, quattro lettori diversi. Si scaricano prima del materiale e non escono dal computer del lavoro.
+set -e; mkdir -p /tmp/altre; i=0; A=https://archive.org/download
+for r in "il_principe_1711_librivox/ilprincipe_02_machiavelli 60 9da6c17aa101118050a05eca7cc141195ebae91a" "mattia_pascal_1012_librivox/mattiapascal_03_pirandello 90 31864bc403d941694ba712ccb03552b6fc1a1e69" "favole_di_la_fontaine_02_pf_librivox/favole_03_libro02_lafontaine 26 4fb59914d26c1e79c9afdd444409b2aa1f766d5d" "undecimo_comandamento_1607_librivox/lundecimocomandamento_03_barrili 60 279a64f654c99aa3b183b09be2230d17dce060e9"; do set -- $r; i=$((i+1))
+  curl -fsSL --retry 4 --retry-delay 5 -o /tmp/a.mp3 "$A/$1.mp3" && echo "$3  /tmp/a.mp3" | sha1sum -c --quiet && ffmpeg -nostdin -v error -y -ss "$2" -t 24 -i /tmp/a.mp3 -ac 1 -ar 48000 "/tmp/altre/$i.wav" || echo "controllo $i non scaricato"; rm -f /tmp/a.mp3; done; ls /tmp/altre | wc -l
