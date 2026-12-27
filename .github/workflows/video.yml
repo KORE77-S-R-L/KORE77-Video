@@ -129,6 +129,14 @@ jobs:
         continue-on-error: true
         run: node video/hf-reel.js lavoro/dati.json hf-reel reel.mp4 reel || node video/storia.js lavoro/dati.json lavoro-reel reel.mp4 reel
 
+      # tratti fermi e vuoti (2026-12-27, video/movimento.js): avvisi in regia.json, non ferma mai il montaggio. Il foglio con tutto il reel
+      # si fa solo con la consegna privata e va solo nel suo resto.zip, mai nell artefatto
+      - name: Tratti fermi e vuoti
+        if: steps.dati.outputs.reel == 'true' && steps.dati.outputs.sito != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: if [ -f hf-reel/index.html ]; then node video/movimento.js hf-reel ${{ steps.dati.outputs.consegna == 'true' && 'foglio' || '' }}; fi
+
       # lo stesso reel in 4:5 (1080x1350) per la pagina LinkedIn (2026-12-11), anche per i video del sito; se non riesce LinkedIn aspetta
       - name: Reel 4:5 per LinkedIn
         if: steps.dati.outputs.reel == 'true'
@@ -278,7 +286,7 @@ jobs:
         env:
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: |
-          rm -f resto.zip; zip -q resto.zip $(ls reel-tt-suono.json reel-tt.tempi.json voce.json regia.json copertina.json controllo-*.jpg verifica-*.jpg 2> /dev/null) || echo "resto.zip non fatto"
+          rm -f resto.zip; zip -q resto.zip $(ls reel-tt-suono.json reel-tt.tempi.json voce.json regia.json copertina.json foglio-reel.jpg controllo-*.jpg verifica-*.jpg 2> /dev/null) || echo "resto.zip non fatto"
           node video/consegna.js invia .
 
       - name: Foglietto della consegna privata

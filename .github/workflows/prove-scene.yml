@@ -32,6 +32,9 @@ jobs:
       - name: Artefatti, niente voce o musica originale scaricabile da sola
         run: node video/prova-artefatti.js
 
+      - name: Tratti fermi e vuoti, lettura degli avvisi
+        run: node video/prova-movimento.js
+
       - name: Eventi per il suono
         run: node video/prova-eventi.js
 
