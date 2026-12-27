@@ -1,10 +1,10 @@
 [
  {
   "n": "fermb1",
-  "a": "--scena b --quadri 6,18,22,26 --campioni 12 --scala 40"
+  "a": "--scena b --quadri 18,30 --campioni 12 --scala 40"
  },
  {
   "n": "fermb2",
-  "a": "--scena b --quadri 30,45,75,120 --campioni 12 --scala 40"
+  "a": "--scena b --quadri 45,120 --campioni 12 --scala 40"
  }
 ]

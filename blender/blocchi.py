@@ -131,7 +131,7 @@ def vista(t):                                    # centro, distanza, azimut, alz
     k = t / (N / FPS); d = dolce(k) * 0.55 + k * 0.45
     if SCENA == 'm': return Vector((1.05 - 0.22 * d, -0.6, PASSO + 0.40)), 5.4 - 0.7 * d, 26 - 20 * d, 7 + 3 * d, Vector((1.1, -0.95, PASSO + 0.40))
     if SCENA == 'a': j = dolce(t / 2.1); return Vector((0.95 - 0.79 * j, 0, PASSO + 0.30 - 1.26 * j)), 7.6 + 8.0 * j + 0.5 * k, 15 - 9 * j - 2 * k, 9 - 1 * j, Vector((0.9, -0.85, PASSO + 0.35 - 0.9 * j))     # una sola carrellata: dal numero rosso ai tre blocchi
-    j = dolce((t - 0.10) / 1.15); return Vector((0.05 + 0.80 * j, 0, 0.62 + 0.52 * j)), 17.6 - 7.4 * j - 0.7 * k, 8 - 11 * j - 5 * k, 8 + 3 * j + 2 * k, Vector((0.4 + 0.6 * j, -0.85, PASSO))     # parte larga, stringe sullo zero mentre scatta, poi avanza piano
+    j = dolce((t - 0.10) / 1.15); return Vector((0.05 + 1.10 * j, 0, 0.62 + 0.74 * j)), 17.6 - 8.7 * j - 0.7 * k, 8 - 11 * j - 5 * k, 8 + 3 * j + 2 * k, Vector((0.4 + 0.6 * j, -0.85, PASSO))     # parte larga, stringe sullo zero mentre scatta, poi avanza piano
 for f in range(N + 1):
     c, dist, az, al, fu = vista(f / FPS); az, al = math.radians(az), math.radians(al); dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al)))
     co.location = c + dire * dist; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (fu - co.location).dot(-dire)
