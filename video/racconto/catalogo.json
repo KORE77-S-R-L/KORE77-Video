@@ -462,8 +462,10 @@
    "affonda",
    "sale",
    "apre",
-   "lato"
+   "lato",
+   "corsa"
   ],
+  "corsa": "taglio veloce scelto da Dino il 27/12/2026: una scena esce accelerando di lato e la nuova entra gia in moto, stesso verso e stessa velocita. Uno per reel, al massimo due, solo fra un punto e l altro: mai verso il finale, che ha la sua entrata",
   "camera": [
    "avanti",
    "indietro",

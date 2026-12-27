@@ -4,14 +4,14 @@
  */
 'use strict';
 const SIMBOLI = ['lucchetto', 'scheda', 'presa', 'capo', 'scontrino', 'report', 'tesserino', 'tabella'], PEZZI = ['richieste', 'conto', 'lista', 'pagina', 'errore', 'tabella', 'schermi', 'candidati'], APERTURE = ['blocco', 'schermi', 'candidati'];
-const SCELTE = { apertura: ['parete', 'coda', 'strappo'], fondi: ['notte', 'avorio', 'oro'], posizioni: ['alto', 'basso'], uscite: ['affonda', 'sale', 'apre', 'lato'], camera: ['avanti', 'indietro', 'lato'], arrivo: ['cade', 'scorre', 'timbro'] };
+const SCELTE = { apertura: ['parete', 'coda', 'strappo'], fondi: ['notte', 'avorio', 'oro'], posizioni: ['alto', 'basso'], uscite: ['affonda', 'sale', 'apre', 'lato', 'corsa'], camera: ['avanti', 'indietro', 'lato'], arrivo: ['cade', 'scorre', 'timbro'] };
 const STILE0 = { apertura: 'parete', fondi: ['oro', 'notte', 'avorio'], posizioni: ['alto', 'alto', 'alto'], uscite: ['affonda', 'sale', 'apre'], camera: 'avanti', arrivo: 'cade' };
 const FONDO_ARRIVO = { cade: 'notte', scorre: 'avorio', timbro: 'oro' };
 
-/** Quante scelte due reel hanno in comune, posto per posto (apertura, simbolo, ordine dei pezzi, fondi, posizioni, uscite, camera, arrivo): 14 in tutto. */
+/** Quante scelte due reel hanno in comune, posto per posto (apertura, simbolo, ordine dei pezzi, fondi, posizioni, uscite, camera, arrivo): 14 in tutto. Il taglio in corsa e il passaggio della casa, c e in ogni reel nuovo: non conta ne come uguale ne come diverso. */
 function impronta(r) { const s = Object.assign({}, STILE0, r.stile || {}); return [r.apertura ? r.apertura.tipo : s.apertura, r.apertura ? r.apertura.tipo : r.blocco.simbolo].concat(r.punti.map(x => x.pezzo).join('-'), s.fondi, s.posizioni, s.uscite, s.camera, r.arrivo && r.arrivo.tipo || s.arrivo); }
 const PESI = [2, 2, 2, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 2];
-function somiglianza(a, b) { const x = impronta(a), y = impronta(b); return x.reduce((t, v, i) => t + (v === y[i] ? PESI[i] : 0), 0) / PESI.reduce((t, v) => t + v, 0); }
+function somiglianza(a, b) { const x = impronta(a), y = impronta(b); const p = PESI.map((q, i) => x[i] === 'corsa' && y[i] === 'corsa' ? 0 : q); return x.reduce((t, v, i) => t + (v === y[i] ? p[i] : 0), 0) / p.reduce((t, v) => t + v, 0); }
 const SOGLIA = 0.4;   // oltre, due reel sembrano lo stesso modello
 /** Motivi per cui un reel e troppo simile agli ultimi (dal piu recente): vuoto se va bene. */
 function troppoSimile(r, ultimi) { const m = [], L = (ultimi || []).slice(0, 3); if (L[0]) { const x = impronta(r), y = impronta(L[0]); [[0, 'stessa apertura'], [1, 'stesso simbolo'], [2, 'stesso ordine dei pezzi'], [13, 'stesso arrivo']].forEach(([i, t]) => { if (x[i] === y[i]) m.push(t + ' del reel prima'); }); }
@@ -20,7 +20,7 @@ function troppoSimile(r, ultimi) { const m = [], L = (ultimi || []).slice(0, 3);
 function scegliStile(r, ultimi) {
   const L = (ultimi || []).slice(0, 3), seme = String(r.oggetto && r.oggetto.valore || '').split('').reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7), S = SCELTE, tutti = [];
   S.apertura.forEach(apertura => S.arrivo.forEach(arrivo => S.camera.forEach(camera => S.fondi.forEach(f0 => S.fondi.forEach(f1 => S.fondi.forEach(f2 => { if (f0 === f1 || f1 === f2 || f2 === FONDO_ARRIVO[arrivo]) return;
-    ['alto-basso-alto', 'basso-alto-basso', 'alto-alto-basso', 'basso-alto-alto', 'alto-alto-alto'].forEach(p => ['affonda-sale-apre', 'lato-affonda-sale', 'apre-lato-affonda', 'sale-apre-lato'].forEach(u => tutti.push({ apertura, fondi: [f0, f1, f2], posizioni: p.split('-'), uscite: u.split('-'), camera, arrivo }))); }))))));
+    ['alto-basso-alto', 'basso-alto-basso', 'alto-alto-basso', 'basso-alto-alto', 'alto-alto-alto'].forEach(p => ['corsa-sale-apre', 'lato-corsa-sale', 'corsa-lato-affonda', 'sale-corsa-lato', 'affonda-corsa-apre', 'apre-corsa-affonda'].forEach(u => tutti.push({ apertura, fondi: [f0, f1, f2], posizioni: p.split('-'), uscite: u.split('-'), camera, arrivo }))); }))))));
   let meglio = null, voto = Infinity; for (let i = 0; i < tutti.length; i++) { const st = tutti[(i * 7 + seme) % tutti.length], q = Object.assign({}, r, { stile: st }), v = L.reduce((t, u, j) => t + somiglianza(q, u) * [1, 0.7, 0.5][j], 0) + troppoSimile(q, L).length; if (v < voto - 1e-9) { voto = v; meglio = st; } }
   return meglio;
 }
@@ -45,6 +45,7 @@ function controlla(d) {
     if (r.stile !== undefined) { const s = r.stile; if (!s || typeof s !== 'object') ko.push('stile: non e un oggetto'); else {
       ['apertura', 'camera', 'arrivo'].forEach(q => { if (s[q] !== undefined && SCELTE[q].indexOf(s[q]) < 0) ko.push('stile: ' + q + ' sconosciuta'); });
       ['fondi', 'posizioni', 'uscite'].forEach(q => { if (s[q] !== undefined && !(Array.isArray(s[q]) && s[q].length === 3 && s[q].every(v => SCELTE[q].indexOf(v) >= 0))) ko.push('stile: ' + q + ' vuole 3 valori fra ' + SCELTE[q].join(', ')); });
+      if (Array.isArray(s.uscite) && (s.uscite[2] === 'corsa' || s.uscite.filter(v => v === 'corsa').length > 2)) ko.push('stile: corsa solo fra un punto e l altro, al massimo due per reel');
       const f = s.fondi || STILE0.fondi; if (Array.isArray(f) && (f[0] === f[1] || f[1] === f[2] || f[2] === FONDO_ARRIVO[s.arrivo || STILE0.arrivo])) ko.push('stile: due scene di seguito sullo stesso fondo'); } }
     if (r.tiktok !== undefined) t(r.tiktok, 'chiusuraTesto', 60, 'tiktok: ');
     if (new Set(r.punti.map(x => x && x.pezzo)).size < 3) ko.push('punti: ogni pezzo una volta sola');
