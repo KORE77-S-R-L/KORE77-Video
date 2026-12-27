@@ -98,7 +98,7 @@ function disegna(id, s, b, a, D, fermo, o, stretta) {   // c.nota(w): spazio per
   const sposta = (al, t) => { const f = t + (al.duration === undefined ? 0.5 : al.duration); return stretta ? [Object.assign({}, al, { duration: Math.max(0.01, Math.round((stretta(f) - stretta(t)) * 1000) / 1000) }), stretta(t)] : [al, t]; };
   const c = {
     ev: (tipo, e) => { if (EV.TIPI.indexOf(tipo) < 0 || !mosse[e]) throw new Error('evento sbagliato: ' + tipo + ' ' + e); ev.push({ t: EV.visto(mosse[e]), tipo }); },
-    id, D, k: D / 4.5, tieni: (da, al, min) => tieni.push([da, al, min]), C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, apre: !!q.apre, numeri: q.scritta === 'si' || q.scritta === 'dati', nota: w => q.scritta === 'si' || q.scritta === 'dati' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
+    id, D, k: D / 4.5, tieni: (da, al, min) => tieni.push([da, al, min]), C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, reel: !!q.scritta, apre: !!q.apre, numeri: q.scritta === 'si' || q.scritta === 'dati', nota: w => q.scritta === 'si' || q.scritta === 'dati' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
     b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
     tw: (e, da, al, t) => { if (!entrati.has(e)) { entrati.add(e); inizi.push(t); } [al, t] = sposta(al, t); ferma(al, t); mosse[e] = { da, al, t }; tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(da)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
     // struttura della scena (riquadri, nomi, valori di partenza): entra come tw; se la scena apre un reel verticale e gia al suo posto dal primo fotogramma e torna true (niente suono)
@@ -130,11 +130,24 @@ function controllaScena(s, breve) {
   return ko;
 }
 
-/** Problemi dei dati di un reel (vuoto se vanno bene): con un problema il reel resta quello di sempre. */
-function controlla(d) {
-  const m = d && d.mostra;
-  if (!m || !m.copertina || !Array.isArray(m.punti) || m.punti.length !== 3) return ['servono copertina e 3 punti'];
-  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, d.durata === 'breve').map(x => 'scena ' + i + ': ' + x)), []);
+/**
+ * Limiti piu stretti per chi scrive i dati di un reel (vuoto se va bene): meno righe, e testi che stanno in almeno 40 px (maxReel e maxBreve in catalogo.json; secondo
+ * revisore, 2026-12-27). Non bloccano un montaggio: un reel gia approvato non perde le scene per due caratteri. Schede e video lunghi non li hanno.
+ */
+function limitiReel(s, breve) {
+  const m = s && CAMPI[s.tipo], ko = [];
+  if (m) Object.entries(m.campi).forEach(([q, x]) => {
+    const max = breve && x.maxBreve || x.maxReel, n = typeof s[q] === 'string' || Array.isArray(s[q]) ? s[q].length : 0;
+    if (max && n > max && !(q === 'nota' && s.notaGrande)) ko.push(`${q}: al massimo ${max}${x.tipo === 'testo' ? ' caratteri' : ''} in un reel${breve && x.maxBreve ? ' breve' : ''}`);
+  });
+  return ko;
 }
 
-module.exports = { scena, fineLibera, scritte, css, font, controlla, controllaScena, TIPI: Object.keys(SCENE), TEMI };
+/** Problemi dei dati di un reel (vuoto se vanno bene): con un problema il reel resta quello di sempre. */
+function controlla(d, reel) {
+  const m = d && d.mostra;
+  if (!m || !m.copertina || !Array.isArray(m.punti) || m.punti.length !== 3) return ['servono copertina e 3 punti'];
+  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, !!reel && d.durata === 'breve').map(x => 'scena ' + i + ': ' + x)), []);
+}
+
+module.exports = { scena, fineLibera, scritte, css, font, controlla, controllaScena, limitiReel, TIPI: Object.keys(SCENE), TEMI };
