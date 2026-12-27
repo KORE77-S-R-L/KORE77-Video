@@ -63,9 +63,9 @@ def blocco(nome, z, cifre):
     for i, c in enumerate(cifre):                                                                       # una faccia ogni 60 gradi, la prima verso la camera
         f = link(bpy.data.objects.new('faccia', None), t); f.rotation_euler = (math.radians(60 * i), 0, 0)
         rossa = nome == 'SITO' and c == '1'; cubo('smalto', 0.78, 0.02, 0.52, ROSSO if rossa else SMALTO, 0.03, f, (0, -FACCIA - 0.004, 0), 3); scritta(c, 0.40, AVORIO if rossa else BLU, f, (0, -FACCIA - 0.022, -0.20), 0.010)
-    scritta(nome, 0.212, AVORIO, p, (-1.36, -D / 2 - 0.012, -0.106), 0.014, False)
+    scritta(nome, 0.200, AVORIO, p, (-1.36, -D / 2 - 0.012, -0.106), 0.014, False)
     return p, t, esa
-B = {n: blocco(n, z, c) for n, z, c in (('CASSA', -PASSO, '012345'), ('MAGAZZINO', 0, '012345'), ('SITO', PASSO, '012345'))}
+B = {n: blocco(n, z, c) for n, z, c in (('NEGOZIO', -PASSO, '012345'), ('MAGAZZINO', 0, '012345'), ('SITO', PASSO, '012345'))}
 # esagono: con create_cone la prima faccia piatta va portata davanti (-y)
 import itertools
 me = B['SITO'][2].data
@@ -90,7 +90,7 @@ def luce(nome, pos, mira, w_, h_, pot, col):
     L = bpy.data.lights.new(nome, 'AREA'); L.shape = 'RECTANGLE'; L.size, L.size_y = w_, h_; L.energy = pot; L.color = lin(col)[:3]; o = link(bpy.data.objects.new(nome, L)); o.location = pos
     o.rotation_euler = (Vector(mira) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler(); return o
 F = 1.0 if NOTTE else 0.75
-luce('chiave', (-5.5, -5.0, 5.5), (0, 0, 0.4), 2.2, 7.0, 900 * F, 'FFF1DA'); luce('taglio', (5.2, 1.5, 2.0), (0, 0, 0), 0.7, 8.0, 620 * F, 'CFE0FF'); luce('dietro', (-3.6, 4.2, 1.2), (0, 0, 0), 1.0, 7.0, 520 * F, 'FFDFA6')
+luce('chiave', (-5.5, -5.0, 5.5), (0, 0, 0.4), 2.2, 7.0, 900 * F, 'FFF1DA'); luce('taglio', (5.2, 1.5, 2.0), (0, 0, 0), 0.7, 8.0, 430 * F, 'CFE0FF'); luce('dietro', (-3.6, 4.2, 1.2), (0, 0, 0), 1.0, 7.0, 520 * F, 'FFDFA6')
 luce('alto', (0, 0.5, 7.5), (0, 0, 0), 5.0, 2.4, 420 * F, 'FFFFFF'); luce('alone', (0, 3.4, -1.6), (0, 11, 3.2), 5.0, 1.2, 900 if NOTTE else 200, '4F7BD8' if NOTTE else 'FFF4E0')
 VIVA = luce('viva', (-3, -4.2, 0), (0, 0, 0), 0.35, 6.5, 0, 'FFE9BF')                                  # la lama di luce che scorre sul vetro
 
@@ -100,7 +100,7 @@ def stato(t):                                    # 1 = tutto fuori asse, 0 = all
     return 1 - scatta((t - 0.85) / 1.25)
 for f in range(N + 1):
     t = f / FPS; s = stato(t); p, tam, _ = B['SITO']; respiro = 0.012 * math.sin(t * 1.7)
-    p.rotation_euler = (0, 0, math.radians(-20 * s)); p.location = (0.30 * s, -0.12 * s, PASSO + 0.40 * s + respiro * s); p.keyframe_insert('location', frame=f); p.keyframe_insert('rotation_euler', frame=f)
+    p.rotation_euler = (0, 0, math.radians(-15 * s)); p.location = (0.30 * s, -0.12 * s, PASSO + 0.40 * s + respiro * s); p.keyframe_insert('location', frame=f); p.keyframe_insert('rotation_euler', frame=f)
     giro = dolce((t - 1.05) / 0.75) if SCENA == 'b' else 0
     tam.rotation_euler = (UNO * (1 - giro), 0, 0); tam.keyframe_insert('rotation_euler', frame=f)
     su = dolce((t - 1.95) / 0.7) if SCENA == 'b' else 0                                                # l asta sale quando il foro torna in linea
@@ -114,8 +114,8 @@ cam.dof.use_dof = True; cam.dof.aperture_fstop = {'a': 0.16, 'b': 0.16, 'm': 0.1
 def vista(t):                                    # centro, distanza, azimut, alzo, punto a fuoco: sempre in movimento, mai fermo
     k = t / (N / FPS); d = dolce(k) * 0.55 + k * 0.45
     if SCENA == 'm': return Vector((1.05 - 0.22 * d, -0.6, PASSO + 0.40)), 5.4 - 0.7 * d, 26 - 20 * d, 7 + 3 * d, Vector((1.1, -0.95, PASSO + 0.40))
-    if SCENA == 'a': return Vector((0.16, 0, 0.72 - 0.10 * d)), 14.6 + 0.9 * d, 20 - 12 * d, 13 - 4 * d, Vector((0.6, -0.8, PASSO + 0.3 - 0.9 * d))
-    return Vector((0.05, 0, 0.50)), 14.4 - 1.5 * d, 12 - 28 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
+    if SCENA == 'a': return Vector((0.16, 0, 0.72 - 0.10 * d)), 14.6 + 0.9 * d, 15 - 9 * d, 12 - 4 * d, Vector((0.6, -0.8, PASSO + 0.3 - 0.9 * d))
+    return Vector((0.05, 0, 0.50)), 14.6 - 1.4 * d, 11 - 19 * d, 8 + 7 * d, Vector((0.4, -0.8, PASSO * (1 - 0.5 * d)))
 for f in range(N + 1):
     c, dist, az, al, fu = vista(f / FPS); az, al = math.radians(az), math.radians(al); dire = Vector((math.sin(az) * math.cos(al), -math.cos(az) * math.cos(al), math.sin(al)))
     co.location = c + dire * dist; co.rotation_quaternion = (-dire).to_track_quat('-Z', 'Y'); cam.dof.focus_distance = (fu - co.location).dot(-dire)
