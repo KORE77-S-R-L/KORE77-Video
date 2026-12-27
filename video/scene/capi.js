@@ -74,6 +74,7 @@ module.exports = {
     if (s.valori) {
       const f = s.valori.concat(s.prima || []).reduce((m, x) => Math.min(m, riga(x, w - 28, 44, 0.64)), 44);
       const scritta = (k, x, op) => `<div class="mo mo-t mo-f" id="${id}-${k}" style="left:0;top:50px;width:100%;height:66px;font-size:${f}px;${op ? 'opacity:0;' : ''}">${esc(x)}</div>`;
+      if (s.prima && c.reel) c.tieni(c.apre ? 0 : 0.15, t0 + 0.6 * c.k, 1);   // i valori di prima si leggono prima di cambiare
       s.valori.forEach((v, j) => {
         const da = s.prima ? s.prima[j] : v, vuoto = !da, t = t0 + (s.prima ? 0.12 * j : 0.55 * j * c.k);
         box('v' + j, X(j), yv, w, hv, 'mo-c', `box-sizing:border-box;border-radius:14px;${vuoto ? `border:5px dashed ${C.ko};` : ''}`, `<div class="mo mo-l" style="left:0;top:14px;width:100%;text-align:center;font-size:32px;">${s.vocePrima ? `<span id="${id}-w${j}">${esc(s.vocePrima)}</span><span id="${id}-u${j}" style="position:absolute;left:0;width:100%;opacity:0;">${esc(s.voce)}</span>` : esc(s.voce)}</div>` + scritta('p' + j, da) + (s.prima ? scritta('n' + j, v, true) : ''));

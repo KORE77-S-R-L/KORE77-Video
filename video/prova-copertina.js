@@ -28,7 +28,7 @@ const RITMI = ['standard', 'breve'].flatMap(d => { const l = brani.map(m => { H.
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'copertina-')), finta = path.join(base, 'm.mp3'), casi = [], mosse = new Set(); fs.writeFileSync(finta, '');
 for (const formato of ['reel', 'tiktok', 'pieno']) for (const t of Object.keys(tipi).filter(t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0)) for (const misura of ['corti', 'lunghi'].concat(Object.keys(VARIANTI[t] || {}))) for (const r of RITMI) {
   const s = dati(tipi, t, misura, Object.assign({ tipo: t }, tipi[t].esempio)), no = M.controllaScena(s), chiave = t + ' ' + misura, nome = [formato, chiave, r.d, r.p].join(' '); n++;
-  if (!no.length && r.d === 'breve' && M.controllaScena(s, true).length) { n--; continue; }   // con queste righe il reel breve non la ammette
+  if (!no.length && M.controllaScena(s, r.d === 'breve' ? 'breve' : 'standard').length) { n--; continue; }   // il reel non la ammette (prova-tempi.js dice quali)
   if (no.length) { male(nome + ': dati della prova sbagliati, ' + no.join('; ')); continue; }
   const punto = { titolo: 'Titolo del punto da leggere', testo: 'Testo del punto, corto.' }, pieno = formato === 'pieno' ? { fondi: ['avorio', 'notte', 'avorio', 'oro', 'notte'] } : undefined;
   const d = { id: 'prova', titolo: 'Titolo di prova', sottotitolo: '', occhiello: 'Prova', modello: 'notte', durata: r.d, punti: [punto, punto, punto], chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.', logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), mostra: { copertina: s, punti: [s, s, s], pieno } };
