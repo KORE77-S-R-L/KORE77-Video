@@ -82,9 +82,16 @@ def tempi_fissi(cop, voce):
     return {'dur': dur, 'scene': scene, 'frasi': frasi}
 
 
+def pause_vere(cop, voce):
+    if not cop.get('pezzi'): return None
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import voce_pezzi
+    return voce_pezzi.leggi_pause(cop, voce)
+
+
 def tempi(cop, voce):
     if cop.get('inizi'): return tempi_fissi(cop, voce)
     t, scene, frasi, n = LEAD, [], [], 0
+    vere = pause_vere(cop, voce) or {}   # 27/12: dentro un pezzo la pausa e quella detta, anche fra due scene
     cartello = 2.0 if any(s.get('mostra') for s in cop['scene']) else CAPITOLO   # con le immagini della libreria il cartello muto dura meno (25/12)
     for s in cop['scene']:
         if s['tipo'] == 'capitolo':
@@ -93,8 +100,9 @@ def tempi(cop, voce):
         for f in s.get('frasi', []):
             d = durata(os.path.join(voce, f'f-{n}.wav'))
             frasi.append({'start': round(t, 3), 'dur': round(d, 3)})
+            if n + 1 in vere: t += d + vere[n + 1]; n += 1; continue
             t += d + (PAUSA_DOMANDA if f.rstrip().endswith('?') else PAUSA_PUNTO if f.rstrip().endswith(('.', '!')) else PAUSA); n += 1
-        t += RESPIRO
+        if not (s.get('frasi') and n in vere): t += RESPIRO
         if s['tipo'] == 'finale': t += CODA + min(6.0, max(0.0, float(s.get('coda') or 0)))
         scene.append({'start': round(st, 3), 'dur': round(t - st, 3)})
     return {'dur': round(t, 3), 'scene': scene, 'frasi': frasi}
@@ -185,6 +193,7 @@ def livella(cop, voce):
     """Idempotente (25/12): con il segno, solo le prese con l impronta cambiata o nuova (presa copiata sopra) ricevono il guadagno, con
     la mediana della scena misurata sulle prese di adesso; le altre restano intatte, mai un secondo guadagno (audit). Segno illeggibile:
     tutte le prese come prima volta."""
+    if cop.get('pezzi'): return ['voce a pezzi: volume gia unico per pezzo, nessuna frase alzata o abbassata da sola']
     sg = os.path.join(voce, SEGNO_LIVELLA); solo = None
     if os.path.exists(sg):
         try: vecchie = json.load(open(sg))
@@ -295,6 +304,21 @@ def main(cop_f, voce, musica, out):
     print(f'audio: {T["dur"]:.1f} s, {n} frasi, musica ' + ', '.join(f'{m["brano"]} in loop ({m["giri"]} giri da {m["loop"]} s, incrocio {m["incrocio"]} s)' for m in T['musica']), flush=True)
 
 
+def prova_pezzi():
+    """27/12: pause vere dentro i pezzi, anche fra due scene; fra i pezzi le pause di sempre; senza pezzi i tempi non cambiano; volume intatto."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        for i in range(5): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'sine=frequency=200:duration=1,volume={-3 * i}dB', '-ar', '48000', '-ac', '1', os.path.join(d, f'f-{i}.wav')], check=True)
+        json.dump({'1': 0.21, '4': 0.33}, open(os.path.join(d, 'pause-0.json'), 'w'))
+        c = {'scene': [{'tipo': 'titolo', 'frasi': ['A?']}, {'tipo': 'valori', 'frasi': ['B.', 'C.']}, {'tipo': 'finale', 'frasi': ['D.', 'E.']}]}
+        z = tempi(c, d)['frasi']; assert abs(z[1]['start'] - (LEAD + 1 + PAUSA_DOMANDA + RESPIRO)) < 0.01, z   # come oggi
+        p = tempi(dict(c, pezzi=[[1, 2], [3], [4, 5]]), d); q = [x['start'] for x in p['frasi']]; g = [round(b - a - 1, 2) for a, b in zip(q, q[1:])]
+        assert g == [0.21, PAUSA_PUNTO, round(PAUSA_PUNTO + RESPIRO, 2), 0.33], g
+        assert abs(p['scene'][0]['start'] + p['scene'][0]['dur'] - p['scene'][1]['start']) < 0.01
+        prima = impronte(c, d); assert 'pezzi' in livella(dict(c, pezzi=[[1, 2], [3], [4, 5]]), d)[0] and impronte(c, d) == prima
+    print('prova dei pezzi nel mix: ok')
+
+
 def prova_tempi():
     """Prese finte (toni): voce che comincia e finisce dove dicono gli inizi, taglio una volta sola, numeri che non tornano fermano."""
     import tempfile
@@ -320,7 +344,7 @@ def prova():
     assert livelli_giu({}, '32,21:7') == {32: GIU_DB, 21: 7.0} and livelli_giu({'musica_giu': [5]}, '5:10,5:7, x:3,6:15') == {5: 10.0, 6: GIU_MAX_DB}
     assert rampa(4) == GIU_RAMPA and rampa(2) == GIU_RAMPA and abs(rampa(10) - 3.75) < 1e-9
     print('prova dei gradini della musica: ok', flush=True)
-    prova_tempi()
+    prova_tempi(); prova_pezzi()
     fr = [{'start': 1.0, 'dur': 1.0}, {'start': 2.4, 'dur': 1.0}, {'start': 5.0, 'dur': 1.0}, {'start': 6.7, 'dur': 0.5}]
     t_ = tenuta(fr); assert [(round(x, 3), round(y, 3)) for x, y in t_] == [(1.6, 2.4), (3.0, 3.55), (5.6, 6.15), (6.8, 7.35)], t_
     import math, tempfile, wave; p = os.path.join(tempfile.mkdtemp(), 'k.wav'); chiave([(0.5, 1.0)], 2.0, p); w = wave.open(p)

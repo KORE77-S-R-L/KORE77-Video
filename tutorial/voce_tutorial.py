@@ -167,6 +167,20 @@ def frasi(cop):
     return out
 
 
+def a_pezzi(cop, tutte, parte, parti, uscita, rifai, SE, SM):
+    """Voce 4 (27/12, audit): 2-3 frasi per presa. Qui i modelli e la rilettura con la misura della finale; il resto in voce_pezzi.py."""
+    import voce4, voce_pezzi as P
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+    from faster_whisper import WhisperModel
+    v4 = voce4.Voce4(V, '/tmp/voce4/rif.flac', '/tmp/voce4/centro.json'); V.SIM['f'] = V.prepara_somiglianza()
+    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu'); wm = WhisperModel('medium', device='cpu', compute_type='int8')
+
+    def controlla(f, testo, n):
+        rv, sentito = rileggi(wm, f, testo); gr = SE.gravi(testo, SM.lettura(cop, n, sentito))   # mai una presa che perde o aggiunge un "non"
+        return rv, ('senso' if gr else 'voto' if rv < V.SOGLIA else None), V.sbagliate(testo, sentito)
+    return P.scrivi(cop, tutte, parte, parti, v4, m, wm, controlla, uscita, rifai)
+
+
 def main(cop_f, parte, parti, rif, uscita):
     cop = json.load(open(cop_f, encoding='utf-8'))
     V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
@@ -184,6 +198,7 @@ def main(cop_f, parte, parti, rif, uscita):
     import senso as SE, sotto_musica as SM
     import soundfile as sf, giunture as G   # 24/12: intonazione delle giunture, la stessa misura della finale e del job audio
     os.makedirs(uscita, exist_ok=True)
+    if cop.get('pezzi'): sys.exit(a_pezzi(cop, tutte, parte, parti, uscita, [x + 1 for x in rifai], SE, SM))   # 27/12: voce 4, tono e riferimento suoi
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
     import subprocess

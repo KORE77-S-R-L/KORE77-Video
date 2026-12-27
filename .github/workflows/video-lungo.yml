@@ -95,6 +95,7 @@ jobs:
           python tutorial/scatti_mix.py --prova
           /tmp/va/bin/python tutorial/bordi.py --prova   # 26/12: nell ambiente del job audio, dove si misurano i bordi delle prese
           # gradini della musica (24/12, audit): le frasi dell esempio con 4 e 10 dB in piu, musica piu bassa di tanto sotto di loro e volume uguale
+          python tutorial/voce_pezzi.py --prova; node lungo/pezzi.js --prova   # voce 4 a pezzi: pezzo intero rifatto, pause vere, 70 frasi (27/12)
           python tutorial/audio.py --prova; python tutorial/sotto_musica.py --prova; python tutorial/sotto_musica.py --prova-sopra
           N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']) // 2)")
           Q=$((N / 2)); MUSICA_GIU="$Q:4,$N:10" /tmp/va/bin/python tutorial/audio.py lungo/esempio.json /tmp/pc/frasi /tmp/pc/musica /tmp/pc/mix3 > /dev/null
@@ -458,6 +459,8 @@ jobs:
           M=$(cat mix/mire.txt)
           # 26/12: con i tempi fissi (copione.inizi) le prese sono quelle ascoltate e approvate: mai rifatte qui, si segnalano e basta
           if [ -n "$M" ] && python3 -c "import json, sys; sys.exit(0 if json.load(open('lavoro/copione.json', encoding='utf-8')).get('inizi') else 1)"; then echo "tempi fissi: nessuna presa rifatta, frasi segnalate: $M"; M=""; fi
+          # 27/12: voce a pezzi, una frase non si rifa mai da sola. Restano le misure della finale, che fermano il video
+          if [ -n "$M" ] && python3 -c "import json, sys; sys.exit(0 if json.load(open('lavoro/copione.json', encoding='utf-8')).get('pezzi') else 1)"; then echo "voce a pezzi: nessuna frase rifatta da sola, segnalate: $M"; M=""; fi
           cp mix/lette.json /tmp/frasi0/cadute-mix.json 2>/dev/null || true   # 25/12: parole lette male nel mix prima della riparazione
           if [ -n "$M" ]; then
             rm -rf /tmp/rip

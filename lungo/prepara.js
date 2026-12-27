@@ -53,7 +53,10 @@ function prepara(dati) {
     validi.forEach((scelta, c) => media.push({ scena: n, candidato: c + 1, tipo: scelta.tipo, url: String(scelta.url), id: scelta.id, autore: String(scelta.autore || ''), pagina: PIXABAY.test(String(scelta.pagina || '')) ? String(scelta.pagina) : '' }));
   }
   if (ko.length) return { ko };
-  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: Object.assign({}, cop, { diz, dino }), media };
+  // 27/12 (audit): voce 4 a pezzi solo se K-Hub la chiede; la divisione si fa qui, mai presa dai dati. Tempi fissi o prese gia pronte: come prima
+  const base = Object.assign({}, cop, { diz, dino }); delete base.pezzi; delete base.pezzi_parti;
+  if (dati.voce4 === true && !da && !cop.inizi) { const d = require('./pezzi.js').dividi(base, 8); base.pezzi = d.pezzi; base.pezzi_parti = d.parti; }
+  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: base, media };
 }
 
 function main() {
