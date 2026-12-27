@@ -41,7 +41,8 @@ jobs:
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: |
           m=12; for n in storia reel reel-45 reel-tt reel-tt-suono reel-voce reel-45-voce reel-tt-voce; do head -c ${m}000000 /dev/urandom > $n.mp4; m=$((m < 14 ? m + 1 : 12)); done
-          echo prova > nota.json; zip -q resto.zip nota.json
+          echo prova > nota.json; printf '%s' '{"esito":"fermato","motivi":["dinamica"]}' > reel-tt-suono.json   # finto: deve arrivare a K-Hub identico
+          zip -q resto.zip nota.json reel-tt-suono.json
           node video/consegna.js invia .
       - name: Foglietto
         if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
