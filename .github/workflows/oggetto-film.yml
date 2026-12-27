@@ -1,0 +1,31 @@
+name: Oggetto, film dai fotogrammi (temporaneo)
+# Ramo di prova: monta in MP4 e striscia i fotogrammi del run scritto in blender/film.txt. Non pubblica nulla.
+on:
+  push:
+    branches: [oggetto-attraversa]
+    paths: [blender/film.txt]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: r
+        run: echo "id=$(tr -dc 0-9 < blender/film.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: pezzi, pattern: 'v-*', run-id: "${{ steps.r.outputs.id }}", github-token: "${{ github.token }}" }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p fuori
+          C='eq=contrast=1.05:saturation=0.92,vignette=PI/6,noise=alls=4:allf=t+u,format=yuv420p'   # la stessa correzione della vetrina
+          for s in 1 2 3; do
+            mkdir -p t/$s; cp pezzi/v-$s*/q*.png t/$s/ ; echo "scena $s: $(ls t/$s | wc -l) fotogrammi"
+            ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf "$C" -c:v libx264 -preset slow -crf 14 -movflags +faststart fuori/cartellino-$s.mp4
+            ffmpeg -v error -y -framerate 30 -i t/$s/q%04d.png -vf 'fps=10,scale=200:-1,tile=9x3' -frames:v 1 fuori/striscia-$s.png
+            echo "blocchi: $(ffmpeg -hide_banner -i fuori/cartellino-$s.mp4 -vf freezedetect=n=0.0003:d=0.3 -f null - 2>&1 | grep -c freeze_start)"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: film, path: fuori, retention-days: 2 }
