@@ -47,7 +47,7 @@ elif LUOGO == 2:
     cubo('vetro', 3.24, 1.7, 1.52, VETRO, 0.10, p, seg=6)
     for s in (-1, 1): cubo('labbro', 1.72, 0.07, 0.07, ORO_L, 0.02, p, (0, s * 0.135, 0.785)); cubo('testata', 0.07, 0.34, 0.07, ORO_L, 0.02, p, (s * 0.86, 0, 0.785)); RULLI.append(prisma('rullo', 48, 0.10, 1.9, ORO, 0.01, p, (0, s * 0.19, 0.60)))
     for s in (-1, 1): cubo('spalla', 0.05, 0.80, 0.5, PIASTRA, 0.02, p, (s * 0.98, 0, 0.46))
-    scritta('CASSA', 0.19, AVORIO, p, (-1.52, -0.862, -0.60), 0.014, False)
+    scritta('CASSA', 0.19, AVORIO, p, (-1.40, -0.862, -0.58), 0.014, False)
 else:
     p = link(bpy.data.objects.new('telefono', None)); p.location = (0, 0.30, 0.02)
     cubo('scocca', 2.62, 0.24, 4.82, ORO, 0.11, p, seg=8); cubo('schermo', 2.50, 0.03, 4.70, SCHERMO, 0.012, p, (0, -0.115, 0))

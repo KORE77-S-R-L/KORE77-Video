@@ -24,7 +24,7 @@ jobs:
   resa:
     needs: leggi
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy: { fail-fast: false, max-parallel: 3, matrix: { l: "${{ fromJSON(needs.leggi.outputs.m) }}" } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
