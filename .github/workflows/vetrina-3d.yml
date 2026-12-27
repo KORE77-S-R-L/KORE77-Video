@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           case "$L" in *--hdri*) python3 blender/luce.py studio_small_08 ris;; esac
-          "$RUNNER_TEMP/bl/blender" -b --factory-startup --python-exit-code 1 -P blender/blocchi.py -- --out fuori $L 2>&1 | grep -E "TEMPO|Error|error|line|File"
+          "$RUNNER_TEMP/bl/blender" -b --factory-startup --python-exit-code 1 -P blender/$(case "$L" in *--pezzo*) echo lento;; *) echo blocchi;; esac).py -- --out fuori $L 2>&1 | grep -E "TEMPO|Error|error|line|File"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: "v-${{ matrix.l.n }}", path: fuori, retention-days: 2 }
