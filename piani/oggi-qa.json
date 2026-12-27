@@ -1,0 +1,57 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Un cliente apre la pagina di una giacca, e aspetta. Un brand di moda ci ha chiesto di sistemare il sito, che era lento. Ma la causa era altrove. Vediamo dove si perdeva il tempo, e come capire se succede anche a voi.",
+   "Quando un sito è lento, viene voglia di rifare la grafica. O di cambiare piattaforma. Sono lavori costosi. E se la causa è altrove, non la toccano. La pagina nuova fa le stesse domande agli stessi programmi.",
+   "E non è la copia di prima: quella conservava la pagina, qui si parte dai dati. Così, quando qualcuno apre la pagina, il sito legge da una parte sola.",
+   "Usate ogni volta una finestra anonima nuova, se no rivedete la copia salvata sul vostro dispositivo. Una foto troppo pesante rallenta sempre, più o meno allo stesso modo.",
+   "Poi fatevi spiegare se la pagina li chiede sul momento, o li trova già pronti. E fatevi mostrare che cosa vede il cliente quando uno di quei programmi non risponde."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w2",
+    "parlato",
+    {
+     "exaggeration": 0.65,
+     "cfg_weight": 0.3,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 4000
+}

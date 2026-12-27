@@ -1,0 +1,57 @@
+{
+ "rif": {
+  "c": "c",
+  "w1": "w1w",
+  "w2": "w2w"
+ },
+ "tagli": {
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ],
+  "w1w": [
+   "w1",
+   0,
+   10.1
+  ],
+  "w2w": [
+   "w2",
+   0,
+   9
+  ]
+ },
+ "testi": {
+  "parlato": [
+   "Per mostrare un capo, quella pagina doveva sapere tre cose. Quanti pezzi ci sono, quanto costa, in quali negozi si trova.",
+   "C'è anche una scorciatoia: si conserva una copia della pagina, e si mostra quella. La copia si apre in fretta. Ma se il dato di partenza è vecchio, mostra in fretta un dato vecchio.",
+   "Chi visita il sito trova la stessa pagina di prima. Ma adesso arriva in fretta. Per capire se il vostro caso è simile, bastano tre prove. Prima prova: quali pagine sono lente? Spesso non tutte.",
+   "Se la pagina dipende da altri programmi, invece, a volte è veloce e a volte no. Terza prova, la coerenza: guardate se il prezzo cambia da una pagina all'altra. Se succede insieme alla lentezza, spesso l'origine è la stessa.",
+   "Se le risposte sono incerte, la grafica può aspettare. Le risposte stanno in una tabella di tre righe. Se una casella resta vuota, conviene cominciare proprio da lì. Vuol dire che nessuno sa con sicurezza come arriva quel dato."
+  ]
+ },
+ "modo": "genera",
+ "condizioni": {
+  "oggi": [
+   [
+    "w1",
+    "parlato",
+    {
+     "exaggeration": 0.55,
+     "cfg_weight": 0.4,
+     "temperature": 0.6
+    }
+   ],
+   [
+    "w2",
+    "parlato",
+    {
+     "exaggeration": 0.65,
+     "cfg_weight": 0.3,
+     "temperature": 0.6
+    }
+   ]
+  ]
+ },
+ "seme": 5000
+}
