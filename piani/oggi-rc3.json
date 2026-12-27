@@ -1,0 +1,76 @@
+{
+ "rif": {
+  "a": "a",
+  "b": "b",
+  "c": "c"
+ },
+ "tagli": {
+  "a": [
+   "m2",
+   37.55,
+   46.5
+  ],
+  "b": [
+   "m3",
+   40.1,
+   52.03
+  ],
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ]
+ },
+ "frasi": [
+  [
+   7,
+   8
+  ],
+  [
+   13,
+   14
+  ],
+  [
+   18,
+   19,
+   20
+  ],
+  [
+   26,
+   27,
+   28
+  ],
+  [
+   33,
+   34
+  ],
+  [
+   39,
+   40
+  ]
+ ],
+ "testi": {
+  "parlato": [
+   "E a ogni apertura il sito li interrogava tutti e tre, sul momento. Se due rispondevano subito e il terzo no, la pagina restava lì ad aspettare.",
+   "La pagina nuova fa le stesse domande agli stessi programmi. C'è anche una scorciatoia: si conserva una copia della pagina, e si mostra quella.",
+   "In quel progetto la grafica è rimasta esattamente com'era. Noi abbiamo lavorato dietro: abbiamo creato un punto unico, dove i dati arrivano prima. Giacenze, prezzi, disponibilità nei negozi: finisce tutto lì, e viene messo d'accordo.",
+   "Per capire se il vostro caso è simile, bastano tre prove. Prima prova: quali pagine sono lente? Spesso non tutte. Aprite la pagina che racconta l'azienda, poi la scheda di un prodotto.",
+   "Se la pagina dipende da altri programmi, invece, a volte è veloce e a volte no. Terza prova, la coerenza: guardate se il prezzo cambia da una pagina all'altra.",
+   "E fatevi mostrare che cosa vede il cliente quando uno di quei programmi non risponde. Se le risposte sono incerte, la grafica può aspettare."
+  ]
+ },
+ "condizioni": {
+  "oggi": [
+   [
+    "c",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ]
+  ]
+ },
+ "seme": 100
+}

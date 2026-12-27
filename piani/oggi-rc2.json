@@ -1,0 +1,79 @@
+{
+ "rif": {
+  "a": "a",
+  "b": "b",
+  "c": "c"
+ },
+ "tagli": {
+  "a": [
+   "m2",
+   37.55,
+   46.5
+  ],
+  "b": [
+   "m3",
+   40.1,
+   52.03
+  ],
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ]
+ },
+ "frasi": [
+  [
+   4,
+   5
+  ],
+  [
+   11,
+   12
+  ],
+  [
+   16,
+   17
+  ],
+  [
+   25
+  ],
+  [
+   31,
+   32
+  ],
+  [
+   37,
+   38
+  ],
+  [
+   44,
+   45,
+   46
+  ]
+ ],
+ "testi": {
+  "parlato": [
+   "Per mostrare un capo, quella pagina doveva sapere tre cose. Quanti pezzi ci sono, quanto costa, in quali negozi si trova.",
+   "Quando un sito è lento, viene voglia di rifare la grafica. O di cambiare piattaforma. Sono lavori costosi. E se la causa è altrove, non la toccano.",
+   "Una taglia finita da un'ora risulta ancora disponibile, e qualcuno prova a ordinarla. La pagina è veloce, sì. Ma l'ordine va annullato.",
+   "Chi visita il sito trova la stessa pagina di prima. Ma adesso arriva in fretta.",
+   "Usate ogni volta una finestra anonima nuova, se no rivedete la copia salvata sul vostro dispositivo. Una foto troppo pesante rallenta sempre, più o meno allo stesso modo.",
+   "Fatevi dare l'elenco dei programmi da cui la pagina prodotto prende i dati. Poi fatevi spiegare se la pagina li chiede sul momento, o li trova già pronti.",
+   "Spesso il sito è solo il posto dove il problema si vede. Prima si mettono d'accordo i dati. Poi si decide se la grafica va rifatta. Domani chiedete queste tre cose a chi vi gestisce il sito."
+  ]
+ },
+ "condizioni": {
+  "oggi": [
+   [
+    "c",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ]
+  ]
+ },
+ "seme": 100
+}

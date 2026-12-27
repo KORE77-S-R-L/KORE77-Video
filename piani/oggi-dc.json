@@ -1,0 +1,156 @@
+{
+ "rif": {
+  "a": "a",
+  "b": "b",
+  "c": "c"
+ },
+ "tagli": {
+  "a": [
+   "m2",
+   37.55,
+   46.5
+  ],
+  "b": [
+   "m3",
+   40.1,
+   52.03
+  ],
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ]
+ },
+ "parole": [
+  "know-how",
+  "luxury",
+  "B2B",
+  "fashion",
+  "lock-in",
+  "tech",
+  "KPI",
+  "ROI",
+  "SEO",
+  "API",
+  "Shopify",
+  "KORE77",
+  "kore77.com",
+  "Digital Core",
+  "e-commerce",
+  "brand",
+  "team",
+  "marketplace",
+  "ERP",
+  "CRM",
+  "PIM",
+  "B2C",
+  "D2C",
+  "UX",
+  "UI",
+  "CMS",
+  "GDPR",
+  "PWA",
+  "IT",
+  "wholesale",
+  "dropshipping",
+  "silos",
+  "outlet",
+  "report",
+  "software",
+  "poster"
+ ],
+ "testi": {
+  "parole": [
+   "Il know-how resta in azienda.",
+   "Lavoriamo nel luxury.",
+   "Siamo forti nel B2B.",
+   "Lavoriamo nel fashion.",
+   "Niente lock-in.",
+   "Un partner tech.",
+   "Guardiamo i KPI.",
+   "Il ROI conta.",
+   "La SEO lavora.",
+   "Le API collegano tutto.",
+   "Lavoriamo su Shopify.",
+   "Siamo KORE77.",
+   "Leggi su kore77.com.",
+   "Il vostro Digital Core.",
+   "Il vostro e-commerce.",
+   "Il vostro brand.",
+   "Il nostro team.",
+   "Vendiamo anche sul marketplace.",
+   "Colleghiamo il vostro ERP.",
+   "I dati arrivano nel CRM.",
+   "Il catalogo vive nel PIM.",
+   "Vendiamo anche nel B2C.",
+   "Il canale D2C cresce.",
+   "Curiamo la UX.",
+   "Una UI pulita.",
+   "Il CMS del sito.",
+   "Rispettiamo il GDPR.",
+   "Una PWA veloce.",
+   "Il reparto IT.",
+   "Parliamo di wholesale.",
+   "Parliamo di dropshipping.",
+   "Parliamo di silos.",
+   "Parliamo di outlet.",
+   "Parliamo di report.",
+   "Parliamo di software.",
+   "Parliamo di poster."
+  ]
+ },
+ "detti": {
+  "parole": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "Colleghiamo il vostro i àr-pì.",
+   "I dati arrivano nel ci-erre-emme.",
+   "Il catalogo vive nel pìmm.",
+   "Vendiamo anche nel bitu-cì.",
+   "Il canale dìtu-sì cresce.",
+   "Curiamo la iuèx.",
+   "Una iuài pulita.",
+   "Il cì-èmme-èsse del sito.",
+   "Rispettiamo il gi di pi ar.",
+   "Una pìdabliuéi veloce.",
+   "Il reparto àittì.",
+   "Parliamo di hóol seil.",
+   "Parliamo di dròpscipping.",
+   "Parliamo di sí-los.",
+   "Parliamo di àutlet.",
+   "Parliamo di repòrt.",
+   "Parliamo di sòftuè.",
+   "Parliamo di pòster."
+  ]
+ },
+ "condizioni": {
+  "oggi": [
+   [
+    "c",
+    "parole",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ]
+  ]
+ },
+ "seme": 300
+}

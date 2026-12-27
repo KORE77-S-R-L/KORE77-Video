@@ -1,0 +1,79 @@
+{
+ "rif": {
+  "a": "a",
+  "b": "b",
+  "c": "c"
+ },
+ "tagli": {
+  "a": [
+   "m2",
+   37.55,
+   46.5
+  ],
+  "b": [
+   "m3",
+   40.1,
+   52.03
+  ],
+  "c": [
+   "m1",
+   23.76,
+   35.82
+  ]
+ },
+ "frasi": [
+  [
+   1,
+   2,
+   3
+  ],
+  [
+   9
+  ],
+  [
+   15
+  ],
+  [
+   21,
+   22
+  ],
+  [
+   29,
+   30
+  ],
+  [
+   35,
+   36
+  ],
+  [
+   41,
+   42,
+   43
+  ]
+ ],
+ "testi": {
+  "parlato": [
+   "Un cliente apre la pagina di una giacca, e aspetta. Un brand di moda ci ha chiesto di sistemare il sito, che era lento. Ma la causa era altrove. Vediamo dove si perdeva il tempo, e come capire se succede anche a voi.",
+   "Con più visitatori le domande si moltiplicavano, e l'attesa si allungava.",
+   "La copia si apre in fretta. Ma se il dato di partenza è vecchio, mostra in fretta un dato vecchio.",
+   "E non è la copia di prima: quella conservava la pagina, qui si parte dai dati. Così, quando qualcuno apre la pagina, il sito legge da una parte sola.",
+   "Se la prima è veloce e la seconda si fa aspettare, il sospetto cade sui dati. Seconda prova: riaprite la stessa scheda in momenti diversi della giornata.",
+   "Se succede insieme alla lentezza, spesso l'origine è la stessa. Prima di approvare un rifacimento, chiedete tre cose a chi vi gestisce il sito.",
+   "Le risposte stanno in una tabella di tre righe. Se una casella resta vuota, conviene cominciare proprio da lì. Vuol dire che nessuno sa con sicurezza come arriva quel dato."
+  ]
+ },
+ "condizioni": {
+  "oggi": [
+   [
+    "b",
+    "parlato",
+    {
+     "exaggeration": 0.75,
+     "cfg_weight": 0.2,
+     "temperature": 0.8
+    }
+   ]
+  ]
+ },
+ "seme": 100
+}
