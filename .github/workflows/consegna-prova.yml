@@ -5,7 +5,7 @@ name: Prova della consegna privata
 # byte e impronta (consegnaPrivataCollaudoEsito). Al push solo la prova senza rete.
 on:
   push:
-    paths: ['video/consegna.js', '.github/workflows/consegna-prova.yml']
+    paths: ['video/consegna.js', 'lungo/prendi-estratti.js', '.github/workflows/consegna-prova.yml']
   workflow_dispatch:
     inputs:
       dati:
@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 22
       - name: Prova senza rete
-        run: node video/consegna.js --prova
+        run: node video/consegna.js --prova && node lungo/prendi-estratti.js --prova
       - name: Controllo della chiave
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -43,6 +43,8 @@ jobs:
           m=12; for n in storia reel reel-45 reel-tt reel-tt-suono reel-voce reel-45-voce reel-tt-voce; do head -c ${m}000000 /dev/urandom > $n.mp4; m=$((m < 14 ? m + 1 : 12)); done
           echo prova > nota.json; printf '%s' '{"esito":"fermato","motivi":["dinamica"]}' > reel-tt-suono.json   # finto: deve arrivare a K-Hub identico
           zip -q resto.zip nota.json reel-tt-suono.json
+          # collaudo degli estratti (27/12): K-Hub chiede la ripresa finta PROVA; arrivata dal sito e aperta, torna nel Drive privato come video.mp4
+          node lungo/prendi-estratti.js veri; if [ -f veri/PROVA.mp4 ]; then mv veri/PROVA.mp4 video.mp4; fi
           node video/consegna.js invia .
       - name: Foglietto
         if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
