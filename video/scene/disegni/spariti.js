@@ -17,8 +17,8 @@ function elementi(html) {
   });
   return tutti;
 }
-/** html e tl di una scena che comincia a 0; torna [{ id, testo, secondi }]. */
-function spariti(tipo, html, tl, id) {
+/** html e tl di una scena che comincia a 0; torna [{ id, testo, secondi }]. fermo: secondo da cui la scena e ferma (entrata in corsa, video/taglio.js). */
+function spariti(tipo, html, tl, id, fermo) {
   const el = elementi(html), l = [], v = [];
   new Function('tl', tl.join('\n'))({ to: (e, al, t) => l.push({ e: e.slice(1), t, al }), fromTo: (e, da, al, t) => l.push({ e: e.slice(1), t, al, da }), set() {} });
   l.sort((a, b) => a.t - b.t);
@@ -31,6 +31,7 @@ function spariti(tipo, html, tl, id) {
     if (da !== null) v.push({ e, testo: x.testo, da, a: Infinity });
   });
   (COPRE[tipo] || []).forEach(([sopra, sotto]) => { const m = l.find(q => q.e === id + '-' + sopra), x = el.get(id + '-' + sotto); if (m && x) { v.filter(q => q.e === id + '-' + sotto).forEach(q => v.splice(v.indexOf(q), 1)); v.push({ e: id + '-' + sotto, testo: x.testo, da: 0, a: m.t }); } });
+  if (fermo) v.forEach(x => { x.da = Math.max(x.da, fermo); });
   // la stessa scritta in piu punti conta una volta, finche almeno una resta a schermo
   const solo = x => (DA_SOLI[tipo] || []).some(q => x.e === id + '-' + q), uniti = []; v.filter(x => x.a > x.da).sort((a, b) => a.da - b.da).forEach(x => { const u = !solo(x) && uniti.find(q => !solo(q) && q.testo === x.testo && x.da <= q.a); if (u) u.a = Math.max(u.a, x.a); else uniti.push(Object.assign({}, x)); });
   return uniti.filter(x => x.a < Infinity).map(x => ({ id: x.e, testo: x.testo, secondi: Math.round((x.a - x.da) * 100) / 100 }));
