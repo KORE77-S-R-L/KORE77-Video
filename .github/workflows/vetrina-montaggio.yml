@@ -1,0 +1,34 @@
+name: Vetrina, montaggio di prova (temporaneo)
+# Prova del 2026-12-27, solo ramo vetrina-3d: controllo dei tagli e resa senza riprese (al loro posto cartelli). Le clip vere non passano mai da qui.
+on:
+  push:
+    branches: [vetrina-3d]
+    paths: [vetrina/da-run.txt]
+permissions: { contents: read, actions: read }
+concurrency: { group: vetrina-montaggio, cancel-in-progress: true }
+jobs:
+  monta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Strumenti
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p /tmp/hf && cd /tmp/hf && npm init -y > /dev/null && npm i --no-audit --no-fund hyperframes@0.10.33 gsap@3.15.0 puppeteer-core@24 > /dev/null
+      - name: Montaggio e controllo dei tagli
+        env: { GH_TOKEN: "${{ github.token }}", HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1' }
+        run: |
+          mkdir -p tre fuori
+          RUN=$(cat vetrina/da-run.txt); gh run download "$RUN" -D pezzi -p 'v-*'
+          for s in a b; do mkdir -p tre/blocchi-$s; cp pezzi/v-$s*/q*.png tre/blocchi-$s/; done; ls tre/blocchi-a | wc -l; ls tre/blocchi-b | wc -l
+          GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node vetrina/monta.js vetrina/scaletta.json prog vetrina/nessuna.json tre
+          export CHROME_PATH=$(which google-chrome) 
+          node vetrina/tagli/seam-gate.mjs verify --ledger prog/ledger.json --project prog --server-cmd "node /tmp/hf/node_modules/hyperframes/bin/hyperframes.mjs preview --foreground --no-open --port {port}" 2>&1 | tee fuori/tagli.txt || true
+          /tmp/hf/node_modules/.bin/hyperframes render prog -o "$PWD/fuori/muto.mp4" --fps 30 --quality delivery --quiet
+          node video/suono.js fuori/muto.mp4 prog/tempi.json fuori/bozza.mp4 2>&1 | tee fuori/suono.txt || true
+          ffmpeg -v error -y -i fuori/muto.mp4 -vf "fps=3,scale=216:-1,tile=15x6" -frames:v 1 fuori/striscia.jpg
+          cp prog/index.html prog/ledger.json prog/tempi.json fuori/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: montaggio, path: fuori, retention-days: 2 }

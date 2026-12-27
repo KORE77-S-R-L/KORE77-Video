@@ -3,6 +3,7 @@ name: Vetrina 3D (temporanea)
 on:
   push:
     branches: [vetrina-3d]
+    paths: [blender/lavori.json]
 permissions:
   contents: read
 concurrency:

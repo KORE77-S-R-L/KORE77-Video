@@ -1,0 +1,13 @@
+{"scene":[
+{"id":"telefono","dur":1.8,"tipo":"ripresa","cerca":"mani, telefono, negozio online","righe":["Sul sito","la 41 c'è."],"entra":"nulla"},
+{"id":"scarpa","dur":1.4,"tipo":"ripresa","cerca":"mani che prendono una scarpa","righe":["Posso provarla?"],"entra":"x"},
+{"id":"scaffale","dur":1.5,"tipo":"ripresa","cerca":"scaffale di scatole, qualcuno cerca","righe":["In negozio","non c'è."],"entra":"x"},
+{"id":"scatola","dur":1.3,"tipo":"ripresa","cerca":"mano che chiude una scatola","righe":["In magazzino","nemmeno."],"entra":"x"},
+{"id":"blocchi-a","dur":4.0,"tipo":"3d","righe":["Il sito dice 1."],"alto":true,"esempio":true,"entra":"tira"},
+{"id":"uscita","dur":2.0,"tipo":"ripresa","cerca":"persona che esce, di spalle, mani vuote","righe":["Esce","a mani vuote."],"entra":"spinge"},
+{"id":"cassa","dur":2.2,"tipo":"ripresa","cerca":"pagamento alla cassa, primo piano","righe":["Sabato si vende","un'altra 41."],"entra":"x"},
+{"id":"blocchi-b","dur":4.5,"tipo":"3d","righe":["La cassa avvisa","il sito."],"alto":true,"ritardo":0.5,"entra":"tira"},
+{"id":"casa","dur":2.6,"tipo":"ripresa","cerca":"telefono in casa, luce calda","scheda":["Numero 41","Disponibile","Esaurito"],"entra":"spinge"},
+{"id":"prova","dur":1.8,"tipo":"ripresa","cerca":"scarpe in negozio, altra inquadratura","righe":["Glielo dice il sito,","appena è venduta."],"entra":"x"},
+{"id":"domanda","dur":3.6,"tipo":"ripresa","cerca":"lettore di carte o cassa, dettaglio lento","righe":["Quanto ci mette","una vendita in cassa","ad arrivare al sito?"],"piccolo":true,"entra":"x"},
+{"id":"cuore","dur":3.0,"tipo":"cuore","entra":"tira"}]}
