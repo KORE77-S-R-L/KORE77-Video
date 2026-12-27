@@ -17,6 +17,7 @@ const { execFileSync } = require('child_process');
 const SCENE = require('./scene'), PIENO = require('./pieno.js');
 const TAGLIO = require('./taglio.js');   // taglio veloce fra i punti
 const RACCONTO = require('./racconto/index.js');
+const SCRITTA = require('./scritta.js');   // scritta della voce clonata, campo scritta_ai
 // testi e dati delle scene: niente caratteri di controllo, lunghezze e profondita limitate
 const pulisciDati = (v, max = 60) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').substring(0, max) : typeof v === 'number' || typeof v === 'boolean' ? v : Array.isArray(v) ? v.slice(0, 12).map(x => pulisciDati(x, max)) : v && typeof v === 'object' ? Object.keys(v).slice(0, 14).reduce((o, k) => { o[k] = pulisciDati(v[k], max); return o; }, {}) : '';
 
@@ -145,8 +146,10 @@ function voceDati(d) {
     return x.length === 5 && x.every(t => t && t.split(' ').length <= maxParole) ? x : null;
   };
   const testi = frasi(v.testi, 16);
+  if (SCRITTA.problema(d.scritta_ai)) return null;   // mai la voce clonata senza la scritta chiesta: il motivo lo da voceMotivo
   if (!testi) { console.log('voce: servono 5 frasi brevi, reel solo musica (' + voceMotivo(d) + ')'); return null; }
   const out = { testi, testiTt: frasi(v.testi_tt || v.testiTt, 8) || [] };
+  if (d.scritta_ai) out.scritta_ai = d.scritta_ai;   // 2026-12-27: la mette video/scritta.js sui file con la voce; senza il campo voce.json resta quello di prima
   // dizionario e varianti confermati in K-Hub (2026-12-23): passano come testo corto, il formato lo controlla voce.py
   if (Array.isArray(v.diz)) out.diz = v.diz.slice(0, 300).filter(x => Array.isArray(x) && x.length === 2).map(x => [corto(x[0], 40), corto(x[1], 40)]);
   // conferme a mano di Dino (24/12): parole di diz che vincono anche sulle scelte fisse di voce.py
@@ -171,7 +174,7 @@ function voceMotivo(d) {
   const x = (Array.isArray(v.testi) ? v.testi : []).map(t => corto(t, 140));
   if (x.length !== 5 || !x.every(Boolean)) return 'frasi della voce non valide (' + x.length + ' invece di 5)';
   const lunghe = x.filter(t => t.split(' ').length > 16).length;
-  return lunghe ? 'frasi troppo lunghe (' + lunghe + ' oltre 16 parole)' : '';
+  return lunghe ? 'frasi troppo lunghe (' + lunghe + ' oltre 16 parole)' : SCRITTA.problema(d.scritta_ai);
 }
 
 function errore(msg) { console.error('::error::' + msg); process.exit(1); }
@@ -357,6 +360,11 @@ function prova() {
   assert.strictEqual(voceDati({ voce: { testi: cinque.slice(0, 4).concat([lunga]) } }), null);
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 3) } }), 'frasi della voce non valide (3 invece di 5)');
   assert.ok(!/parola/.test(voceMotivo({ voce: { testi: [lunga, lunga, lunga, lunga, lunga] } })), 'nel motivo mai i testi');
+  // scritta della voce clonata: dentro voce.json solo se c e, un testo sbagliato ferma la voce con il motivo e mai il reel
+  const conS = s => ({ voce: { testi: cinque }, scritta_ai: s });
+  [undefined, null, ''].forEach(s => { assert.deepStrictEqual(voceDati(conS(s)), voceDati({ voce: { testi: cinque } })); assert.strictEqual(voceMotivo(conS(s)), ''); });
+  assert.strictEqual(voceDati(conS('Voce generata con AI')).scritta_ai, 'Voce generata con AI'); assert.strictEqual(voceMotivo(conS('Voce generata con AI')), '');
+  ['<b>x</b>', 'a', 5, 'W'.repeat(60)].forEach(s => { assert.strictEqual(voceDati(conS(s)), null); assert.ok(/^scritta_ai (non valida|troppo lunga)/.test(voceMotivo(conS(s)))); });
   // scene (2026-12-25): tipi inesistenti, anche i nomi degli oggetti di JavaScript, e dati rotti si scartano senza errori
   const buona = { tipo: 'corsa', evento: 'Urgenza', corsie: [['Team interno', 'Online', true], ['Fornitore', 'In attesa', false]] }, rotta = c => ({ mostra: { copertina: c, punti: [buona, buona, buona] } });
   assert.deepStrictEqual(SCENE.controlla(rotta(buona)), []);

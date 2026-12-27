@@ -262,6 +262,13 @@ jobs:
           # nel log solo esito e motivo: le parole sbagliate restano nell artefatto (repo pubblico)
           python3 -c "import json; d = json.load(open('voce.json')); print('voce:', d.get('esito'), d.get('motivo', ''))" || true
 
+      # scritta della voce clonata (2026-12-27, video/scritta.js): solo se K-Hub manda scritta_ai e solo sui file con la voce. Se non riesce i file
+      # con la voce si tolgono e resta il reel solo musica, con il motivo in voce.json: mai una voce clonata senza la scritta chiesta
+      - name: Scritta della voce clonata
+        if: ${{ !cancelled() && steps.dati.outputs.voce == 'true' }}
+        run: |
+          if ! node video/scritta.js metti; then rm -f ./*-voce.mp4; echo '{"esito": "paracadute", "motivo": "scritta della voce non messa"}' > voce.json; fi
+
       # fotogrammi di verifica di tutti gli altri video (2026-12-18): K-Hub li fa guardare a Claude prima di usare reel e storia
       # (K-Hub - Social Video Controllo.gs); i video del sito di un cliente hanno gia i loro controllo-N.jpg
       - name: Fotogrammi di verifica
