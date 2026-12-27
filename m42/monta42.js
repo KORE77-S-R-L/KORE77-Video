@@ -18,3 +18,5 @@ mappa[q].forEach((N,i)=>{const v=R.filter(r=>r.pezzo===i+1);let par=0;const ok=v
    ex('ffmpeg',['-nostdin','-v','error','-y','-f','f32le','-ar','48000','-ac','1','-i','pipe:0','-c:a','pcm_s24le',`${G}4-${OFF+z}-${n}.wav`].filter(v=>v!=='-nostdin'),{input:Buffer.from(new Float32Array(y).buffer),maxBuffer:1e9});ST[n].frasi[z]={pausa:c?+Math.max(0,((c[1]-mg(c))-(c[0]+mg(c)+1))*.01).toFixed(2):null,s:+(y.length/SR).toFixed(2)}});
   fs.copyFileSync(f,`${G}4-${1+primo+i}-${n}.wav`);console.log('   presa',n,'t',r.t.toFixed(3),'vel',vel,'scatto',ST[n].scatto,'clip',cl,'frasi',Object.keys(ST[n].frasi).join(' '))}});
 fs.writeFileSync('/tmp/fin/prese42.json',JSON.stringify(ST,null,1));
+// la presa gia' scelta delle frasi 18-20, tagliata con gli stessi margini: solo da rileggere
+if(q==='qa')for(const z of[18,19,20])ex('ffmpeg',['-nostdin','-v','error','-y','-i','/tmp/mat/fin_'+z+'.ogg','-ar','48000','-ac','1',G+'4-'+(OFF+z)+'-99.wav']);

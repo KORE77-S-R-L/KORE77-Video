@@ -32,7 +32,7 @@ jobs:
       - name: Materiale
         env:
           NV_N: "79"
-          NV_SHA: f048466031643be4073ead26c01f8e372af69af3f3383cd851db84a9b49c9e6e
+          NV_SHA: 5c4b969d5fdfc9ff80794e644ddc0ff767795f1ab7a2f9a53c9b2599d3aec2aa
           NV_PRIV: ${{ secrets.NV_PRIV }}
           NV_CHIAVE: ${{ secrets.NV_CHIAVE }}
           NV_01: ${{ secrets.NV_01 }}
