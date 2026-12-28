@@ -76,7 +76,8 @@ async function invia(dir, dati, chiave, opz) {
     file[n] = { byte: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex') };
     console.log('consegnato ' + n + ', ' + b.length + ' byte');
   }
-  if (!Object.keys(file).some(n => n !== RESTO)) throw new Fermo('nessun video da consegnare');
+  const soloResto = Object.keys(c.u).join() === RESTO && file[RESTO];   // provini dei video lunghi: K-Hub ha aperto solo resto.zip (28/12)
+  if (!soloResto && !Object.keys(file).some(n => n !== RESTO)) throw new Fermo('nessun video da consegnare');
   foglietto(dir, { lancio: c.lancio, esito: 'ok', file });
 }
 async function esegui(cosa, dir, dati, chiave, opz) {
@@ -140,6 +141,7 @@ async function prova() {
     for (const c of [undefined, null, 1, {}, { v: 1, lancio, blocchi: [] }, { v: 2, lancio, blocchi: ['x'] }]) { f = await caso(N, {}, undefined, { consegna: c }); assert.ok(!f.ok && f.motivo === 'consegna non valida nei dati'); }
     fs.unlinkSync(path.join(dir, 'reel.mp4')); fs.unlinkSync(path.join(dir, 'reel-voce.mp4'));
     f = await caso(N); assert.ok(!f.ok && f.motivo === 'nessun video da consegnare');
+    f = await caso([RESTO]); assert.ok(f.ok && Object.keys(f.file).join() === RESTO, 'chiesto solo il resto');
     assert.ok(await esegui('controlla', dir, cifra(N), privateKey, opz)); assert.strictEqual(leggi().motivo, 'montaggio non finito');
     // pacchetto da 55 MB in tutto e un file da 52 MB: oltre i limiti di oggi (40 MB lo zip, 50 MB una lettura di K-Hub)
     const grande = Buffer.alloc(52 * 1048576, 7); fs.writeFileSync(path.join(dir, 'reel.mp4'), grande); fs.writeFileSync(path.join(dir, 'reel-voce.mp4'), Buffer.alloc(3 * 1048576, 9));

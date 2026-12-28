@@ -183,16 +183,47 @@ jobs:
           node lungo/prova-cancelli.js   # 28/12: un video buono passa, tre sbagliati di proposito si fermano con un motivo leggibile, con i comandi veri di questo file
           NODE_PATH=/tmp/hf/node_modules node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
+          node lungo/pezzi.js --prova; node lungo/bordi.js --prova; node lungo/provini.js --prova; node lungo/sopra.js --prova   # riprese vere sopra le schede: ogni regola con un caso sbagliato (28/12)
+          node lungo/prova-regia.js   # i passi veri della regia in questo file, e il video senza regia che resta com era (28/12)
           node lungo/scritta.js --prova   # scritta della voce clonata: dalla prima frase clonata, mai su Dino, rosso se nel video non si vede (27/12)
           node -e "const p=require('./lungo/prepara.js').prepara,c=require('./lungo/esempio.json'),d=s=>p(Object.assign({id:'esempio-collaudo',copione:c},s===undefined?{}:{scritta_ai:s}));if(d().copione.scritta_ai!==undefined||d('').copione.scritta_ai!==undefined||d('Voce generata con AI').copione.scritta_ai!=='Voce generata con AI'||!d('<b>').ko)process.exit(1)"
           node -e "const l=require('./lungo/limiti.json');if(!(l.mediaMaxByte>1e6&&l.altezzaMin>=720&&l.salta>=0))process.exit(1)"   # letto dal passo dei media e da K-Hub
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
 
-  prepara:
-    if: github.event_name == 'workflow_dispatch'
+  # 28/12: provini delle riprese (K-Hub - YouTube Regia.gs): scarica le candidate, 6 fotogrammi del solo tratto da usare, e li manda nel Drive
+  # privato. Nessuna voce e nessun montaggio; su GitHub resta il foglietto. Gli altri lavori non partono
+  provini:
+    if: github.event_name == 'workflow_dispatch' && fromJSON(inputs.dati).provini != null
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - name: Provini nel Drive privato
+        id: provini
+        timeout-minutes: 30
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: bash lungo/provini.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && hashFiles('foglio/foglietto.json') != '' }}
+        with:
+          name: provini-${{ steps.provini.outputs.id || 'senza-id' }}
+          path: foglio
+          retention-days: 1
+          if-no-files-found: error
+
+  prepara:
+    if: github.event_name == 'workflow_dispatch' && fromJSON(inputs.dati).provini == null   # 28/12: con i provini gira solo il loro lavoro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25   # 28/12: era 10, con la regia si scaricano anche 20-40 clip
     outputs:
       id: ${{ steps.dati.outputs.id }}
       tono: ${{ steps.dati.outputs.tono }}
@@ -264,6 +295,11 @@ jobs:
           path: ko
           if-no-files-found: ignore
           retention-days: 3
+      # 28/12: riprese scelte da K-Hub, solo se i dati hanno la regia. Una che manca ferma il run qui, prima della voce
+      - name: Riprese della regia
+        if: hashFiles('lavoro/regia.json') != ''
+        timeout-minutes: 15
+        run: node lungo/riprese.js scarica lavoro/regia.json lavoro/media lavoro/registro.json
       # 26/12 (audit): foto e clip di Pixabay mai scaricabili da sole (licenza). Artefatto a parte, cifrato, aperto solo dal montaggio; c e sempre, anche vuoto
       - name: Cifra i media
         env:
@@ -523,7 +559,7 @@ jobs:
     needs: audio
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.audio.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 100   # 28/12: era 75, le riprese sopra le schede sono una seconda codifica
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -572,7 +608,7 @@ jobs:
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: node lungo/prendi-estratti.js veri
       - name: Montaggio
-        timeout-minutes: 60
+        timeout-minutes: 85
         env:
           VERI_DIR: ${{ github.workspace }}/veri
         run: |
@@ -586,11 +622,14 @@ jobs:
           node lungo/controllo.js prog/scaletta.json prog/ripieghi.json "$(node -p "require('./tempi.json').dur")" || true   # solo numeri nel log per ora: non ferma il run (25/12)
           PALCO=$(node -p "require('./lavoro/copione.json').palco || ''")
           if [ -n "$PALCO" ]; then node lungo/palco.js monta lavoro/copione.json tempi.json prog; fi   # 26/12: una pagina sola animata
-          node lungo/scritta.js metti lavoro/copione.json tempi.json prog   # 27/12: scritta della voce clonata, ultimo strato; senza testo la pagina non cambia
+          if [ ! -f lavoro/regia.json ]; then node lungo/scritta.js metti lavoro/copione.json tempi.json prog; fi   # 27/12: scritta della voce clonata, ultimo strato; senza testo la pagina non cambia
           node lungo/montaggio.js lavoro/copione.json tempi.json mini miniatura
           S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa del video: $(( $(date +%s) - S )) s"
           $HYPERFRAMES_BIN render mini -o "$PWD/mini.mp4" --fps 30 --quality delivery --quiet
           ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
+          # 28/12: riprese vere sopra le schede, ai tempi della voce, poi lampi e resti attorno ai bordi. Con la regia la scritta la mette sopra.js
+          if [ -f lavoro/regia.json ]; then mv muto.mp4 scheda.mp4; node lungo/sopra.js monta scheda.mp4 lavoro/copione.json tempi.json lavoro/regia.json lavoro/media muto.mp4 pezzi-finali.json ko/montaggio.txt; fi
+          if [ -f lavoro/regia.json ]; then node lungo/bordi.js controlla muto.mp4 scheda.mp4 pezzi-finali.json ko/montaggio.txt; rm -f scheda.mp4; fi
           node lungo/controllo-video.js muto.mp4 || true
           node lungo/scritta.js controlla lavoro/copione.json tempi.json muto.mp4 > /tmp/sc.log || { cat /tmp/sc.log; mkdir -p ko; sed -n 's/^DIFETTO: //p' /tmp/sc.log | head -5 > ko/montaggio.txt; exit 1; }   # chiesta e non visibile: il video si ferma
           node lungo/palco.js controlla muto.mp4 tempi.json ko/montaggio.txt   # 28/12: tratti fermi e vuoti fermano ogni video, con o senza palco
@@ -614,7 +653,7 @@ jobs:
           CV: ${{ secrets.VOCE_CHIAVE }}
         run: |
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV
-          tar -cf /tmp/r.tar muto.mp4 miniatura.png capitoli.json capitoli.txt sottotitoli.srt scelta.json; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/r.tar -out resa.enc
+          tar -cf /tmp/r.tar muto.mp4 miniatura.png capitoli.json capitoli.txt sottotitoli.srt scelta.json $(ls pezzi-finali.json 2>/dev/null || true); openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/r.tar -out resa.enc
           rm -f /tmp/k /tmp/r.tar muto.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -854,7 +893,7 @@ jobs:
   # se un passo non passa (dati, voce, controllo del mix, montaggio, misura) K-Hub riceve comunque l esito, senza il video
   esito:
     needs: [prepara, voce, audio, montaggio, finale]
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.finale.result != 'success' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && fromJSON(inputs.dati).provini == null && needs.finale.result != 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -55,8 +55,11 @@ function prepara(dati) {
   // 27/12 (scelta di Dino): scritta della voce clonata, testo di K-Hub; assente o vuota = nessuna scritta (lungo/scritta.js)
   const scritta = dati.scritta_ai == null ? '' : String(dati.scritta_ai);
   if (scritta && !require('./scritta.js').TESTO_OK.test(scritta)) ko.push('scritta_ai non valida (3-60 caratteri, lettere, numeri, punti e virgole)');
+  // 28/12: riprese vere sopra le schede, scelte da K-Hub (lungo/pezzi.js). Senza il campo niente cambia
+  const regia = dati.regia == null ? null : dati.regia;
+  if (regia && !ko.length) ko.push(...require('./pezzi.js').controlla(regia, cop));
   if (ko.length) return { ko };
-  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}), media };
+  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}), media, regia };
 }
 
 function main() {
@@ -75,9 +78,10 @@ function main() {
   fs.writeFileSync(path.join(dir, 'copione.json'), JSON.stringify(p.copione, null, 1));
   fs.writeFileSync(path.join(dir, 'media.tsv'), p.media.map(x => `${x.scena}\t${x.candidato}\t${x.tipo}\t${x.url}`).join('\n') + (p.media.length ? '\n' : ''));
   fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, candidato: x.candidato, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
+  if (p.regia) fs.writeFileSync(path.join(dir, 'regia.json'), JSON.stringify(p.regia));
   if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n`);
   const fr = [].concat(...p.copione.scene.map(s => s.frasi || []));
-  console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}`);
+  console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media${p.regia ? `, ${p.regia.pezzi.length} riprese` : ''}, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}`);
 }
 
 if (require.main === module) main();

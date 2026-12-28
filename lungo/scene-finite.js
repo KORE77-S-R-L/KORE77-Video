@@ -10,26 +10,36 @@ const { spawnSync } = require('child_process');
 const { quadro, N, VUOTO_PX } = require('./controllo-video.js');
 const PRIMA = 0.35;   // secondi prima della fine: tutto e entrato e la scena dopo non e ancora cominciata
 const FERME = ['titolo', 'capitolo', 'finale'];   // queste entrano ed escono: si guardano al 70%
-const MAX = 80, r2 = x => Math.round(x * 100) / 100;
+const MAX = 80, MAX_PEZZI = 160, FPS = 30, r2 = x => Math.round(x * 100) / 100;
 
-/** [{ file, scena, tipo, t }] in ordine; errore se i conti non tornano. */
-function punti(cop, t) {
-  const sc = (cop || {}).scene || [], ts = (t || {}).scene || [], out = [];
+/** Istante della scheda piu vicino a q, da a fino a fine, che nessun pezzo copre; null se non ce n e. */
+function scoperto(P, a, q, fine) {
+  let meglio = null;
+  for (let x = a + 0.4; x < fine - 0.2; x += 0.1) if (!P.some(p => x > p.a - 0.1 && x < p.b + 0.1) && (meglio == null || Math.abs(x - q) < Math.abs(meglio - q))) meglio = x;
+  return meglio;
+}
+/** [{ file, scena, tipo, t }] in ordine; errore se i conti non tornano.
+ *  pezzi (28/12, lungo/sopra.js, in fotogrammi): uno a meta di ogni ripresa, e la scheda nell ultimo istante in cui si vede. Senza pezzi tutto come prima. */
+function punti(cop, t, pezzi) {
+  const sc = (cop || {}).scene || [], ts = (t || {}).scene || [], out = [], P = (pezzi || []).map(p => ({ n: p.n, a: p.f0 / FPS, b: p.f1 / FPS }));
   if (!sc.length || sc.length !== ts.length) throw new Error(`${sc.length} scene nel copione, ${ts.length} nei tempi`);
   sc.forEach((s, i) => {
     const a = ts[i].start, d = ts[i].dur; if (!(a >= 0 && d > 0)) throw new Error(`tempi della scena ${i + 1} non validi`);
-    out.push({ scena: i + 1, tipo: s.tipo, t: r2(FERME.includes(s.tipo) || d < 1.2 ? a + 0.7 * d : a + d - PRIMA) });
+    let q = FERME.includes(s.tipo) || d < 1.2 ? a + 0.7 * d : a + d - PRIMA;
+    if (P.length) { q = scoperto(P, a, q, a + d); if (q == null) return; }   // scena tutta coperta: la scheda non si vede mai
+    out.push({ scena: i + 1, tipo: s.tipo, t: r2(q) });
   });
   (t.veri || []).forEach(v => {
     const f = (t.frasi || [])[v.n - 1]; if (!f) throw new Error(`frase vera ${v.n} senza tempi`);
     const m = f.start + 0.6 * f.dur, i = ts.findIndex(x => m >= x.start && m < x.start + x.dur); out.push({ scena: i + 1, tipo: 'dino', t: r2(m) });
   });
-  if (out.length > MAX) throw new Error(`${out.length} fotogrammi, al massimo ${MAX}`);
+  P.forEach(p => { const m = (p.a + p.b) / 2, i = ts.findIndex(x => m >= x.start && m < x.start + x.dur); if (i < 0) throw new Error(`pezzo ${p.n} fuori dalle scene`); out.push({ scena: i + 1, tipo: 'ripresa', pezzo: p.n, t: r2(m) }); });
+  const max = P.length ? MAX_PEZZI : MAX; if (out.length > max) throw new Error(`${out.length} fotogrammi, al massimo ${max}`);
   return out.sort((x, y) => x.t - y.t).map((x, i) => Object.assign({ file: `scena-${String(i + 1).padStart(2, '0')}.jpg` }, x));
 }
 function ff(a, bin) { const r = spawnSync(process.env.FFMPEG || 'ffmpeg', ['-nostdin', '-v', 'error', '-y'].concat(a), { maxBuffer: 1 << 26 }); if (r.status !== 0) throw new Error('ffmpeg: ' + String(r.stderr).slice(0, 200)); return bin ? r.stdout : null; }
 function scatta(video, cop, t, dove) {
-  const p = punti(cop, t), ko = [];
+  const fp = path.join(dove, 'pezzi-finali.json'), p = punti(cop, t, fs.existsSync(fp) ? JSON.parse(fs.readFileSync(fp, 'utf8')) : null), ko = [];
   p.forEach(x => {
     const f = path.join(dove, x.file);
     fs.rmSync(f, { force: true });
@@ -62,6 +72,8 @@ function prova() {
   ferma('tempi non validi', cop, { scene: t.scene.map(x => ({ start: x.start })) }, /non validi/);
   ferma('frase vera senza tempi', cop, Object.assign({}, t, { veri: [{ n: 9 }] }), /frase vera 9/);
   ferma('troppe', { scene: Array(81).fill({ tipo: 'schema' }) }, { scene: Array(81).fill({ start: 0, dur: 2 }) }, /81 fotogrammi/);
+  const pz = punti(cop, t, [{ n: 'R1', f0: 60, f1: 120 }, { n: 'R2', f0: 150, f1: 240 }]);
+  esito('con le riprese', JSON.stringify(pz.map(x => [x.scena, x.tipo, x.pezzo || ''])) === '[[1,"titolo",""],[2,"ripresa","R1"],[2,"schema",""],[3,"dino",""],[3,"ripresa","R2"],[4,"finale",""]]' && pz[2].t > 4.1 && pz[2].t < 4.9, pz);
   const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'scene-')), video = (n, filtro) => { const f = path.join(d, n + '.mp4'); ff(['-f', 'lavfi', '-i', 'color=c=#F5EDDA:s=1280x720:r=10:d=10', '-vf', filtro, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', f]); return f; };
   const box = 'drawbox=x=200:y=200:w=400:h=200:color=#28333A:t=fill';
   let e = scatta(video('buono', box), cop, t, d); esito('scene piene', !e.ko.length && fs.readdirSync(d).filter(x => /^scena-\d\d\.jpg$/.test(x)).length === 5 && JSON.parse(fs.readFileSync(path.join(d, 'scene.json'), 'utf8')).length === 5, e.ko);
