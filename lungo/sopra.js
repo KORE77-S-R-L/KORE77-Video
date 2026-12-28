@@ -8,6 +8,8 @@
  */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
+// ffmpeg 6 (GitHub) legge il filtro da file con -filter_complex_script, dal 7 con -/filter_complex
+const FC = Number((/version n?(\d+)/.exec(String(require('child_process').spawnSync(process.env.FFMPEG || 'ffmpeg', ['-version']).stdout)) || [0, 7])[1]) < 7 ? '-filter_complex_script' : '-/filter_complex';
 const { ff, sonda, misura } = require('./riprese.js');
 const { FPS, X, MIN_SCHEDA, controlla, colloca, regole } = require('./pezzi.js');
 const B = require('./bordi.js'), SC = require('./scritta.js');
@@ -44,7 +46,7 @@ function monta(schedaF, cop, T, regia, dir, out) {
   const W = fs.mkdtempSync(path.join(os.tmpdir(), 'sopra-')), qui = process.cwd(), sch = path.resolve(schedaF), fuori = path.resolve(out);
   try {
     fs.copyFileSync(path.join(__dirname, '..', 'video', 'font', 'Inter-Bold.otf'), path.join(W, 'f.otf')); fs.writeFileSync(path.join(W, 'g.txt'), catena(P, scritta, scritta ? SC.tratti(T) : [])); process.chdir(W);   // il filtro in un file: con 40 pezzi supera la riga di comando di Windows
-    ff(['-i', sch].concat(...P.map(p => ['-i', p.file]), ['-/filter_complex', 'g.txt', '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '15', '-map_metadata', '-1', '-movflags', '+faststart', fuori]));
+    ff(['-i', sch].concat(...P.map(p => ['-i', p.file]), [FC, 'g.txt', '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '15', '-map_metadata', '-1', '-movflags', '+faststart', fuori]));
   } finally { process.chdir(qui); fs.rmSync(W, { recursive: true, force: true }); }
   P.forEach(p => { delete p.file; }); return { ko, pezzi: P, quota: r.quota };
 }
