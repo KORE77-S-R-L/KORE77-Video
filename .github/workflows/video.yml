@@ -36,7 +36,7 @@ env:
 jobs:
   video:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60   # da 40 (2026-12-22): con la voce di Dino il montaggio arriva a 20-25 minuti; minuti gratuiti (repository pubblico)
+    timeout-minutes: 72   # da 60 (28/12): con la voce 4 il passo della voce arriva a 58; sotto i 75 minuti dopo cui K-Hub richiede il video. Da 40 (2026-12-22): con la voce di Dino il montaggio arriva a 20-25 minuti; minuti gratuiti (repository pubblico)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -245,7 +245,7 @@ jobs:
       - name: Voce
         if: steps.librerie.outcome == 'success' && steps.dati.outputs.consegna == 'true'   # mai la chiave senza consegna privata (2026-12-27)
         continue-on-error: true
-        timeout-minutes: 35   # da 25 (25/12): fino a 6 prese per le frasi poco somiglianti, le prese in piu si fermano a 18 minuti (voce.py)
+        timeout-minutes: ${{ env.VOCE_RIF == '4' && 58 || 35 }}   # voce 4 (28/12): prese e frasi unite fino a 40 minuti, poi mix e riletture. 35 da 25 (25/12): fino a 6 prese per le frasi poco somiglianti, le prese in piu si fermano a 18 minuti (voce.py)
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
           TENUTO: ${{ secrets.VOCE_TENUTO_CHIAVE }}   # registrazioni vere cifrate (KV1), solo per il centro della somiglianza
