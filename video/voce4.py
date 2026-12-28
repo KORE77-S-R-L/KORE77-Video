@@ -10,15 +10,26 @@ Regola delle misure (audit, 27/12): sul PEZZO finito somiglianza alle registrazi
 scelta almeno TIMBRO_PEZZO e mai un tratto da 5 s sotto TIMBRO_TRATTO, enfasi fino a ENFASI_MAX, scatto fino a V.SCATTO_MAX, parole uguali
 al testo in due letture (medium e large-v3), per intero e frase per frase dopo il taglio. La frase sola ha solo un freno contro un altra
 voce, TIMBRO_FRASE. Le soglie non si abbassano: un pezzo senza presa valida ferma la voce e il motivo dice quale misura e caduta.
+
+Frase per frase (28/12): un pezzo intero deve avere tutto giusto nella stessa presa e succede in circa una su sei. Se dopo PRESE_PRIMA prese
+non ne passa nessuna, si uniscono frasi giuste di prese diverse, tagliate nel punto piu quieto delle pause; le combinazioni si montano, si
+mettono in fila per timbro misurato e le prime COMPOSTE passano gli STESSI controlli del pezzo intero, piu quello sulle giunture.
 """
-import difflib, json, math, os, re, shutil, subprocess, time
+import difflib, itertools, json, math, os, re, shutil, subprocess, time
 
 TIMBRO_PEZZO, TIMBRO_TRATTO, TIMBRO_FRASE, ENFASI_MAX = 0.813, 0.763, 0.580, 5.5
 VEL_BERSAGLIO, VEL_LIMITI = 7.2, (0.90, 1.12)
 PAUSA_MIN, PAUSA_MAX, PAUSA_GIRO = 0.25, 0.72, (1.6, 1.25, 1.9, 1.4)
 PEZZO_S, PAROLE_S = (8.0, 14.0), 3.3   # durata del pezzo e ritmo medio misurato sulle prime 30 frasi
 GREZZA_MIN = 0.80   # parole della presa grezza: sotto, non si monta nemmeno. Non e una soglia di uscita: quella resta parole uguali, due letture
-PRESE_PRIMA = 3   # prese di ogni pezzo prima di scegliere, anche se la prima e gia valida (vince il timbro piu alto)
+PRESE_PRIMA = 5   # prese di ogni pezzo prima di scegliere, anche se la prima e gia valida (vince il timbro piu alto)
+TETTO_DURATA, GETTONI_S = 1.7, 25   # una presa oltre 1,7 volte la stima e il motore che inventa: si ferma li e non vale (25 gettoni al secondo)
+MONTATE, COMPOSTE, COMPONI_S = 24, 4, 240   # combinazioni montate e misurate senza riletture, controllate per intero, secondi tenuti da parte per pezzo
+MINUTI, MINUTI_TT, MINUTI_ALTRA, MINUTI_FINE = 40, 8, 5, 50   # dall avvio della voce: reel, frasi di TikTok, cambio di un pezzo, oltre non si comincia piu nulla (il passo si ferma a 58)
+# Giunture fra due frasi di prese diverse: salto dalla prima alla seconda dentro la fascia (percentili 2,5 e 97,5) dei 62 passaggi naturali, cioe
+# fra frasi vicine della STESSA presa, nelle 60 prese valide misurate il 27/12. tono, giunta: semitoni (tutta la frase, 1,5 s ai lati); vol, volm:
+# dB (1,5 s ai lati, tutta la frase); ritmo: sillabe al secondo; fondo: dB del rumore negli ultimi e nei primi 120 ms attorno alla giuntura
+GIUNTURE = {'tono': (-1.6403, 2.8002), 'giunta': (-3.0158, 4.3939), 'vol': (-1.6133, 6.4629), 'volm': (-1.7050, 1.5132), 'ritmo': (-1.2944, 1.3385), 'fondo': (-38.1192, 1.9277)}
 IMPOSTAZIONI = dict(exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
 SR = 48000
 NUMERI = 'zero uno due tre quattro cinque sei sette otto nove dieci'.split()
@@ -176,6 +187,9 @@ def ritmo(W):
     return float(np.median(v)) if v else None
 
 
+def velocita(sil): return min(VEL_LIMITI[1], max(VEL_LIMITI[0], VEL_BERSAGLIO / sil))
+
+
 def _spicco(x, W):
     import numpy as np, librosa
     f0, v, _ = librosa.pyin(x, fmin=60, fmax=350, sr=16000, frame_length=1024, hop_length=160); t = np.arange(len(f0)) * .01; ok = v & np.isfinite(f0)
@@ -204,14 +218,53 @@ def enfasi(x, W):
     return round(float(np.mean(r)), 2) if r else None
 
 
+# ---- giunture ----
+def _f0(x):
+    """Semitoni sopra 100 Hz, blocchi di 40 ms ogni 10 (x a 16 kHz)."""
+    import numpy as np
+    W, lo, hi, o = 640, 16000 // 300, 16000 // 70, []; k = np.arange(0, W, 2); z = k[None] + np.arange(1, hi + 1)[:, None]
+    for i in range(0, len(x) - 2 * W, 160):
+        if np.sqrt(np.mean(x[i:i + W] ** 2)) < .01: continue
+        q = ((x[i + k][None] - x[i + z]) ** 2).sum(1); d = np.concatenate([[0], q * np.arange(1, hi + 1) / np.maximum(np.cumsum(q), 1e-12)])
+        t = next((t for t in range(lo, hi) if d[t] < .15 and d[t] <= d[t + 1]), None)
+        if t: o.append(12 * math.log2(160 / t))
+    return o
+
+
+def _volume(x):
+    import numpy as np
+    E = 10 * np.log10((x[:len(x) // 320 * 320].reshape(-1, 320) ** 2).mean(1) + 1e-12); q = E[E > E.max() - 25]; return float(10 * np.log10(np.mean(10 ** (q / 10)))), len(q) * .02
+
+
+def _fondo(x, fine):
+    """Rumore di fondo nei 120 ms accanto alla giuntura, senza la dissolvenza; nan se li non c e silenzio."""
+    import numpy as np
+    liv = lambda y: np.array([10 * np.log10(np.mean(np.asarray(y[i:i + 320], np.float64) ** 2) + 1e-12) for i in range(0, len(y) - 319, 160)])
+    v = liv(x[-1920:-80] if fine else x[80:1920]); v = v[v < np.percentile(liv(x), 95) - 30]; return float(np.median(v)) if len(v) else math.nan
+
+
+def lato(f, testo):
+    """Misure di una frase che servono ai suoi due passaggi."""
+    x = _leggi(f, 16000); n = 24000; st = lambda a: sorted(a)[len(a) >> 1] if a else math.nan; db, s = _volume(x)
+    return dict(tono=st(_f0(x)), i=st(_f0(x[:n])), f=st(_f0(x[-n:])), db=db, dbi=_volume(x[:n])[0], dbf=_volume(x[-n:])[0], ritmo=_sill(testo) / s, fi=_fondo(x, False), ff=_fondo(x, True))
+
+
+def passaggio(A, B, fondo=True):
+    """Salti fra due frasi (misure di lato) e quelli fuori fascia. Una misura che manca e fuori. Senza fondo sulle frasi non ancora montate:
+    la rifinitura ha gia tolto il silenzio ai bordi e li non si misura."""
+    g = dict(tono=B['tono'] - A['tono'], giunta=B['i'] - A['f'], vol=B['dbi'] - A['dbf'], volm=B['db'] - A['db'], ritmo=B['ritmo'] - A['ritmo'])
+    if fondo: g['fondo'] = B['fi'] - A['ff']
+    return {k: round(float(q), 2) for k, q in g.items()}, [k for k, q in g.items() if not GIUNTURE[k][0] <= q <= GIUNTURE[k][1]]
+
+
 def giudica(r):
     """Prima misura caduta, o None. Una misura che manca non passa mai: e un controllo che non ha lavorato. Senza enfasi (meno di tre
     parole piene in ogni gruppo) decide il resto, come nelle prove."""
     if not r.get('parole'): return 'parole'
-    if r.get('vera') is None or r.get('timbro') is None or r.get('tratto') is None or r.get('scatto') is None: return 'misura mancante'
+    if r.get('vera') is None or r.get('timbro') is None or r.get('tratto') is None or r.get('coda') is None or r.get('scatto') is None: return 'misura mancante'
     if r['vera'] < r['vera_min']: return 'somiglianza'
     if r['timbro'] < TIMBRO_PEZZO: return 'timbro'
-    if r['tratto'] < TIMBRO_TRATTO: return 'tratto'
+    if min(r['tratto'], r['coda']) < TIMBRO_TRATTO: return 'tratto'
     if r.get('enfasi') is not None and r['enfasi'] > ENFASI_MAX: return 'enfasi'
     if r['scatto'] > r['scatto_max'] or r.get('clip'): return 'suono'
     return None
@@ -222,7 +275,7 @@ class Voce4:
         if not os.path.exists(rif): raise V.Paracadute('riferimento della voce 4 mancante')
         import numpy as np
         self.V, self.rif = V, rif; self.U = np.array(json.load(open(centro)), dtype=np.float32); self.U /= np.linalg.norm(self.U)
-        self.ec = self.wl = None; self.tenute = {}; self.pezzi_fatti = []; self.contatore = 0
+        self.ec = self.wl = None; self.tenute = {}; self.pezzi_fatti = []; self.contatore = 0; self.misurate, self.provate = {}, set()
 
     # ---- strumenti ----
     def _emb(self, x):
@@ -233,6 +286,10 @@ class Voce4:
         e = self.ec.encode_batch(torch.tensor(x).unsqueeze(0)).squeeze().detach().numpy(); return e / np.linalg.norm(e)
 
     def timbri(self, x): return [float(self._emb(x[i:i + 80000]) @ self.U) for i in range(0, max(1, len(x) - 79999), 40000)]
+
+    def coda(self, x):
+        """Timbro degli ultimi 5 s: le finestre di timbri partono ogni 2,5 s e la fine del pezzo poteva restare fuori."""
+        return float(self._emb(x[-80000:]) @ self.U)
 
     def leggi(self, wm, f):
         W = [(w.word.strip(), float(w.start), float(w.end)) for s in wm.transcribe(f, language='it', beam_size=5, word_timestamps=True)[0] for w in (s.words or [])]
@@ -248,28 +305,40 @@ class Voce4:
     def presa(self, m, wm, testi, base):
         """Genera, monta e misura una presa del pezzo. Torna un dizionario con 'ko' (misura caduta o None), 'file' e 'pause'."""
         import soundfile as sf
-        w = m.generate(self.V.pron(' '.join(testi)), language_id='it', audio_prompt_path=self.rif, **IMPOSTAZIONI)
+        testo = ' '.join(testi); tetto = int(GETTONI_S * TETTO_DURATA * stima(testo)); vera = m.t3.inference
+        m.t3.inference = lambda *a, **k: vera(*a, **{**k, 'max_new_tokens': tetto})   # la libreria non lascia scegliere il tetto da generate()
+        try: w = m.generate(self.V.pron(testo), language_id='it', audio_prompt_path=self.rif, **IMPOSTAZIONI)
+        finally: m.t3.inference = vera
         if self.V.presa_vuota(w, m.sr): return {'ko': 'vuota'}
-        g = base + '-g.wav'; sf.write(g, w.squeeze().detach().cpu().numpy(), m.sr); return self.valuta(wm, testi, g, base)
+        if w.shape[-1] / m.sr * GETTONI_S >= tetto - 3: return {'ko': 'fuga'}
+        g = base + '-g.wav'; sf.write(g, w.squeeze().detach().cpu().numpy(), m.sr); return dict(self.valuta(wm, testi, g, base), g=g)
 
-    def valuta(self, wm, testi, g, base):
+    def valuta(self, wm, testi, g, base, vel=None, prese=None):
         """Monta e misura una presa grezza (g). Le parole decidono sul pezzo FINITO: la grezza letta male puo essere giusta (27/12, serie
-        della frase 31: 0 grezze su 9 lette giuste, una giusta per intero dopo il montaggio). Prima si ferma solo cio che e lontano."""
+        della frase 31: 0 grezze su 9 lette giuste, una giusta per intero dopo il montaggio). Prima si ferma solo cio che e lontano.
+        Pezzo composto: vel e la velocita gia usata per misurarlo (altrimenti il timbro cambia), prese da quale presa viene ogni frase; dove
+        cambia si controlla la giuntura."""
         import numpy as np
-        V, testo = self.V, ' '.join(testi); r = {'ko': 'parole', 'vera_min': V.SOMIGLIANZA_MIN, 'scatto_max': V.SCATTO_MAX}
-        V.rifinisci(g, base + '-a.wav'); W, s = self.leggi(wm, base + '-a.wav'); sil = ritmo(W); r['grezza'] = uguale(V, testo, s)
-        if V.voto(testo, s) < GREZZA_MIN or not sil: return r
-        r['vel'] = min(VEL_LIMITI[1], max(VEL_LIMITI[0], VEL_BERSAGLIO / sil)); f = base + '.wav'; monta_pezzo(V, g, f, r['vel'], base + '-m')
+        V, testo = self.V, ' '.join(testi); r = {'ko': 'parole', 'vera_min': V.SOMIGLIANZA_MIN, 'scatto_max': V.SCATTO_MAX, **({'prese': list(prese)} if prese else {})}
+        if vel is None:
+            V.rifinisci(g, base + '-a.wav'); W, s = self.leggi(wm, base + '-a.wav'); sil = ritmo(W); r['grezza'] = uguale(V, testo, s)
+            if V.voto(testo, s) < GREZZA_MIN or not sil: return r
+            vel = velocita(sil)
+        r['vel'] = vel; f = base + '.wav'; monta_pezzo(V, g, f, vel, base + '-m')
         x16 = _leggi(f, 16000); t = self.timbri(x16); W, s = self.leggi(wm, f); x = _leggi(f)
-        r.update(timbro=float(np.median(t)), tratto=min(t), vera=V.SIM['f'](f) if V.SIM['f'] else None, scatto=float(V.scatto(f)[0]), clip=int((np.abs(x) >= .999).sum()),
+        r.update(timbro=float(np.median(t)), tratto=min(t), coda=self.coda(x16), vera=V.SIM['f'](f) if V.SIM['f'] else None, scatto=float(V.scatto(f)[0]), clip=int((np.abs(x) >= .999).sum()),
                  enfasi=enfasi(x16, W), durata=len(x) / SR, parole=uguale(V, testo, s)); r['ko'] = giudica(r)
         if r['ko']: return r
         if not uguale(V, testo, self.rileggi(f)): r['ko'] = 'parole'; return r
         conf = confini(V, testi, W, x)
         if conf is None: r['ko'] = 'taglio'; return r
         fr, r['pause'] = taglia(x, conf); r['file'] = []; r['frasi'] = []
-        for i, y in enumerate(fr):   # la frase tagliata si rilegge da sola: un attacco mangiato qui si sente
-            h = f'{base}-{i}.wav'; _scrivi(y, h); q = _leggi(h, 16000); tf = float(self._emb(q) @ self.U); r['file'].append(h)
+        for i, y in enumerate(fr): r['file'].append(f'{base}-{i}.wav'); _scrivi(y, r['file'][i])
+        if prese:
+            L = [lato(h, t) for h, t in zip(r['file'], testi)]; r['giunture'] = [passaggio(L[i], L[i + 1]) for i in range(len(L) - 1) if prese[i] != prese[i + 1]]
+            if any(q[1] for q in r['giunture']): r['ko'] = 'giuntura'; return r
+        for i, h in enumerate(r['file']):   # la frase tagliata si rilegge da sola: un attacco mangiato qui si sente
+            q = _leggi(h, 16000); tf = float(self._emb(q) @ self.U)
             r['frasi'].append({'timbro': tf, 'somiglianza': V.SIM['f'](h), 'scatto': float(V.scatto(h)[0])})
             if not uguale(V, testi[i], self.leggi(wm, h)[1]) or not uguale(V, testi[i], self.rileggi(h)): r['ko'] = 'parole'; return r
             if tf < TIMBRO_FRASE: r['ko'] = 'timbro della frase'; return r
@@ -277,24 +346,111 @@ class Voce4:
             if V.no_isolati(testi[i])[0] and not V.no_buono(V.misura_no(h, wm, testi[i])): r['ko'] = 'no'; return r
         return r
 
+    # ---- frase per frase ----
+    def frasi_di(self, wm, r, testi, nome):
+        """Le frasi giuste di una presa grezza, tagliate nel punto piu quieto fra due frasi: ognuna si porta dietro mezza pausa vera."""
+        import numpy as np
+        V, g = self.V, r['g']; x = _leggi(g); W, s = self.leggi(wm, g); conf = confini(V, testi, W, x)
+        if conf is None: return []
+        d = _livelli(x); m = [0] + [(a + int(np.argmin(d[a:b]))) * 480 + 480 for a, b in conf] + [len(x)]; out = []
+        for i, t in enumerate(testi):
+            y = _sfuma(x[m[i]:m[i + 1]].copy(), inizio=i > 0, fine=i < len(testi) - 1); h, f = f'{nome}-f{i}.wav', f'{nome}-r{i}.wav'; _scrivi(y, h); V.rifinisci(h, f); q = _leggi(f, 16000)
+            if len(q) < 12800 or len(q) / 16000 > 1.6 * stima(t) + .6: continue   # coda inventata dal motore
+            W, s = self.leggi(wm, f)
+            if not uguale(V, t, s): continue
+            e = self._emb(q); c = dict(presa=nome, i=i, h=h, f=f, W=W, s=len(q) / 16000, e=e, t=float(e @ self.U), vera=V.SIM['f'](f) if V.SIM['f'] else None, scatto=float(V.scatto(f)[0]))
+            if c['vera'] is None or c['scatto'] > V.SCATTO_MAX or c['t'] < TIMBRO_FRASE: continue
+            c['lato'] = lato(f, t); out.append(c)
+        return out
+
+    def _attesa(self, C):
+        """Timbro e somiglianza attesi del pezzo dalle sue frasi, sopra le soglie, in unita di dispersione fra prese (0,017 e 0,025). Serve
+        solo a decidere che cosa montare per primo: a giudicare sono le misure vere."""
+        import numpy as np
+        w = [c['s'] for c in C]; n = np.linalg.norm(sum(a * c['e'] for a, c in zip(w, C))); att = lambda k: sum(a * c[k] for a, c in zip(w, C)) / n
+        return float(min((att('t') - TIMBRO_PEZZO) / .017, (att('vera') - self.V.SOMIGLIANZA_MIN) / .025))
+
+    def unisci(self, C, g):
+        import numpy as np
+        _scrivi(np.concatenate([_leggi(c['h']) for c in C]), g)
+
+    def giusta(self, c, testo):
+        """Seconda lettura della frase, una volta sola."""
+        if 'due' not in c: c['due'] = uguale(self.V, testo, self.rileggi(c['f']))
+        return c['due']
+
+    def leggera(self, C, base):
+        """La combinazione montata e misurata senza riletture (3-4 s), alla stessa velocita che usera valuta. None se il ritmo non si misura."""
+        import numpy as np
+        V, W, z = self.V, [], 0
+        for c in C: W += [(w, a + z, b + z) for w, a, b in c['W']]; z += c['s'] + 1
+        sil = ritmo(W)
+        if not sil: return None
+        g, f, vel = base + '-g.wav', base + '.wav', velocita(sil); self.unisci(C, g); monta_pezzo(V, g, f, vel, base + '-m'); x = _leggi(f, 16000); t = self.timbri(x)
+        r = dict(vel=vel, timbro=float(np.median(t)), ok=min(t + [self.coda(x)]) >= TIMBRO_TRATTO and (V.SIM['f'](f) or 0) >= V.SOMIGLIANZA_MIN and V.scatto(f)[0] <= V.SCATTO_MAX)
+        r['ok'] = r['ok'] and r['timbro'] >= TIMBRO_PEZZO; return r
+
+    def in_fila(self, frasi, nome, fine, quante=MONTATE):
+        """Combinazioni di frasi di prese diverse da controllare, dal timbro misurato piu alto: si montano le 'quante' piu promettenti fra quelle
+        senza salti alle giunture. Le prese intere sono gia state giudicate, qui non tornano."""
+        comb = [C for C in itertools.product(*frasi) if len({c['presa'] for c in C}) > 1] if all(frasi) else []; Q, n = [], 0
+        for C in sorted(comb, key=self._attesa, reverse=True):
+            k = tuple(c['h'] for c in C)
+            if k in self.provate or any(a['presa'] != b['presa'] and passaggio(a['lato'], b['lato'], fondo=False)[1] for a, b in zip(C, C[1:])): continue
+            if k not in self.misurate:
+                if n >= quante or time.monotonic() > fine: continue
+                n += 1; self.misurate[k] = self.leggera(C, f'/tmp/v4-{nome}-prova')
+            r = self.misurate[k]
+            if r and r['ok']: Q.append((r['timbro'], r['vel'], C))
+        return sorted(Q, key=lambda q: -q[0]), n
+
+    def componi(self, wm, testi, p, nome, minuti, nuove=True):
+        """Dalle prese p di un pezzo le versioni composte, controllate come una presa intera: si aggiungono a p e ci si ferma alla prima valida.
+        nuove=False: prima quelle gia montate e sopra le soglie, se ne restano."""
+        t0 = time.monotonic(); fine = t0 + minuti * 60; peggio = 60.0; fatte = 0
+        for r in p:
+            if r.get('g') and 'tagliate' not in r and time.monotonic() < fine: r['tagliate'] = self.frasi_di(wm, r, testi, r['g'][:-6])
+        frasi = [[c for r in p for c in r.get('tagliate', ()) if c['i'] == i] for i in range(len(testi))]; Q, n = self.in_fila(frasi, nome, fine, 0) if not nuove else ([], 0)
+        if not Q: Q, n = self.in_fila(frasi, nome, fine - 2 * peggio)
+        print(f'{nome}: frasi giuste per posto {[len(c) for c in frasi]}, combinazioni montate {n}, sopra le soglie {len(Q)}', flush=True)
+        for _, vel, C in Q:
+            a = time.monotonic()
+            if fatte >= COMPOSTE or a + peggio > fine: break
+            self.provate.add(tuple(c['h'] for c in C))
+            if not all(self.giusta(c, t) for c, t in zip(C, testi)): continue
+            fatte += 1; self.contatore += 1; base = f'/tmp/v4-{nome}-{self.contatore}'; self.unisci(C, base + '-g.wav')
+            r = self.valuta(wm, testi, base + '-g.wav', base, vel, [c['presa'] for c in C]); p.append(r); peggio = max(peggio, time.monotonic() - a); self._scrivi_log(f'{nome} composta {fatte} da {len(set(r["prese"]))} prese', r, a)
+            if not r['ko']: return True
+        return False
+
+    def _scrivi_log(self, chi, r, a):
+        print(f'{chi}: {"valida" if not r["ko"] else "ko " + r["ko"]}' + ''.join(f' {n} {r[n]:.3f}' for n in ('timbro', 'tratto', 'coda', 'vera', 'enfasi', 'scatto', 'vel', 'durata') if r.get(n) is not None)
+              + ''.join(' giuntura ' + ' '.join(f'{k} {v:.2f}' for k, v in q[0].items()) + (' FUORI ' + ','.join(q[1]) if q[1] else '') for q in r.get('giunture', ())) + f' ({time.monotonic() - a:.0f} s)', flush=True)
+
     # ---- pezzi ----
     def pezzi(self, m, wm, gruppi, minuti, nome, prese_max=40):
-        """Prese a turno di ogni pezzo finche ognuno ha PRESE_PRIMA prese e almeno una valida, o finisce il tempo. Torna per ogni pezzo la
-        lista delle prese (le valide prima, timbro piu alto in testa)."""
-        t0 = time.monotonic(); P = [[] for _ in gruppi]; peggio = 0.0
+        """Prese a turno di ogni pezzo finche ognuno ne ha PRESE_PRIMA e una valida; dopo PRESE_PRIMA senza valide si compone frase per frase, e
+        se non basta si aggiunge una presa e si ricompone, finche c e tempo (COMPONI_S restano per ogni pezzo ancora senza). Torna per ogni
+        pezzo la lista delle prese, composte comprese: le valide prima, timbro piu alto in testa."""
+        t0 = time.monotonic(); P = [[] for _ in gruppi]; peggio = 0.0; da_comporre = set()
+        valida = lambda p: any(not r['ko'] for r in p); intere = lambda p: sum('prese' not in r for r in p); resta = lambda: minuti * 60 - (time.monotonic() - t0)
+        def comp(i):
+            altri = COMPONI_S * sum(not valida(p) for j, p in enumerate(P) if j != i); da_comporre.discard(i)
+            self.componi(wm, gruppi[i], P[i], f'{nome}-p{i + 1}', min(resta(), max(COMPONI_S, resta() - altri)) / 60)
         for k in range(prese_max):
             for i, testi in enumerate(gruppi):
-                if len(P[i]) >= PRESE_PRIMA and any(not r['ko'] for r in P[i]): continue
+                if intere(P[i]) >= PRESE_PRIMA and valida(P[i]): continue
                 a = time.monotonic()
-                if a - t0 + peggio > minuti * 60: break
-                self.contatore += 1; r = self.presa(m, wm, testi, f'/tmp/v4-{nome}-{self.contatore}'); P[i].append(r); peggio = max(peggio, time.monotonic() - a)
-                print(f'{nome} pezzo {i + 1} presa {len(P[i])}: {"valida" if not r["ko"] else "ko " + r["ko"]}' + ''.join(f' {n} {r[n]:.3f}' for n in ('timbro', 'tratto', 'vera', 'enfasi', 'scatto', 'vel', 'durata') if r.get(n) is not None)
-                      + f' ({time.monotonic() - a:.0f} s)', flush=True)
+                if peggio + COMPONI_S * sum(not valida(p) for p in P) > resta(): break
+                self.contatore += 1; r = self.presa(m, wm, testi, f'/tmp/v4-{nome}-{self.contatore}'); P[i].append(r); peggio = max(peggio, time.monotonic() - a); da_comporre.add(i); self._scrivi_log(f'{nome} pezzo {i + 1} presa {intere(P[i])}', r, a)
+                if intere(P[i]) >= PRESE_PRIMA and not valida(P[i]): comp(i)
             else:
-                if all(len(p) >= PRESE_PRIMA and any(not r['ko'] for r in p) for p in P): break
+                if all(intere(p) >= PRESE_PRIMA and valida(p) for p in P): break
                 continue
             break
-        print(f'{nome}: prese per pezzo ' + ' '.join(f'{sum(not r["ko"] for r in p)}/{len(p)}' for p in P) + f' in {(time.monotonic() - t0) / 60:.0f} minuti', flush=True)
+        for i in sorted(da_comporre):   # tempo finito prima delle cinque prese, o dopo una presa in piu: si compone con quelle che ci sono
+            if not valida(P[i]): comp(i)
+        print(f'{nome}: valide per pezzo ' + ' '.join(f'{sum(not r["ko"] for r in p)} ({intere(p)} prese, {len(p) - intere(p)} composte)' for p in P) + f' in {(time.monotonic() - t0) / 60:.0f} minuti', flush=True)
         return [sorted(p, key=lambda r: (bool(r['ko']), -r.get('timbro', 0))) for p in P]
 
     def motivo(self, p):
@@ -305,7 +461,7 @@ class Voce4:
         """Per i video lunghi: un pezzo solo. {'file': [...], 'pause': [...], 'misure': {...}} oppure {'motivo': 'timbro 3, parole 1', 'cadute': [...], 'prese': n}."""
         p = self.pezzi(m, wm, [testi], minuti, nome)[0]
         if not p or p[0]['ko']: return {'motivo': self.motivo(p), 'cadute': [r['ko'] for r in p], 'prese': len(p)}
-        r = p[0]; return {'file': r['file'], 'pause': r['pause'], 'misure': {k: r.get(k) for k in ('timbro', 'tratto', 'vera', 'enfasi', 'scatto', 'vel', 'durata')}, 'frasi': r['frasi'], 'prese': len(p)}
+        r = p[0]; return {'file': r['file'], 'pause': r['pause'], 'misure': {k: r.get(k) for k in ('timbro', 'tratto', 'coda', 'vera', 'enfasi', 'scatto', 'vel', 'durata')}, 'frasi': r['frasi'], 'prese': len(p)}
 
     def esito(self, dati):
         """voce.json: misure dei pezzi; quella della frase sola cambia nome, perche K-Hub riscrive le frasi con somiglianza sotto la regola
@@ -322,22 +478,24 @@ class Voce4:
             for j, q in zip(g, r['frasi']): self.V.FRASI[j].update(voto=1.0, pezzo=i + 1, scatto=round(q['scatto'], 1), somiglianza=round(q['somiglianza'], 3) if q['somiglianza'] is not None else None)
 
     def genera(self, m, wm, testi, nome, solo=None, tentativi=3):
-        V = self.V
+        V = self.V; passati = (time.monotonic() - V.AVVIO[0]) / 60 if V.AVVIO[0] is not None else 0
         if solo is not None:   # una frase non si capisce con la musica: si cambia il PEZZO INTERO con la presa valida dopo, mai la frase sola
-            T = self.tenute[nome]; i = next(i for i, g in enumerate(T['gruppi']) if solo in g); T['uso'][i] += 1; v = [r for r in T['prese'][i] if not r['ko']]
+            T = self.tenute[nome]; i = next(i for i, g in enumerate(T['gruppi']) if solo in g); T['uso'][i] += 1; p = T['prese'][i]; valide = lambda: [r for r in p if not r['ko']]
+            if T['uso'][i] >= len(valide()) and min(MINUTI_ALTRA, MINUTI_FINE - passati) >= 1.5: self.componi(wm, [testi[j] for j in T['gruppi'][i]], p, f'{nome}-p{i + 1}', min(MINUTI_ALTRA, MINUTI_FINE - passati), nuove=False)   # un altra combinazione
+            v = valide()
             if T['uso'][i] >= len(v): raise V.Paracadute(f'nessuna altra presa valida del pezzo {i + 1}')
             self._metti(nome, i, v[T['uso'][i]])
         else:
-            G = dividi(testi); quanto = V.PRESE_MINUTI - ((time.monotonic() - V.AVVIO[0]) / 60 if V.AVVIO[0] is not None else 0)
+            G = dividi(testi); quanto = MINUTI - passati if nome == 'reel' else min(MINUTI_TT, MINUTI_FINE - passati)
             if nome == 'reel': V.FRASI[:] = [{} for _ in testi]; V.MIX['testi'] = list(testi)
-            P = self.pezzi(m, wm, [[testi[j] for j in g] for g in G], max(quanto, 8 if nome != 'reel' else 0), nome); self.tenute[nome] = {'gruppi': G, 'prese': P, 'uso': [0] * len(G)}
+            P = self.pezzi(m, wm, [[testi[j] for j in g] for g in G], max(quanto, 0), nome); self.tenute[nome] = {'gruppi': G, 'prese': P, 'uso': [0] * len(G)}
             for i, p in enumerate(P):
                 for j in G[i]:
                     if nome == 'reel': V.FRASI[j]['tentativi'] = len(p)
             for i, p in enumerate(P):
                 if not p or p[0]['ko']: raise V.Paracadute(f'voce 4, frasi da {G[i][0] + 1} a {G[i][-1] + 1} senza presa valida ({len(p)} prese: {self.motivo(p)})')
             for i, p in enumerate(P): self._metti(nome, i, p[0])
-            if nome == 'reel': self.pezzi_fatti = [{'frasi': [j + 1 for j in g], 'prese': len(p), 'valide': sum(not r['ko'] for r in p), **{k: round(p[0][k], 3) for k in ('timbro', 'tratto', 'vera', 'vel', 'durata')}} for g, p in zip(G, P)]
+            if nome == 'reel': self.pezzi_fatti = [{'frasi': [j + 1 for j in g], 'prese': len(p), 'valide': sum(not r['ko'] for r in p), 'da_prese': len(set(p[0].get('prese') or [0])), **{k: round(p[0][k], 3) for k in ('timbro', 'tratto', 'coda', 'vera', 'vel', 'durata')}} for g, p in zip(G, P)]
         return [f'/tmp/voce-{nome}-{j}.wav' for j in range(len(testi))]
 
 
@@ -350,10 +508,11 @@ def prova(V):
     assert dividi(f(5)) == [[0]] and dividi([]) == [] and dividi(f(9, 9)) == [[0, 1]]
     for n in range(2, 60):
         g = dividi(f(*[6 + (7 * i) % 11 for i in range(n)])); assert [j for p in g for j in p] == list(range(n)) and all(2 <= len(p) <= 3 for p in g), n
-    buona = dict(parole=True, vera=.60, timbro=.83, tratto=.80, enfasi=3.0, scatto=20.0, clip=0, vera_min=.547, scatto_max=30.0); assert giudica(buona) is None and giudica(dict(buona, enfasi=None)) is None
-    for k, v, ko in (('parole', False, 'parole'), ('vera', .5469, 'somiglianza'), ('timbro', .8129, 'timbro'), ('tratto', .7629, 'tratto'), ('enfasi', 5.51, 'enfasi'), ('scatto', 30.1, 'suono'), ('clip', 3, 'suono'),
+    buona = dict(parole=True, vera=.60, timbro=.83, tratto=.80, coda=.80, enfasi=3.0, scatto=20.0, clip=0, vera_min=.547, scatto_max=30.0); assert giudica(buona) is None and giudica(dict(buona, enfasi=None)) is None
+    for k, v, ko in (('parole', False, 'parole'), ('vera', .5469, 'somiglianza'), ('timbro', .8129, 'timbro'), ('tratto', .7629, 'tratto'), ('coda', .7629, 'tratto'), ('coda', None, 'misura mancante'), ('enfasi', 5.51, 'enfasi'), ('scatto', 30.1, 'suono'), ('clip', 3, 'suono'),
                      ('vera', None, 'misura mancante'), ('timbro', None, 'misura mancante')): assert giudica(dict(buona, **{k: v})) == ko, k
-    prova_giro(V)
+    import contextlib, io
+    with contextlib.redirect_stdout(io.StringIO()): prova_giro(V); prova_composte(V)   # i giri finti scrivono righe come quelle vere
     try: import numpy, librosa   # noqa: F401
     except ImportError: print('voce4: prove di testo e regole ok (suono dopo le librerie)', flush=True); return
     prova_suono(V); print('voce4: prove ok', flush=True)
@@ -362,26 +521,49 @@ def prova(V):
 def prova_giro(V):
     """Scelta fra le prese, cambio del pezzo intero e paracadute, con prese finte."""
     import tempfile
-    d = tempfile.mkdtemp(); v = Voce4.__new__(Voce4); v.V, v.tenute, v.contatore, v.pezzi_fatti = V, {}, 0, []; salva = (list(V.FRASI), V.AVVIO[0], V.MIX['testi'], shutil.copyfile); V.AVVIO[0] = None; copie = []
+    d = tempfile.mkdtemp(); v = Voce4.__new__(Voce4); v.V, v.tenute, v.contatore, v.pezzi_fatti, v.misurate, v.provate = V, {}, 0, [], {}, set(); salva = (list(V.FRASI), V.AVVIO[0], V.MIX['testi'], shutil.copyfile); V.AVVIO[0] = None; copie = []
     shutil.copyfile = lambda a, b: copie.append((a, b))
     def fine(serie):
         it = {}
         def presa(m, wm, testi, base):
-            k = it.setdefault(testi[0], iter(serie[testi[0]])); ko, t = next(k); return {'ko': ko, 'timbro': t, 'tratto': t, 'vera': .6, 'vel': 1.0, 'durata': 9.0, 'scatto': 9.0, 'pause': [.3], 'file': [f'{base}-{i}' for i in range(len(testi))], 'frasi': [{'timbro': .8, 'somiglianza': .5, 'scatto': 9.0} for _ in testi]}
+            k = it.setdefault(testi[0], iter(serie[testi[0]])); ko, t = next(k); return {'ko': ko, 'timbro': t, 'tratto': t, 'coda': t, 'vera': .6, 'vel': 1.0, 'durata': 9.0, 'scatto': 9.0, 'pause': [.3], 'file': [f'{base}-{i}' for i in range(len(testi))], 'frasi': [{'timbro': .8, 'somiglianza': .5, 'scatto': 9.0} for _ in testi]}
         v.presa = presa
     T = [c + ' parola' * 12 for c in 'abcd']
     try:
-        fine({T[0]: [(None, .82), ('timbro', .80), (None, .85)], T[2]: [('parole', .9), ('enfasi', .9), (None, .84)]}); c = v.genera(None, None, T, 'reel')
-        assert len(c) == 4 and [p['prese'] for p in v.pezzi_fatti] == [3, 3] and v.pezzi_fatti[0]['timbro'] == .85 and all('voto' in f for f in V.FRASI), v.pezzi_fatti
+        fine({T[0]: [(None, .82), ('timbro', .80), (None, .85), ('parole', .9), ('timbro', .79)], T[2]: [('parole', .9), ('enfasi', .9), (None, .84), ('timbro', .8), ('timbro', .8)]}); c = v.genera(None, None, T, 'reel')
+        assert len(c) == 4 and [p['prese'] for p in v.pezzi_fatti] == [5, 5] and v.pezzi_fatti[0]['timbro'] == .85 and all('voto' in f for f in V.FRASI), v.pezzi_fatti
         e = v.esito({'esito': 'ok', 'frasi': V.FRASI}); assert e['voce'] == 4 and len(e['pezzi']) == 2 and all('somiglianza' not in f and 'somiglianza_frase' in f for f in e['frasi'])
         copie.clear(); v.genera(None, None, T, 'reel', solo=1); assert len(copie) == 2, 'si cambia il pezzo intero'
         for s in (1, 2):
             try: v.genera(None, None, T, 'reel', solo=s); assert False
             except V.Paracadute as e: assert 'nessuna altra presa' in str(e)
-        fine({T[0]: [(None, .82)] * 3, T[2]: [('timbro', .80)] * 99})
+        fine({T[0]: [(None, .82)] * 5, T[2]: [('timbro', .80)] * 99})
         try: v.genera(None, None, T, 'reel'); assert False
         except V.Paracadute as e: assert 'frasi da 3 a 4' in str(e) and 'timbro 40' in str(e) and 'parola' not in str(e), str(e)
     finally: V.FRASI[:], V.AVVIO[0], V.MIX['testi'], shutil.copyfile = salva; os.rmdir(d)
+
+
+def prova_composte(V):
+    """Nessuna presa intera valida: si uniscono frasi di prese diverse, dal timbro piu alto; con due uscite dalla fascia non si uniscono; il
+    cambio del pezzo da un altra combinazione, mai la stessa. Misure finte."""
+    L = dict(tono=5., i=5., f=5., db=-19., dbi=-18., dbf=-20., ritmo=7.5, fi=-80., ff=-70.); assert passaggio(L, L) == ({'tono': 0., 'giunta': 0., 'vol': 2., 'volm': 0., 'ritmo': 0., 'fondo': -10.}, [])
+    for k, x, f in (('i', 9.6, 'giunta'), ('dbi', -12., 'vol'), ('dbi', -23., 'vol'), ('tono', 8., 'tono'), ('fi', -60., 'fondo'), ('fi', math.nan, 'fondo')): assert passaggio(L, dict(L, **{k: x}))[1] == [f], (k, x)
+    assert passaggio(L, dict(L, fi=math.nan), fondo=False)[1] == []
+    v = Voce4.__new__(Voce4); v.V, v.tenute, v.contatore, v.pezzi_fatti, v.misurate, v.provate = V, {}, 0, [], {}, set(); salva = (list(V.FRASI), V.AVVIO[0], V.MIX['testi'], shutil.copyfile); V.AVVIO[0] = None
+    shutil.copyfile = lambda a, b: None; T = ['a parola', 'b parola', 'c parola']; fatte = []; n = [0]
+    def presa(m, wm, testi, base): n[0] += 1; return {'ko': 'timbro', 'timbro': .80, 'g': f'{base}-g.wav'}
+    def frasi_di(wm, r, testi, nome): k = int(nome.split('-')[-1]); return [dict(presa=nome, i=i, h=f'{k}{i}', f=f'{k}{i}', q=.80 + k / 100, lato=dict(L, tono=20. if k == 5 and i == 1 else 5.)) for i in range(3)]
+    def valuta(wm, testi, g, base, vel=None, prese=None):
+        t = v.ultima; fatte.append(tuple(c['h'] for c in t)); ko = 'enfasi' if len(fatte) == 1 else None
+        return {'ko': ko, 'timbro': .83, 'tratto': .8, 'coda': .8, 'vera': .6, 'vel': vel, 'durata': 9., 'scatto': 9., 'pause': [.3, .3], 'prese': prese, 'file': [f'{base}-{i}' for i in range(3)], 'frasi': [{'timbro': .8, 'somiglianza': .5, 'scatto': 9.}] * 3}
+    v.presa, v.frasi_di, v.valuta, v.unisci, v._attesa = presa, frasi_di, valuta, lambda C, g: setattr(v, 'ultima', C), lambda C: sum(c['q'] for c in C)
+    v.leggera = lambda C, base: dict(vel=1.1, timbro=sum(c['q'] for c in C) / 3, ok=True); v.rileggi = lambda f: 'altro' if f == '40' else T[int(f[1])].replace('.', '')
+    try:
+        v.genera(None, None, T, 'reel'); p = v.pezzi_fatti[0]
+        assert n[0] == 5 and len(fatte) == 2 and p['da_prese'] > 1 and p['valide'] == 1 and all('51' not in h and '40' not in h for h in fatte), (n, fatte, p)
+        v.genera(None, None, T, 'reel', solo=1); assert len(set(fatte)) == 3, fatte
+        v.valuta = lambda *a: {'ko': 'giuntura', 'prese': ['x', 'y']}; v.tenute.clear(); v.provate.clear(); v.misurate.clear(); k = v.componi(None, T, [presa(None, None, T, f'/tmp/v4-reel-{i}') for i in (1, 2, 3)], 'x', 9); assert k is False and len(v.provate) == COMPOSTE
+    finally: V.FRASI[:], V.AVVIO[0], V.MIX['testi'], shutil.copyfile = salva
 
 
 def prova_suono(V):
@@ -394,4 +576,8 @@ def prova_suono(V):
     assert confini(V, ['Uno due.', 'Tre quattro.'], [('altro', 0, 1)], x) is None
     _scrivi(x, '/tmp/v4p.wav'); monta_pezzo(V, '/tmp/v4p.wav', '/tmp/v4q.wav', 1.0); y = _leggi('/tmp/v4q.wav'); s = [round((b - a) * .01, 2) for a, b in _silenzi(_livelli(y), 10)[1]]
     assert len(s) >= 2 and .58 < s[0] < .72 and .32 < s[1] < .46, s
+    # giunture su suono vero: stessa voce prima e dopo dentro la fascia; piu acuta di 6 semitoni o con il fondo piu alto di 30 dB fuori, e solo per quello
+    f2 = lambda hz, r, amp=.2: np.concatenate([fondo(.15) * r, sum(np.sin(2 * np.pi * hz * k * t) / k for k in range(1, 6)).astype(np.float32) * amp, fondo(.15) * r]); m = []
+    for y in (f2(140, 1), f2(140 * 2 ** .5, 1), f2(140, 30, .2)): _scrivi(y, '/tmp/v4p.wav'); m.append(lato('/tmp/v4p.wav', 'una frase di prova con sillabe'))
+    assert abs(m[0]['tono'] - 12 * math.log2(1.4)) < .3 and passaggio(m[0], m[0])[1] == [] and set(passaggio(m[0], m[1])[1]) == {'tono', 'giunta'} and passaggio(m[0], m[2])[1] == ['fondo'], [passaggio(m[0], z) for z in m]
     for f in ('/tmp/v4p.wav', '/tmp/v4q.wav'): os.remove(f)
