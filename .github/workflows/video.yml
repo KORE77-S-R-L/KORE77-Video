@@ -267,7 +267,8 @@ jobs:
       - name: Scritta della voce clonata
         if: ${{ !cancelled() && steps.dati.outputs.voce == 'true' }}
         run: |
-          if ! node video/scritta.js metti; then rm -f ./*-voce.mp4; echo '{"esito": "paracadute", "motivo": "scritta della voce non messa"}' > voce.json; fi
+          # 28/12 (scelta di Dino): senza scritta_ai nei dati la voce esce cosi, con le sole etichette dei canali: un guasto qui non la toglie
+          if ! node video/scritta.js metti && grep -Eq '"scritta_ai": *"[^"]' lavoro/voce.json; then rm -f ./*-voce.mp4; echo '{"esito": "paracadute", "motivo": "scritta della voce non messa"}' > voce.json; fi
 
       # fotogrammi di verifica di tutti gli altri video (2026-12-18): K-Hub li fa guardare a Claude prima di usare reel e storia
       # (K-Hub - Social Video Controllo.gs); i video del sito di un cliente hanno gia i loro controllo-N.jpg
