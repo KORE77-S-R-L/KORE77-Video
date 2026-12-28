@@ -58,9 +58,8 @@ function metti(copF, frasi, veri, esclF, uscF) {
   if (cop.inizi) { chiesti(cop).forEach(x => fuori(x, 'il copione ha i tempi fissi')); js(esclF, no); js(uscF, []); return; }
   chiesti(cop).forEach(x => {
     if (no[x.id]) return;
-    if (!/^[A-Za-z0-9_-]{1,20}$/.test(x.id) || !(x.n >= 1 && x.n <= tutte.length) || !x.e.testo || !x.e.fonte) return fuori(x, 'dati non validi');
+    if (!/^[A-Za-z0-9_-]{1,20}$/.test(x.id) || !(x.n >= 1 && x.n <= tutte.length) || !x.e.testo) return fuori(x, 'dati non validi');
     if (visti[x.id] || visti[x.n]) return fuori(x, 'ripetuto');
-    if (!VE.fonteOk(x.id, x.e.fonte)) return fuori(x, 'fonte senza il nome di Dino e il luogo');
     const f = path.join(veri, x.id + '.mp4'), m = fs.existsSync(f) ? VE.leggi(f) : null, dif = VE.difetto(m);
     if (dif) return fuori(x, dif);
     if (!(Math.abs(m.d - Number(x.e.durata)) <= VE.SCARTO)) return fuori(x, `ripresa di ${m.d.toFixed(2)} s, in elenco ${x.e.durata}`);

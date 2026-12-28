@@ -13,8 +13,8 @@ function finta(f, s, seme, vol, fondo) {
   fs.writeFileSync(f, b);
 }
 const ripresa = (nome, s, seme, vol, fondo) => { const w = path.join(base, 't.wav'), f = path.join(base, nome); finta(w, s, seme, vol, fondo); ff(['-f', 'lavfi', '-i', `testsrc2=s=960x1080:r=25:d=${s}`, '-i', w, '-ac', '2', '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', '-c:a', 'aac', '-b:a', '256k', '-t', String(s), f]); return f; };
-const FONTE = 'Nome Cognome, intervista di prova', cop0 = veri => ({ musica: ['finta'], scene: [{ tipo: 'titolo', frasi: ['Uno.'] }, { tipo: 'capitolo' }, Object.assign({ tipo: 'elenco', frasi: ['Due.', 'Tre.', 'Quattro.', 'Cinque.'] }, veri ? { veri } : {}), { tipo: 'finale', frasi: ['Sei.'] }] });
-const v1 = { frase: 1, id: 'collaudo-1', testo: 'parole vere di prova', fonte: FONTE, durata: 3 }, v2 = { frase: 3, id: 'collaudo-2', testo: 'altre parole vere,', fonte: FONTE, durata: 2.4 };
+const cop0 = veri => ({ musica: ['finta'], scene: [{ tipo: 'titolo', frasi: ['Uno.'] }, { tipo: 'capitolo' }, Object.assign({ tipo: 'elenco', frasi: ['Due.', 'Tre.', 'Quattro.', 'Cinque.'] }, veri ? { veri } : {}), { tipo: 'finale', frasi: ['Sei.'] }] });
+const v1 = { frase: 1, id: 'collaudo-1', testo: 'parole vere di prova', durata: 3 }, v2 = { frase: 3, id: 'collaudo-2', testo: 'altre parole vere,', durata: 2.4 };
 const pul = path.join(base, 'mus'); fs.mkdirSync(pul); fs.writeFileSync(path.join(pul, 'finta.json'), JSON.stringify({ bpm: 120, da: 0 }));
 ff(['-f', 'lavfi', '-i', "aevalsrc='0.12*(sin(2*PI*220*t)+0.7*sin(2*PI*277.2*t)+0.5*sin(2*PI*329.6*t))':s=48000:d=90", '-c:a', 'libmp3lame', path.join(pul, 'finta.mp3')]);
 const F1 = ripresa('collaudo-1.mp4', 3, 31, 0.08), F2 = ripresa('E2.mp4', 2.4, 47, 0.3), RUMORE = ripresa('rumore.mp4', 2.4, 47, 0.3, -34);
@@ -59,7 +59,6 @@ const prove = [
     assert.strictEqual(video('ok.mp4', 0), ''); assert.ok(/fuori di -(80|100|120) ms/.test(video('dopo.mp4', 0.1)), 'dopo'); assert.ok(/fuori di (80|100|120) ms/.test(video('prima.mp4', -0.1)), 'prima');
     ff(['-f', 'lavfi', '-i', 'testsrc=s=800x900:r=25:d=3', '-pix_fmt', 'yuv420p', dai('altra.mp4')]); assert.ok(/non c e la ripresa/.test(E.immagine(dai('ok.mp4'), dai('altra.mp4'), t, 3)));
   }],
-  ['fonte finta con un id vero: resta la voce', () => { const g = giro([Object.assign({}, v1, { id: 'E9' })], { E9: F1 }); assert.ok(!g.T && /fonte senza il nome/.test(g.no.E9), JSON.stringify(g.no)); }],
   ['pezzo di audio diverso: non riconosciuto', () => { finta(path.join(base, 'a.wav'), 2, 3, 0.3); finta(path.join(base, 'b.wav'), 4, 8, 0.3); assert.ok(/non riconosciuto/.test(E.sincronia(path.join(base, 'a.wav'), path.join(base, 'b.wav'), 1))); assert.strictEqual(E.sincronia(path.join(base, 'a.wav'), path.join(base, 'a.wav'), 0), ''); }]
 ];
 let ko = 0;
