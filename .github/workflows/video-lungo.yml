@@ -180,6 +180,7 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
           node lungo/controllo-finito.js --prova   # tracce, durata, salti e buchi del file finito (27/12)
           node lungo/scene-finite.js --prova
+          node lungo/prova-cancelli.js   # 28/12: un video buono passa, tre sbagliati di proposito si fermano con un motivo leggibile, con i comandi veri di questo file
           NODE_PATH=/tmp/hf/node_modules node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
           node lungo/scritta.js --prova   # scritta della voce clonata: dalla prima frase clonata, mai su Dino, rosso se nel video non si vede (27/12)
@@ -592,7 +593,7 @@ jobs:
           ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
           node lungo/controllo-video.js muto.mp4 || true
           node lungo/scritta.js controlla lavoro/copione.json tempi.json muto.mp4 > /tmp/sc.log || { cat /tmp/sc.log; mkdir -p ko; sed -n 's/^DIFETTO: //p' /tmp/sc.log | head -5 > ko/montaggio.txt; exit 1; }   # chiesta e non visibile: il video si ferma
-          if [ -n "$PALCO" ]; then node lungo/palco.js controlla muto.mp4 "$(node -p "require('./tempi.json').frasi.at(-1).voce[1]")"; fi   # ferma il video
+          node lungo/palco.js controlla muto.mp4 tempi.json ko/montaggio.txt   # 28/12: tratti fermi e vuoti fermano ogni video, con o senza palco
           # labbra: il riquadro del video finito contro la ripresa. La frase scritta in ko/ la riconosce K-Hub, che richiede il video una volta senza estratti
           if [ "$(node -p "require('./scelta.json').veri")" = true ]; then node lungo/estratti.js immagini muto.mp4 lavoro/copione.json tempi.json "$VERI_DIR" || { rm -rf veri muto.mp4; mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: immagine' > ko/montaggio.txt; exit 1; }; fi
           rm -rf veri
