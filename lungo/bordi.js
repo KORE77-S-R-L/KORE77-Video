@@ -51,7 +51,8 @@ function difetti(fin, base, P) {
   if (!P.length) return ['nessun pezzo da controllare'];
   if (Math.abs(N - fotogrammi(base)) > 2) return [`video finito di ${N} fotogrammi, scheda di ${fotogrammi(base)}`];
   const c = new Float32Array(N); for (let n = 1; n < N; n++) c[n] = cambia(fin, n - 1, n) / 100;
-  const netto = n => c[n] > TAGLIO && c[n] > 2.5 * Math.max(c[n - 1] || 0, c[n + 1] || 0);
+  // 3 fotogrammi attorno e non 1: una clip a 25 fps portata a 30 ne ha uno doppio ogni 6, e un movimento veloce subito dopo sembrava un taglio (28/12)
+  const netto = n => c[n] > TAGLIO && c[n] > 2.5 * Math.max(...[-3, -2, -1, 1, 2, 3].map(k => c[n + k] || 0));
   P.forEach((p, i) => {
     if (p.f1 > N) { ko.push(`${p.n}: oltre la fine del video`); return; }
     const su = tocca(P, i), giu = P[i + 1] && P[i + 1].f0 === p.f1;
@@ -88,6 +89,8 @@ function prova() {
   let p = P(); const m = assesta(p, b, 36); as.ok(m.length === 1 && p[0].f0 !== 60, 'bordo spostato: ' + m); as.deepStrictEqual(difetti(sopra(b, p, clip), b, p), [], 'dopo lo spostamento passa');
   b = q(scheda(179)); as.ok(/R2: a 6\.00 s resta/.test(difetti(sopra(b, P(), clip), b, P()).join()), 'resto in uscita'); p = P(); assesta(p, b, 36); as.deepStrictEqual(difetti(sopra(b, p, clip), b, p), []);
   b = q(scheda(250)); as.ok(/R1: taglio non previsto a 3\.00 s/.test(difetti(sopra(b, P(), (n, x, y) => (n >= 90 ? 250 - clip(n, x, y) + 40 * (x % 2) : clip(n, x, y))), b, P()).join()), 'taglio dentro la clip');
+  // movimento veloce a 25 fps dentro un video a 30: un fotogramma doppio ogni 6, nessun taglio
+  const m25 = (n, x, y) => { const k = Math.floor(n * 25 / 30), z = (x * 2 + y + Math.floor(k / 5) * 72 + [0, 24, 32, 46, 60][k % 5]) % 96; return z < 48 ? 60 : 170; }; as.deepStrictEqual(difetti(sopra(b, P(), m25), b, P()).filter(x => /taglio/.test(x)), [], 'clip a 25 fps');
   as.ok(/troppo scura/.test(difetti(sopra(b, P(), (n, x, y) => 15 + ((x + n) % 9)), b, P()).join())); as.ok(/non si vede/.test(difetti(b, b, P()).join()));
   const v = P(); v[1].f0 = 130; as.ok(/lampo: scheda di 0\.33 s fra R1 e R2/.test(difetti(sopra(b, v, clip), b, v).join()));
   const l = q((n, x, y) => (n >= 45 && n < 300 ? 230 - scheda(250)(n, x, y) / 2 : scheda(250)(n, x, y))); as.ok(/lampo: scheda di 0\.50 s prima di R1/.test(difetti(sopra(l, P(), clip), l, P()).join()), 'taglio della scheda appena prima');
