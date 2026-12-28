@@ -1,0 +1,248 @@
+{
+ "id": "prova-regia-muta",
+ "prova": true,
+ "tono": "a",
+ "copione": {
+  "articolo": "quattro-canali-quattro-prezzi-fonte-verita",
+  "url": "kore77.com/insights",
+  "titolo": "Quattro canali, quattro prezzi",
+  "sottotitolo": "Chi ha l'ultima parola sui dati?",
+  "musica": [
+   "ambient-piano-technology"
+  ],
+  "diz": [
+   [
+    "insights",
+    "insàits"
+   ]
+  ],
+  "scene": [
+   {
+    "tipo": "valori",
+    "frasi": [
+     "Un cliente vi scrive: sul sito questo articolo costa quarantanove euro, sul marketplace cinquantadue.",
+     "E vi chiede quale prezzo è quello giusto, quello del sito o quello del marketplace.",
+     "Aprite il listino dei rivenditori: c'è un terzo prezzo. Nel gestionale, poi, ce n'è un quarto.",
+     "Nessuno l'ha deciso: ogni canale è stato aggiornato in un momento diverso, da persone diverse."
+    ],
+    "voci": [
+     [
+      "Sito",
+      "49,00 €"
+     ],
+     [
+      "Marketplace",
+      "52,00 €"
+     ],
+     [
+      "Rivenditori",
+      "45,00 €"
+     ],
+     [
+      "Gestionale",
+      "50,00 €"
+     ]
+    ]
+   },
+   {
+    "tipo": "titolo",
+    "frasi": [
+     "Oggi guardiamo da dove nascono queste differenze, e un esercizio da fare sul vostro catalogo per cominciare a sistemarle."
+    ]
+   },
+   {
+    "tipo": "colonne",
+    "titolo": "Ogni canale, il suo strumento",
+    "frasi": [
+     "Ogni canale è nato in un momento diverso, per un'esigenza precisa.",
+     "E ognuno si è portato dietro il suo strumento e la persona che lo segue.",
+     "Il sito vive su una piattaforma, il marketplace su un'altra, i rivenditori su un foglio di calcolo, l'amministrazione sul gestionale.",
+     "Ogni scelta, presa da sola, aveva senso.",
+     "Il risultato, però, è che lo stesso dato esiste in quattro versioni."
+    ],
+    "colonne": [
+     [
+      "Sito",
+      "Piattaforma",
+      "E-commerce"
+     ],
+     [
+      "Marketplace",
+      "Pannello",
+      "Canali digitali"
+     ],
+     [
+      "Rivenditori",
+      "Foglio di calcolo",
+      "Commerciale"
+     ],
+     [
+      "Gestionale",
+      "ERP",
+      "Amministrazione"
+     ]
+    ]
+   },
+   {
+    "tipo": "capitolo",
+    "numero": 1,
+    "titolo": "Il problema non sono i canali"
+   },
+   {
+    "tipo": "schema",
+    "titolo": "Una sola fonte, da cui tutti prendono il dato",
+    "frasi": [
+     "Avere tanti canali è una buona notizia: vuol dire raggiungere clienti diversi, nei modi che preferiscono.",
+     "Quello che manca è un punto unico da cui tutti prendono il dato.",
+     "Se il prezzo nasce in un posto preciso e da lì viene distribuito, il lavoro cambia parecchio.",
+     "Lo cambiate nel gestionale, e arriva al sito, al marketplace e ai rivenditori senza passaggi a mano.",
+     "Se invece ogni sistema tiene la sua copia, ogni modifica va riportata ovunque, e basta un passaggio saltato per avere di nuovo prezzi diversi."
+    ],
+    "centro": "Gestionale",
+    "attorno": [
+     "Sito",
+     "Marketplace",
+     "Rivenditori"
+    ]
+   },
+   {
+    "tipo": "finale",
+    "frasi": [
+     "Se volete farlo sulla vostra azienda, scriveteci.",
+     "L'articolo completo è nella sezione Insights del nostro sito. Alla prossima."
+    ]
+   }
+  ]
+ },
+ "media": {},
+ "regia": {
+  "v": 1,
+  "regole": {
+   "quota": 0.45,
+   "scheda": 10,
+   "riprese": 5
+  },
+  "pezzi": [
+   {
+    "n": "R1",
+    "tipo": "ripresa",
+    "da": [
+     2
+    ],
+    "fino": [
+     2
+    ],
+    "clip": {
+     "id": "30703",
+     "url": "https://cdn.pixabay.com/video/2019/12/30/30703-383980330_large.mp4",
+     "pagina": "https://pixabay.com/videos/id-30703/",
+     "autore": "",
+     "visto": [
+      0.2,
+      7.7
+     ]
+    }
+   },
+   {
+    "n": "R2",
+    "tipo": "ripresa",
+    "da": [
+     4
+    ],
+    "fino": [
+     4
+    ],
+    "clip": {
+     "id": "3188",
+     "url": "https://cdn.pixabay.com/video/2016/05/12/3188-166339073_large.mp4",
+     "pagina": "https://pixabay.com/videos/id-3188/",
+     "autore": "",
+     "visto": [
+      0.5,
+      13.8
+     ]
+    }
+   },
+   {
+    "n": "R3",
+    "tipo": "ripresa",
+    "da": [
+     6
+    ],
+    "fino": [
+     7
+    ],
+    "clip": {
+     "id": "174003",
+     "url": "https://cdn.pixabay.com/video/2023/07/31/174003-850361299_medium.mp4",
+     "pagina": "https://pixabay.com/videos/id-174003/",
+     "autore": "",
+     "visto": [
+      0.3,
+      11.4
+     ]
+    }
+   },
+   {
+    "n": "R4",
+    "tipo": "ripresa",
+    "da": [
+     9
+    ],
+    "fino": [
+     10
+    ],
+    "clip": {
+     "id": "163117",
+     "url": "https://cdn.pixabay.com/video/2023/05/15/163117-827112884_medium.mp4",
+     "pagina": "https://pixabay.com/videos/id-163117/",
+     "autore": "",
+     "visto": [
+      0.3,
+      11.4
+     ]
+    }
+   },
+   {
+    "n": "R5",
+    "tipo": "ripresa",
+    "da": [
+     11
+    ],
+    "fino": [
+     12
+    ],
+    "clip": {
+     "id": "2340",
+     "url": "https://cdn.pixabay.com/video/2016/02/29/2340-157269921_large.mp4",
+     "pagina": "https://pixabay.com/videos/id-2340/",
+     "autore": "",
+     "visto": [
+      2,
+      18
+     ]
+    }
+   },
+   {
+    "n": "R6",
+    "tipo": "ripresa",
+    "da": [
+     14
+    ],
+    "fino": [
+     15
+    ],
+    "clip": {
+     "id": "87592",
+     "url": "https://cdn.pixabay.com/video/2021/09/05/87592-602317646_large.mp4",
+     "pagina": "https://pixabay.com/videos/id-87592/",
+     "autore": "",
+     "visto": [
+      0.3,
+      20
+     ]
+    }
+   }
+  ]
+ }
+}

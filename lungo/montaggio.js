@@ -25,6 +25,7 @@ const path = require('path');
 
 const MO = require('./mostra.js');
 const VE = require('./veri.js');
+const SK = require('./schede.js');
 let W = 1920, H = 1080;
 const FPS = 30;
 const C = { fondo: '#0F172A', fondo2: '#16223A', carta: '#1B2944', bordo: 'rgba(201,169,98,0.35)', oro: '#C9A962', avorio: '#F6EEDD',
@@ -149,6 +150,8 @@ function main() {
   const mo = MO.scegli(cop, T), conMostra = Object.keys(mo.ok).length > 0, tema = cop.tema || 'notte', scaletta = [], colonna = MO.colonne(cop, mo), scritte = MO.scritte(cop, mo.ok), parti = [];
   if (conMostra) MO.font(assets);
   const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri')), fineMostra = {};   // frasi vere di Dino: solo dove l audio e gia il suo
+  // con la regia (riprese sopra le schede) si usano le schede nuove (lungo/schede.js); senza, tutto come sempre
+  const nuove = !cop.tema && !conMostra && fs.existsSync(path.join(qui, 'regia.json')), disegni = [];
   let nf = 0, capitolo = null;
   const capitoli = [{ t: 0, titolo: 'Introduzione' }];
   cop.scene.forEach((s, i) => {
@@ -177,8 +180,13 @@ function main() {
       h += `<div class="ab h2" id="${id}-h" style="left:160px;top:120px;width:1600px;font-size:${corpo(s.titolo, 54, 40, 40)}px;">${esc(s.titolo)}</div>`;
       entra(`#${id}-h`, sc.start + 0.15); y0 = 270;
     }
+    if (s.tipo === 'capitolo') { capitolo = s; capitoli.push({ t: sc.start, titolo: s.titolo }); }
+    if (nuove) {
+      const q = SK.scena({ s, i, sc: i ? sc : { start: 0, dur: sc.start + sc.dur }, F, fine: fineSc, cop, tl, ultima: i === cop.scene.length - 1 });
+      disegni.push({ scena: i + 1, tipo: s.tipo, nuova: !q.ko, motivo: q.ko || '' });
+      if (q.html) { el.push(q.html); return; }
+    }
     if (s.tipo === 'capitolo') {
-      capitolo = s; capitoli.push({ t: sc.start, titolo: s.titolo });
       h += `<div class="ab tit" id="${id}-n" style="left:160px;top:330px;font-size:190px;color:${C.oro};">${String(s.numero).padStart(2, '0')}</div>`;
       h += `<div class="riga" id="${id}-r" style="left:166px;top:560px;width:220px;"></div>`;
       h += `<div class="ab tit" id="${id}-t" style="left:160px;top:600px;width:1600px;font-size:${corpo(s.titolo, 76, 52, 36)}px;">${parole(s.titolo)}</div>`;
@@ -299,9 +307,9 @@ function main() {
   let barra = `<div id="barra" class="clip ab" data-start="0" data-duration="${r2(finale)}" data-track-index="6" style="left:60px;top:${H - 34}px;width:${W - 120}px;height:4px;border-radius:2px;background:rgba(201,169,98,0.18);z-index:97;">` +
     `<div id="barra-i" style="width:100%;height:100%;border-radius:2px;background:${C.oro};transform-origin:0 50%;"></div>`;
   capitoli.slice(1).forEach(c => { barra += `<div class="ab" style="left:${(c.t / T.dur) * (W - 120) - 2}px;top:-5px;width:4px;height:14px;background:${C.avorio};opacity:0.6;"></div>`; });
-  if (!conMostra) el.push(barra + '</div>');   // con le immagini nuove niente barra ne logo piccolo: l angolo e del volto, il fondo dei sottotitoli
-  if (!conMostra) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
-  if (!conMostra) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:97;">`);
+  if (!conMostra && !nuove) el.push(barra + '</div>');   // con le immagini nuove niente barra ne logo piccolo: l angolo e del volto, il fondo dei sottotitoli
+  if (!conMostra && !nuove) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
+  if (!conMostra && !nuove) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:97;">`);
 
   ve.ok.forEach(x => VE.disegna(x, { C, H, esc, corpo, el, tl, assets, sopra: x.f.start + x.d <= (fineMostra[x.scena - 1] || 0) + 0.01 })); mo.ripieghi.push(...ve.ripieghi);
   if (ve.ok.length) console.log('riprese di Dino: ' + ve.ok.map(x => `${x.e.id} alla frase ${x.n}`).join(', '));
@@ -310,7 +318,8 @@ function main() {
     if (cop.colonna === true) fs.writeFileSync(path.join(dir, 'colonna.json'), JSON.stringify(parti, null, 1));   // secondi esatti in cui la colonna del volto e libera
     console.log(`immagini della libreria: ${scaletta.length}, ripieghi: ${mo.ripieghi.length}`); mo.ripieghi.forEach(x => console.log(`ripiego scena ${x.scena} (${x.tipo})`));
   }
-  scrivi(dir, el, tl, T.dur, conMostra ? MO.css(tema) : '');
+  if (nuove) { fs.writeFileSync(path.join(dir, 'schede.json'), JSON.stringify(disegni, null, 1)); disegni.filter(x => !x.nuova).forEach(x => console.log(`scheda ${x.scena} (${x.tipo}) con il disegno di sempre: ${x.motivo}`)); }
+  scrivi(dir, el, tl, T.dur, conMostra ? MO.css(tema) : nuove ? SK.CSS : '');
   // capitoli per YouTube: 0:00 per primo, almeno 3 e ognuno di almeno 10 s, se no la descrizione non li mostra (K-Hub li toglie)
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const validi = capitoli.length >= 3 && capitoli.every((c, k) => (k < capitoli.length - 1 ? capitoli[k + 1].t : T.dur) - c.t >= 10);
