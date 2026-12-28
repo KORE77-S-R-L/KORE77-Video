@@ -31,15 +31,18 @@ function entrata(b, f0, taglio) { let m = 0; for (let n = f0 - 2; n < f0 + (tagl
 function uscita(b, f1, taglio) { let m = 0; if (taglio) return 0; for (let n = f1 - X; n < f1; n++) m = Math.max(m, cambia(b, n, n + 1) * Math.min(1, (n + 1 - f1 + X) / X)); return m; }
 const tocca = (P, i) => i > 0 && P[i - 1].f1 === P[i].f0;
 
-/** Sposta i bordi con la scheda dove la scheda e ferma, il meno possibile; se non e mai ferma, taglio netto (n0 entrata, n1 uscita): sotto non resta niente. min: fotogrammi minimi di un pezzo e di una scheda. Torna gli spostamenti. */
-function assesta(P, b, min) {
-  const N = fotogrammi(b), mosse = [];
+/** Sposta i bordi con la scheda dove la scheda e ferma, il meno possibile; se non e mai ferma, taglio netto (n0 entrata, n1 uscita): sotto non resta niente. min: fotogrammi minimi di un pezzo e di una scheda.
+ *  cambi: fotogrammi in cui cambia la scena sotto. Un bordo che cade li e un taglio netto e non si sposta: spostandolo si vedeva per un attimo la scheda di prima, o quella dopo ancora vuota. Torna gli spostamenti. */
+function assesta(P, b, min, cambi) {
+  const N = fotogrammi(b), mosse = [], cambio = n => (cambi || []).some(x => Math.abs(x - n) <= 1);
   const cerca = (da, a, voto, ok) => { let meglio = null; for (let d = 0; d <= Math.max(-da, a); d++) for (const s of d ? [-d, d] : [0]) { if (s < da || s > a || !ok(s)) continue; const v = voto(s); if (v <= CALMO) return s; if (!meglio || v < meglio.v - 0.01) meglio = { v, s }; } return meglio ? meglio.s : 0; };
   P.forEach((p, i) => {
     const q = P[i - 1], r = P[i + 1];
-    if (p.f0 > 0 && !tocca(P, i)) { const s = cerca(-PRIMA, PRIMA, d => entrata(b, p.f0 + d), d => p.f0 + d > 0 && (!q || p.f0 + d - q.f1 >= min) && p.f1 - p.f0 - d >= min && p.f1 - d <= p.massimo); if (s) { p.f0 += s; p.massimo += s; mosse.push(`${p.n} entra ${s > 0 ? '+' : ''}${s}`); }
+    if (p.f0 > 0 && !tocca(P, i) && cambio(p.f0)) { p.n0 = true; mosse.push(`${p.n} entra al cambio di scena`); }
+    else if (p.f0 > 0 && !tocca(P, i)) { const s = cerca(-PRIMA, PRIMA, d => entrata(b, p.f0 + d), d => p.f0 + d > 0 && (!q || p.f0 + d - q.f1 >= min) && p.f1 - p.f0 - d >= min && p.f1 - d <= p.massimo); if (s) { p.f0 += s; p.massimo += s; mosse.push(`${p.n} entra ${s > 0 ? '+' : ''}${s}`); }
       if (entrata(b, p.f0) > ENTRA) { p.n0 = true; mosse.push(`${p.n} entra con un taglio`); } }
-    if (!r || r.f0 !== p.f1) { const s = cerca(-PRIMA, DOPO, d => uscita(b, p.f1 + d), d => p.f1 + d <= Math.min(p.massimo, N) && p.f1 + d - p.f0 >= min && (!r || r.f0 - p.f1 - d >= min)); if (s) { p.f1 += s; mosse.push(`${p.n} esce ${s > 0 ? '+' : ''}${s}`); }
+    if ((!r || r.f0 !== p.f1) && cambio(p.f1)) { p.n1 = true; mosse.push(`${p.n} esce al cambio di scena`); }
+    else if (!r || r.f0 !== p.f1) { const s = cerca(-PRIMA, DOPO, d => uscita(b, p.f1 + d), d => p.f1 + d <= Math.min(p.massimo, N) && p.f1 + d - p.f0 >= min && (!r || r.f0 - p.f1 - d >= min)); if (s) { p.f1 += s; mosse.push(`${p.n} esce ${s > 0 ? '+' : ''}${s}`); }
       if (uscita(b, p.f1) > ESCE) { p.n1 = true; mosse.push(`${p.n} esce con un taglio`); } }
   });
   return mosse;
@@ -86,6 +89,7 @@ function prova() {
   let b = q(scheda(250)); as.deepStrictEqual(difetti(sopra(b, P(), clip), b, P()), [], 'buono');
   // sbagliate di proposito
   b = q(scheda(60)); as.ok(/R1: a 2\.00 s si vede per un attimo/.test(difetti(sopra(b, P(), clip), b, P()).join()), 'resto in entrata');
+  { const x = P(); assesta(x, b, 36, [60, 180]); as.ok(x[0].n0 && x[1].n1 && x[0].f0 === 60 && x[1].f1 === 180, 'al cambio di scena taglio netto, nessuno spostamento'); as.deepStrictEqual(difetti(sopra(b, x, clip), b, x), []); }
   let p = P(); const m = assesta(p, b, 36); as.ok(m.length === 1 && p[0].f0 !== 60, 'bordo spostato: ' + m); as.deepStrictEqual(difetti(sopra(b, p, clip), b, p), [], 'dopo lo spostamento passa');
   b = q(scheda(179)); as.ok(/R2: a 6\.00 s resta/.test(difetti(sopra(b, P(), clip), b, P()).join()), 'resto in uscita'); p = P(); assesta(p, b, 36); as.deepStrictEqual(difetti(sopra(b, p, clip), b, p), []);
   b = q(scheda(250)); as.ok(/R1: taglio non previsto a 3\.00 s/.test(difetti(sopra(b, P(), (n, x, y) => (n >= 90 ? 250 - clip(n, x, y) + 40 * (x % 2) : clip(n, x, y))), b, P()).join()), 'taglio dentro la clip');

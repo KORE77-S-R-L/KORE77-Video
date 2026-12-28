@@ -35,7 +35,7 @@ function monta(schedaF, cop, T, regia, dir, out) {
   let ko = controlla(regia, cop); if (ko.length) return { ko };
   const c = colloca(regia, cop, T); if (c.ko.length) return { ko: c.ko };
   const P = c.pezzi, base = B.leggi(schedaF);
-  const mosse = B.assesta(P, base, Math.round(MIN_SCHEDA * FPS)); if (mosse.length) console.log('bordi spostati dove la scheda e ferma (fotogrammi): ' + mosse.join(', '));
+  const mosse = B.assesta(P, base, Math.round(MIN_SCHEDA * FPS), T.scene.slice(1).map(x => Math.round(x.start * FPS))); if (mosse.length) console.log('bordi spostati dove la scheda e ferma (fotogrammi): ' + mosse.join(', '));
   const r = regole(P, T, regia.regole); ko = r.ko; if (ko.length) return { ko, pezzi: P };
   for (const p of P) {
     p.file = path.resolve(dir, p.n + '.mp4'); const n = p.f1 - p.f0;

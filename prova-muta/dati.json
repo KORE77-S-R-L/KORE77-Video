@@ -127,10 +127,10 @@
     "n": "R1",
     "tipo": "ripresa",
     "da": [
-     2
+     1
     ],
     "fino": [
-     2
+     1
     ],
     "clip": {
      "id": "30703",
@@ -138,13 +138,34 @@
      "pagina": "https://pixabay.com/videos/id-30703/",
      "autore": "",
      "visto": [
-      0.2,
-      7.7
+      0,
+      7.6
      ]
     }
    },
    {
     "n": "R2",
+    "tipo": "ripresa",
+    "da": [
+     2
+    ],
+    "fino": [
+     2,
+     "sito"
+    ],
+    "clip": {
+     "id": "174003",
+     "url": "https://cdn.pixabay.com/video/2023/07/31/174003-850361299_medium.mp4",
+     "pagina": "https://pixabay.com/videos/id-174003/",
+     "autore": "",
+     "visto": [
+      0.3,
+      11.4
+     ]
+    }
+   },
+   {
+    "n": "R3",
     "tipo": "ripresa",
     "da": [
      4
@@ -164,33 +185,13 @@
     }
    },
    {
-    "n": "R3",
-    "tipo": "ripresa",
-    "da": [
-     6
-    ],
-    "fino": [
-     6
-    ],
-    "clip": {
-     "id": "174003",
-     "url": "https://cdn.pixabay.com/video/2023/07/31/174003-850361299_medium.mp4",
-     "pagina": "https://pixabay.com/videos/id-174003/",
-     "autore": "",
-     "visto": [
-      0.3,
-      11.4
-     ]
-    }
-   },
-   {
     "n": "R4",
     "tipo": "ripresa",
     "da": [
-     7
+     6
     ],
     "fino": [
-     7
+     6
     ],
     "clip": {
      "id": "2340",
@@ -207,10 +208,10 @@
     "n": "R5",
     "tipo": "ripresa",
     "da": [
-     9
+     7
     ],
     "fino": [
-     10
+     7
     ],
     "clip": {
      "id": "163117",
@@ -225,6 +226,27 @@
    },
    {
     "n": "R6",
+    "tipo": "ripresa",
+    "da": [
+     9,
+     "sola"
+    ],
+    "fino": [
+     10
+    ],
+    "clip": {
+     "id": "1625",
+     "url": "https://cdn.pixabay.com/video/2015/12/11/1625-148614367_medium.mp4",
+     "pagina": "https://pixabay.com/videos/id-1625/",
+     "autore": "",
+     "visto": [
+      1,
+      14
+     ]
+    }
+   },
+   {
+    "n": "R7",
     "tipo": "ripresa",
     "da": [
      11
@@ -245,7 +267,7 @@
     }
    },
    {
-    "n": "R7",
+    "n": "R8",
     "tipo": "ripresa",
     "da": [
      14
@@ -265,11 +287,11 @@
     }
    },
    {
-    "n": "R8",
+    "n": "R9",
     "tipo": "ripresa",
     "da": [
      15,
-     "modifica"
+     "riportata"
     ],
     "fino": [
      15
