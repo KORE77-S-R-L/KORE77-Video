@@ -3,7 +3,7 @@
  * dell evento e mai da variabili d ambiente: GitHub le stamperebbe nel log), li controlla e prepara la cartella di lavoro.
  *
  *   node lungo/prepara.js evento.json lavoro/ [uscita GITHUB_OUTPUT]
- * Scrive lavoro/copione.json e lavoro/media.tsv (scena, tipo, url: solo https://(sottodominio.)pixabay.com). Esce con 3 se i dati
+ * Scrive lavoro/copione.json (mai con le frasi vere di Dino: quelle in lavoro/veri.json, che lungo/veri-chiusi.sh cifra) e lavoro/media.tsv (scena, tipo, url: solo https://(sottodominio.)pixabay.com). Esce con 3 se i dati
  * non vanno: in quel caso lavoro/misura.json ha esito NON PASSA e il motivo, cosi K-Hub lo legge come per ogni altro fallimento.
  * Contratto: video-lungo-contratto.md (note delle sessioni) e la testata di lungo/montaggio.js.
  */
@@ -11,11 +11,24 @@
 const fs = require('fs');
 const path = require('path');
 const { controlla } = require('./montaggio.js');
+const BL = require('./blocco.js');
 
 const TONI = { a: '0.45,0.4', b: '0.55,0.4', c: '0.65,0.3' };   // varianti di tono provate il 23/12 (exaggeration, cfg)
 const PIXABAY = /^https:\/\/(?:[a-z0-9-]+\.)*pixabay\.com\/[^\s"'<>\\]*$/i;   // stesso dominio di _vlPixabayOk_ in K-Hub
 const PAROLA_OK = /^[A-Za-z0-9][A-Za-z0-9 .'-]{0,39}$/, GRAFIA_OK = /^[a-zA-Z\u00c0-\u00ff' -]{1,40}$/;   // come voce.py
 const ID_OK = /^[a-z0-9][a-z0-9-]{2,59}$/;
+const VERI_CAMPI = ['frase', 'id', 'testo', 'durata'];   // 28/12: soltanto questi. La fonte dell intervista resta in K-Hub, se arriva si butta
+
+/** Frasi vere tolte dal copione: [{ scena da 0, veri }]. Senza consegna privata o cifrata si buttano: il video resta con la voce. */
+function separaVeri(cop, chiuso) {
+  const out = []; delete cop.estratti;   // campo di lavoro di K-Hub, con la fonte: qui non serve
+  cop.scene = cop.scene.map((s, i) => {
+    if (!s || !('veri' in s)) return s;
+    const x = Object.assign({}, s), v = (Array.isArray(s.veri) ? s.veri : []).filter(e => e && typeof e === 'object').map(e => Object.fromEntries(VERI_CAMPI.filter(k => k in e).map(k => [k, e[k]])));
+    delete x.veri; if (chiuso && v.length) out.push({ scena: i, veri: v }); return x;
+  });
+  return out;
+}
 
 function prepara(dati) {
   const ko = [];
@@ -59,7 +72,8 @@ function prepara(dati) {
   const regia = dati.regia == null ? null : dati.regia;
   if (regia && !ko.length) ko.push(...require('./pezzi.js').controlla(regia, cop));
   if (ko.length) return { ko };
-  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione: Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}), media, regia };
+  const copione = Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}), veri = separaVeri(copione, BL.consegnaOk(dati.consegna) || fs.existsSync(path.join(__dirname, 'consegna.pub')));
+  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione, veri, media, regia };
 }
 
 function main() {
@@ -76,6 +90,7 @@ function main() {
     process.exit(3);
   }
   fs.writeFileSync(path.join(dir, 'copione.json'), JSON.stringify(p.copione, null, 1));
+  if (p.veri.length) fs.writeFileSync(path.join(dir, 'veri.json'), JSON.stringify(p.veri));
   fs.writeFileSync(path.join(dir, 'media.tsv'), p.media.map(x => `${x.scena}\t${x.candidato}\t${x.tipo}\t${x.url}`).join('\n') + (p.media.length ? '\n' : ''));
   fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, candidato: x.candidato, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
   if (p.regia) fs.writeFileSync(path.join(dir, 'regia.json'), JSON.stringify(p.regia));

@@ -1,6 +1,7 @@
 /**
  * Frasi vere di Dino nei video lunghi (27/12). K-Hub le sceglie e le mette nella scena:
- *   veri: [ { frase: indice in scena.frasi, id, testo, fonte, durata } ]
+ *   veri: [ { frase: indice in scena.frasi, id, testo, durata } ]
+ * La fonte dell intervista non arriva mai qui (28/12): che sia vera e completa lo controlla K-Hub prima di mandare la frase (_ylgEstrMontaggio_).
  * Il file arriva cifrato fuori da questo repository e si apre solo nel lavoro, in veri/<id>.mp4 accanto al copione: mai in un commit.
  * REGOLA: la ripresa si mostra solo se l audio di quella frase e davvero il suo (tempi.json, veri: [{ n: frase da 1, id, sha256 del file da cui
  * viene l audio }], scritto da lungo/estratti.js) e la durata torna. Se no resta la scena con la voce: mai il volto di Dino sulla voce ricreata. I motivi vanno in ripieghi.json.
@@ -28,8 +29,6 @@ function leggi(f) {
 }
 /** Frase vera come le altre a schermo e nei sottotitoli: maiuscola all inizio, un segno alla fine. Le parole non cambiano. */
 function frase(s) { const x = String(s || '').trim(), m = x.charAt(0).toUpperCase() + x.slice(1); return /[.?!]$/.test(m) ? m : m.replace(/[,;:]$/, '') + '.'; }
-/** Fonte vera (audit, 26/12): comincia con il nome di Dino e dice dove. Solo gli id collaudo- delle prove possono averne una finta. */
-function fonteOk(id, fonte) { return /^collaudo-/.test(id) || /^Dino Allodi, \S/.test(String(fonte || '')); }
 /** Che cosa non va nella ripresa, vuoto se va bene: le stesse regole per l audio (estratti.js) e per l immagine. */
 function difetto(m) { return !m ? 'ripresa assente o non leggibile' : m.w < RIPRESA.w || m.h < RIPRESA.h ? `ripresa di ${m.w}x${m.h}, serve almeno ${RIPRESA.w}x${RIPRESA.h}` : m.sfasa > TRACCE ? `immagine e suono della ripresa partono a ${Math.round(m.sfasa * 1000)} ms di distanza` : ''; }
 /** Riprese da mostrare: { ok: [{ n, scena, f, e, file, d }], ripieghi: [{ scena, tipo, motivo }] }. */
@@ -42,11 +41,10 @@ function scegli(cop, T, cartella) {
     (Array.isArray(s.veri) ? s.veri : []).forEach(e => {
       const no = motivo => ripieghi.push({ scena: i + 1, tipo: 'ripresa di Dino', motivo });
       const k = e && Number(e.frase), id = String(e && e.id || '');
-      if (!/^[A-Za-z0-9_-]{1,20}$/.test(id) || !(k === Math.floor(k) && k >= 0 && k < (s.frasi || []).length) || !e.testo || !e.fonte) return no('dati della frase non validi');
+      if (!/^[A-Za-z0-9_-]{1,20}$/.test(id) || !(k === Math.floor(k) && k >= 0 && k < (s.frasi || []).length) || !e.testo) return no('dati della frase non validi');
       const n = base + k + 1, f = T.frasi[n - 1], file = path.join(cartella, id + '.mp4');
       if (visti[id] || visti['n' + n]) return no(id + ': ripetuta');
       if (!audio[n] || audio[n].id !== id) return no(id + ': la frase ha la voce, la ripresa non si mostra');
-      if (!fonteOk(id, e.fonte)) return no(id + ': fonte senza il nome di Dino e il luogo');
       const m = fs.existsSync(file) ? leggi(file) : null, dif = difetto(m);
       if (dif) return no(id + ': ' + dif);
       if (crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== audio[n].sha256) return no(id + ': ripresa diversa da quella dell audio');
@@ -58,7 +56,7 @@ function scegli(cop, T, cartella) {
   return { ok, ripieghi };
 }
 /** Dino nel cerchio in basso a destra, sempre lo stesso posto nei video lunghi (Orchestratore, 27/12; misure di google-profilo): mai specchiato, senza nome.
- *  La fonte resta nei dati e non si scrive mai (regola di Dino). sopra: sotto c e un immagine della libreria, che montaggio.js ha gia stretto a sinistra;
+ *  sopra: sotto c e un immagine della libreria, che montaggio.js ha gia stretto a sinistra;
  *  se no la scena di sempre arriva fin li sotto, e al suo posto resta la frase fra virgolette. */
 function disegna(x, o) {
   const { C, H, esc, corpo, el, tl, assets, sopra } = o, r2 = v => Math.round(v * 100) / 100, id = 'dv' + x.n, t = x.f.start, Q = CERCHIO, s = Q.d / Q.lato, tempi = `data-start="${r2(t)}" data-duration="${r2(x.d)}"`;
@@ -78,7 +76,12 @@ function disegna(x, o) {
 }
 /** Quadrato dentro il cerchio nel video finito, e lo stesso pezzo nella ripresa: il controllo delle labbra confronta questi due. */
 const CONFRONTO = (() => { const q = CERCHIO, l = 2 * Math.floor(q.d * 0.336), k = q.lato / q.d, c = l * k; return { video: `crop=${l}:${l}:${q.x + (q.d - l) / 2}:${q.y + (q.d - l) / 2},`, ripresa: `scale=${RIPRESA.w}:${RIPRESA.h}:force_original_aspect_ratio=increase,crop=${RIPRESA.w}:${RIPRESA.h},crop=${Math.round(c)}:${Math.round(c)}:${Math.round(q.dx + (q.lato - c) / 2)}:${Math.round(q.dy + (q.lato - c) / 2)},` }; })();
-module.exports = { scegli, disegna, leggi, frase, fonteOk, difetto, SCARTO, RIPRESA, CERCHIO, CONFRONTO, STRINGI };
+module.exports = { scegli, disegna, leggi, frase, difetto, SCARTO, RIPRESA, CERCHIO, CONFRONTO, STRINGI };
+// node lungo/veri.js rimetti lavoro: le frasi vere aperte da veri-chiusi.sh tornano nel copione di questo lavoro
+if (require.main === module && process.argv[2] === 'rimetti') {
+  const d = process.argv[3], f = path.join(d, 'copione.json'), cop = JSON.parse(fs.readFileSync(f, 'utf8'));
+  JSON.parse(fs.readFileSync(path.join(d, 'veri.json'), 'utf8')).forEach(x => { cop.scene[x.scena].veri = x.veri; }); fs.writeFileSync(f, JSON.stringify(cop, null, 1));
+}
 // node lungo/veri.js tutte copione tempi cartella scelta.json: uscita 0 solo se ogni frase con l audio vero ha la sua ripresa
 if (require.main === module && process.argv[2] === 'tutte') {
   const [cop, T] = process.argv.slice(3, 5).map(f => JSON.parse(fs.readFileSync(f, 'utf8'))), x = scegli(cop, T, process.argv[5]), voluti = (T.veri || []).length, bene = voluti > 0 && x.ok.length === voluti, no = {};

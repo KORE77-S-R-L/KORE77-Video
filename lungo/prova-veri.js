@@ -3,11 +3,11 @@
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const { execFileSync } = require('child_process');
 const qui = __dirname, tieni = process.argv[2], base = tieni || fs.mkdtempSync(path.join(os.tmpdir(), 'veri-')), copia = x => JSON.parse(JSON.stringify(x));
-const cop0 = JSON.parse(fs.readFileSync(path.join(qui, 'esempio.json'), 'utf8')), FONTE = 'Nome Cognome, intervista di prova, agosto 2026';
+const cop0 = JSON.parse(fs.readFileSync(path.join(qui, 'esempio.json'), 'utf8'));
 fs.mkdirSync(base, { recursive: true });
 const finta = (nome, s, o) => { const f = path.join(base, nome), v = Object.assign({ m: '960x1080', a: true }, o || {}); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=${v.m}:r=25:d=${s}`, ...(v.a ? ['-f', 'lavfi', '-i', `sine=440:d=${s}`] : []), '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', f]); return f; };
 const si = cop0.scene.findIndex((s, i) => i && s.frasi && s.frasi.length > 2), prima = cop0.scene.slice(0, si).reduce((n, s) => n + (s.frasi || []).length, 0), N = prima + 2;   // seconda frase della scena si
-const DUR = 3, vera = x => Object.assign({ frase: 1, id: 'collaudo-1', testo: 'il sito era solo il sintomo, non la causa', fonte: FONTE, durata: DUR }, x || {});
+const DUR = 3, vera = x => Object.assign({ frase: 1, id: 'collaudo-1', testo: 'il sito era solo il sintomo, non la causa', durata: DUR }, x || {});
 let n = 0; const impronta = f => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 function monta(veri, file, audio, nome, mostra) {
   const c = copia(cop0), d = path.join(base, nome || String(++n)); fs.rmSync(d, { recursive: true, force: true }); if (veri) c.scene[si].veri = veri; if (mostra) c.scene[si].mostra = mostra;
@@ -36,12 +36,9 @@ const prove = [
     resta(monta([vera()], { 'collaudo-1': finta('muta.mp4', DUR, { a: false }) }, [N]), /non leggibile/); resta(monta([vera()], { 'collaudo-1': finta('p.mp4', DUR, { m: '640x720' }) }, [N]), /640x720/);
     resta(monta([vera()], { 'collaudo-1': finta('l.mp4', DUR + 0.4) }, [N]), /3\.40 s per una frase di 3\.00/);
   }],
-  ['dati sbagliati: nome con un percorso, frase inesistente, senza fonte, senza testo', () => [{ id: '../collaudo-1' }, { id: '' }, { frase: 99 }, { frase: -1 }, { frase: 1.5 }, { fonte: '' }, { testo: '' }].forEach(x => resta(monta([vera(x)], { 'collaudo-1': E1 }, [N]), /non validi/))],
+  ['dati sbagliati: nome con un percorso, frase inesistente, senza testo', () => [{ id: '../collaudo-1' }, { id: '' }, { frase: 99 }, { frase: -1 }, { frase: 1.5 }, { testo: '' }].forEach(x => resta(monta([vera(x)], { 'collaudo-1': E1 }, [N]), /non validi/))],
   ['la stessa ripresa due volte, o due sulla stessa frase: solo la prima', () => { const a = monta([vera(), vera({ frase: 2 })], { 'collaudo-1': E1 }, [N, N + 1]); assert.deepStrictEqual(a.asset, [`dv${N}.mp4`]); assert.ok(/ripetuta/.test(a.rip.join())); const b = monta([vera(), vera({ id: 'collaudo-2' })], { 'collaudo-1': E1, 'collaudo-2': E1 }, [N]); assert.strictEqual(b.asset.length, 1); }],
-  ['fonte vera obbligatoria: con un id vero serve il nome di Dino e il luogo, se no resta la voce', () => {
-    ['Nome Cognome, intervista di prova', 'Dino Allodi', 'Dino Allodi, ', 'Intervista a Dino Allodi, radio'].forEach(fonte => resta(monta([vera({ id: 'E9', fonte })], { E9: E1 }, [N]), /fonte senza il nome/));
-    const d = monta([vera({ id: 'E9', fonte: 'Dino Allodi, collaudo' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]); assert.deepStrictEqual(d.rip, []); assert.ok(!/collaudo|Dino Allodi/i.test(d.html), 'nome e fonte non scritti');
-  }],
+  ['fonte: non serve e, se arrivasse, non si scrive', () => { const m = monta([vera({ id: 'E9', fonte: 'Nome Cognome, intervista di prova, agosto 2026' })], { E9: E1 }, [{ n: N, id: 'E9', sha256: impronta(E1) }]); assert.deepStrictEqual(m.rip, []); assert.ok(!/Nome Cognome|intervista di prova|agosto 2026/i.test(m.html + m.srt)); }],
   ['immagine e suono della ripresa sfasati di 100 ms: resta la voce', () => {
     const f = path.join(base, 'sfasata.mp4'); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-itsoffset', '0.1', '-i', E1, '-i', E1, '-map', '0:v', '-map', '1:a', '-c', 'copy', f]); resta(monta([vera()], { 'collaudo-1': f }, [N]), /partono a 100 ms/);
   }],

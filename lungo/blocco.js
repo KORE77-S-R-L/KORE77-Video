@@ -10,7 +10,8 @@
 const fs = require('fs'), path = require('path');
 const MAX_KO = 200 * 1024;
 /** Consegna privata chiesta nei dati del lancio, nella forma giusta: qualunque dubbio vale no. */
-function privata(f) { try { const c = JSON.parse(JSON.parse(fs.readFileSync(f || '', 'utf8')).inputs.dati).consegna; return c.v === 1 && /^[0-9a-f]{32}$/.test(String(c.lancio)) && Array.isArray(c.blocchi) && c.blocchi.length > 0; } catch (e) { return false; } }
+const consegnaOk = c => !!c && c.v === 1 && /^[0-9a-f]{32}$/.test(String(c.lancio)) && Array.isArray(c.blocchi) && c.blocchi.length > 0;
+function privata(f) { try { return consegnaOk(JSON.parse(JSON.parse(fs.readFileSync(f || '', 'utf8')).inputs.dati).consegna); } catch (e) { return false; } }
 const cifrata = () => fs.existsSync(path.join(__dirname, 'consegna.pub')) || privata(process.env.GITHUB_EVENT_PATH);
 /** true solo se si sa per certo che nel video non c e nessuna ripresa vera: un file che manca o illeggibile ferma il lavoro. */
 function senzaDino(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')).veri === false; } catch (e) { return false; } }
@@ -32,7 +33,7 @@ function prova() {
   } finally { fs.rmSync(W, { recursive: true, force: true }); }
   console.log('blocco.js: prova ok');
 }
-module.exports = { senzaDino, pulisciKo, privata };
+module.exports = { senzaDino, pulisciKo, privata, consegnaOk };
 if (require.main === module) {
   const [c, a] = process.argv.slice(2);
   if (c === '--prova') prova();

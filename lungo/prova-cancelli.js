@@ -69,6 +69,9 @@ const dico = (n, m) => console.log(`${n}\n${m.map(x => '      ' + x).join('\n')}
     // 2. senza la scritta della voce generata; e con una frase che manca
     g = giro('senza-scritta', video('senza-scritta', muove, false));
     assert.strictEqual(g.fermo, 'montaggio'); assert.ok(/^scritta della voce non visibile a /.test(g.motivi[0]), g.motivi.join()); dico('ok  video senza la scritta della voce: fermato', g.motivi);
+    // 28/12, scelta di Dino: bastano le etichette dei canali. Senza scritta_ai lo stesso video passa
+    g = giro('scritta-non-chiesta', path.join(W, 'senza-scritta.mp4'), x => { delete x.cop.scritta_ai; });
+    assert.deepStrictEqual(g, { fermo: '', motivi: [] }); console.log('ok  scritta non chiesta: il video senza scritta passa');
     g = giro('frase', buono, x => { x.tempi.frasi.splice(13, 1); });
     assert.strictEqual(g.fermo, 'finale'); assert.ok(/^file finito: voce ferma 5\.60 s prima della frase 14$/.test(g.motivi[0]), g.motivi.join()); dico('ok  video con una frase mancante: fermato', g.motivi);
 

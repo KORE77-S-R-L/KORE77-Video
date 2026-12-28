@@ -307,6 +307,7 @@ jobs:
         run: |
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV; test -s /tmp/k
           tar -C lavoro/media -cf /tmp/media.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/media.tar -out media.enc
+          bash lungo/veri-chiusi.sh chiudi lavoro /tmp/k   # 28/12: id e parole delle frasi vere di Dino, mai in chiaro in lavoro
           rm -rf /tmp/k /tmp/media.tar lavoro/media
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -460,6 +461,7 @@ jobs:
           set -o pipefail   # voce troncata o chiave sbagliata: ci si ferma qui
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
           set +o pipefail
+          bash lungo/veri-chiusi.sh apri lavoro /tmp/k   # 28/12: frasi vere di Dino chieste, di nuovo nel copione
           python tutorial/bordi.py frasi || echo "bordi delle prese: non misurati (errore)"   # 26/12: impulso a 40 ms dai bordi, solo informativo
           for m in $(python3 -c "import json; print(' '.join(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
@@ -533,7 +535,7 @@ jobs:
           cp frasi/voti-*.json mix/; mkdir -p mix/frasi; cp frasi/f-*.wav mix/frasi/
           if [ -d mix/veri ]; then cp frasi/voti-*.json mix/veri/; fi
           tar -C mix -cf /tmp/mix.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
-          cp mix/tempi.json tempi.json; if [ -d mix/veri ]; then cp mix/veri/tempi.json tempi-veri.json; fi
+          cp mix/tempi.json tempi.json; if [ -d mix/veri ]; then openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix/veri/tempi.json -out tempi-veri.enc; fi   # 28/12: cifrato, dice quali frasi vere ci sono
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
       - name: Nei difetti solo testi
         if: ${{ !cancelled() }}
@@ -551,7 +553,7 @@ jobs:
           path: |
             mix.enc
             tempi.json
-            tempi-veri.json
+            tempi-veri.enc
           retention-days: 1
           if-no-files-found: error
 
@@ -598,7 +600,9 @@ jobs:
           set -o pipefail   # un file troncato o una chiave sbagliata fermano il montaggio, anche se tar legge qualcosa
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV; mkdir -p lavoro/media
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in media.enc | tar -C lavoro/media -xf -
-          rm -f /tmp/k media.enc
+          bash lungo/veri-chiusi.sh apri lavoro /tmp/k
+          if [ -f tempi-veri.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in tempi-veri.enc -out tempi-veri.json; fi
+          rm -f /tmp/k media.enc tempi-veri.enc
       # 27/12: le stesse riprese per le immagini, solo se nel mix ce n e almeno una
       - name: Frasi vere di Dino
         if: fromJSON(inputs.dati).consegna != null && hashFiles('tempi-veri.json') != ''
@@ -696,6 +700,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C mix -xf -
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
           set +o pipefail
+          bash lungo/veri-chiusi.sh apri lavoro /tmp/k
           rm -f /tmp/k *.enc; mv uscita/scelta.json scelta.json
           node lungo/blocco.js video scelta.json   # 27/12 (audit): con Dino nel video e senza consegna cifrata ci si ferma qui, prima di ogni artefatto
           cp mix/veri-no.json veri-no.json 2>/dev/null || echo '{}' > veri-no.json

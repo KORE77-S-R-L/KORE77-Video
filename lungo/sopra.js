@@ -65,6 +65,9 @@ function prova() {
   as.strictEqual(e.pezzi[0].f1, e.pezzi[1].f0); as.ok(e.pezzi[2].f0 !== 258, 'bordo della terza spostato');
   const s = B.leggi(path.join(d, 's.mp4')), f = B.leggi(path.join(d, 'f.mp4')); as.strictEqual(f.length, s.length, 'stessi fotogrammi'); as.deepStrictEqual(B.difetti(f, s, e.pezzi), []);
   as.deepStrictEqual(SC.controlla(cop, T, path.join(d, 'f.mp4')), [], 'la scritta sta sopra le riprese');
+  // scritta non chiesta: nessun disegno in piu, e il controllo passa
+  as.ok(!/drawtext/.test(catena(e.pezzi, '', [])) && /drawtext/.test(catena(e.pezzi, 'x', [[0, 6]]))); const senza = Object.assign({}, cop); delete senza.scritta_ai;
+  as.deepStrictEqual(monta(path.join(d, 's.mp4'), senza, T, regia, d, path.join(d, 'q.mp4')).ko, []); as.deepStrictEqual(SC.controlla(senza, T, path.join(d, 'q.mp4')), []); as.ok(SC.controlla(cop, T, path.join(d, 'q.mp4')).length, 'nel video non c e');
   // sbagliate di proposito
   const no = (g, re, x) => { fs.rmSync(path.join(d, 'n.mp4'), { force: true }); const k = monta(path.join(d, 's.mp4'), cop, T, g, x || d, path.join(d, 'n.mp4')); as.ok(re.test(k.ko.join()) && !fs.existsSync(path.join(d, 'n.mp4')), re + ': ' + k.ko.join()); };
   no({ v: 1, pezzi: regia.pezzi.slice(0, 3) }, /3 riprese diverse/); no(regia, /R1: clip non leggibile/, os.tmpdir()); no({ v: 1, pezzi: [] }, /regia non valida/);
