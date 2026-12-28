@@ -167,14 +167,20 @@ jobs:
           node -e "const o=require('./video/prepara.js').voceDati({voce:{testi:['a b','c d','e f','g h','i j'], diz:[['lock-in','lochin']], dino:['lock-in']}}); if (!o || JSON.stringify(o.dino) !== JSON.stringify(['lock-in'])) { console.log('dino non arrivato nel voce.json dei reel'); process.exit(1); }"
           node -e "const c=require('./lungo/esempio.json'); c.scene[0].frasi=['troppo corta']; require('fs').writeFileSync('/tmp/ev2.json', JSON.stringify({inputs:{dati:JSON.stringify({id:'x', copione:c})}}))"
           r=0; node lungo/prepara.js /tmp/ev2.json /tmp/lav2 || r=$?; test "$r" = 3; grep -q "NON PASSA" /tmp/lav2/misura.json
-          mkdir -p /tmp/hf; (cd /tmp/hf; npm init -y > /dev/null; npm i --no-audit --no-fund gsap@3.15.0 > /dev/null)
+          mkdir -p /tmp/hf; (cd /tmp/hf; npm init -y > /dev/null; npm i --no-audit --no-fund gsap@3.15.0 puppeteer-core@26.3.0 > /dev/null)
           node -e "let t=0.8,s=[],f=[];for(const x of require('/tmp/lav/copione.json').scene){if(x.tipo==='capitolo'){s.push({start:t,dur:2.6});t+=2.6;continue}const a=t;for(const y of x.frasi){const d=y.split(' ').length*0.38;f.push({start:t,dur:d});t+=d+0.45}t+=0.6;if(x.tipo==='finale')t+=4.5;s.push({start:a,dur:t-a})}require('fs').writeFileSync('/tmp/tempi.json',JSON.stringify({dur:t,scene:s,frasi:f}))"
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/prog
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/montaggio.js /tmp/lav/copione.json /tmp/tempi.json /tmp/mini miniatura
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-mostra.js   # immagini della libreria: ogni ripiego provato rosso (25/12)
+          node lungo/prendi-estratti.js --prova   # ritiro cifrato dal sito: tentativi, gettone mai nel log, senza file resta la voce (27/12)
           node lungo/prova-estratti.js   # voce vera nel mix con file finti: volume, fondo, sincronia, ritorno alla voce (27/12)
+          bash lungo/privata.sh --prova   # consegna nel Drive privato: su GitHub resta solo il foglietto (27/12)
+          node lungo/blocco.js --prova   # volto di Dino mai in un artefatto in chiaro (27/12)
           node lungo/prova-artefatti.js   # niente voce, volto o media originali in chiaro fra gli artefatti (26/12)
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node lungo/prova-veri.js   # frasi vere di Dino con riprese finte: mai il volto sulla voce ricreata (27/12)
+          node lungo/controllo-finito.js --prova   # tracce, durata, salti e buchi del file finito (27/12)
+          node lungo/scene-finite.js --prova
+          NODE_PATH=/tmp/hf/node_modules node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
           node lungo/scritta.js --prova   # scritta della voce clonata: dalla prima frase clonata, mai su Dino, rosso se nel video non si vede (27/12)
           node -e "const p=require('./lungo/prepara.js').prepara,c=require('./lungo/esempio.json'),d=s=>p(Object.assign({id:'esempio-collaudo',copione:c},s===undefined?{}:{scritta_ai:s}));if(d().copione.scritta_ai!==undefined||d('').copione.scritta_ai!==undefined||d('Voce generata con AI').copione.scritta_ai!=='Voce generata con AI'||!d('<b>').ko)process.exit(1)"
@@ -203,6 +209,13 @@ jobs:
       - name: Dati di K-Hub
         id: dati
         run: node lungo/prepara.js "$GITHUB_EVENT_PATH" lavoro "$GITHUB_OUTPUT"
+      # 27/12: chiave e indirizzi si provano adesso, non dopo due ore di voce e montaggio
+      - name: Controllo della consegna privata
+        if: fromJSON(inputs.dati).consegna != null
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: |
+          mkdir -p ko /tmp/cc; node video/consegna.js controlla /tmp/cc || { echo "consegna privata: $(node -p "require('/tmp/cc/foglietto.json').motivo")" > ko/prepara.txt; exit 1; }
       # -nostdin (23/12 notte): dentro il while read ffmpeg leggeva le righe dopo e meta dei media sparivano (5 su 9 nel tutorial)
       # foto e clip di Pixabay: solo https, solo (sottodomini di) pixabay.com anche dopo i rinvii, al massimo 40 MB; di una clip si tiene
       # un fotogramma (lo sfondo delle scene e una foto tenue) e, per le scene con "mostra", la ripresa: al massimo 14 s, 1920x1080, 30 fps,
@@ -389,6 +402,14 @@ jobs:
       - name: Whisper per le frasi con la musica sotto
         timeout-minutes: 10
         run: pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt   # le stesse del collaudo dell esempio
+      # 27/12: riprese vere di Dino, cifrate, dal sito con un gettone chiuso nella busta di K-Hub. Quella che non arriva resta alla voce
+      - name: Frasi vere di Dino
+        if: fromJSON(inputs.dati).consegna != null
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node lungo/prendi-estratti.js veri
       - name: Frasi, musica e mix (un difetto del controllo ferma il video qui)
         timeout-minutes: 85
         env:
@@ -477,6 +498,9 @@ jobs:
           tar -C mix -cf /tmp/mix.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json; if [ -d mix/veri ]; then cp mix/veri/tempi.json tempi-veri.json; fi
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
+      - name: Nei difetti solo testi
+        if: ${{ !cancelled() }}
+        run: node lungo/blocco.js ko ko
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() || hashFiles('ko/audio.txt', 'ko/riparate-audio.json') != ''   # anche con il job riuscito: frasi da rifare dalla voce (24/12)
         with:
@@ -538,6 +562,14 @@ jobs:
           printf '%s' "$CV" > /tmp/k; chmod 600 /tmp/k; unset CV; mkdir -p lavoro/media
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in media.enc | tar -C lavoro/media -xf -
           rm -f /tmp/k media.enc
+      # 27/12: le stesse riprese per le immagini, solo se nel mix ce n e almeno una
+      - name: Frasi vere di Dino
+        if: fromJSON(inputs.dati).consegna != null && hashFiles('tempi-veri.json') != ''
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node lungo/prendi-estratti.js veri
       - name: Montaggio
         timeout-minutes: 60
         env:
@@ -566,6 +598,9 @@ jobs:
           rm -rf veri
           cp prog/capitoli.json prog/capitoli.txt prog/sottotitoli.srt .
           ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
+      - name: Nei difetti solo testi
+        if: ${{ !cancelled() }}
+        run: node lungo/blocco.js ko ko
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
@@ -622,6 +657,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in resa.enc | tar -C uscita -xf -
           set +o pipefail
           rm -f /tmp/k *.enc; mv uscita/scelta.json scelta.json
+          node lungo/blocco.js video scelta.json   # 27/12 (audit): con Dino nel video e senza consegna cifrata ci si ferma qui, prima di ogni artefatto
           cp mix/veri-no.json veri-no.json 2>/dev/null || echo '{}' > veri-no.json
           cp lavoro/copione.json copione-chiesto.json   # con i campi veri, per la nota a K-Hub
           if [ "$(node -p "require('./scelta.json').veri")" = true ]; then rm -rf mix-v; mv mix/veri mix-v; rm -rf mix; mv mix-v mix; node lungo/estratti.js copione lavoro/copione.json mix/tempi.json; fi
@@ -670,12 +706,17 @@ jobs:
         run: |
           set -o pipefail
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
+          node lungo/controllo-finito.js uscita/video.mp4 mix/tempi.json ko/finale.txt   # 27/12: tracce, durata, salti e buchi nel suono fermano qui
+          node lungo/scene-finite.js uscita/video.mp4 lavoro/copione.json mix/tempi.json uscita ko/finale.txt   # un fotogramma per ogni scena, a disegno finito (li guarda K-Hub)
           node lungo/estratti.js video uscita/video.mp4 frasi mix/tempi.json || { mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: suono' > ko/finale.txt; exit 1; }   # 27/12
           cp mix/voti-*.json frasi/ 2>/dev/null || true
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
           node lungo/estratti.js nota misura.json copione-chiesto.json mix/tempi.json veri-no.json scelta.json   # quali frasi vere ci sono, per la Nota di K-Hub
           python3 -c "import json, sys, os; d = json.load(open('misura.json')); ok = d['esito'] == 'PASSA'; os.makedirs('ko', exist_ok=True); ok or open('ko/finale.txt', 'w', encoding='utf-8').write(''.join(str(x) + chr(10) for x in d.get('non_passa', [])[:30])); sys.exit(0 if ok else 1)" || { [ -f ko/finale.txt ] && python3 tutorial/ko_sicuro.py lavoro/copione.json ko/finale.txt; exit 1; }
+      - name: Nei difetti solo testi
+        if: ${{ !cancelled() }}
+        run: node lungo/blocco.js ko ko
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
@@ -688,6 +729,8 @@ jobs:
       # 24/12: prima 40 MB senza compressione, K-Hub finiva la memoria nella ricomposizione (run 51579512033): parti piu piccole e zip
       # compresso, che Utilities.unzip apre come blob senza passare da un array JS. Fino a 10 parti (160 MiB, 6 minuti con margine).
       - name: Consegna (solo con esito PASSA)
+        env:
+          PRIVATA: ${{ fromJSON(inputs.dati).consegna != null }}
         run: |
           cp misura.json lavoro/registro.json uscita/
           cp mix/tempi.json /tmp/tempi.json; rm -rf frasi mix /tmp/tenuto.flac
@@ -696,13 +739,21 @@ jobs:
           python3 -c "import json; c = json.load(open('lavoro/copione.json', encoding='utf-8'))['scene']; t = json.load(open('/tmp/tempi.json'))['scene']; k = [j for j, x in enumerate(c) if x['tipo'] not in ('titolo', 'capitolo', 'finale')]; cap = [j for j, x in enumerate(c) if x['tipo'] == 'capitolo']; sc = [0] + cap[:1] + k[:1] + k[len(k) // 2:len(k) // 2 + 1] + [len(c) - 1]; sc = sorted(set(sc)); print(' '.join('%.2f' % (t[j]['start'] + 0.7 * t[j]['dur']) for j in sc))" > /tmp/punti
           n=0; for p in $(cat /tmp/punti); do n=$((n + 1)); ffmpeg -v error -y -ss $p -i uscita/video.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 uscita/verifica-$n.jpg; done
           ls -la uscita/verifica-*.jpg
+          if [ "$PRIVATA" = true ]; then exit 0; fi   # 27/12: tutto passa dal passo qui sotto, mai le parti in chiaro
           if [ -f lungo/consegna.pub ]; then bash lungo/consegna.sh uscita consegna; cat consegna/parti.json; exit 0; fi   # 25/12: cifrato, mai le parti in chiaro
+          node lungo/blocco.js video scelta.json   # da qui in poi i file sono in chiaro
           mkdir -p parti; split -b 16777216 -d -a 2 --numeric-suffixes=1 uscita/video.mp4 parti/p
           n=$(ls parti | wc -l); [ "$n" -le 10 ] || { echo "video di $n parti, oltre 10 (160 MiB)"; exit 1; }
           for i in $(seq 1 $n); do mkdir -p parti/$i; mv parti/p$(printf %02d $i) parti/$i/parte; done
           python3 -c "import json, os, hashlib; f = 'uscita/video.mp4'; h = hashlib.sha256(open(f, 'rb').read()).hexdigest(); json.dump({'n': $n, 'byte': os.path.getsize(f), 'sha256': h, 'parte_byte': 16777216}, open('uscita/parti.json', 'w'), indent=1)"
           rm -f uscita/video.mp4
           cat uscita/parti.json; ls -la uscita parti/*
+      - name: Consegna nel Drive privato
+        if: fromJSON(inputs.dati).consegna != null
+        timeout-minutes: 15
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: bash lungo/privata.sh uscita
       # nome che K-Hub non cerca: si apre a mano con la chiave privata
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: hashFiles('lungo/consegna.pub') != ''

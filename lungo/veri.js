@@ -10,7 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const RIQUADRO = { x: 1040, y: 60, w: 800, h: 900 };   // dove sta Dino, a destra: guarda verso le parole. Misura della ripresa nei reel, senza sgranarla
+const RIPRESA = { w: 800, h: 900 };   // misura delle riprese ritagliate da K-Hub, e la minima accettata
+// il volto nel video, senza il bordo (x, y, d), e il quadrato della ripresa che ci finisce dentro (dx, dy, lato): testa e cuffie intere, senza la parete di legno
+const CERCHIO = { x: 1556, y: 797, d: 232, bordo: 9, dx: 70, dy: 60, lato: 620 };
+const STRINGI = 0.83;   // quanto si stringe a sinistra l immagine sotto: tutta la libreria finisce prima del cerchio (misurato su ogni tipo, prova-cerchio.js)
 const TRACCE = 0.04;   // secondi fra l inizio dell immagine e quello del suono nella ripresa: oltre, le labbra sono fuori
 const SCARTO = 0.12;   // secondi fra la ripresa e la frase nel mix: oltre, l audio non e quello della ripresa
 
@@ -28,7 +31,7 @@ function frase(s) { const x = String(s || '').trim(), m = x.charAt(0).toUpperCas
 /** Fonte vera (audit, 26/12): comincia con il nome di Dino e dice dove. Solo gli id collaudo- delle prove possono averne una finta. */
 function fonteOk(id, fonte) { return /^collaudo-/.test(id) || /^Dino Allodi, \S/.test(String(fonte || '')); }
 /** Che cosa non va nella ripresa, vuoto se va bene: le stesse regole per l audio (estratti.js) e per l immagine. */
-function difetto(m) { return !m ? 'ripresa assente o non leggibile' : m.w < RIQUADRO.w || m.h < RIQUADRO.h ? `ripresa di ${m.w}x${m.h}, serve almeno ${RIQUADRO.w}x${RIQUADRO.h}` : m.sfasa > TRACCE ? `immagine e suono della ripresa partono a ${Math.round(m.sfasa * 1000)} ms di distanza` : ''; }
+function difetto(m) { return !m ? 'ripresa assente o non leggibile' : m.w < RIPRESA.w || m.h < RIPRESA.h ? `ripresa di ${m.w}x${m.h}, serve almeno ${RIPRESA.w}x${RIPRESA.h}` : m.sfasa > TRACCE ? `immagine e suono della ripresa partono a ${Math.round(m.sfasa * 1000)} ms di distanza` : ''; }
 /** Riprese da mostrare: { ok: [{ n, scena, f, e, file, d }], ripieghi: [{ scena, tipo, motivo }] }. */
 function scegli(cop, T, cartella) {
   const ok = [], ripieghi = [], audio = {}, visti = {};
@@ -54,24 +57,28 @@ function scegli(cop, T, cartella) {
   });
   return { ok, ripieghi };
 }
-/** Uno strato sopra tutto, a taglio netto: la frase fra virgolette e la fonte a sinistra, Dino nel riquadro a destra, mai specchiato. Le virgolette stanno solo qui. La scena sotto non cambia. */
+/** Dino nel cerchio in basso a destra, sempre lo stesso posto nei video lunghi (Orchestratore, 27/12; misure di google-profilo): mai specchiato, senza nome.
+ *  La fonte resta nei dati e non si scrive mai (regola di Dino). sopra: sotto c e un immagine della libreria, che montaggio.js ha gia stretto a sinistra;
+ *  se no la scena di sempre arriva fin li sotto, e al suo posto resta la frase fra virgolette. */
 function disegna(x, o) {
-  const { C, H, esc, corpo, el, tl, assets } = o, r2 = v => Math.round(v * 100) / 100, id = 'dv' + x.n, t = x.f.start;
+  const { C, H, esc, corpo, el, tl, assets, sopra } = o, r2 = v => Math.round(v * 100) / 100, id = 'dv' + x.n, t = x.f.start, Q = CERCHIO, s = Q.d / Q.lato, tempi = `data-start="${r2(t)}" data-duration="${r2(x.d)}"`;
   fs.copyFileSync(x.file, path.join(assets, id + '.mp4'));
-  const testo = frase(x.e.testo), v = String(x.e.fonte).indexOf(','), nome = v > 0 ? x.e.fonte.slice(0, v) : x.e.fonte, chi = nome === 'Dino Allodi' ? nome + ', founder di KORE77' : nome;
-  const resto = v > 0 ? x.e.fonte.slice(v + 1).trim() : '', dove = resto.charAt(0).toUpperCase() + resto.slice(1), Q = RIQUADRO;
-  el.push(`<div id="${id}" class="clip sc" data-start="${r2(t)}" data-duration="${r2(x.d)}" data-track-index="40" style="z-index:95;background:${C.fondo};">` +
-    `<div class="ab" style="left:0;top:0;width:${RIQUADRO.x}px;height:${H}px;display:flex;flex-direction:column;justify-content:center;padding:0 90px 40px 110px;">` +
-    `<div class="h2" id="${id}-t" style="font-size:${corpo(testo, 64, 44, 60)}px;line-height:1.2;">${esc('"' + testo + '"')}</div>` +
-    `<div id="${id}-r" style="width:120px;height:5px;margin:52px 0 30px;background:${C.oro};transform-origin:0 50%;"></div>` +
-    `<div style="font-family:Montserrat, sans-serif;font-weight:700;font-size:34px;color:${C.avorio};">${esc(chi)}</div>` +
-    (dove ? `<div class="txt" style="font-size:30px;margin-top:8px;">${esc(dove)}</div>` : '') + '</div></div>');
-  // muta: l audio vero e gia nel mix; elemento a se, come le clip della libreria
-  el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline data-start="${r2(t)}" data-duration="${r2(x.d)}" data-media-start="0" data-track-index="41" style="position:absolute;left:${Q.x}px;top:${Q.y}px;width:${Q.w}px;height:${Q.h}px;object-fit:cover;z-index:96;"></video>`);
-  tl.push(`tl.fromTo("#${id}-t", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, ${r2(t + 0.05)});`);
-  tl.push(`tl.fromTo("#${id}-r", { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power3.out" }, ${r2(t + 0.25)});`);
+  if (!sopra) {
+    const testo = frase(x.e.testo);
+    el.push(`<div id="${id}" class="clip sc" ${tempi} data-track-index="40" style="z-index:98;background:${C.fondo};">` +
+      `<div class="ab" style="left:0;top:0;width:1480px;height:${H}px;display:flex;flex-direction:column;justify-content:center;padding:0 0 40px 160px;">` +
+      `<div class="h2" id="${id}-t" style="font-size:${corpo(testo, 84, 56, 60)}px;line-height:1.2;">${esc('"' + testo + '"')}</div>` +
+      `<div id="${id}-r" style="width:120px;height:5px;margin:52px 0 0;background:${C.oro};transform-origin:0 50%;"></div></div></div>`);
+    tl.push(`tl.fromTo("#${id}-t", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, ${r2(t + 0.05)});`);
+    tl.push(`tl.fromTo("#${id}-r", { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power3.out" }, ${r2(t + 0.25)});`);
+  }
+  el.push(`<div id="${id}-c" class="clip" ${tempi} data-track-index="42" style="position:absolute;left:${Q.x - Q.bordo}px;top:${Q.y - Q.bordo}px;width:${Q.d + 2 * Q.bordo}px;height:${Q.d + 2 * Q.bordo}px;border-radius:50%;background:linear-gradient(135deg, #384a51 50%, #cbab62 50%);box-shadow:0 5px 18px rgba(20,30,36,.3);z-index:99;"></div>`);
+  // muta: l audio vero e gia nel mix; elemento a se, come le clip della libreria, tagliato a cerchio
+  el.push(`<video id="${id}-v" class="clip" src="assets/${id}.mp4" muted playsinline ${tempi} data-media-start="0" data-track-index="41" style="position:absolute;left:${r2(Q.x - Q.dx * s)}px;top:${r2(Q.y - Q.dy * s)}px;width:${r2(RIPRESA.w * s)}px;height:${r2(RIPRESA.h * s)}px;object-fit:cover;clip-path:circle(${Q.d / 2}px at ${r2((Q.dx + Q.lato / 2) * s)}px ${r2((Q.dy + Q.lato / 2) * s)}px);z-index:100;"></video>`);
 }
-module.exports = { scegli, disegna, leggi, frase, fonteOk, difetto, SCARTO, RIQUADRO };
+/** Quadrato dentro il cerchio nel video finito, e lo stesso pezzo nella ripresa: il controllo delle labbra confronta questi due. */
+const CONFRONTO = (() => { const q = CERCHIO, l = 2 * Math.floor(q.d * 0.336), k = q.lato / q.d, c = l * k; return { video: `crop=${l}:${l}:${q.x + (q.d - l) / 2}:${q.y + (q.d - l) / 2},`, ripresa: `scale=${RIPRESA.w}:${RIPRESA.h}:force_original_aspect_ratio=increase,crop=${RIPRESA.w}:${RIPRESA.h},crop=${Math.round(c)}:${Math.round(c)}:${Math.round(q.dx + (q.lato - c) / 2)}:${Math.round(q.dy + (q.lato - c) / 2)},` }; })();
+module.exports = { scegli, disegna, leggi, frase, fonteOk, difetto, SCARTO, RIPRESA, CERCHIO, CONFRONTO, STRINGI };
 // node lungo/veri.js tutte copione tempi cartella scelta.json: uscita 0 solo se ogni frase con l audio vero ha la sua ripresa
 if (require.main === module && process.argv[2] === 'tutte') {
   const [cop, T] = process.argv.slice(3, 5).map(f => JSON.parse(fs.readFileSync(f, 'utf8'))), x = scegli(cop, T, process.argv[5]), voluti = (T.veri || []).length, bene = voluti > 0 && x.ok.length === voluti, no = {};

@@ -19,6 +19,13 @@ assert.ok(carica.length > 15, 'artefatti letti: ' + carica.length);
 // anche la cache del repository e leggibile dai run degli altri: solo ffmpeg
 passi(yml).filter(p => /uses: actions\/cache/.test(p)).forEach(p => assert.ok(/\n +path: ~\/ffmpeg-statico\n/.test(p), 'cache non prevista: ' + p.slice(0, 200)));
 carica.forEach(a => { assert.ok(AMMESSI[a.nome], 'artefatto non previsto: ' + a.nome); a.percorsi.forEach(p => { assert.ok(AMMESSI[a.nome].indexOf(p) >= 0, `${a.nome}: percorso non previsto ${p}`); assert.ok(!/(^|\/)(media|veri)(\/|$)/.test(p), 'originali in chiaro: ' + p); }); });
+// 27/12 (audit): con Dino nel video niente esce in chiaro. Il blocco viene prima di ogni artefatto del lavoro finale e di nuovo prima delle parti; i difetti sono solo testi
+const finale = yml.split('\n  finale:\n')[1].split('\n  esito:\n')[0], VIDEO = 'node lungo/blocco.js video scelta.json';
+assert.ok(finale.indexOf(VIDEO) > 0 && finale.indexOf(VIDEO) < finale.indexOf('actions/upload-artifact@') && finale.indexOf(VIDEO) < finale.indexOf('tutorial/codifica.sh'), 'blocco prima degli artefatti');
+const consegna = passi(finale).filter(p => /name: Consegna \(solo/.test(p))[0]; assert.ok(consegna.lastIndexOf(VIDEO) > consegna.indexOf('lungo/consegna.sh uscita') && consegna.lastIndexOf(VIDEO) < consegna.indexOf('mkdir -p parti;'), 'blocco prima delle parti in chiaro');
+passi(finale).filter(p => p.indexOf(VIDEO) >= 0).forEach(p => assert.ok(!/continue-on-error/.test(p) && p.split('\n').filter(r => r.indexOf(VIDEO) >= 0).every(r => /^ {10}node lungo\/blocco\.js video scelta\.json( +#.*)?$/.test(r)), 'il blocco ferma il passo'));
+passi(finale).filter(p => /upload-artifact@/.test(p) && !/name: ko-/.test(p)).forEach(p => assert.ok(!/always\(\)|failure\(\)|cancelled\(\)/.test(p), 'artefatto anche dopo un errore: ' + p.slice(0, 200)));
+const tutti = passi(yml); tutti.forEach((p, i) => { if (/\n +name: ko-(audio|montaggio|finale)\n/.test(p)) assert.ok(/if: \$\{\{ !cancelled\(\) \}\}\n +run: node lungo\/blocco\.js ko ko/.test(tutti[i - 1]), 'difetti senza pulizia'); });
 // i passi veri, con cartelle e chiave finte
 const run = nome => { const p = passi(yml).filter(x => new RegExp('- name: ' + nome + '\\n').test(x)); assert.strictEqual(p.length, 1, nome); return p[0].split(/\n +run: \|\n/)[1].split('\n').filter(r => /^ {10}/.test(r)).map(r => r.slice(10)).join('\n'); };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'art-')), sh = (cosa, cv) => spawnSync('bash', ['-e', '-c', cosa.replace(/\/tmp\//g, './t/')], { cwd: dir, env: Object.assign({}, process.env, { CV: cv }), encoding: 'utf8' });

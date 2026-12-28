@@ -52,10 +52,10 @@ const prove = [
     let g = giro([v1], {}); assert.ok(!g.T && /assente/.test(g.no['collaudo-1'])); g = giro([Object.assign({}, v1, { durata: 3.4 })], { 'collaudo-1': F1 }); assert.ok(!g.T && /in elenco 3.4/.test(g.no['collaudo-1'])); g = giro([Object.assign({}, v1, { frase: 9 })], { 'collaudo-1': F1 }); assert.ok(!g.T && /non validi/.test(g.no['collaudo-1']));
   }],
   ['labbra: ripresa con l immagine spostata di 100 ms nel video, in avanti e indietro, si ferma; a posto passa, anche con l audio giusto', () => {
-    const d = path.join(base, 'imm'); fs.mkdirSync(d); const Q = require('./veri.js').RIQUADRO, t = 1.37, dai = x => path.join(d, x);
+    const d = path.join(base, 'imm'); fs.mkdirSync(d); const Q = require('./veri.js').CERCHIO, t = 1.37, dai = x => path.join(d, x);
     // il riquadro si muove come un volto: un disegno che scorre, poi video a 30 al secondo con la ripresa a 25 nel suo posto
     ff(['-f', 'lavfi', '-i', 'testsrc2=s=1000x1100:r=25:d=3', '-vf', 'boxblur=6,crop=800:900:100+60*sin(3*t):100+40*cos(2*t)', '-pix_fmt', 'yuv420p', dai('r.mp4')]);
-    const video = (nome, sposta) => { ff(['-f', 'lavfi', '-i', 'color=c=navy:s=1920x1080:r=30:d=6', '-itsoffset', String(t + sposta), '-i', dai('r.mp4'), '-filter_complex', `[0][1]overlay=${Q.x}:${Q.y}:eof_action=pass`, '-pix_fmt', 'yuv420p', '-crf', '20', dai(nome)]); return E.immagine(dai(nome), dai('r.mp4'), t, 3); };
+    const video = (nome, sposta) => { ff(['-f', 'lavfi', '-i', 'color=c=navy:s=1920x1080:r=30:d=6', '-itsoffset', String(t + sposta), '-i', dai('r.mp4'), '-filter_complex', `[1]crop=${Q.lato}:${Q.lato}:${Q.dx}:${Q.dy},scale=${Q.d}:${Q.d}[c];[0][c]overlay=${Q.x}:${Q.y}:eof_action=pass`, '-pix_fmt', 'yuv420p', '-crf', '20', dai(nome)]); return E.immagine(dai(nome), dai('r.mp4'), t, 3); };
     assert.strictEqual(video('ok.mp4', 0), ''); assert.ok(/fuori di -(80|100|120) ms/.test(video('dopo.mp4', 0.1)), 'dopo'); assert.ok(/fuori di (80|100|120) ms/.test(video('prima.mp4', -0.1)), 'prima');
     ff(['-f', 'lavfi', '-i', 'testsrc=s=800x900:r=25:d=3', '-pix_fmt', 'yuv420p', dai('altra.mp4')]); assert.ok(/non c e la ripresa/.test(E.immagine(dai('ok.mp4'), dai('altra.mp4'), t, 3)));
   }],

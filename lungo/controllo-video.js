@@ -58,7 +58,7 @@ function misura(b, fine) {
   if (basso / n > 0.05) ko.push(`poco contrasto nel ${Math.round(basso / n * 100)}% dei quadri`);
   return { ko, misure: { durata: dur, fermoMax: tratti.reduce((q, t) => Math.max(q, t[1] - t[0]), 0), quotaFerma: Math.round(oltre / dur * 100) / 100, movimentiFinti: finti, vuoti: vuoti.length, pocoContrasto: Math.round(basso / n * 100) / 100 } };
 }
-module.exports = { misura, N };
+module.exports = { misura, quadro, N, VUOTO_PX };
 
 if (require.main === module) {
   if (process.argv[2] === '--prova') {

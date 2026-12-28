@@ -24,7 +24,7 @@ function datiEvento() {
   try { const ev = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH || '', 'utf8')); return JSON.parse(ev.inputs.dati); }
   catch (e) { throw new Fermo('dati del lancio non leggibili'); }
 }
-/** { lancio, u: { nome: upload_id } } dai dati del lancio. Il lancio e anche dentro la parte cifrata: i due devono essere uguali. */
+/** { lancio, u: { nome: upload_id }, e: [estratti da ritirare, lungo/prendi-estratti.js] } dai dati del lancio. Il lancio e anche dentro la parte cifrata: i due devono essere uguali. */
 function apri(dati, chiave) {
   const c = dati && dati.consegna;
   if (!c || c.v !== 1 || !LANCIO_RE.test(String(c.lancio)) || !Array.isArray(c.blocchi) || !c.blocchi.length || c.blocchi.length > 60) throw new Fermo('consegna non valida nei dati');
@@ -34,9 +34,10 @@ function apri(dati, chiave) {
     x = JSON.parse(Buffer.concat(c.blocchi.map(b => crypto.privateDecrypt({ key: chiave, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(String(b), 'base64')))).toString('utf8'));
   } catch (e) { throw new Fermo('indirizzi non leggibili con questa chiave'); }
   const nomi = x && x.u && typeof x.u === 'object' ? Object.keys(x.u) : [];
-  if (process.env.GITHUB_ACTIONS) nomi.forEach(n => console.log('::add-mask::' + String(x.u[n]).replace(/[\r\n]/g, '')));
+  const e = x && Array.isArray(x.e) ? x.e : [];
+  if (process.env.GITHUB_ACTIONS) nomi.map(n => x.u[n]).concat(e.map(v => v && v.gettone).filter(Boolean)).forEach(v => console.log('::add-mask::' + String(v).replace(/[\r\n]/g, '')));
   if (!nomi.length || x.l !== c.lancio || nomi.some(n => !NOMI.test(n) || !ID_RE.test(String(x.u[n])))) throw new Fermo('indirizzi della consegna non validi');
-  return { lancio: c.lancio, u: x.u };
+  return { lancio: c.lancio, u: x.u, e };
 }
 /** Carica un file riprendendo da dove Drive e arrivato. Gli errori hanno solo il codice, mai la risposta ne l indirizzo. */
 async function carica(id, b, opz) {
@@ -163,4 +164,4 @@ if (require.main === module) {
     esegui(cosa === 'invia' ? 'invia' : 'controlla', process.argv[3] || '.', d, chiave, { base: BASE, pausa: 5000, tempo: 600000 }).then(ok => process.exit(ok ? 0 : 1));
   }
 }
-module.exports = { apri, NOMI };
+module.exports = { apri, NOMI, datiEvento };

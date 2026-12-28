@@ -48,6 +48,23 @@ def gravi(testo, sentito):
     return out
 
 
+# Frasi vere di Dino (audit, 27/12): oltre a quelle di gravi, condizioni, limiti e condizionali. "Se i dati non sono a posto" senza il "se"
+# diventa un'affermazione che Dino non ha fatto, e in una frase lunga il voto passa. Solo per le frasi vere: per la voce ricreata gravi resta com'e.
+VERE = set('se qualora purche finche quando ma pero senza mai nessuno nessuna nessun niente nulla quasi circa spesso volte puo possono tranne salvo magari'.split())
+CONDIZIONALE = re.compile(r'\w+(?:ebbe|ebbero|rei|remmo)')
+
+
+def vere(testo, sentito):
+    """Come gravi, con in piu le parole di VERE e i condizionali, ognuno uguale solo a se stesso. Una parola spostata conta come mancante e in piu."""
+    a, b = V.norm(V.unisci(testo)), V.ammesse(V.unisci(testo), V.unisci(sentito)); out = gravi(testo, sentito)
+    conta = lambda x: Counter(p for p in x if p not in CLASSI and (p in VERE or CONDIZIONALE.fullmatch(p)))
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == 'equal': continue
+        ca, cb = conta(a[i1:i2]), conta(b[j1:j2])
+        out += [(p, 'manca') for p in (ca - cb).elements()] + [(p, 'in piu') for p in (cb - ca).elements()]
+    return out
+
+
 def ferme(con, sola):
     """Le parole gravi lette male con la musica e anche nella voce sola."""
     return [x for x in con if x in sola]
@@ -92,6 +109,18 @@ def prova():
     assert g('Con duemila ordini.', 'Con dodicimila ordini.') == [('duemila', 'manca')] and g('Vale la metà.', 'Vale la.') == [('meta', 'manca')]
     assert not any(numero(p) for p in 'un uno una unita canali sito secondi meno settore unico ventola'.split()) and all(numero(p) for p in 'due sei ventuno ventotto centottanta duemilacinquecento'.split())
     assert g('Il know-how resta.', 'Il no wow resta.') == []   # variante approvata: niente "no"
+    # frasi vere di Dino: ogni parola tolta da una frase lunga ferma, mentre il voto da solo passerebbe
+    L = 'Il nostro gruppo di lavoro {} controlla i dati del catalogo e del magazzino prima di aprire il nuovo sito ai clienti.'
+    for p in ('se', 'qualora', 'purché', 'finché', 'quando', 'ma', 'però', 'senza', 'mai', 'nessuno', 'nessuna', 'niente', 'quasi', 'circa', 'spesso', 'a volte', 'può', 'potrebbe', 'dovrebbe',
+              'amplificherebbe', 'servirebbero', 'dovremmo', 'non', 'forse', 'solo', 'tre'):
+        con, sz = L.format(p), L.format('').replace('  ', ' ')
+        assert vere(con, con) == [], p
+        assert vere(con, sz) and vere(con, sz)[0][1] == 'manca' and V.voto(con, sz) >= V.SOGLIA, (p, vere(con, sz), V.voto(con, sz))
+        assert vere(sz, con) and all(x[1] == 'in piu' for x in vere(sz, con)), (p, vere(sz, con))
+        assert vere(con, L.format('oggi')), p
+    v10 = "Se i dati non sono a posto, inserire l'AI amplificherebbe ulteriormente il problema."   # il caso vero del 27/12
+    assert vere(v10, v10[3:]) == [('se', 'manca')] and g(v10, v10[3:]) == [] and vere(v10, v10.replace('ficherebbe', 'fica')) == [('amplificherebbe', 'manca')]
+    assert vere(v10, v10.replace('a posto', 'apposto')) == []   # sola grafia: decide il voto
     # video finito: ferma solo se manca anche nella voce sola
     n = t.replace('non ', ''); letture = []; sola = lambda s: lambda: letture.append(1) or s
     assert frase(7, 83.4, t, t, sola(n)) == ([], []) and not letture, 'voce sola riletta senza motivo'
