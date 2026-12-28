@@ -3,7 +3,7 @@
  * veri della voce, con lo stesso colore per tutti. Lavora solo se nei dati c e la regia; la durata e i fotogrammi del video non cambiano.
  *   node lungo/sopra.js monta <scheda.mp4> <copione.json> <tempi.json> <regia.json> <cartella delle clip> <uscita.mp4> <pezzi-finali.json> [motivi]
  *   node lungo/sopra.js --prova
- * Taglio netto fra due pezzi, dissolvenza di 6 fotogrammi con la scheda, spostata dove la scheda e ferma (lungo/bordi.js). La scritta della voce
+ * Taglio netto fra due pezzi, dissolvenza di 6 fotogrammi con la scheda, spostata dove la scheda e ferma, o taglio netto se non lo e mai (lungo/bordi.js). La scritta della voce
  * clonata si disegna qui, sopra i pezzi: con la regia la pagina non la mette. Una regola che non torna sui tempi veri ferma il video, con il motivo.
  */
 'use strict';
@@ -20,7 +20,7 @@ function catena(P, scritta, tt) {
   let g = `[0:v]fps=${FPS},format=yuv420p[b0];`;
   P.forEach((p, i) => {
     const n = p.f1 - p.f0, su = i && P[i - 1].f1 === p.f0, giu = P[i + 1] && P[i + 1].f0 === p.f1, e = [];
-    if (!su && p.f0 > 0) e.push(`fade=t=in:s=0:n=${X}:alpha=1`); if (!giu) e.push(`fade=t=out:s=${n - X}:n=${X}:alpha=1`);
+    if (!su && p.f0 > 0 && !p.n0) e.push(`fade=t=in:s=0:n=${X}:alpha=1`); if (!giu && !p.n1) e.push(`fade=t=out:s=${n - X}:n=${X}:alpha=1`);
     g += `[${i + 1}:v]fps=${FPS},scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,trim=end_frame=${n},setpts=PTS-STARTPTS,eq=saturation=0.82:contrast=1.03:gamma=${p.gamma},colorbalance=rm=0.02:bm=-0.02,` +
       `format=yuva420p${e.length ? ',' + e.join(',') : ''},setpts=PTS+${p.f0}/${FPS}/TB[p${i}];[b${i}][p${i}]overlay=eof_action=pass:format=auto[b${i + 1}];`;
   });

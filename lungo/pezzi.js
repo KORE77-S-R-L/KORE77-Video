@@ -65,9 +65,11 @@ function colloca(regia, cop, T) {
     if (resta && margine(q) - (q.f1 - q.f0) >= resta) q.f0 = p.f1; else if (resta) { const via = Math.ceil(MIN_SCHEDA * FPS) - resta; if (p.f1 - p.f0 - via >= MIN_PEZZO * FPS) p.f1 -= via; else ko.push(`scheda di ${(resta / FPS).toFixed(1)} s fra ${p.n} e ${q.n}`); }
   });
   const veri = (Array.isArray(T.veri) ? T.veri : []).map(v => T.frasi[v.n - 1]).filter(Boolean);
+  // accanto a una frase vera di Dino il pezzo lascia 0,3 s; se ci sta sopra, piu sotto si ferma tutto
+  veri.forEach(f => P.forEach(p => { const a = Math.floor((f.start - 0.3) * FPS), b = Math.ceil((f.start + f.dur + 0.3) * FPS); if (p.f0 < a && p.f1 > a && p.f1 <= (f.start + 0.05) * FPS) p.f1 = a; if (p.f1 > b && p.f0 < b && p.f0 >= (f.start + f.dur - 0.05) * FPS) p.f0 = b; }));
   P.forEach(p => {
     if (p.f1 - p.f0 < MIN_PEZZO * FPS) ko.push(`${p.n} dura ${((p.f1 - p.f0) / FPS).toFixed(1)} s`);
-    if (veri.some(f => p.f0 / FPS < f.start + f.dur + 0.3 && p.f1 / FPS > f.start - 0.3)) ko.push(`${p.n} copre una frase vera di Dino`);
+    if (veri.some(f => p.f0 / FPS < f.start + f.dur + 0.29 && p.f1 / FPS > f.start - 0.29)) ko.push(`${p.n} copre una frase vera di Dino`);
     if (p.f1 > T.dur * FPS) ko.push(`${p.n} oltre la fine`);
     p.massimo = p.f0 + margine(p);
   });
@@ -105,6 +107,7 @@ function prova() {
   // scheda di un attimo fra due pezzi: si chiude, e se non si puo il pezzo si accorcia
   c = colloca(G(R(1, 3, [3, 'listino']), R(2, 4, 4)), cop, T); as.strictEqual(c.pezzi[0].f1, c.pezzi[1].f0);
   c = colloca(G(R(1, 3, [3, 'listino'], { visto: [1, 4.8] }), R(2, 4, 4, { visto: [1, 5.8] })), cop, T); as.ok((c.pezzi[1].f0 - c.pezzi[0].f1) / 30 >= MIN_SCHEDA - 0.04, JSON.stringify(c));
+  c = colloca(G(R(1, 3, 3), R(2, 5, 5)), cop, Object.assign({ veri: [{ n: 4 }] }, T)); as.ok(!c.ko.length && c.pezzi[0].f1 / 30 <= frasi[3].start - 0.29 && c.pezzi[1].f0 / 30 >= frasi[3].start + frasi[3].dur + 0.29, 'accanto a Dino: 0,3 s di aria');
   as.ok(/copre una frase vera/.test(colloca(G(R(1, 3, 3)), cop, Object.assign({ veri: [{ n: 3 }] }, T)).ko.join())); as.ok(/sovrappone/.test(colloca(G(R(1, 3, 4), R(2, 4, 4)), cop, T).ko.join())); as.ok(/non corrispondono/.test(colloca(buona(), cop, { frasi: [], scene: [] }).ko.join()));
   // sbagliate di proposito: le regole
   const con = (...p) => regole(colloca(G(...p), cop, T).pezzi, T).ko.join('; ');

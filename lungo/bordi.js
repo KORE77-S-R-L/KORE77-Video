@@ -24,20 +24,23 @@ function leggi(f) {
 const fotogrammi = b => Math.floor(b.length / S);
 /** Quota (0-100) dei punti cambiati fra due fotogrammi. Oltre la fine: niente. */
 function cambia(b, m, n) { const N = fotogrammi(b); if (m < 0 || n < 0 || m >= N || n >= N) return 0; let c = 0; for (let i = 0; i < S; i++) if (Math.abs(b[m * S + i] - b[n * S + i]) > PX) c++; return 100 * c / S; }
-/** Quanto la scheda cambia sotto la dissolvenza di entrata che comincia a f0: i 2 fotogrammi prima contano per intero. */
-function entrata(b, f0) { let m = 0; for (let n = f0 - 2; n < f0 + X; n++) m = Math.max(m, cambia(b, n, n + 1) * Math.min(1, 1 - (n + 1 - f0) / X)); return m; }
+/** Quanto la scheda cambia sotto la dissolvenza di entrata che comincia a f0: i 2 fotogrammi prima contano per intero.
+ *  taglio: entra con un taglio netto, conta solo quello che si vede prima. */
+function entrata(b, f0, taglio) { let m = 0; for (let n = f0 - 2; n < f0 + (taglio ? -1 : X); n++) m = Math.max(m, cambia(b, n, n + 1) * Math.min(1, 1 - (n + 1 - f0) / X)); return m; }
 /** Lo stesso per la dissolvenza di uscita che finisce a f1. */
-function uscita(b, f1) { let m = 0; for (let n = f1 - X; n < f1; n++) m = Math.max(m, cambia(b, n, n + 1) * Math.min(1, (n + 1 - f1 + X) / X)); return m; }
+function uscita(b, f1, taglio) { let m = 0; if (taglio) return 0; for (let n = f1 - X; n < f1; n++) m = Math.max(m, cambia(b, n, n + 1) * Math.min(1, (n + 1 - f1 + X) / X)); return m; }
 const tocca = (P, i) => i > 0 && P[i - 1].f1 === P[i].f0;
 
-/** Sposta i bordi con la scheda dove la scheda e ferma, il meno possibile. min: fotogrammi minimi di un pezzo e di una scheda. Torna gli spostamenti. */
+/** Sposta i bordi con la scheda dove la scheda e ferma, il meno possibile; se non e mai ferma, taglio netto (n0 entrata, n1 uscita): sotto non resta niente. min: fotogrammi minimi di un pezzo e di una scheda. Torna gli spostamenti. */
 function assesta(P, b, min) {
   const N = fotogrammi(b), mosse = [];
   const cerca = (da, a, voto, ok) => { let meglio = null; for (let d = 0; d <= Math.max(-da, a); d++) for (const s of d ? [-d, d] : [0]) { if (s < da || s > a || !ok(s)) continue; const v = voto(s); if (v <= CALMO) return s; if (!meglio || v < meglio.v - 0.01) meglio = { v, s }; } return meglio ? meglio.s : 0; };
   P.forEach((p, i) => {
     const q = P[i - 1], r = P[i + 1];
-    if (p.f0 > 0 && !tocca(P, i)) { const s = cerca(-PRIMA, PRIMA, d => entrata(b, p.f0 + d), d => p.f0 + d > 0 && (!q || p.f0 + d - q.f1 >= min) && p.f1 - p.f0 - d >= min && p.f1 - d <= p.massimo); if (s) { p.f0 += s; p.massimo += s; mosse.push(`${p.n} entra ${s > 0 ? '+' : ''}${s}`); } }
-    if (!r || r.f0 !== p.f1) { const s = cerca(-PRIMA, DOPO, d => uscita(b, p.f1 + d), d => p.f1 + d <= Math.min(p.massimo, N) && p.f1 + d - p.f0 >= min && (!r || r.f0 - p.f1 - d >= min)); if (s) { p.f1 += s; mosse.push(`${p.n} esce ${s > 0 ? '+' : ''}${s}`); } }
+    if (p.f0 > 0 && !tocca(P, i)) { const s = cerca(-PRIMA, PRIMA, d => entrata(b, p.f0 + d), d => p.f0 + d > 0 && (!q || p.f0 + d - q.f1 >= min) && p.f1 - p.f0 - d >= min && p.f1 - d <= p.massimo); if (s) { p.f0 += s; p.massimo += s; mosse.push(`${p.n} entra ${s > 0 ? '+' : ''}${s}`); }
+      if (entrata(b, p.f0) > ENTRA) { p.n0 = true; mosse.push(`${p.n} entra con un taglio`); } }
+    if (!r || r.f0 !== p.f1) { const s = cerca(-PRIMA, DOPO, d => uscita(b, p.f1 + d), d => p.f1 + d <= Math.min(p.massimo, N) && p.f1 + d - p.f0 >= min && (!r || r.f0 - p.f1 - d >= min)); if (s) { p.f1 += s; mosse.push(`${p.n} esce ${s > 0 ? '+' : ''}${s}`); }
+      if (uscita(b, p.f1) > ESCE) { p.n1 = true; mosse.push(`${p.n} esce con un taglio`); } }
   });
   return mosse;
 }
@@ -52,8 +55,8 @@ function difetti(fin, base, P) {
   P.forEach((p, i) => {
     if (p.f1 > N) { ko.push(`${p.n}: oltre la fine del video`); return; }
     const su = tocca(P, i), giu = P[i + 1] && P[i + 1].f0 === p.f1;
-    if (p.f0 > 0 && !su) { const v = entrata(base, p.f0); if (v > ENTRA) ko.push(`${p.n}: a ${t(p.f0)} s si vede per un attimo un'altra scheda (${v.toFixed(1)})`); }
-    if (!giu && p.f1 < N) { const v = uscita(base, p.f1); if (v > ESCE) ko.push(`${p.n}: a ${t(p.f1)} s resta un'altra scheda sotto la dissolvenza (${v.toFixed(1)})`); }
+    if (p.f0 > 0 && !su) { const v = entrata(base, p.f0, p.n0); if (v > ENTRA) ko.push(`${p.n}: a ${t(p.f0)} s si vede per un attimo un'altra scheda (${v.toFixed(1)})`); }
+    if (!giu && p.f1 < N) { const v = uscita(base, p.f1, p.n1); if (v > ESCE) ko.push(`${p.n}: a ${t(p.f1)} s resta un'altra scheda sotto la dissolvenza (${v.toFixed(1)})`); }
     let s = 0, k = 0, d = 0;
     for (let n = p.f0 + X + 2; n < p.f1 - X - 2; n++) {
       if (netto(n)) ko.push(`${p.n}: taglio non previsto a ${t(n)} s`);
@@ -77,18 +80,19 @@ module.exports = { FPS, X, leggi, entrata, uscita, assesta, difetti, S, W, H };
 function prova() {
   const as = require('assert'), N = 300, q = (f, g) => { const b = Buffer.alloc(N * S); for (let n = 0; n < N; n++) for (let i = 0; i < S; i++) b[n * S + i] = f(n, i % W, Math.floor(i / W), g); return b; };
   const scheda = cambio => (n, x, y) => (y > 40 && x < 40 && n >= cambio ? 210 : x > 60 && y < 20 ? 200 : 60), clip = (n, x, y) => 120 + ((x * 3 + y * 5 + n) % 40);
-  const sopra = (b, P, filma) => { const o = Buffer.from(b); P.forEach((p, i) => { for (let n = p.f0; n < p.f1; n++) { const e = i && P[i - 1].f1 === p.f0 ? 1 : (n - p.f0) / X, u = P[i + 1] && P[i + 1].f0 === p.f1 ? 1 : (p.f1 - n) / X, a = Math.max(0, Math.min(1, e, u)); for (let k = 0; k < S; k++) o[n * S + k] = Math.round(b[n * S + k] * (1 - a) + filma(n, k % W, Math.floor(k / W)) * a); } }); return o; };
+  const sopra = (b, P, filma) => { const o = Buffer.from(b); P.forEach((p, i) => { for (let n = p.f0; n < p.f1; n++) { const e = i && P[i - 1].f1 === p.f0 ? 1 : p.n0 ? 1 : (n - p.f0) / X, u = P[i + 1] && P[i + 1].f0 === p.f1 || p.n1 ? 1 : (p.f1 - n) / X, a = Math.max(0, Math.min(1, e, u)); for (let k = 0; k < S; k++) o[n * S + k] = Math.round(b[n * S + k] * (1 - a) + filma(n, k % W, Math.floor(k / W)) * a); } }); return o; };
   const P = () => [{ n: 'R1', tipo: 'ripresa', f0: 60, f1: 120, massimo: 140 }, { n: 'R2', tipo: 'ripresa', f0: 120, f1: 180, massimo: 220 }];
   let b = q(scheda(250)); as.deepStrictEqual(difetti(sopra(b, P(), clip), b, P()), [], 'buono');
   // sbagliate di proposito
   b = q(scheda(60)); as.ok(/R1: a 2\.00 s si vede per un attimo/.test(difetti(sopra(b, P(), clip), b, P()).join()), 'resto in entrata');
   let p = P(); const m = assesta(p, b, 36); as.ok(m.length === 1 && p[0].f0 !== 60, 'bordo spostato: ' + m); as.deepStrictEqual(difetti(sopra(b, p, clip), b, p), [], 'dopo lo spostamento passa');
-  b = q(scheda(177)); as.ok(/R2: a 6\.00 s resta/.test(difetti(sopra(b, P(), clip), b, P()).join()), 'resto in uscita'); p = P(); assesta(p, b, 36); as.deepStrictEqual(difetti(sopra(b, p, clip), b, p), []);
+  b = q(scheda(179)); as.ok(/R2: a 6\.00 s resta/.test(difetti(sopra(b, P(), clip), b, P()).join()), 'resto in uscita'); p = P(); assesta(p, b, 36); as.deepStrictEqual(difetti(sopra(b, p, clip), b, p), []);
   b = q(scheda(250)); as.ok(/R1: taglio non previsto a 3\.00 s/.test(difetti(sopra(b, P(), (n, x, y) => (n >= 90 ? 250 - clip(n, x, y) + 40 * (x % 2) : clip(n, x, y))), b, P()).join()), 'taglio dentro la clip');
   as.ok(/troppo scura/.test(difetti(sopra(b, P(), (n, x, y) => 15 + ((x + n) % 9)), b, P()).join())); as.ok(/non si vede/.test(difetti(b, b, P()).join()));
   const v = P(); v[1].f0 = 130; as.ok(/lampo: scheda di 0\.33 s fra R1 e R2/.test(difetti(sopra(b, v, clip), b, v).join()));
   const l = q((n, x, y) => (n >= 45 && n < 300 ? 230 - scheda(250)(n, x, y) / 2 : scheda(250)(n, x, y))); as.ok(/lampo: scheda di 0\.50 s prima di R1/.test(difetti(sopra(l, P(), clip), l, P()).join()), 'taglio della scheda appena prima');
   as.strictEqual(difetti(b, b, []).length, 1); as.ok(/fotogrammi/.test(difetti(b.subarray(0, 200 * S), b, P()).join()));
+  b = q((n, x, y) => 60 + ((x * 7 + n * 9) % 90)); as.ok(difetti(sopra(b, P(), clip), b, P()).some(x => /si vede per un attimo/.test(x))); p = P(); assesta(p, b, 36); as.ok(p[0].n0 && p[1].n1, 'scheda mai ferma: taglio netto'); as.ok(!difetti(sopra(b, p, clip), b, p).some(x => /resta un'altra scheda/.test(x)));
   p = P(); p[0].massimo = 120; p[1].massimo = 180; b = q(scheda(177)); assesta(p, b, 36); as.ok(p[1].f1 <= 180, 'mai oltre il tratto guardato');
   as.throws(() => leggi('manca.mp4'), /non letto/); console.log('prova dei bordi: ok');
 }
