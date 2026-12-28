@@ -5,13 +5,14 @@
  * - da un quarto di secondo prima a uno dopo non si muove niente, letto dai tempi scritti nel progetto, con i punti piu corti e piu lunghi di standard e breve;
  * - nel taglio 3:4 della griglia i testi del primo punto entrano tutti, misurati in Chrome (HYPERFRAMES_BROWSER_PATH).
  * Reel senza scene e racconti: i secondi di sempre.
+ * CORSA=1: le stesse prove con il taglio veloce fra i punti acceso (video/taglio.js). Il punto esce in corsa 0,22 s dopo la copertina: fermo di sicuro fino a 0,2 (audit, 2026-12-27).
  */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
 const H = require('./hf-reel.js'), M = require('./scene'), storia = require('./storia.js'), tipi = require('./scene/catalogo.json').tipi, { VARIANTI, dati } = require('./prova-dati.js');
 const chrome = process.env.HYPERFRAMES_BROWSER_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
 const risorse = path.join(__dirname, '../tutorial/assets'), mus = path.join(__dirname, 'musica'), foto = process.argv[2];
-const FERMO = 0.25, BORDO = 8;   // secondi fermi prima e dopo (0,3 quasi ovunque: il minimo e propaga ed errore a fondi pieni nel reel breve piu corto); margine in px nel taglio
+const CORSA = process.env.CORSA ? { passaggio: 'corsa' } : {}, FERMO = 0.25, DOPO = process.env.CORSA ? 0.2 : FERMO, BORDO = 8;   // secondi fermi prima e dopo (0,3 quasi ovunque: il minimo e propaga ed errore a fondi pieni nel reel breve piu corto); margine in px nel taglio
 const SFONDO = /-mo-z$|^#b\d|^\.pf\d|^#logo|^#glow/;   // si muovono sempre un po e non sono testo: camera e fondi pieni, barra, alone
 // scene dove si muove ancora solo un segno che pulsa, con i testi gia fermi: il segnale della corsia ferma, la casella vuota (tempi delle scene lunghe: prova-tempi.js)
 const NOTE = { 'corsa corti': 1, 'corsa lunghi': 1, 'corsa sbaglia': 1, 'tabella corti': 1 };
@@ -31,16 +32,16 @@ for (const formato of ['reel', 'tiktok', 'pieno']) for (const t of Object.keys(t
   if (!no.length && M.controllaScena(s, r.d === 'breve' ? 'breve' : 'standard').length) { n--; continue; }   // il reel non la ammette (prova-tempi.js dice quali)
   if (no.length) { male(nome + ': dati della prova sbagliati, ' + no.join('; ')); continue; }
   const punto = { titolo: 'Titolo del punto da leggere', testo: 'Testo del punto, corto.' }, pieno = formato === 'pieno' ? { fondi: ['avorio', 'notte', 'avorio', 'oro', 'notte'] } : undefined;
-  const d = { id: 'prova', titolo: 'Titolo di prova', sottotitolo: '', occhiello: 'Prova', modello: 'notte', durata: r.d, punti: [punto, punto, punto], chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.', logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), mostra: { copertina: s, punti: [s, s, s], pieno } };
+  const d = { id: 'prova', titolo: 'Titolo di prova', sottotitolo: '', occhiello: 'Prova', modello: 'notte', durata: r.d, punti: [punto, punto, punto], chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.', logo: path.join(risorse, 'logo.png'), cuore: path.join(risorse, 'cuore.png'), mostra: Object.assign({ copertina: s, punti: [s, s, s], pieno }, CORSA) };
   storia.scegliMusica = () => r.m ? Object.assign({ volume: 1, da: 0 }, r.m, { file: finta }) : {};
   H.attivaTiktok(formato === 'tiktok', true);
   const dir = path.join(base, r === RITMI[0] ? 'p' + casi.length : 'q'), v = H.progetto(d, dir, 'reel'), c = H.copertinaMs(true) / 1000, m = new Set();
-  const vedi = (sel, al, t0) => { if (!SFONDO.test(sel) && t0 < c + FERMO && t0 + (al.duration === undefined ? 0.5 : al.duration) + (al.stagger || 0) * 4 > c - FERMO) m.add(sel); };
+  const vedi = (sel, al, t0) => { if (!SFONDO.test(sel) && t0 < c + DOPO && t0 + (al.duration === undefined ? 0.5 : al.duration) + (al.stagger || 0) * 4 > c - FERMO) m.add(sel); };
   new Function('tl', v.tl.join('\n'))({ to: vedi, fromTo: (sel, da, al, t0) => vedi(sel, al, t0), set() {}, seek() {} });
   if (m.size) { mosse.add(chiave); if (!NOTE[chiave] || [...m].some(q => !/-(p\d|x\d-\d)$/.test(q))) male(nome + ' a ' + c.toFixed(2) + ': si muove ' + [...m].join(', ')); }
   if (r === RITMI[0]) casi.push({ nome, dir, c, primo: pieno ? '#s-p1' : '#s-p0', file: [formato, t, misura].join('-') });
 }
-if (!process.env.TIPI) Object.keys(NOTE).forEach(k => { n++; if (!mosse.has(k)) male(k + ': ora e fermo, togliere da NOTE'); });
+if (!process.env.TIPI && !process.env.CORSA) Object.keys(NOTE).forEach(k => { n++; if (!mosse.has(k)) male(k + ': ora e fermo, togliere da NOTE'); });
 console.log('movimenti: ' + n + ' casi, ritmi ' + RITMI.map(r => r.d + ' ' + r.p).join(', ') + ', senza tratto fermo ' + mosse.size + ' scene');
 
 if (process.env.SOLO_TEMPI) { fs.rmSync(base, { recursive: true, force: true }); console.log((n - ko) + '/' + n); process.exit(ko ? 1 : 0); }

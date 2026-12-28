@@ -45,6 +45,7 @@ const y = leggi('video.yml'), voce = '            voce.json\n', guasti = {
   'video in chiaro con la consegna privata': y.replace("if: steps.dati.outputs.consegna != 'true'", 'if: always()'), 'resta 90 giorni': y.replace('retention-days: 1   #', 'retention-days: 90   #'),
   'artefatto nuovo': y.replace('      - name: Artefatto\n', '      - uses: actions/upload-artifact@v4\n        with:\n          name: x\n          path: lavoro\n\n      - name: Artefatto\n'), 'cache della musica': y.replace('path: ~/ffmpeg-statico', 'path: video/musica')
 };
+guasti['foglio del reel in chiaro'] = y.replace(voce, voce + '            foglio-reel.jpg\n');   // puo avere volti: solo consegna privata
 CON_VOCE.forEach(v => { guasti['torna ' + v] = y.replace(voce, voce + '            ' + v + '\n'); });
 const tar = leggi('taratura.yml'), chiaro = tar.split('tar-*.mp3.enc\n          retention').join('tar-*.mp3\n          retention');
 esito(chiaro !== tar && problemi('taratura.yml', chiaro).length === 2, 'si accorge: parole della taratura in chiaro, nei due artefatti');

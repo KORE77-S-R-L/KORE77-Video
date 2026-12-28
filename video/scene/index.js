@@ -21,6 +21,7 @@ const SULL_ORO = { fondo: '#C9A962', carta: '#FFFCF5', carta2: '#F6EEDD', bordo:
 const TEMI = { oro: SULL_ORO, notte: NOTTE, avorio: CHIARO, editoriale: CHIARO };
 const EV = require('./disegni/eventi.js');
 const { spariti } = require('./disegni/spariti.js');
+const TAGLIO = require('../taglio.js');
 const CAMPI = require('./catalogo.json').tipi;
 const SCENE = Object.create(null);   // senza prototipo: un tipo come constructor non esiste
 fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'index.js').sort().forEach(f => { const m = require('./' + f); SCENE[m.tipo] = m; });
@@ -64,7 +65,8 @@ function etichetta(h, q) { let n = 0; const v = q === 'dati' ? 'Dati' : 'Numeri'
  * l ordine non cambia mai. Fra un elemento e il successivo restano almeno PASSO secondi, o quelli di prima se erano meno; i tratti di c.tieni non scendono
  * sotto il loro minimo, e nei reel (o.scritta) ci arrivano se erano piu corti. Le altre scene non cambiano. Dove non basta: maxBreve in catalogo.json. I video con la voce (tempi) non si toccano. Prova: prova-tempi.js.
  */
-const LEGGI = 1.24, PASSO = 0.25;
+// con il taglio veloce l uscita comincia 0,3 prima (o.corre): si stringe l animazione, il testo fermo resta 1 secondo pieno
+const LEGGI = 1.24, PASSO = 0.25, leggi = o => o && o.corre ? 1 + TAGLIO.USCITA : LEGGI;
 /** Funzione t => nuovo t, crescente. inizi: quando entra ogni elemento; tieni: [da, a, minimo]. */
 function stringi(inizi, tieni, q, allunga) {
   const l = [...new Set([0].concat(inizi, ...tieni.map(x => [x[0], x[1]])))].sort((x, y) => x - y), n = [0];
@@ -79,8 +81,9 @@ function stringi(inizi, tieni, q, allunga) {
 function fineLibera(s, b, D, o, chi) {
   const [id, a, fermo] = chi || ['p', 0, false], v = disegna(id, s, b, a, D, fermo, o);
   const reel = !!(o && o.scritta), corti = reel && v.tieni.some(x => x[1] - x[0] < x[2] - 1e-6);
-  if (v.fine <= D - LEGGI + 1e-6 && !corti || Array.isArray(s.tempi)) return v;
-  for (let q = 1; q > 0.3; q -= 0.01) { v.stretta = stringi(v.inizi, v.tieni, q, reel); v.q = q; if (v.stretta(v.fine) <= D - LEGGI + 1e-6) break; }
+  const F = D - leggi(o) + 1e-6;
+  if (v.fine <= F && !corti || Array.isArray(s.tempi)) return v;
+  for (let q = 1; q > 0.3; q -= 0.01) { v.stretta = stringi(v.inizi, v.tieni, q, reel); v.q = q; if (v.stretta(v.fine) <= F) break; }
   return v;
 }
 
@@ -100,7 +103,7 @@ function disegna(id, s, b, a, D, fermo, o, stretta) {   // c.nota(w): spazio per
   const sposta = (al, t) => { const f = t + (al.duration === undefined ? 0.5 : al.duration); return stretta ? [Object.assign({}, al, { duration: Math.max(0.01, Math.round((stretta(f) - stretta(t)) * 1000) / 1000) }), stretta(t)] : [al, t]; };
   const c = {
     ev: (tipo, e) => { if (EV.TIPI.indexOf(tipo) < 0 || !mosse[e]) throw new Error('evento sbagliato: ' + tipo + ' ' + e); ev.push({ t: EV.visto(mosse[e]), tipo }); },
-    id, D, k: D / 4.5, tieni: (da, al, min) => tieni.push([da, al, min]), C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, reel: !!q.scritta, breve: !!q.breve, apre: !!q.apre, numeri: q.scritta === 'si' || q.scritta === 'dati', nota: w => q.scritta === 'si' || q.scritta === 'dati' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
+    id, D, k: D / 4.5, tieni: (da, al, min) => tieni.push(q.arriva && da < TAGLIO.FERMO ? [0, al, min + TAGLIO.FERMO] : [da, al, min]), C: TEMI[q.tema] || NOTTE, riga, esc, r2, fermo: !!fermo, reel: !!q.scritta, breve: !!q.breve, apre: !!q.apre, numeri: q.scritta === 'si' || q.scritta === 'dati', nota: w => q.scritta === 'si' || q.scritta === 'dati' ? 300 : w, nasc: fermo && !q.apre ? 'opacity:0;' : '', html: '',
     b: z === 1 ? b : { x: b.x / z, y: b.y / z, w: b.w / z, h: b.h / z },
     tw: (e, da, al, t) => { if (!entrati.has(e)) { entrati.add(e); inizi.push(t); } [al, t] = sposta(al, t); ferma(al, t); mosse[e] = { da, al, t }; tl.push(fermo ? `tl.set('#${id}-${e}', ${JSON.stringify(da)}, 0);` : `tl.fromTo('#${id}-${e}', ${JSON.stringify(da)}, ${JSON.stringify(al)}, ${r2(a + t)});`); },
     // struttura della scena (riquadri, nomi, valori di partenza): entra come tw; se la scena apre un reel verticale e gia al suo posto dal primo fotogramma e torna true (niente suono)
@@ -122,13 +125,13 @@ function disegna(id, s, b, a, D, fermo, o, stretta) {   // c.nota(w): spazio per
 // punto e apertura piu corti, con tutte le musiche (prova-tempi.js controlla che siano questi)
 const CORTI = { breve: [[3.19, false], [3.56, true]], standard: [[4.29, false], [5.41, true]] };
 /** Testi che spariscono a meta scena, con i secondi in cui si leggono (disegni/spariti.js). */
-function testiSpariti(s, D, o) { const tl = [], html = scena('p', s, { x: 72, y: 470, w: 888, h: 680 }, 0, D, tl, false, o); return spariti(s.tipo, html, tl, 'p'); }
+function testiSpariti(s, D, o) { const tl = [], html = scena('p', s, { x: 72, y: 470, w: 888, h: 680 }, 0, D, tl, false, o); return spariti(s.tipo, html, tl, 'p', o && o.arriva ? TAGLIO.FERMO : 0); }
 
 /**
  * Problemi di una scena (vuoto se va bene). reel: 'standard' o 'breve' (true vale breve): nessun testo sparisce prima di 1 secondo; nel breve alcuni elenchi hanno
  * meno righe (maxBreve) e alcuni tipi non si usano (soloStandard); promo non si usa in nessun reel (maiNeiReel). Senza reel (schede, video lunghi) niente di tutto questo.
  */
-function controllaScena(s, reel) {
+function controllaScena(s, reel, corsa) {   // corsa: { apre, arriva, corre } (inCorsa) per un punto con il taglio veloce, che entra gia pieno come un apertura
   const breve = reel === true || reel === 'breve', m = s && SCENE[s.tipo], ko = [];
   if (!m) return ['tipo sconosciuto'];
   // un errore nel controllo o nel disegno vale come dato non valido: mai un montaggio fermo
@@ -138,7 +141,7 @@ function controllaScena(s, reel) {
     if (!ko.length) scena('prova', s, { x: 130, y: 80, w: 820, h: 560 }, 0, 4.5, [], false, {});
     if (reel && CAMPI[s.tipo].maiNeiReel) ko.push('non si usa nei reel');
     else if (breve && CAMPI[s.tipo].soloStandard) ko.push('non si usa nel reel breve');
-    else if (reel && !ko.length) CORTI[breve ? 'breve' : 'standard'].forEach(([D, apre]) => testiSpariti(s, D, { apre, breve, scritta: 'si' }).forEach(x => { if (x.secondi < 0.98) ko.push(`nel reel ${breve ? 'breve' : 'standard'} "${x.testo}" resta leggibile solo ${x.secondi} s`); }));
+    else if (reel && !ko.length) CORTI[breve ? 'breve' : 'standard'].map(([D, apre]) => [D, { apre }]).concat(corsa ? [[CORTI[breve ? 'breve' : 'standard'][0][0], corsa]] : []).forEach(([D, come]) => testiSpariti(s, D, Object.assign({ breve, scritta: 'si' }, come)).forEach(x => { if (x.secondi < 0.98) ko.push(`nel reel ${breve ? 'breve' : 'standard'} "${x.testo}" resta leggibile solo ${x.secondi} s`); }));
   } catch (e) { ko.push('dati che la scena non riesce a disegnare'); }
   return ko;
 }
@@ -156,11 +159,15 @@ function limitiReel(s, breve) {
   return ko;
 }
 
+/** Con il taglio veloce, il punto k (0, 1, 2): chi arriva in corsa ha la struttura gia a schermo (apre), chi esce in corsa finisce un attimo prima. */
+const inCorsa = k => ({ apre: k > 0, arriva: k > 0, corre: k < 2 });
+
 /** Problemi dei dati di un reel (vuoto se vanno bene): con un problema il reel resta quello di sempre. */
 function controlla(d, reel) {
   const m = d && d.mostra;
   if (!m || !m.copertina || !Array.isArray(m.punti) || m.punti.length !== 3) return ['servono copertina e 3 punti'];
-  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, reel && (d.durata === 'breve' ? 'breve' : 'standard')).map(x => 'scena ' + i + ': ' + x)), []);
+  if (TAGLIO.sbagliato(m)) return [TAGLIO.sbagliato(m)];
+  return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, reel && (d.durata === 'breve' ? 'breve' : 'standard'), i && m.passaggio ? inCorsa(i - 1) : null).map(x => 'scena ' + i + ': ' + x)), []);
 }
 
-module.exports = { scena, fineLibera, scritte, css, font, controlla, controllaScena, limitiReel, testiSpariti, CORTI, TIPI: Object.keys(SCENE), TEMI };
+module.exports = { inCorsa, scena, fineLibera, scritte, css, font, controlla, controllaScena, limitiReel, testiSpariti, CORTI, TIPI: Object.keys(SCENE), TEMI };
