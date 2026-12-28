@@ -151,7 +151,7 @@ function main() {
   if (conMostra) MO.font(assets);
   const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri')), fineMostra = {};   // frasi vere di Dino: solo dove l audio e gia il suo
   // con la regia (riprese sopra le schede) si usano le schede nuove (lungo/schede.js); senza, tutto come sempre
-  const nuove = !cop.tema && !conMostra && fs.existsSync(path.join(qui, 'regia.json')), disegni = [];
+  const nuove = !cop.tema && !conMostra && fs.existsSync(path.join(qui, 'regia.json')), disegni = [], coperti = nuove ? (r => { try { return (r.pezzi ? require('./pezzi.js').colloca(r, cop, T).pezzi : []).map(p => [p.f0 / 30, p.f1 / 30]); } catch (e) { return []; } })(JSON.parse(fs.readFileSync(path.join(qui, 'regia.json'), 'utf8'))) : [];
   let nf = 0, capitolo = null;
   const capitoli = [{ t: 0, titolo: 'Introduzione' }];
   cop.scene.forEach((s, i) => {
@@ -182,7 +182,7 @@ function main() {
     }
     if (s.tipo === 'capitolo') { capitolo = s; capitoli.push({ t: sc.start, titolo: s.titolo }); }
     if (nuove) {
-      const q = SK.scena({ s, i, sc: i ? sc : { start: 0, dur: sc.start + sc.dur }, F, fine: fineSc, cop, tl, ultima: i === cop.scene.length - 1 });
+      const q = SK.scena({ s, i, sc: i ? sc : { start: 0, dur: sc.start + sc.dur }, F, fine: fineSc, cop, tl, coperti, ultima: i === cop.scene.length - 1 });
       disegni.push({ scena: i + 1, tipo: s.tipo, nuova: !q.ko, motivo: q.ko || '' });
       if (q.html) { el.push(q.html); return; }
     }

@@ -170,7 +170,7 @@
      6
     ],
     "fino": [
-     7
+     6
     ],
     "clip": {
      "id": "174003",
@@ -185,6 +185,26 @@
    },
    {
     "n": "R4",
+    "tipo": "ripresa",
+    "da": [
+     7
+    ],
+    "fino": [
+     7
+    ],
+    "clip": {
+     "id": "2340",
+     "url": "https://cdn.pixabay.com/video/2016/02/29/2340-157269921_large.mp4",
+     "pagina": "https://pixabay.com/videos/id-2340/",
+     "autore": "",
+     "visto": [
+      2,
+      18
+     ]
+    }
+   },
+   {
+    "n": "R5",
     "tipo": "ripresa",
     "da": [
      9
@@ -204,33 +224,34 @@
     }
    },
    {
-    "n": "R5",
+    "n": "R6",
     "tipo": "ripresa",
     "da": [
      11
     ],
     "fino": [
-     12
+     12,
+     "tutti"
     ],
     "clip": {
-     "id": "2340",
-     "url": "https://cdn.pixabay.com/video/2016/02/29/2340-157269921_large.mp4",
-     "pagina": "https://pixabay.com/videos/id-2340/",
+     "id": "57128",
+     "url": "https://cdn.pixabay.com/video/2020/11/23/57128-484330955_large.mp4",
+     "pagina": "https://pixabay.com/videos/id-57128/",
      "autore": "",
      "visto": [
-      2,
-      18
+      1,
+      12
      ]
     }
    },
    {
-    "n": "R6",
+    "n": "R7",
     "tipo": "ripresa",
     "da": [
      14
     ],
     "fino": [
-     15
+     14
     ],
     "clip": {
      "id": "87592",
@@ -240,6 +261,27 @@
      "visto": [
       0.3,
       20
+     ]
+    }
+   },
+   {
+    "n": "R8",
+    "tipo": "ripresa",
+    "da": [
+     15,
+     "modifica"
+    ],
+    "fino": [
+     15
+    ],
+    "clip": {
+     "id": "1058",
+     "url": "https://cdn.pixabay.com/video/2015/10/16/1058-142621439_large.mp4",
+     "pagina": "https://pixabay.com/videos/id-1058/",
+     "autore": "",
+     "visto": [
+      0.5,
+      11
      ]
     }
    }

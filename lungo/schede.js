@@ -89,7 +89,7 @@ const barra = (alta) => `<div class="k-b" style="height:${alta}px;">${[0, 1, 2].
 const CURSORE = id => `<svg id="${id}" class="ab" width="134" height="134" viewBox="0 0 24 24" style="left:-28px;top:-17px;z-index:40;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));"><path d="M5 3 L5 19 L9 15 L12 22 L15 20.5 L11.5 14 L18 14 Z" fill="#fff" stroke="#141C2B" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
 
 /** Contesto di una scena: tempi della voce e animazioni come righe della linea del tempo. */
-function contesto(id, i, s, sc, F, fine, tl, cop) {
+function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
   const a = sc.start, J = JSON.stringify;
   const c = { id, i, s, F, a, fine, D: fine - a, cop, h: [], sopra: [] };
   c.da = (sel, x, y, t) => tl.push(`tl.fromTo(${J(sel)}, ${J(x)}, ${J(y)}, ${r2(t)});`);
@@ -116,12 +116,22 @@ function contesto(id, i, s, sc, F, fine, tl, cop) {
     if (t.some(x => x == null) || new Set(t.map(x => r2(x))).size < k) t = nomi.map((_, j) => { if (!F.length) return a + 0.4 + j * 0.4; const da = F.length > k ? 1 : 0, pos = da + (j * (F.length - da)) / k, f = F[Math.floor(pos)]; return f.start + f.dur * (0.1 + 0.8 * (pos - Math.floor(pos))); });
     return t.map(x => r2(Math.max(a + 0.35, Math.min(x, fine - fermo))));
   };
+  /** Tratto piu lungo della scena in cui la scheda si vede, fra una ripresa e l altra: i passaggi chiave si mettono qui. */
+  c.visibile = () => { let x = a, m = [a, fine], l = 0; for (const [p, q] of (coperti || []).filter(z => z[1] > a && z[0] < fine).concat([[fine, fine]])) { if (p - x > l) { l = p - x; m = [x, p]; } x = Math.max(x, q); } return m; };
   c.fineVoce = F.length ? F[F.length - 1].start + F[F.length - 1].dur : fine;
   c.titolo = (s_, w) => { const x = adatta(s_, w || 1680, 76, 44, 1, MX); c.h.push(testo(x, 'k-m', `left:${MARGINI.x0}px;top:${MARGINI.y0 + 6}px;color:${c.fondo === 'notte' ? K.carta : K.testo};`)); return MARGINI.y0 + 6 + x.px * 1.1 + 40; };
   return c;
 }
 /** Ordine in cui le voci si accendono, con la fine di ognuna: l attimo in cui parte la prossima, o la fine della voce. */
 const turni = (t, fine) => t.map((x, j) => ({ j, t: x })).sort((p, q) => p.t - q.t).map((x, n, l) => ({ j: x.j, t: x.t, u: n < l.length - 1 ? l[n + 1].t : fine }));
+
+/** Se una scena prima ha mostrato un valore diverso per la fonte e per ogni voce attorno, la mappa li porta tutti a quello della fonte. null se non e questo il caso. */
+function allinea(cop, i, s) {
+  if (s.attorno.length > 4) return null;
+  const v = [].concat(...cop.scene.slice(0, i).filter(x => x.tipo === 'valori').map(x => x.voci)), di = n => (v.find(x => nudo(x[0]) === nudo(n)) || [])[1], centro = di(s.centro), l = s.attorno.map(di);
+  if (!centro || !/^\d[\d.,]*\s*€$/.test(centro) || l.some(x => !x || !/€$/.test(x)) || l.every(x => x === centro)) return null;
+  return { c: adatta(centro, 550, 104, 40, 1, MX), n: adatta(centro, 420, 88, 40, 1, MX), v: insieme(l, 420, 88, 40, 1, MX) };
+}
 
 const SCHEDE = {
   /** Il numero che cresce: una finestra per canale, il dato in caricamento finche la voce non lo dice, poi le cifre girano fino al valore. */
@@ -218,23 +228,25 @@ const SCHEDE = {
   schema(c) {
     c.fondo = 'notte';
     const { s, id, a } = c, k = s.attorno.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, y1 = 910, due = k > 4, w = due ? 470 : 640, t = c.momenti(s.attorno), T = turni(t, c.fine), nn = insieme(s.attorno, w - 200, 54, 24, 2, MX), cw = due ? 500 : 620, cx = due ? 710 : MARGINI.x0, cy = (y0 + y1) / 2;
-    const lati = s.attorno.map((_, j) => (due ? j % 2 : 1)), conta = [lati.filter(x => !x).length, lati.filter(x => x).length], visti = [0, 0]; let linee = '', carte = '';
+    const P0 = allinea(c.cop, c.i, s), lati = s.attorno.map((_, j) => (due ? j % 2 : 1)), conta = [lati.filter(x => !x).length, lati.filter(x => x).length], visti = [0, 0]; let linee = '', carte = '';
     const chT = Math.min(620, y1 - y0), ce = adatta(s.centro, cw - 70, 84, 34, 2, MX);
     s.attorno.forEach((n, j) => {
       const d = lati[j], q = visti[d]++, h = Math.min(250, (y1 - y0) / conta[d]), y = cy + (q - conta[d] / 2) * h + h / 2, x = d ? 1810 - w : MARGINI.x0, sx = d ? cx + cw - 10 : cx + 10, ex = d ? x + 6 : x + w - 6, sy = cy + (q - (conta[d] - 1) / 2) * 90, mx = (sx + ex) / 2, P = `M${r2(sx)} ${r2(sy)} C${r2(mx)} ${r2(sy)} ${r2(mx)} ${r2(y)} ${r2(ex)} ${r2(y)}`;
       linee += `<path d="${P}" stroke="${K.oro}" stroke-opacity="0.28" stroke-width="26"/><path id="${id}-l${j}" d="${P}" stroke="${K.oro}" stroke-width="12" stroke-dasharray="34 26" stroke-linecap="round"/>`;
       c.da(`#${id}-l${j}`, { strokeDashoffset: 0 }, { strokeDashoffset: -r2(Math.round(c.D * 3) * 60), duration: c.D, ease: 'none' }, a);
-      carte += `<div class="k-c" id="${id}-n${j}" style="left:${x}px;top:${r2(y - (h - 34) / 2)}px;width:${w}px;height:${r2(h - 34)}px;">${icona(iconaDi(n), 110, K.oroScuro, `left:36px;top:${r2((h - 34 - 110) / 2)}px;`)}${testo(nn[j], 'k-m', `left:176px;top:${r2((h - 34 - nn[j].px * 1.1 * nn[j].righe.length) / 2)}px;color:${K.testo};`)}<div class="ab" id="${id}-f${j}" style="left:0;bottom:0;width:100%;height:12px;background:${K.ok};transform-origin:0 50%;transform:scaleX(0);"></div></div>`;
+      carte += `<div class="k-c" id="${id}-n${j}" style="left:${x}px;top:${r2(y - (h - 34) / 2)}px;width:${w}px;height:${r2(h - 34)}px;">${icona(iconaDi(n), 110, K.oroScuro, `left:36px;top:${r2((h - 34 - 110) / 2)}px;`)}${testo(nn[j], 'k-m', `left:176px;top:${r2(P0 ? 24 : (h - 34 - nn[j].px * 1.1 * nn[j].righe.length) / 2)}px;color:${K.testo};`)}${P0 ? `<div class="ab k-m" id="${id}-pv${j}" style="left:176px;top:${r2(h - 34 - 108)}px;line-height:1;font-size:${P0.v[j].px}px;color:${K.ko};white-space:nowrap;">${esc(P0.v[j].righe[0])}</div><div class="ab k-m" id="${id}-pn${j}" style="left:176px;top:${r2(h - 34 - 108)}px;line-height:1;color:${K.ok};opacity:0;">${rullo(id + '-pr' + j, P0.n).h}</div>` : ''}<div class="ab" id="${id}-f${j}" style="left:0;bottom:0;width:100%;height:12px;background:${K.ok};transform-origin:0 50%;transform:scaleX(0);"></div></div>`;
       c.da(`#${id}-n${j}`, { x: d ? 300 : -300, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'power4.out' }, a + 0.1 + j * 0.12);
     });
     // la fonte: il dato cambia qui (una riga alla volta si riscrive), poi parte
-    const rg = 5, ry = 250 + (ce.righe.length - 1) * ce.px, rh = (chT - ry - 40) / rg;
+    const rg = P0 ? 3 : 5, ry = 250 + (ce.righe.length - 1) * ce.px, rh = (chT - ry - 40) / rg;
     let f = barra(62) + icona(iconaDi(s.centro) === 'scheda' ? 'archivio' : iconaDi(s.centro), 120, K.oroScuro, 'left:35px;top:92px;') + testo(ce, 'k-m', `left:${cw < 560 ? 35 : 180}px;top:${cw < 560 ? 220 : 108}px;color:${K.testo};`);
     const cc = cw < 560 ? null : adatta(s.centro, cw - 220, 76, 30, 2, MX); if (cc) f = barra(62) + icona(iconaDi(s.centro) === 'scheda' ? 'archivio' : iconaDi(s.centro), 120, K.oroScuro, 'left:35px;top:96px;') + testo(cc, 'k-m', `left:180px;top:${r2(156 - cc.px * 0.55 * cc.righe.length)}px;color:${K.testo};`);
-    const yy = cc ? 260 : 220 + ce.righe.length * ce.px * 1.1 + 30, rr = (chT - yy - 34) / rg;
+    const yy = (cc ? 260 : 220 + ce.righe.length * ce.px * 1.1 + 30) + (P0 ? 130 : 0), rr = (chT - yy - 34) / rg;
+    if (P0) f += `<div class="ab k-m" style="left:35px;top:${r2(yy - 134)}px;font-size:${P0.c.px}px;line-height:1;color:${K.ok};white-space:nowrap;">${esc(P0.c.righe[0])}</div>`;
     for (let q = 0; q < rg; q++) f += `<div class="k-sk" style="left:35px;top:${r2(yy + q * rr)}px;width:${cw - 70}px;height:${r2(rr - 16)}px;"><div class="ab" id="${id}-d${q}" style="left:0;top:0;height:100%;width:${[78, 52, 66, 88, 60][q]}%;background:${K.oro};border-radius:16px;transform-origin:0 50%;"></div></div>`;
     for (let q = 0, x = a + 0.3; x < c.fine - 0.9; q++, x += 0.9) c.da(`#${id}-d${q % rg}`, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'power2.out', immediateRender: false }, x);
     c.h.push(`<svg class="ab" style="left:0;top:0;" width="1920" height="1080" fill="none">${linee}</svg><div class="k-c" id="${id}-ce" style="left:${cx}px;top:${r2(cy - chT / 2)}px;width:${cw}px;height:${chT}px;box-shadow:0 0 0 6px ${K.oro},0 26px 60px rgba(4,9,20,.4);">${f}</div>${carte}`);
+    if (P0) { const [p, q] = c.visibile(); s.attorno.forEach((_, j) => { const x = p + (q - p) * (0.22 + (0.55 * j) / k); c.to(`#${id}-pv${j}`, { opacity: 0, y: -40, duration: 0.2, ease: 'power2.in' }, x - 0.2); c.to(`#${id}-pn${j}`, { opacity: 1, duration: 0.1 }, x); c.gira(`.${id}-pr${j}`, x); c.to(`#${id}-n${j}`, { boxShadow: `0 0 0 8px ${K.ok}, 0 26px 60px rgba(4,9,20,0.38)`, duration: 0.25 }, x + 0.9); }); }
     T.forEach(({ j, t: x, u }) => { c.to(`#${id}-n${j}`, { scale: 1.05, duration: 0.3, ease: 'power3.out' }, x); c.to(`#${id}-f${j}`, { scaleX: 1, duration: Math.max(0.5, Math.min(2.5, u - x)), ease: 'none' }, x); c.to(`#${id}-n${j}`, { scale: 1, duration: 0.3, ease: 'power2.inOut' }, Math.min(u, x + 2.5)); });
   },
 
@@ -291,21 +303,22 @@ const SCHEDE = {
   /** La chiusura: l indirizzo si scrive nella barra, il cursore apre l articolo del video, poi il cuore di sempre. */
   finale(c) {
     c.fondo = 'avorio';
-    const { id, a, cop, F } = c, url = 'kore77.com', fin = c.fine, c0 = fin - 4, v1 = F.length > 1 ? F[F.length - 1].start : a + 1.4, clic = Math.min(v1 + 0.6, c0 - 1), t = adatta(cop.titolo, 940, 104, 48, 4, MX);
+    const { id, a, cop, F } = c, url = 'kore77.com', fin = c.fine, c0 = fin - 2.9, v1 = F.length > 1 ? F[F.length - 1].start : a + 1.4, clic = Math.min(v1 + 0.6, c0 - 1), scr = (c.s.frasi || []).slice(0, F.length > 1 ? -1 : 0).findIndex(x => /scriv(et|i)/i.test(x)), cap = cop.scene.filter(x => x.tipo === 'capitolo' && x.titolo).map(x => x.titolo).slice(0, 3), t = adatta(cop.titolo, 940, 104, 48, 4, MX);
     c.h.push(`<div class="k-c" id="${id}-w" style="left:${MARGINI.x0}px;top:84px;width:1700px;height:830px;">${barra(128)}<div class="ab" style="left:130px;top:20px;width:1530px;height:88px;border-radius:44px;background:${K.carta};"></div>${icona('cerca', 50, K.oroScuro, 'left:160px;top:39px;')}` +
       `<div class="ab k-m" style="left:236px;top:27px;font-size:62px;color:${K.testo};">${[...url].map((x, j) => `<span class="${id}-k${j}" style="opacity:0;">${x}</span>`).join('')}</div>` +
       `<div class="ab" id="${id}-ca" style="left:0;top:128px;width:1700px;height:10px;background:${K.oro};transform-origin:0 50%;transform:scaleX(0);"></div>` +
-      `<img class="ab" id="${id}-lo" src="assets/logo.png" style="left:350px;top:310px;width:1000px;">` +
+      `<img class="ab" id="${id}-lo" src="assets/logo.png" style="left:350px;top:${scr >= 0 ? 230 : 310}px;width:1000px;clip-path:polygon(0 0, 100% 0, 100% 65%, 24.81% 65%, 24.81% 100%, 0 100%);">${scr >= 0 ? `<div class="ab k-m" id="${id}-he" style="left:0;top:590px;width:1700px;text-align:center;font-size:104px;color:${K.testo};">hello@kore77.com</div>` : ''}` +
       `<div class="ab" id="${id}-pa" style="left:0;top:138px;width:1700px;height:692px;opacity:0;background:${K.carta};"><div class="ab" style="left:60px;top:52px;width:520px;height:580px;border-radius:24px;background:${K.sabbia};"><img class="ab" src="assets/cuore.png" style="left:130px;top:150px;width:260px;"></div>` +
-      `<div class="ab k-m" style="left:650px;top:56px;font-size:44px;color:${K.oroScuro};">Insights</div>${testo(t, 'k-m', `left:650px;top:136px;color:${K.testo};" id="${id}-ti`)}${[0, 1, 2].map(q => `<div class="k-sk" style="left:650px;top:${r2(180 + t.righe.length * t.px * 1.1 + q * 54)}px;width:${[940, 860, 640][q]}px;height:30px;"><div class="k-lu ${id}-u"></div></div>`).join('')}</div></div>`);
+      `<div class="ab k-m" style="left:650px;top:56px;font-size:44px;color:${K.oroScuro};">Insights</div>${testo(t, 'k-m', `left:650px;top:136px;color:${K.testo};" id="${id}-ti`)}${insieme(cap.length ? cap : ['x'], 860, 46, 26, 1, IB).slice(0, cap.length).map((x, q) => `<div class="ab" id="${id}-ri${q}" style="left:650px;top:${r2(190 + t.righe.length * t.px * 1.1 + q * 84)}px;"><div class="ab" style="left:0;top:${r2(x.px * 0.64 - 11)}px;width:22px;height:22px;border-radius:11px;background:${K.oro};"></div>${testo(x, 'k-i', `left:50px;top:0;color:${K.testo};`)}</div>`).join('')}</div></div>`);
     const ba = Math.max(1, clic - a - 1.2) / url.length; [...url].forEach((_, j) => c.set(`.${id}-k${j}`, { opacity: 1 }, a + 0.35 + j * Math.min(0.2, ba)));
     c.da(`#${id}-lo`, { scale: 1.25 }, { scale: 1, duration: 0.6, ease: 'expo.out' }, a);
     c.cursore([[clic, 1000, 190]], clic + 0.5);
-    c.to(`#${id}-ca`, { scaleX: 1, duration: 0.55, ease: 'power1.inOut' }, clic); c.set(`#${id}-pa`, { opacity: 1 }, clic + 0.55); c.da(`#${id}-pa`, { y: 120 }, { y: 0, duration: 0.45, ease: 'power4.out' }, clic + 0.55); c.attesa(`.${id}-u`, clic + 0.6, c0 + 0.6);
-    c.sopra.push(`<div class="ab" id="${id}-v" style="left:0;top:0;width:1920px;height:1080px;background:${K.avorio};opacity:0;z-index:50;"></div><img id="${id}-cu2" class="ab" src="assets/cuore.png" style="left:750px;top:300px;width:420px;opacity:0;z-index:51;">`);
-    c.to(`#${id}-v`, { opacity: 1, duration: 0.4, ease: 'power1.inOut' }, c0); c.da(`#${id}-cu2`, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.45, ease: 'power3.out' }, c0 + 0.25);
-    [c0 + 1.1, c0 + 2.1].forEach(x => { c.to(`#${id}-cu2`, { scale: 1.12, duration: 0.09 }, x); c.to(`#${id}-cu2`, { scale: 1, duration: 0.14 }, x + 0.09); c.to(`#${id}-cu2`, { scale: 1.07, duration: 0.08 }, x + 0.26); c.to(`#${id}-cu2`, { scale: 1, duration: 0.16 }, x + 0.34); });
-    c.to(`#${id}-cu2`, { opacity: 0, duration: 0.5 }, fin - 0.6);
+    c.to(`#${id}-ca`, { scaleX: 1, duration: 0.55, ease: 'power1.inOut' }, clic); c.set(`#${id}-pa`, { opacity: 1 }, clic + 0.55); c.da(`#${id}-pa`, { y: 120 }, { y: 0, duration: 0.45, ease: 'power4.out' }, clic + 0.55); cap.forEach((_, q) => c.da(`#${id}-ri${q}`, { x: 230, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, clic + 1 + q * Math.min(0.9, (c0 - clic - 1.4) / 3)));
+    if (scr >= 0) c.sorge(`#${id}-he`, F[scr].start + F[scr].dur * 0.6, 70);
+    c.sopra.push(`<div class="ab" id="${id}-v" style="left:0;top:0;width:1920px;height:1080px;background:${K.avorio};opacity:0;z-index:50;"></div><img id="${id}-cu2" class="ab" src="assets/cuore.png" style="left:670px;top:205px;width:580px;opacity:0;z-index:51;">`);
+    c.to(`#${id}-v`, { opacity: 1, duration: 0.2, ease: 'none' }, c0); c.da(`#${id}-cu2`, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.45, ease: 'power3.out' }, c0 + 0.2);
+    [c0 + 0.75, c0 + 1.55].forEach(x => { c.to(`#${id}-cu2`, { scale: 1.12, duration: 0.09 }, x); c.to(`#${id}-cu2`, { scale: 1, duration: 0.14 }, x + 0.09); c.to(`#${id}-cu2`, { scale: 1.07, duration: 0.08 }, x + 0.26); c.to(`#${id}-cu2`, { scale: 1, duration: 0.16 }, x + 0.34); });
+    c.to(`#${id}-cu2`, { opacity: 0, duration: 0.3 }, fin - 0.35);
   },
 };
 
@@ -313,7 +326,7 @@ const SCHEDE = {
 function scena(o) {
   const { s, i, sc, F, fine, cop, ultima } = o, id = 'k' + i, tl = [];
   if (!SCHEDE[s.tipo]) return { ko: 'tipo ' + s.tipo };
-  const c = contesto(id, i, s, sc, F, fine, tl, cop);
+  const c = contesto(id, i, s, sc, F, fine, tl, cop, o.coperti);
   try { SCHEDE[s.tipo](c); } catch (e) { if (e instanceof NonCiSta) return { ko: 'testo troppo lungo: ' + e.message }; throw e; }
   // stacco: si esce verso sinistra accelerando e si entra dalla stessa parte in frenata (cut-the-curve), una sola direzione per tutto il video
   if (i && s.tipo !== 'capitolo') c.da(`#${id}-k`, { x: 230, opacity: 0.35 }, { x: 0, opacity: 1, duration: 0.36, ease: 'power4.out' }, sc.start);
@@ -334,6 +347,8 @@ function prova() {
   ok('un testo che non ci sta lascia la scena di sempre e nessuna animazione a meta', () => { const r = una({ tipo: 'elenco', titolo: 'x', frasi: ['a b c'], voci: [['Precipitevolissimevolmente'.repeat(4), ''], ['b', '']] }); assert(r.ko && !r.html && !r.tl.length); });
   ok('ogni voce si accende quando la voce la nomina', () => { const F = [{ start: 10, dur: 10 }], r = una({ tipo: 'valori', frasi: ['Sul sito costa cinquanta euro, sul marketplace costa sessanta euro'], voci: [['Sito', '50 €'], ['Marketplace', '60 €']] }, F, 22), t = j => Number(r.tl.find(x => x.includes('#k1-v' + j + 'n') && x.includes('opacity')).match(/, ([\d.]+)\);$/)[1]); assert(t(0) > 10 && t(0) < 12 && t(1) > 15 && t(1) < 18, t(0) + ' ' + t(1)); });
   ok('tempi sempre dentro la scena', () => es.scene.forEach(s => { const fine = 12 + Math.max(1, (s.frasi || []).length) * 5; una(s).tl.forEach(x => { const t = Number(x.match(/, (-?[\d.]+)\);$/)[1]); assert(t >= 9.3 && t <= fine, s.tipo + ' ' + x); }); }));
+  ok('i prezzi diversi diventano quello della fonte, solo quando ci sono davvero', () => { const S = es.scene.find(x => x.tipo === 'schema'), i = es.scene.indexOf(S); assert(allinea(es, i, S)); assert.strictEqual(allinea(es, 0, S), null, 'senza valori prima'); assert.strictEqual(allinea({ scene: [{ tipo: 'valori', voci: [['Gestionale', '50 €'], ['Sito', '10%']] }] }, 1, { centro: 'Gestionale', attorno: ['Sito'] }), null); });
+  ok('i passaggi chiave cadono dove la scheda si vede', () => { const c = contesto('k1', 1, {}, { start: 10 }, [], 40, [], es, [[9, 20], [27, 38]]); assert.deepStrictEqual(c.visibile(), [20, 27]); });
   ok('gli errori hanno la croce, non la spunta', () => { const v = { tipo: 'elenco', frasi: ['a b c'], voci: [['Uno', ''], ['Due', '']] }; assert(una(Object.assign({ titolo: 'Tre errori comuni' }, v)).html.includes('M6 6L18 18')); assert(!una(Object.assign({ titolo: 'Tre domande' }, v)).html.includes('M6 6L18 18')); });
   ok('icone: calzanti, e scheda se nessuna parola calza', () => { assert.strictEqual(iconaDi('Marketplace'), 'negozio'); assert.strictEqual(iconaDi('Gestionale'), 'archivio'); assert.strictEqual(iconaDi('Zzz'), 'scheda'); });
   ok('niente oscillazioni infinite', () => es.scene.forEach(s => assert(!/yoyo|repeat":-1/.test(una(s).tl.join('')))));
