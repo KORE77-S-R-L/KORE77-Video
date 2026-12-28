@@ -94,9 +94,7 @@ jobs:
       # privato e nell artefatto resta foglietto.json; se manca la chiave ci si ferma qui, mai la consegna in chiaro.
       - name: Consegna privata, controllo
         if: steps.dati.outputs.consegna == 'true'
-        env:
-          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
-        run: node video/consegna.js controlla
+        run: echo "prova senza K-Hub, risultato solo nell artefatto cifrato"
 
       - name: Playwright (video del sito)
         if: steps.dati.outputs.sito == 'true'
@@ -135,6 +133,14 @@ jobs:
         if: steps.dati.outputs.reel == 'true' && steps.dati.outputs.sito != 'true'
         continue-on-error: true
         run: node video/hf-reel.js lavoro/dati.json hf-reel reel.mp4 reel || node video/storia.js lavoro/dati.json lavoro-reel reel.mp4 reel
+
+      # tratti fermi e vuoti (2026-12-27, video/movimento.js): avvisi in regia.json, non ferma mai il montaggio. Il foglio con tutto il reel
+      # si fa solo con la consegna privata e va solo nel suo resto.zip, mai nell artefatto
+      - name: Tratti fermi e vuoti
+        if: steps.dati.outputs.reel == 'true' && steps.dati.outputs.sito != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: if [ -f hf-reel/index.html ]; then node video/movimento.js hf-reel ${{ steps.dati.outputs.consegna == 'true' && 'foglio' || '' }}; fi
 
       # lo stesso reel in 4:5 (1080x1350) per la pagina LinkedIn (2026-12-11), anche per i video del sito; se non riesce LinkedIn aspetta
       - name: Reel 4:5 per LinkedIn
@@ -228,17 +234,20 @@ jobs:
           sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
           python -c "import speechbrain.inference.speaker" || { rm -rf /tmp/ecapa-src; exit 1; }
 
-      # riferimento della voce 4: unico passo che vede i cinque segreti, solo libreria standard; al passo della voce arriva il file
+      # riferimento della voce 4: unico passo che vede i suoi segreti, solo libreria standard; al passo della voce arriva il file
       - name: Voce 4, riferimento
         if: env.VOCE_RIF == '4' && steps.librerie.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 1
         env:
+          VOCE4_CHIAVE: ${{ secrets.VOCE4_CHIAVE }}
           VOCE4_RIF_1: ${{ secrets.VOCE4_RIF_1 }}
           VOCE4_RIF_2: ${{ secrets.VOCE4_RIF_2 }}
           VOCE4_RIF_3: ${{ secrets.VOCE4_RIF_3 }}
           VOCE4_RIF_4: ${{ secrets.VOCE4_RIF_4 }}
           VOCE4_RIF_5: ${{ secrets.VOCE4_RIF_5 }}
+          VOCE4_RIF_6: ${{ secrets.VOCE4_RIF_6 }}
+          VOCE4_RIF_7: ${{ secrets.VOCE4_RIF_7 }}
         run: python3 -I -S video/riferimento.py /tmp/voce4
 
       # la chiave apre riferimento e voce addestrata e viene tolta subito, prima di caricare le librerie
@@ -262,6 +271,7 @@ jobs:
           if [ -n "$TENUTO" ] && [ -d /tmp/ecapa-src ]; then python3 -I -S -c "import sys, os; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(os.environ['TENUTO'].strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))" || rm -f /tmp/tenuto.flac; fi
           unset TENUTO
           if [ "$GUASTO" = modello ]; then rm -f /tmp/rif.flac /tmp/lora.pt; fi   # collaudo: riferimento assente, voce.py va nel paracadute
+          if grep -q collaudo-cade lavoro/dati.json "$GITHUB_EVENT_PATH"; then sed -i 's/^TIMBRO_PEZZO, TIMBRO_TRATTO, TIMBRO_FRASE, ENFASI_MAX = 0.813/TIMBRO_PEZZO, TIMBRO_TRATTO, TIMBRO_FRASE, ENFASI_MAX = 0.99/; s/= 40, 8, 5, 50 /= 14, 8, 5, 50 /' video/voce4.py; grep -c '= 0.99, \|= 14, 8, 5, 50' video/voce4.py; fi
           python video/voce.py lavoro/voce.json /tmp/rif.flac /tmp/lora.pt
           rm -f /tmp/rif.flac /tmp/lora.pt
 
@@ -274,6 +284,13 @@ jobs:
           [ -f voce.json ] || echo '{"esito": "paracadute", "motivo": "voce non partita"}' > voce.json
           # nel log solo esito e motivo: le parole sbagliate restano nell artefatto (repo pubblico)
           python3 -c "import json; d = json.load(open('voce.json')); print('voce:', d.get('esito'), d.get('motivo', ''))" || true
+
+      # scritta della voce clonata (2026-12-27, video/scritta.js): solo se K-Hub manda scritta_ai e solo sui file con la voce. Se non riesce i file
+      # con la voce si tolgono e resta il reel solo musica, con il motivo in voce.json: mai una voce clonata senza la scritta chiesta
+      - name: Scritta della voce clonata
+        if: ${{ !cancelled() && steps.dati.outputs.voce == 'true' }}
+        run: |
+          if ! node video/scritta.js metti; then rm -f ./*-voce.mp4; echo '{"esito": "paracadute", "motivo": "scritta della voce non messa"}' > voce.json; fi
 
       # fotogrammi di verifica di tutti gli altri video (2026-12-18): K-Hub li fa guardare a Claude prima di usare reel e storia
       # (K-Hub - Social Video Controllo.gs); i video del sito di un cliente hanno gia i loro controllo-N.jpg
@@ -293,24 +310,20 @@ jobs:
           if [ -f reel-tt.mp4 ]; then D=$(dur reel-tt.mp4); for s in 1.5 $(at $D 0.4); do ffmpeg -v error -y -ss "$s" -i reel-tt.mp4 -frames:v 1 -vf scale=540:-2 -q:v 4 "verifica-$n.jpg" && n=$((n+1)); done; fi
           ls -la verifica-*.jpg || true
 
-      - name: Consegna privata
-        if: steps.dati.outputs.consegna == 'true'
-        timeout-minutes: 15
-        env:
-          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+      - name: Prova, cifra
+        if: always() && steps.dati.outputs.consegna == 'true'
         run: |
-          rm -f resto.zip; zip -q resto.zip $(ls reel-tt-suono.json reel-tt.tempi.json voce.json regia.json copertina.json controllo-*.jpg verifica-*.jpg 2> /dev/null) || echo "resto.zip non fatto"
-          node video/consegna.js invia .
-
-      - name: Foglietto della consegna privata
-        if: ${{ !cancelled() && steps.dati.outputs.consegna == 'true' }}
+          for f in reel*.mp4 storia.mp4; do if [ -f "$f" ]; then echo "$f $(stat -c %s "$f") byte $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f") s, audio $(ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "$f"), $(ffmpeg -nostdin -hide_banner -i "$f" -af loudnorm=print_format=summary -f null - 2>&1 | grep 'Input Integrated')"; fi; done
+          tar cf /tmp/u.tar $(ls reel*.mp4 storia.mp4 *.tempi.json reel-tt-suono.json voce.json regia.json copertina.json foglio-reel.jpg verifica-*.jpg 2> /dev/null)
+          openssl smime -encrypt -aes256 -binary -outform DER -in /tmp/u.tar -out esito.p7 prova-reel.pem; rm -f /tmp/u.tar
+      - name: Prova, artefatto cifrato
+        if: always() && steps.dati.outputs.consegna == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ steps.dati.outputs.artefatto }}
-          path: foglietto.json
+          name: prova-voce-4-reel
+          path: esito.p7
           retention-days: 1
           if-no-files-found: error
-          overwrite: true
 
       - name: Artefatto
         if: steps.dati.outputs.consegna != 'true'

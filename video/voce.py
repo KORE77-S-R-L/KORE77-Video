@@ -1946,7 +1946,7 @@ def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voc
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); import voce4; voce4.prova(sys.modules[__name__]); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); import voce4, riferimento; voce4.prova(sys.modules[__name__]); riferimento.prova(); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):

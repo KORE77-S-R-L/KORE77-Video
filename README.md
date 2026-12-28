@@ -5,6 +5,9 @@ Motore dei video social di [KORE77](https://www.kore77.com): reel (26 s) e stori
 - `video/hf-reel.js`: monta reel e storie con [HyperFrames](https://github.com/heygen-com/hyperframes) (Apache 2.0): pagine HTML animate con GSAP e rese fotogramma per fotogramma. Le foto restano intere attorno al soggetto, lo spazio che resta lo riempie la stessa foto sfocata, con un avvicinamento lento del 4%.
 - `video/storia.js`: montaggio di riserva con ffmpeg.
 - `video/sito-ripresa.js` e `video/sito-montaggio.js`: video che mostrano le pagine di kore77.com (Playwright).
+- `video/taglio.js`: taglio veloce fra i punti del reel, solo se i dati hanno `mostra.passaggio: "corsa"`.
+- `video/movimento.js`: avvisi per tratti fermi o vuoti in `regia.json` (campo `movimento`), non ferma mai il montaggio.
+- `video/scritta.js` (reel) e `lungo/scritta.js` (video lunghi): scritta della voce clonata, solo se i dati hanno `scritta_ai` (testo da 3 a 60 caratteri su una riga, es. `Voce generata con AI`).
 - `video/prepara.js`: controlla i dati ricevuti (solo testi brevi e immagini di kore77.com) e scarica foto e loghi.
 
 I video partono da K-Hub, lo strumento interno di KORE77, con `repository_dispatch`; il risultato resta come artefatto per 3 giorni.

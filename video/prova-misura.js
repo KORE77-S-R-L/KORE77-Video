@@ -6,6 +6,7 @@
  * - prova-misura.json: le scritte che erano gia sotto il minimo quel giorno, con la loro misura. Puo solo salire: "scrivi" alza o toglie, mai abbassa o aggiunge.
  * La scritta di esempio, che dice a chi guarda che i numeri sono inventati, stacca dal fondo almeno CONTRASTO a 1, letto dai pixel, su ogni fondo.
  * Con un file di dati misura quel reel, senza elenco: solo le accessorie. TIPI=capi,liste solo quelle scene. I racconti li misura prova-racconto.js.
+ * CORSA=1: le stesse prove con il taglio veloce fra i punti acceso (video/taglio.js).
  */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -15,7 +16,7 @@ const risorse = path.join(__dirname, '../tutorial/assets'), ELENCO = path.join(_
 const TOLLERANZA = 0.2;   // px fra il Chrome di Windows, dove e nato l elenco, e quello di GitHub: sotto non e un cambio
 const ACCESSORIE = [{ nome: 'scritta di esempio', testo: /^(Numeri|Dati)\sdi\sesempio$/ }, { nome: 'occhiello', id: /^(cop|rit|st)-occ$/, minimo: 30 }, { nome: 'indirizzo del sito', id: /^c-u$/ }, { nome: 'leggi su', id: /^(c|st)-b$/ }, { nome: 'sigla nel cerchio', testo: /^\S$/, cerchio: true }];
 const arg = process.argv[2] || '', veri = arg && arg !== 'scrivi' ? JSON.parse(fs.readFileSync(arg, 'utf8')) : null, elenco = veri || !fs.existsSync(ELENCO) ? {} : JSON.parse(fs.readFileSync(ELENCO, 'utf8'));
-const base = fs.mkdtempSync(path.join(os.tmpdir(), 'misura-')), casi = [], viste = new Map(), contrasti = new Map();
+const CORSA = process.env.CORSA ? { passaggio: 'corsa' } : {}, base = fs.mkdtempSync(path.join(os.tmpdir(), 'misura-')), casi = [], viste = new Map(), contrasti = new Map();
 let n = 0, ko = 0; const male = x => { ko++; console.log('KO  ' + x); }, solo = t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0;
 storia.scegliMusica = () => ({});
 // i limiti dei reel: con il testo piu lungo che ammettono la misura deve reggere, e un carattere in piu deve essere segnalato
@@ -29,9 +30,9 @@ if (veri) ['reel', 'reel45', 'tiktok'].forEach(f => { const problemi = M.control
 let giro = 0; if (!veri) for (const t of Object.keys(tipi).filter(solo)) for (const misura of ['corti', 'lunghi'].concat(Object.keys(VARIANTI[t] || {}))) {
   const s = accorcia(dati(tipi, t, misura, Object.assign({ tipo: t }, tipi[t].esempio)), t), durata = ['standard', 'breve'].find(q => !M.controllaScena(s, q).length); if (!durata) continue;   // il reel non la ammette: prova-tempi.js dice quali
   const punto = { titolo: 'Titolo del punto da leggere', testo: 'Testo del punto, corto.' }, d = { titolo: 'Titolo di prova', sottotitolo: '', occhiello: 'Prova', durata, punti: [punto, punto, punto], chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.' };
-  ['reel', 'reel45', 'tiktok'].forEach(f => monta(f, t + ' ' + misura, Object.assign({}, d, { mostra: { copertina: Object.assign({}, s), punti: [s, s, s].map(x => Object.assign({}, x)) } })));
+  ['reel', 'reel45', 'tiktok'].forEach(f => monta(f, t + ' ' + misura, Object.assign({}, d, { mostra: Object.assign({ copertina: Object.assign({}, s), punti: [s, s, s].map(x => Object.assign({}, x)) }, CORSA) })));
   const fondi = [['oro', 'notte', 'avorio', 'oro', 'notte'], ['avorio', 'notte', 'oro', 'avorio', 'notte'], ['notte', 'oro', 'notte', 'avorio', 'notte']][giro++ % 3];   // ogni fondo sotto la scritta di esempio, che sta nella copertina
-  ['pieno', 'pieno45', 'pieno tiktok'].forEach(f => monta(f, t + ' ' + misura, Object.assign({}, d, { mostra: { copertina: Object.assign({}, s), punti: [s, s, s].map(x => Object.assign({}, x)), pieno: { fondi } } })));
+  ['pieno', 'pieno45', 'pieno tiktok'].forEach(f => monta(f, t + ' ' + misura, Object.assign({}, d, { mostra: Object.assign({ copertina: Object.assign({}, s), punti: [s, s, s].map(x => Object.assign({}, x)), pieno: { fondi } }, CORSA) })));
 }
 // occhiello al limite di K-Hub (32 caratteri) e indirizzo del sito: una riga sola, nel reel senza scene, con la foto e solo testo
 if (!veri && solo('occhiello')) ['reel', 'reel45', 'tiktok'].forEach(f => [path.join(__dirname, 'foto', 'commessa-tablet.jpg'), ''].forEach(foto => monta(f, 'occhiello lungo' + (foto ? ' con foto' : ''), { foto, formato: foto ? undefined : 'testo', occhiello: 'Insights · Commercio elettronicO', titolo: 'Titolo di prova', sottotitolo: '', durata: 'standard', punti: [1, 2, 3].map(i => ({ titolo: 'Punto ' + i, testo: 'Testo.' })), chiusuraTitolo: 'Chiusura', chiusuraTesto: 'Testo.' })));

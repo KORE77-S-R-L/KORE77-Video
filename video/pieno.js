@@ -8,7 +8,7 @@
  * Niente Math.random ne Date.
  */
 'use strict';
-const path = require('path'), { larghezza } = require('../lungo/larghezza.js');
+const path = require('path'), { larghezza } = require('../lungo/larghezza.js'), TAGLIO = require('./taglio.js');
 const r2 = x => Math.round(x * 100) / 100;
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const FONDI = { notte: { a: '#0D1526', b: '#1C2C4E', luce: 'rgba(132,166,232,0.16)', bordo: 'rgba(4,8,18,0.55)', tit: '#F6EEDD', txt: '#D5DCE6', occ: '#C9A962', tema: 'notte' },
@@ -60,7 +60,7 @@ function reel(d, o) {
   const testo = (k, s, y, h, c) => zona(k, y, h, 'pi-t', `font-size:${misura(s, L, h, 54, 40, INTER, 1.28)}px;color:${c};`, esc(s), true);
   // "Numeri di esempio" una volta sola, dove compare il primo numero inventato (M.scritte); dove la scritta ha una riga sua si deve leggere anche dal telefono
   const scritte = M.scritte(mo);
-  const disegno = (id, s, y, h, a, D, f, fermo, apre) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, breve: d.durata === 'breve', eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no' })) + '</div>';
+  const disegno = (id, s, y, h, a, D, f, fermo, apre, corsa) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, breve: d.durata === 'breve', eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no', ...corsa })) + '</div>';
 
   const tempi = [0, R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE];
   // apertura: gia tutta leggibile al primo fotogramma, uguale a quella che torna alla fine
@@ -71,15 +71,19 @@ function reel(d, o) {
     const a = tempi[i], b = tempi[i + 1];
     to(`.pf${i}-l`, { x: 900 }, 0, R.FINE + 0.7, 'none'); to(`.pf${i}-g`, { x: r2(W * 2.6) }, a + 0.3, 3.4, 'sine.inOut');
     if (i === 1 || i === 4) to('.pf' + i, { clipPath: `circle(${Math.round(H * 1.3)}px at ${W / 2}px ${r2(Y0 + (i === 1 ? 800 : 500))}px)` }, a - 0.22, 0.6, 'power2.in');
-    if (i === 2) to('.pf2', { y: 0 }, a - 0.3, 0.55, 'power3.inOut'); if (i === 3) to('.pf3', { x: 0 }, a - 0.3, 0.55, 'power3.inOut');
+    // taglio veloce fra i punti (video/taglio.js): il fondo cambia sul battito, il contenuto corre
+    const TG = mo.passaggio === 'corsa' && i > 0 && i < 4, arriva = TG && i > 1, corre = TG && i < 3;
+    if (arriva) tl.push(`tl.set('.pf${i}', { x: 0, y: 0 }, ${r2(a)});`); else if (i === 2) to('.pf2', { y: 0 }, a - 0.3, 0.55, 'power3.inOut'); else if (i === 3) to('.pf3', { x: 0 }, a - 0.3, 0.55, 'power3.inOut');
     if (i && i < 4) {
       const p = d.punti[i - 1], c = FONDI[f], k = 'p' + i;
-      clip('s-' + k, a, b, titolo(k + '-t', p.titolo, 0, 250, c.tit) + disegno(k + '-mo', mo.punti[i - 1], 290, A - 480, a, b - a, f) + testo(k + '-x', p.testo, A - 150, 150, c.txt), 2, 2);
-      ft(`.${k}-t`, { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 0.32, ease: 'power3.out' }, a + 0.04); ft(`.${k}-x`, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, a + 0.55);
+      const html = titolo(k + '-t', p.titolo, 0, 250, c.tit) + disegno(k + '-mo', mo.punti[i - 1], 290, A - 480, a, b - a, f, false, false, TG ? M.inCorsa(i - 1) : {}) + testo(k + '-x', p.testo, A - 150, 150, c.txt);
+      clip('s-' + k, a, b, TG ? TAGLIO.avvolgi(k, html, W, H) : html, 2, 2);
+      if (arriva) tl.push(...TAGLIO.entra(k, a)); else { ft(`.${k}-t`, { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 0.32, ease: 'power3.out' }, a + 0.04); ft(`.${k}-x`, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, a + 0.55); }
     }
     if (i < 4) {   // chi esce lascia il posto prima che entri il fondo nuovo; la camera avanza sempre un po
       const k = i ? 'p' + i : 'cop'; ft(`.${k}-mo-z`, { scale: 1 }, { scale: 1.03, duration: r2(b - a - 0.3), ease: 'none' }, a);
-      [`.${k}-t`, `.${k}-x`, `.${k}-o`].forEach((s, j) => { if (i ? j < 2 : j !== 1) to(s, { opacity: 0, y: -60 }, b - 0.24, 0.2, 'power2.in'); }); to(`.${k}-mo-z`, { opacity: 0 }, b - 0.2, 0.18, 'power2.in');
+      if (corre) tl.push(...TAGLIO.esce(k, b)); else {
+      [`.${k}-t`, `.${k}-x`, `.${k}-o`].forEach((s, j) => { if (i ? j < 2 : j !== 1) to(s, { opacity: 0, y: -60 }, b - 0.24, 0.2, 'power2.in'); }); to(`.${k}-mo-z`, { opacity: 0 }, b - 0.2, 0.18, 'power2.in'); }
     }
   });
   clip('s-cop', 0, R.COP, cop('cop', false), 2, 2);
