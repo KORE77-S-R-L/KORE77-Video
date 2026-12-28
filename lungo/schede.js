@@ -106,7 +106,7 @@ function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
     c.sopra.push(`<div class="ab" id="${id}-cu" style="left:0;top:0;z-index:40;">${CURSORE(id + '-cf')}</div>`);
     c.set(`#${id}-cu`, { x: 1500, y: 1240 }, a);
     tappe.forEach(([t, x, y]) => { c.to(`#${id}-cu`, { x, duration: 0.6, ease: 'power2.inOut' }, t - 0.68); c.to(`#${id}-cu`, { y, duration: 0.6, ease: 'power3.out' }, t - 0.68); c.to(`#${id}-cf`, { scale: 0.84, transformOrigin: '20% 12%', duration: 0.08 }, t - 0.06); c.to(`#${id}-cf`, { scale: 1, duration: 0.2, ease: 'back.out(1.7)' }, t + 0.03); });
-    if (esce) c.to(`#${id}-cu`, { x: 2050, y: 760, duration: 0.6, ease: 'power2.in' }, esce);
+    if (esce) c.to(`#${id}-cu`, { x: 2050, y: -160, duration: 0.5, ease: 'power2.in' }, esce);
   };
   /** Momento in cui la voce nomina ogni voce (prima volta); se ne manca una, si distribuiscono sulle frasi dopo la prima come nel disegno di sempre. */
   c.momenti = (nomi) => {
@@ -140,7 +140,7 @@ const SCHEDE = {
     const { s, id, a } = c, k = s.voci.length, y0 = s.titolo ? c.titolo(s.titolo) : 120, gap = 36, w = (1700 - gap * (k - 1)) / k, alto = 880 - y0, t = c.momenti(s.voci.map(v => v[0]));
     const no = insieme(s.voci.map(v => v[0]), w - 76, 52, 26, 2, MX), va = insieme(s.voci.map(v => v[1]), w - 60, 150, 34, 1, MX), T = turni(t, c.fine);
     s.voci.forEach((v, j) => {
-      const x = MARGINI.x0 + j * (w + gap), q = `${id}-v${j}`, r = rullo(q + 'r', va[j]), gi = Math.min(230, alto * 0.34);
+      const x = MARGINI.x0 + j * (w + gap), q = `${id}-v${j}`, r = rullo(q + 'r', va[j]), gi = Math.min(300, alto * 0.4);
       c.h.push(`<div class="k-c" id="${q}" style="left:${r2(x)}px;top:${y0}px;width:${r2(w)}px;height:${alto}px;">${barra(58)}<div class="ab" id="${q}l" style="left:0;top:58px;width:100%;height:10px;background:${K.oro};transform-origin:0 50%;transform:scaleX(0);"></div>` +
         icona(iconaDi(v[0]), gi, K.oroScuro, `left:30px;top:104px;`) + testo(no[j], 'k-m', `left:38px;top:${r2(130 + gi)}px;width:${r2(w - 76)}px;color:${K.testo};`) +
         `<div class="k-sk" id="${q}s" style="left:38px;top:${alto - 190}px;width:${r2(w - 76)}px;height:120px;"><div class="k-lu ${q}u"></div></div>` +
@@ -308,16 +308,19 @@ const SCHEDE = {
   finale(c) {
     c.fondo = 'avorio';
     const { id, a, cop, F } = c, url = 'kore77.com', fin = c.fine, c0 = fin - 2.4, v1 = F.length > 1 ? F[F.length - 1].start : a + 1.4, clic = Math.min(v1 + 0.6, c0 - 1), scr = (c.s.frasi || []).slice(0, F.length > 1 ? -1 : 0).findIndex(x => /scriv(et|i)/i.test(x)), cap = cop.scene.filter(x => x.tipo === 'capitolo' && x.titolo).map(x => x.titolo).slice(0, 3), t = adatta(cop.titolo, 940, 104, 48, 4, MX);
+    // la copertina dell articolo: le voci con cui il video si e aperto, vere; senza, il cuore
+    const apre = ((cop.scene.find(x => x.tipo === 'valori') || {}).voci || []).slice(0, 4), copertina = () => { if (apre.length < 2) return '<div class="ab" style="left:0;top:0;width:520px;height:580px;background:' + K.sabbia + ';"></div><img class="ab" src="assets/cuore.png" style="left:110px;top:130px;width:300px;">'; const h = 540 / apre.length, no = insieme(apre.map(x => x[0]), 330, 32, 18, 1, MX), va = insieme(apre.map(x => x[1]), 330, 58, 24, 1, MX); return apre.map((x, j) => `<div class="ab" id="${id}-co${j}" style="left:24px;top:${r2(26 + j * h)}px;width:472px;height:${r2(h - 14)}px;border-radius:18px;background:${K.carta};">${icona(iconaDi(x[0]), 74, K.oroScuro, `left:22px;top:${r2((h - 88) / 2)}px;`)}${testo(no[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2)}px;color:${K.tenue};`)}${testo(va[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2 + no[j].px * 1.1)}px;color:${K.testo};`)}</div>`).join(''); };
     c.h.push(`<div class="k-c" id="${id}-w" style="left:${MARGINI.x0}px;top:84px;width:1700px;height:830px;">${barra(128)}<div class="ab" style="left:130px;top:20px;width:1530px;height:88px;border-radius:44px;background:${K.carta};"></div>${icona('cerca', 50, K.oroScuro, 'left:160px;top:39px;')}` +
       `<div class="ab k-m" style="left:236px;top:27px;font-size:62px;color:${K.testo};">${[...url].map((x, j) => `<span class="${id}-k${j}" style="opacity:0;">${x}</span>`).join('')}</div>` +
       `<div class="ab" id="${id}-ca" style="left:0;top:128px;width:1700px;height:10px;background:${K.oro};transform-origin:0 50%;transform:scaleX(0);"></div>` +
       `<img class="ab" id="${id}-lo" src="assets/logo.png" style="left:350px;top:${scr >= 0 ? 230 : 310}px;width:1000px;clip-path:polygon(0 0, 100% 0, 100% 65%, 24.81% 65%, 24.81% 100%, 0 100%);">${scr >= 0 ? `<div class="ab k-m" id="${id}-he" style="left:0;top:590px;width:1700px;text-align:center;font-size:104px;color:${K.testo};">hello@kore77.com</div>` : ''}` +
-      `<div class="ab" id="${id}-pa" style="left:0;top:138px;width:1700px;height:692px;opacity:0;background:${K.carta};"><div class="ab" style="left:60px;top:52px;width:520px;height:580px;border-radius:24px;background:${K.sabbia};"><img class="ab" src="assets/cuore.png" style="left:130px;top:150px;width:260px;"></div>` +
+      `<div class="ab" id="${id}-pa" style="left:0;top:138px;width:1700px;height:692px;opacity:0;background:${K.carta};"><div class="ab" style="left:60px;top:52px;width:520px;height:580px;border-radius:24px;background:${K.scuro};overflow:hidden;">${copertina()}</div>` +
       `<div class="ab k-m" style="left:650px;top:56px;font-size:44px;color:${K.oroScuro};">Insights</div>${testo(t, 'k-m', `left:650px;top:136px;color:${K.testo};" id="${id}-ti`)}${insieme(cap.length ? cap : ['x'], 860, 46, 26, 1, IB).slice(0, cap.length).map((x, q) => `<div class="ab" id="${id}-ri${q}" style="left:650px;top:${r2(190 + t.righe.length * t.px * 1.1 + q * 84)}px;"><div class="ab" style="left:0;top:${r2(x.px * 0.64 - 11)}px;width:22px;height:22px;border-radius:11px;background:${K.oro};"></div>${testo(x, 'k-i', `left:50px;top:0;color:${K.testo};`)}</div>`).join('')}</div></div>`);
     const ba = Math.max(1, clic - a - 1.2) / url.length; [...url].forEach((_, j) => c.set(`.${id}-k${j}`, { opacity: 1 }, a + 0.35 + j * Math.min(0.2, ba)));
     c.da(`#${id}-lo`, { scale: 1.25 }, { scale: 1, duration: 0.6, ease: 'expo.out' }, a);
     c.cursore([[clic, 1000, 190]], clic + 0.5);
-    c.to(`#${id}-ca`, { scaleX: 1, duration: 0.55, ease: 'power1.inOut' }, clic); c.set(`#${id}-pa`, { opacity: 1 }, clic + 0.55); c.da(`#${id}-pa`, { y: 120 }, { y: 0, duration: 0.45, ease: 'power4.out' }, clic + 0.55); cap.forEach((_, q) => c.da(`#${id}-ri${q}`, { x: 230, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, clic + 1 + q * Math.min(0.9, (c0 - clic - 1.4) / 3)));
+    c.to(`#${id}-ca`, { scaleX: 1, duration: 0.55, ease: 'power1.inOut' }, clic); c.set(`#${id}-pa`, { opacity: 1 }, clic + 0.55); c.da(`#${id}-pa`, { y: 120 }, { y: 0, duration: 0.45, ease: 'power4.out' }, clic + 0.55); if (apre.length > 1) apre.forEach((_, j) => c.da(`#${id}-co${j}`, { y: 160, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, clic + 0.65 + j * 0.16));
+    cap.forEach((_, q) => c.da(`#${id}-ri${q}`, { x: 230, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, clic + 1 + q * Math.min(0.9, (c0 - clic - 1.4) / 3)));
     if (scr >= 0) c.sorge(`#${id}-he`, F[scr].start + F[scr].dur * 0.6, 70);
     c.sopra.push(`<div class="ab" id="${id}-v" style="left:0;top:0;width:1920px;height:1080px;background:${K.avorio};opacity:0;z-index:50;"></div><img id="${id}-cu2" class="ab" src="assets/cuore.png" style="left:560px;top:110px;width:800px;opacity:0;z-index:51;">`);
     c.to(`#${id}-v`, { opacity: 1, duration: 0.2, ease: 'none' }, c0); c.da(`#${id}-cu2`, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.45, ease: 'power3.out' }, c0 + 0.2);
