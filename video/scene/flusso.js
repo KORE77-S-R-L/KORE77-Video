@@ -13,7 +13,7 @@ module.exports = {
   },
   disegna(c, s) {
     const { ev, id, b, D, k, C, box, tw, entra, to, riga, esc, r2, nasc } = c;
-    const cw = 300, ch = Math.max(largo(c) ? 208 : BASSO, Math.round(b.h * 0.36)), y = b.y + 10, ym = y + ch / 2, x2 = b.x + b.w - cw, l0 = b.x + cw, L = b.w - 2 * cw, dw = Math.min(176, L - 60), cx = l0 + L / 2;
+    const cw = 300, ch = Math.max(largo(c) ? 208 : b.h < 480 ? BASSO : 0, Math.round(b.h * 0.36)), y = b.y + 10, ym = y + ch / 2, x2 = b.x + b.w - cw, l0 = b.x + cw, L = b.w - 2 * cw, dw = Math.min(176, L - 60), cx = l0 + L / 2;
     box('l1', l0, ym - 3, L / 2, 6, 'mo', `background:${C.oro};transform-origin:0 50%;`);
     box('l2', cx, ym - 3, L / 2, 6, 'mo', `background:${C.oro};transform-origin:0 50%;`);
     [0, 1, 2].forEach(j => box('d' + j, l0 - 11, ym - 11, 22, 22, 'mo', `border-radius:50%;background:${C.avorio};opacity:0;`));

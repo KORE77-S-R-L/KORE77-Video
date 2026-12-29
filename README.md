@@ -125,6 +125,7 @@ Le prove che disegnano o montano davvero chiedono anche:
 node video/prova-anello.js     # l'ultimo fotogramma di ogni scena è uguale al primo
 node video/prova-misura.js     # le scritte dei reel restano leggibili
 node video/prova-feed.js       # niente di leggibile fuori dal ritaglio 4:5 del feed
+node video/prova-sito.js       # reel del sito e sua riserva: testi e pulsanti nella zona del feed
 ```
 
 Le musiche in locale restano cifrate. I passi esatti e le versioni fanno fede nei workflow.
