@@ -1,6 +1,6 @@
 /**
  * Scarico e misure delle clip di Pixabay e di Coverr per la regia (28/12). Un modo solo per i provini e per il montaggio, con le stesse regole del passo
- * "Media di Pixabay": solo https, solo pixabay.com o storage.coverr.co (lungo/coverr.js) anche dopo i rinvii, peso massimo di lungo/limiti.json. Nel log mai gli indirizzi.
+ * "Media di Pixabay": solo https, solo pixabay.com, storage.coverr.co o cdn.coverr.co (lungo/coverr.js) anche dopo i rinvii, peso massimo di lungo/limiti.json. Nel log mai gli indirizzi.
  *   node lungo/riprese.js scarica <regia.json> <cartella> [registro.json]     una clip per pezzo, <n>.mp4 a 1920x1080 e 30 fps, solo il tratto guardato; quelle che
  *                                                              mancano finiscono in ko/prepara.txt come "ripresa del pezzo R3 mancante" (le legge K-Hub)
  */
