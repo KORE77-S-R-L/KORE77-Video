@@ -30,6 +30,9 @@ jobs:
   video:
     runs-on: ubuntu-24.04
     timeout-minutes: 60   # da 40 (2026-12-22): con la voce di Dino il montaggio arriva a 20-25 minuti; minuti gratuiti (repository pubblico)
+    # voce nuova (metodo 5): i suoi segreti stanno nell ambiente voce-5. Senza metodo 5 il nome e vuoto, cioe nessun ambiente: il lavoro
+    # resta quello di sempre e non dipende dal fatto che l ambiente esista (controllato da video/prova-ambiente.js)
+    environment: ${{ (fromJSON(github.event.inputs.dati || '{}').voce.metodo == 5 || github.event.client_payload.voce.metodo == 5) && 'voce-5' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

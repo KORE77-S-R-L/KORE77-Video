@@ -30,7 +30,7 @@ jobs:
           echo "HYPERFRAMES_BROWSER_PATH=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
 
       - name: Artefatti, niente voce o musica originale scaricabile da sola
-        run: node video/prova-artefatti.js
+        run: node video/prova-artefatti.js && node video/prova-ambiente.js
 
       - name: Tratti fermi e vuoti, lettura degli avvisi
         run: node video/prova-movimento.js

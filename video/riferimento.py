@@ -4,6 +4,8 @@ l unico a vederli. python3 -I -S video/riferimento.py /tmp/voce5   scrive /tmp/v
 I segreti in fila sono il base64 di rif.flac (10,15 s) cifrato (KV1, video/cifra.py) con VOCE5_CHIAVE; sono otto (42 KB l uno) perche un segreto di
 GitHub tiene al massimo 48 KB. Lo sha256 del file scelto da Dino e scritto qui: un pezzo che manca, scambiato o vecchio non passa. Se manca,
 voce.py va nel paracadute con il motivo: mai la voce di prima di nascosto. La voce non sta mai nel repository, nemmeno cifrata.
+I nove segreti stanno nell ambiente GitHub voce-5 (limitato al ramo main), non fra quelli del repository, che sono quasi 100 su 100: il lavoro
+video di video.yml lo usa solo con il metodo 5. Ognuno si carica da file:   gh secret set VOCE5_RIF_1 -e voce-5 -R KORE77-S-R-L/KORE77-Video < pezzo-1.txt
 Sul PC, una volta sola: python video/riferimento.py --prepara rif.flac <cartella nuova>   scrive chiave.txt e pezzo-1..8.txt (non li stampa)
 """
 import base64, hashlib, os, shutil, sys
