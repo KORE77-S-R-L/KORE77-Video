@@ -24,6 +24,8 @@ function datiEvento() {
   try { const ev = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH || '', 'utf8')); return JSON.parse(ev.inputs.dati); }
   catch (e) { throw new Fermo('dati del lancio non leggibili'); }
 }
+/** Testo dei blocchi RSA-OAEP cifrati da K-Hub (anche lungo/coverr.js). */
+const decifra = (blocchi, chiave) => Buffer.concat(blocchi.map(b => crypto.privateDecrypt({ key: chiave, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(String(b), 'base64')))).toString('utf8');
 /** { lancio, u: { nome: upload_id }, e: [estratti da ritirare, lungo/prendi-estratti.js] } dai dati del lancio. Il lancio e anche dentro la parte cifrata: i due devono essere uguali. */
 function apri(dati, chiave) {
   const c = dati && dati.consegna;
@@ -31,7 +33,7 @@ function apri(dati, chiave) {
   if (!chiave) throw new Fermo('chiave della consegna mancante');
   let x;
   try {
-    x = JSON.parse(Buffer.concat(c.blocchi.map(b => crypto.privateDecrypt({ key: chiave, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(String(b), 'base64')))).toString('utf8'));
+    x = JSON.parse(decifra(c.blocchi, chiave));
   } catch (e) { throw new Fermo('indirizzi non leggibili con questa chiave'); }
   const nomi = x && x.u && typeof x.u === 'object' ? Object.keys(x.u) : [];
   const e = x && Array.isArray(x.e) ? x.e : [];
@@ -166,4 +168,4 @@ if (require.main === module) {
     esegui(cosa === 'invia' ? 'invia' : 'controlla', process.argv[3] || '.', d, chiave, { base: BASE, pausa: 5000, tempo: 600000 }).then(ok => process.exit(ok ? 0 : 1));
   }
 }
-module.exports = { apri, NOMI, datiEvento };
+module.exports = { apri, decifra, NOMI, datiEvento };

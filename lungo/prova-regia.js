@@ -21,6 +21,19 @@ function dati() {
   const male = (x, re) => { const r = gira('male', d({ regia: x })); assert.strictEqual(r.r.status, 3); const m = JSON.parse(fs.readFileSync(path.join(r.dir, 'misura.json'), 'utf8')); assert.ok(m.esito === 'NON PASSA' && m.non_passa.some(y => re.test(y)), m.non_passa.join()); };
   male({ v: 1, pezzi: [pezzo(1, 1, { url: 'https://evil.example/x.mp4' })] }, /clip non valida/); male({ v: 1, pezzi: [Object.assign(pezzo(1, 1), { tipo: '3d' })] }, /non ancora costruito/); male('x', /regia non valida/);
   assert.ok(prepara(d({ regia: null })).copione);
+  // Coverr: l indirizzo firmato arriva cifrato e non finisce ne in lavoro (artefatto pubblico) ne nel log; in chiaro si ferma
+  const SP = 'https://storage.coverr.co/videos/x?token=SPIACOVERR', mista = JSON.parse(JSON.stringify(regia)); mista.pezzi[1].clip = { id: 'cv-abcd1', pagina: '', autore: '', visto: [1, 8] };
+  const cv = gira('coverr', d({ regia: mista, consegna: P.busta(P.ID), coverr: { v: 1, blocchi: P.cifra(JSON.stringify({ l: P.L, c: { 'cv-abcd1': SP } })) } })); assert.strictEqual(cv.r.status, 0, cv.r.stdout);
+  assert.ok(!/SPIACOVERR|storage\.coverr/.test(cv.r.stdout + cv.r.stderr + JSON.stringify(leggi(cv.dir)))); male({ v: 1, pezzi: [pezzo(1, 1, { id: 'cv-abcd1', url: SP })] }, /clip non valida/);
+  // passo vero dello scarico: curl finto che riceve l indirizzo aperto; registro con la fonte, niente indirizzi su disco o nel log
+  {
+    const w = path.join(W, 'cv'), ev = path.join(W, 'coverr.json'), rj = path.join(cv.dir, 'regia.json'), uno = Object.assign({}, mista, { pezzi: [mista.pezzi[1]] }), rg = path.join(w, 'reg.json'); fs.mkdirSync(w, { recursive: true }); fs.writeFileSync(rj, JSON.stringify(uno)); fs.writeFileSync(rg, '{"fonte":"Pixabay","media":[]}');
+    fs.writeFileSync(path.join(w, 'finto.js'), `const c=require('child_process'),v=c.spawnSync;c.spawnSync=(b,a,o)=>{if(b!=='curl')return v(b,a,o);const u=a[a.length-1];if(u!=='${SP}')return{status:22,stdout:''};v('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc2=s=1920x1080:r=12:d=9','-preset','ultrafast','-f','mp4',a[a.indexOf('-o')+1]]);return{status:0,stdout:u}};`);
+    const giro = chiave => spawnSync(process.execPath, ['--require', path.join(w, 'finto.js'), path.join(__dirname, 'riprese.js'), 'scarica', rj, path.join(w, 'm'), rg], { cwd: w, encoding: 'utf8', env: Object.assign({}, process.env, { CHIAVE: chiave, GITHUB_EVENT_PATH: ev, GITHUB_ACTIONS: '' }) });
+    let g = giro(''); assert.strictEqual(g.status, 1); assert.ok(/ripresa del pezzo R2 mancante/.test(g.stdout) && !/SPIACOVERR/.test(g.stdout + g.stderr)); assert.deepStrictEqual(JSON.parse(fs.readFileSync(rg, 'utf8')).media, []);
+    g = giro(P.privateKey); assert.strictEqual(g.status, 0, g.stdout + g.stderr); const reg = JSON.parse(fs.readFileSync(rg, 'utf8')); assert.deepStrictEqual(reg.media, [{ pezzo: 'R2', tipo: 'video', id: 'cv-abcd1', autore: '', pagina: '', fonte: 'Coverr' }]); assert.ok(/^Pixabay; Coverr .*Videos by Coverr/.test(reg.fonte));
+    assert.ok(!/SPIACOVERR/.test(g.stdout + g.stderr + fs.readFileSync(rg, 'utf8') + fs.readFileSync(rj, 'utf8'))); assert.deepStrictEqual(fs.readdirSync(path.join(w, 'm')), ['R2.mp4']);
+  }
   // una clip che non arriva: il motivo che legge K-Hub, e nessun credito scritto
   const rf = path.join(W, 'r.json'), reg = path.join(W, 'reg.json'); fs.writeFileSync(rf, JSON.stringify({ v: 1, pezzi: [pezzo(3, 1, { url: 'https://evil.example/x.mp4' })] })); fs.writeFileSync(reg, '{"media":[]}');
   const r = spawnSync(process.execPath, [path.join(__dirname, 'riprese.js'), 'scarica', rf, path.join(W, 'm'), reg], { cwd: W, encoding: 'utf8' });

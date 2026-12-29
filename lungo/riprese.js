@@ -1,13 +1,13 @@
 /**
- * Scarico e misure delle clip di Pixabay per la regia (28/12). Un modo solo per i provini e per il montaggio, con le stesse regole del passo
- * "Media di Pixabay": solo https, solo pixabay.com anche dopo i rinvii, peso massimo di lungo/limiti.json. Nel log mai gli indirizzi.
+ * Scarico e misure delle clip di Pixabay e di Coverr per la regia (28/12). Un modo solo per i provini e per il montaggio, con le stesse regole del passo
+ * "Media di Pixabay": solo https, solo pixabay.com o storage.coverr.co (lungo/coverr.js) anche dopo i rinvii, peso massimo di lungo/limiti.json. Nel log mai gli indirizzi.
  *   node lungo/riprese.js scarica <regia.json> <cartella> [registro.json]     una clip per pezzo, <n>.mp4 a 1920x1080 e 30 fps, solo il tratto guardato; quelle che
  *                                                              mancano finiscono in ko/prepara.txt come "ripresa del pezzo R3 mancante" (le legge K-Hub)
  */
 'use strict';
 const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
-const { PIXABAY, FPS } = require('./pezzi.js');
+const { PIXABAY, FPS } = require('./pezzi.js'), CV = require('./coverr.js');
 const LIMITI = require('./limiti.json');
 
 function ff(a, bin) { const r = spawnSync(process.env.FFMPEG || 'ffmpeg', ['-nostdin', '-v', 'error', '-y'].concat(a), { maxBuffer: 1 << 29 }); if (r.status !== 0) throw new Error('ffmpeg: ' + String(r.stderr).split('\n')[0].slice(0, 160)); return bin ? r.stdout : null; }
@@ -18,9 +18,9 @@ function sonda(f) {
 }
 /** Scarica un indirizzo in f; true se e arrivato. curl e la prova lo passano da fuori. */
 function scarica(url, f, curl) {
-  if (!PIXABAY.test(String(url || ''))) return false;
+  const fonte = [PIXABAY, CV.COVERR].find(x => x.test(String(url || ''))); if (!fonte) return false;   // un rinvio resta nella stessa fonte
   const r = (curl || (a => spawnSync('curl', a, { encoding: 'utf8' })))(['-fsSL', '--retry', '3', '--retry-delay', '10', '--proto', '=https', '--proto-redir', '=https', '--max-redirs', '3', '--max-filesize', String(LIMITI.mediaMaxByte), '--max-time', '120', '-o', f, '-w', '%{url_effective}', url]);
-  if (r.status === 0 && PIXABAY.test(String(r.stdout).trim()) && fs.existsSync(f) && fs.statSync(f).size > 10000) return true;
+  if (r.status === 0 && fonte.test(String(r.stdout).trim()) && fs.existsSync(f) && fs.statSync(f).size > 10000) return true;
   fs.rmSync(f, { force: true }); return false;
 }
 /** Un tratto della clip in grigio 96x54 a 12 fps: luce media, tagli dentro il tratto, quota di tempo ferma. */
@@ -38,18 +38,21 @@ module.exports = { ff, sonda, scarica, misura, FPS, LIMITI };
 if (require.main === module) {
   const [c, regF, dir, registro] = process.argv.slice(2); if (c !== 'scarica' || !dir) { console.error('uso: riprese.js scarica <regia.json> <cartella>'); process.exit(2); }
   const R = JSON.parse(fs.readFileSync(regF, 'utf8')), manca = []; fs.mkdirSync(dir, { recursive: true });
+  let url = {}; try { CV.riempi(R.pezzi.map(p => p.clip)).forEach(c => { url[c.id] = c.url; }); } catch (e) { console.log(e.message); R.pezzi.forEach(p => { url[p.clip.id] = p.clip.url; }); }   // indirizzi di Coverr solo qui, mai in regia.json (va nell artefatto lavoro)
   for (const p of R.pezzi) {
     const tmp = path.join(dir, p.n + '.tmp'), out = path.join(dir, p.n + '.mp4'); let motivo = 'mancante';
     try {
-      if (!scarica(p.clip.url, tmp)) throw new Error('mancante');
-      const s = sonda(tmp), [da, a] = p.clip.visto; motivo = s.w < 1920 || s.h < LIMITI.altezzaMin ? `piccola, ${s.w}x${s.h}` : s.d < a - 0.05 ? `corta, ${s.d.toFixed(1)} s` : '';
+      if (!scarica(url[p.clip.id], tmp)) throw new Error('mancante');
+      const s = sonda(tmp), [da, a] = p.clip.visto; motivo = s.w < 1920 || s.h < LIMITI.altezzaMin ? `piccola, ${s.w}x${s.h}` : CV.diCoverr(p.clip.id) && !CV.intera(s.w, s.h) ? 'non 16:9' : s.d < a - 0.05 ? `corta, ${s.d.toFixed(1)} s` : '';
       if (!motivo) ff(['-ss', String(da), '-t', String(a - da), '-i', tmp, '-an', '-vf', 'scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,fps=' + FPS, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', out]);
     } catch (e) { motivo = motivo || 'non leggibile'; }
     fs.rmSync(tmp, { force: true }); if (motivo) { fs.rmSync(out, { force: true }); manca.push(`ripresa del pezzo ${p.n} ${motivo}`); }
   }
   console.log(`riprese della regia: ${R.pezzi.length - manca.length} su ${R.pezzi.length}`);
   if (registro && !manca.length) {   // crediti accanto a quelli delle immagini: li legge K-Hub per la descrizione
-    const g = JSON.parse(fs.readFileSync(registro, 'utf8')); g.media = (g.media || []).concat(R.pezzi.map(p => ({ pezzo: p.n, tipo: 'video', id: p.clip.id, autore: String(p.clip.autore || ''), pagina: PIXABAY.test(String(p.clip.pagina || '')) ? p.clip.pagina : '' }))); fs.writeFileSync(registro, JSON.stringify(g, null, 1));
+    const g = JSON.parse(fs.readFileSync(registro, 'utf8')); g.media = (g.media || []).concat(R.pezzi.map(p => Object.assign({ pezzo: p.n, tipo: 'video', id: p.clip.id, autore: String(p.clip.autore || ''), pagina: PIXABAY.test(String(p.clip.pagina || '')) ? p.clip.pagina : '' }, CV.diCoverr(p.clip.id) ? { fonte: 'Coverr' } : {})));
+    if (R.pezzi.some(p => CV.diCoverr(p.clip.id))) g.fonte = [g.fonte, 'Coverr (citazione obbligatoria nella descrizione: ' + CV.CREDITO + ')'].filter(Boolean).join('; ');
+    fs.writeFileSync(registro, JSON.stringify(g, null, 1));
   }
   if (manca.length) { fs.mkdirSync('ko', { recursive: true }); fs.appendFileSync(path.join('ko', 'prepara.txt'), manca.join('\n') + '\n'); manca.forEach(x => console.log(x)); process.exit(1); }
 }

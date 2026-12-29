@@ -140,6 +140,7 @@ Il repository è pubblico, quindi gli artefatti durano poco.
 
 - **HyperFrames**: licenza Apache 2.0.
 - **Musiche e clip**: [Pixabay](https://pixabay.com/service/license-summary/). La licenza non permette di ridistribuire i file da soli. Per questo le musiche nel repository sono **cifrate** e si aprono solo durante il montaggio. Autore e pagina di ogni traccia sono nel file `.json` accanto. Le clip non sono nel repository: si scaricano al momento.
+- **Riprese dei video lunghi**: arrivano da Pixabay e, se acceso in K-Hub, da [Coverr](https://coverr.co). Da Coverr solo da `storage.coverr.co`, con gli indirizzi firmati cifrati nei dati del lancio e aperti in memoria da `lungo/coverr.js`, mai nei log o negli artefatti. Il credito è nella descrizione del video.
 - **Font** Montserrat, Inter e JetBrains Mono: licenze in `video/font/`.
 - **Foto di terzi**: valgono le loro licenze, elencate in [`video/foto/FONTI.md`](video/foto/FONTI.md).
 
