@@ -60,7 +60,9 @@ function reel(d, o) {
   const testo = (k, s, y, h, c) => zona(k, y, h, 'pi-t', `font-size:${misura(s, L, h, 54, 40, INTER, 1.28)}px;color:${c};`, esc(s), true);
   // "Numeri di esempio" una volta sola, dove compare il primo numero inventato (M.scritte); dove la scritta ha una riga sua si deve leggere anche dal telefono
   const scritte = M.scritte(mo);
-  const disegno = (id, s, y, h, a, D, f, fermo, apre, corsa) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, breve: d.durata === 'breve', eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no', ...corsa })) + '</div>';
+  // nel reel la scritta ingrandita, se non entra nel suo riquadro, sporge verso sinistra e non oltre il bordo destro
+  const dentro = h => o.feed ? h.replace(/text-align:right;([^"<>]*font-size:44px;[^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'text-align:right;direction:rtl;$1') : h;
+  const disegno = (id, s, y, h, a, D, f, fermo, apre, corsa) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + dentro(grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, breve: d.durata === 'breve', eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no', ...corsa }))) + '</div>';
 
   const tempi = [0, R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE];
   // apertura: gia tutta leggibile al primo fotogramma, uguale a quella che torna alla fine
