@@ -1,18 +1,148 @@
 # KORE77-Video
 
-Motore dei video social di [KORE77](https://www.kore77.com): reel (26 s) e storie (13 s) di Instagram e Facebook, 1080x1920, dai caroselli degli articoli di Insights.
+Il motore dei video di [KORE77](https://www.kore77.com). Trasforma gli articoli di Insights e le pagine del sito in video per i social e per YouTube. Gira interamente su GitHub Actions, senza programmi di montaggio e senza interventi a mano.
 
-- `video/hf-reel.js`: monta reel e storie con [HyperFrames](https://github.com/heygen-com/hyperframes) (Apache 2.0): pagine HTML animate con GSAP e rese fotogramma per fotogramma. Le foto restano intere attorno al soggetto, lo spazio che resta lo riempie la stessa foto sfocata, con un avvicinamento lento del 4%.
-- `video/storia.js`: montaggio di riserva con ffmpeg.
-- `video/sito-ripresa.js` e `video/sito-montaggio.js`: video che mostrano le pagine di kore77.com (Playwright).
-- `video/taglio.js`: taglio veloce fra i punti del reel, solo se i dati hanno `mostra.passaggio: "corsa"`.
-- `video/movimento.js`: avvisi per tratti fermi o vuoti in `regia.json` (campo `movimento`), non ferma mai il montaggio.
-- `video/scritta.js` (reel) e `lungo/scritta.js` (video lunghi): scritta della voce clonata, solo se i dati hanno `scritta_ai` (testo da 3 a 60 caratteri su una riga, es. `Voce generata con AI`).
-- `video/voce5.py` e `video/riferimento.py`: voce nuova dei reel, spenta: parte solo con `voce.metodo: 5` nei dati e il riferimento nei segreti `VOCE5_CHIAVE` e `VOCE5_RIF_1..8` dell'ambiente GitHub `voce-5`, limitato al ramo main (il lavoro lo usa solo con il metodo 5; senza, reel solo musica con il motivo in `voce.json`). Una s sonora, un ritmo fuori misura o una coda sporca non escono mai: solo musica e motivo. Prove: `python video/voce.py --prova 5` (senza il 5 non girano). Senza il campo la voce resta quella di prima.
-- `video/prepara.js`: controlla i dati ricevuti (solo testi brevi e immagini di kore77.com) e scarica foto e loghi.
+La regia è di **K-Hub**, lo strumento interno di KORE77: sceglie i contenuti, manda i dati, controlla il risultato e pubblica. Questo repository monta e basta: nessun workflow pubblica sui social.
 
-I video partono da K-Hub, lo strumento interno di KORE77, con `repository_dispatch`; il risultato resta come artefatto per 3 giorni.
+## Che cosa produce
 
-Le musiche sono tracce di [Pixabay](https://pixabay.com/service/license-summary/) (autori e pagine nei file `.json`): la licenza non ammette la ridistribuzione dei file da soli, quindi qui sono cifrate e si aprono solo nel workflow.
+| Prodotto | Formato | Note |
+| --- | --- | --- |
+| Reel | 1080x1920, circa 26 s (versione breve circa 20 s) | Instagram e Facebook |
+| Storia | 1080x1920, 13 s | Instagram e Facebook |
+| Reel 4:5 | 1080x1350 | Pagina LinkedIn |
+| Reel per TikTok | 1080x1920 | Solo se richiesto. Ha anche una versione con suoni e accordi generati dal codice |
+| Video del sito | Reel e storia | Riprese delle pagine web con Playwright |
+| Video lungo | 1920x1080, da 2 a 7 minuti | Con capitoli, sottotitoli e miniatura, per YouTube |
+| Anteprime | Immagini JPG | Fotogrammi di verifica e provini delle riprese, da guardare prima di pubblicare |
+
+## Come funziona
+
+```
+K-Hub                      GitHub Actions                               K-Hub
+sceglie contenuti   -->    prepara i dati e scarica le immagini   -->   scarica il risultato
+e manda i dati             monta (HyperFrames, ffmpeg)                  lo controlla
+                           controlla il file finito                     pubblica, se attivo
+                           consegna
+```
+
+- **Dati.** Arrivano come JSON e vengono validati prima di tutto: testi di lunghezza limitata e immagini solo da fonti ammesse. Nessun comando viene dai dati.
+- **Montaggio.** [HyperFrames](https://github.com/heygen-com/hyperframes) rende fotogramma per fotogramma delle pagine HTML animate con GSAP. Se non riesce, reel e storie si montano con ffmpeg.
+- **Consegna.** Il risultato va in un artefatto di breve durata. In alternativa, se i dati lo chiedono, va direttamente nel Drive privato e su GitHub resta solo un foglietto con le impronte dei file.
+
+## Attivo, facoltativo, in prova
+
+Molte funzioni si accendono solo dai dati inviati da K-Hub. Senza la richiesta, il video esce come prima.
+
+| Funzione | Stato |
+| --- | --- |
+| Reel, storie, reel 4:5 | Attivi |
+| Video lunghi, video del sito, versione TikTok | Solo su richiesta |
+| Voce sintetica nei reel | Facoltativa, spenta in partenza |
+| Nuovo metodo per la voce sintetica | Spento, parte solo se richiesto |
+| Scritta che dichiara la voce generata con AI | Quando i dati la chiedono |
+| Taglio veloce fra i punti del reel | Solo su richiesta |
+| Riprese di repertorio sopra le schede dei video lunghi | Spente finché non richieste |
+
+I video lunghi sono narrati con voce sintetica. I file riservati viaggiano cifrati.
+
+## Cartelle e file principali
+
+**`video/`: reel e storie**
+
+- Montaggio: `hf-reel.js` (principale), `storia.js` (riserva con ffmpeg), `scene/` (le animazioni: flussi, confronti, tabelle, codice, messaggi e altre), `racconto/` (reel con un filo narrativo).
+- Video del sito: `sito-ripresa.js`, `sito-montaggio.js`, `hf-sito.js`.
+- Audio: `musica/`, `suono.js`, `rifinitura.js` (effetti e volume uniforme).
+- Dati e consegna: `prepara.js`, `consegna.js`.
+- Prove: i file `prova-*.js`.
+
+**`lungo/`: video lunghi**
+
+- Dati e immagine: `prepara.js`, `montaggio.js`, `palco.js`.
+- Riprese sopra le schede: `sopra.js`, `riprese.js`, `provini.js`.
+- `controllo*.js`, `scene-finite.js` (controlli), `privata.sh` (consegna privata).
+
+**`tutorial/`: audio dei video lunghi**
+
+- Voce, mix con la musica, riparazione delle frasi venute male e misure sul suono (script Python e shell).
+
+## Workflow
+
+| File | Che cosa fa |
+| --- | --- |
+| `video.yml` | Reel, storia, varianti e video del sito |
+| `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
+| `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
+| `taratura.yml` | Affina la pronuncia delle parole difficili |
+| `consegna-prova.yml` | Collauda la consegna privata con file finti |
+| `cifra-musica.yml` | Aggiunge nuove musiche, già cifrate |
+| `guardiano.yml` | Ogni 30 minuti annulla i lavori bloccati |
+| `battito-khub.yml` | Ogni 3 ore verifica che K-Hub sia vivo |
+| `dependabot-auto.yml` | Unisce gli aggiornamenti minori delle azioni, solo con il collaudo verde |
+
+Le azioni di terzi sono fissate a una versione precisa e Dependabot propone gli aggiornamenti ogni settimana.
+
+## Controlli di qualità
+
+**Fermano il video**, o la parte che non va:
+
+- dati non validi o immagini mancanti;
+- nei video lunghi: frasi non comprensibili, difetti nel mix audio, scene vuote, tratti fermi, tracce, durata o buchi nel file finito;
+- nei reel con voce: se la voce non supera le misure, resta la versione con la sola musica e K-Hub riceve il motivo.
+
+**Avvisano senza fermare:**
+
+- tratti fermi o vuoti nei reel;
+- alcune regole sulla scaletta e sull'immagine dei video lunghi, ancora in osservazione;
+- attacco degli effetti sonori fuori tempo.
+
+K-Hub guarda inoltre i fotogrammi di verifica prima di usare un video.
+
+## Provare in locale
+
+Queste prove chiedono solo Node (i workflow usano la versione 22), senza installare pacchetti:
+
+```bash
+node video/prepara.js --prova
+node video/prova-artefatti.js
+node video/prova-ambiente.js
+node video/scritta.js --prova
+node video/prova-movimento.js
+node video/prova-eventi.js
+node video/consegna.js --prova
+node lungo/controllo.js --prova
+node lungo/pezzi.js --prova
+node lungo/prova-artefatti.js
+```
+
+Le prove che disegnano o montano davvero chiedono anche:
+
+- `hyperframes@0.10.33` e `gsap@3.15.0`, con `NODE_PATH` sulla loro cartella `node_modules`;
+- Chrome o Chromium, indicato in `HYPERFRAMES_BROWSER_PATH`;
+- ffmpeg;
+- per l'audio, Python 3.11 e le librerie indicate nei workflow.
+
+```bash
+node video/prova-anello.js     # l'ultimo fotogramma di ogni scena è uguale al primo
+node video/prova-misura.js     # le scritte dei reel restano leggibili
+```
+
+Le musiche in locale restano cifrate. I passi esatti e le versioni fanno fede nei workflow.
+
+## Conservazione dei file
+
+Il repository è pubblico, quindi gli artefatti durano poco.
+
+- Video, audio, dati di lavoro e consegne: **1 giorno**. K-Hub li scarica e poi li cancella.
+- Rapporti sui controlli non superati (solo motivi, numeri e testi tecnici) e fogli delle prove: **3 giorni**.
+
+## Fonti e licenze
+
+- **HyperFrames**: licenza Apache 2.0.
+- **Musiche e clip**: [Pixabay](https://pixabay.com/service/license-summary/). La licenza non permette di ridistribuire i file da soli. Per questo le musiche nel repository sono **cifrate** e si aprono solo durante il montaggio. Autore e pagina di ogni traccia sono nel file `.json` accanto. Le clip non sono nel repository: si scaricano al momento.
+- **Font** Montserrat, Inter e JetBrains Mono: licenze in `video/font/`.
+- **Foto di terzi**: valgono le loro licenze, elencate in [`video/foto/FONTI.md`](video/foto/FONTI.md).
+
+---
 
 © KORE77 S.R.L. Codice per uso interno, pubblicato per trasparenza.
