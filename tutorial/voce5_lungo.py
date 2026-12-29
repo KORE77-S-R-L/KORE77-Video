@@ -180,7 +180,7 @@ def main(cop, tutte, parte, parti, rif, uscita):
         if r['voto'] < V.SOGLIA or r['perche'] in ('parole', 'musica'):
             try: import riparate as R; cadute.setdefault(i + 1, []).append(R.parole_sbagliate(tutte[i], r['sentito']))
             except Exception as e: print(f'parole delle prese cadute: non raccolte ({type(e).__name__})', flush=True)
-        print(f"{chi}: {'buona' if r['buona'] else 'valida, manca ' + ' '.join(r['manca']) if r['valida'] else 'non valida, ' + r['perche'] + ' ' + ' '.join(r['manca'])} voto {r['voto']:.2f}"
+        print(f"{chi}: {'buona' if r['buona'] else 'valida, manca ' + ' '.join(r['manca']) if r['valida'] else 'non valida, ' + (voce5.difetto(V, r, []) if r['perche'] == 'voce5' else r['perche']) + ', manca ' + ' '.join(r['manca'])} voto {r['voto']:.2f}"
               + (f"/{r['grande']:.2f}" if 'grande' in r else '') + (f" riletta {r['riletta']:.2f}" if r['riletta'] is not None else '') + (f" somiglianza {r['sim']:.3f}" if r['sim'] is not None else '')
               + ' s ' + ('non misurate' if r['s'] is None else ' '.join(f"{q['son']:+.1f}/{q['calo']:.0f}" for q in r['s']) or 'nessuna') + f" ritmo {r['ritmo']:.2f} vel {r['vel']:.3f} coda {r['coda']:.2f}"
               + (' sporca' if r['sporca'] else '') + f" scatto {r['scatto']:.1f} fine {r['fine']:.1f} piatto {r['piatto']:.2f} fondo {r['fondo']:.1f}" + (f" (pause {-r['pause']} dB)" if r['pause'] else '')
