@@ -256,6 +256,12 @@ def livella(y):
 
 
 # ---- scelta ----
+def rumore_coda(V, c):
+    """La misura di sempre della coda rumorosa senza la durata: finisci() lascia apposta fino a 0,35 s di coda naturale (una delle 9 prese
+    approvate stava a 0,46 s contro 0,45). Un rumore vero dopo la voce si vede dagli altri due numeri."""
+    return V.eccesso_coda(dict(c, dopo=0.0)) if c else 0.0
+
+
 def giudica(V, r):
     """Aggiunge a una presa finita: valida (le regole di sempre), manca (misure non giuste) e buona. Una misura che manca non e giusta."""
     sono = dict(parole=r['voto'] >= PAROLE and r.get('grande', 1.0) >= PAROLE, esse=r['s'] is not None and all(q['son'] < 0 and q['calo'] > S_CALO for q in r['s']),
@@ -335,7 +341,7 @@ class Voce5:
         s, rit, cod, ms, vel = self.finita(w.squeeze().detach().cpu().numpy(), m.sr, testo, cambiate, out)
         seg = list(wm.transcribe(out, language='it', beam_size=5, word_timestamps=True)[0]); letto = types.SimpleNamespace(transcribe=lambda *a, **k: (seg, None))   # una lettura sola per parole, coda e no
         sentito = ' '.join(g.text for g in seg); r = dict(f=out, s=s, ritmo=rit, coda=cod, ms=ms, vel=vel, voto=V.voto(testo, sentito), grave=V.manca_grave(testo, sentito) or doppia_sentita(V, sentito, testo, cambiate), no=None)
-        r.update(scatto=V.scatto(out)[0], sim=V.SIM['f'](out) if V.SIM['f'] else None, sporca=V.eccesso_coda(V.coda(out, letto)), sbagliate=V.sbagliate(testo, sentito), diverse=V.diverse(testo, sentito))
+        r.update(scatto=V.scatto(out)[0], sim=V.SIM['f'](out) if V.SIM['f'] else None, sporca=rumore_coda(V, V.coda(out, letto)), sbagliate=V.sbagliate(testo, sentito), diverse=V.diverse(testo, sentito))
         if col_no: r['no_misura'] = V.misura_no(out, letto, testo); r['no'] = V.no_buono(r['no_misura'])
         if giudica(V, r)['buona']:   # seconda lettura solo a chi passa tutto il resto
             if self._grande is None:
@@ -424,6 +430,7 @@ def prova_scelta(V):
     for x in (dict(voto=.85), dict(grave='casa'), dict(scatto=31.0), dict(sim=.47), dict(no=False)): assert not r(**x)['valida'] and not r(**x)['buona'], x
     ordine = [r(voto=.7), r(voto=.93), r(s=S(2.0), sim=.9), r(ritmo=5.5, coda=0, sim=.6), r(ritmo=5.5), r(sim=.60), r(sim=.66)]
     assert sorted(reversed(ordine), key=posto) == ordine, 'ordine delle prese'
+    assert rumore_coda(V, dict(m1=.08, m6=.08, dopo=.46)) == 0 and rumore_coda(V, dict(m1=.4, m6=.08, dopo=.3)) > 1 and rumore_coda(V, None) == 0
     b, v, n = r(), r(ritmo=5.5), r(voto=.5)
     assert prossima([None] * 3, [0] * 3) == 0 and prossima([b, None, None], [1, 0, 0]) == 1 and prossima([b, v, n], [1, 1, 1]) == 2 and prossima([b, v, n], [1, 1, 2]) == 1 and prossima([b, b], [1, 1]) is None and prossima([v], [PRESE_MAX]) is None
     tm, frasi, scatti, coda_, mix, avv = time.monotonic, list(V.FRASI), dict(V.SCATTI), dict(V.CODA), dict(V.MIX), V.AVVIO[0]; copia = shutil.copyfile
