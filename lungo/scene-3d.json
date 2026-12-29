@@ -1,0 +1,8 @@
+{ "v": 1, "scene": [
+  { "id": "k3d-prezzo", "file": "prezzo.mp4", "durata": 7, "mostra": "il prezzo sul cartellino cambia", "sha256": "68540160294c1b0579003b4527c4ff308e55237f6aaf794d2583bb488f9aa353" },
+  { "id": "k3d-canali", "file": "canali.mp4", "durata": 7.5, "mostra": "un prezzo arriva a tutti i canali", "sha256": "a7574c6ac9308bcf0c82fe41ab1544bc281754c94a9f5efcce860c4ae35f1989" },
+  { "id": "k3d-ordine", "file": "ordine.mp4", "durata": 7, "mostra": "la scatola si chiude e parte", "sha256": "b57ea974ad5e69c263784e2909fd0d30af672685d678352115102c33ab4b2dff" },
+  { "id": "k3d-errore", "file": "errore.mp4", "durata": 7, "mostra": "un errore fa cadere tutte le tessere", "sha256": "16817e75e4d3a4e9b049f06e87867e6055fc0bc2dbe2fc35030bcae362d6e330" },
+  { "id": "k3d-controllo", "file": "controllo.mp4", "durata": 7.5, "mostra": "il prezzo sbagliato viene fermato", "sha256": "da48c6bda5f1434eeec5d115a441381deaa30fd0bf427981a40759d168f57249" },
+  { "id": "k3d-comando", "file": "comando.mp4", "durata": 7.5, "mostra": "una manopola cambia tre contatori", "sha256": "5006d973797ea724a59e0443e07284a1fd55d828a4bae72f483ac4a945f8ee98" }
+] }

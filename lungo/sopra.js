@@ -11,19 +11,21 @@ const fs = require('fs'), path = require('path'), os = require('os');
 // ffmpeg 6 (GitHub) legge il filtro da file con -filter_complex_script, dal 7 con -/filter_complex
 const FC = Number((/version n?(\d+)/.exec(String(require('child_process').spawnSync(process.env.FFMPEG || 'ffmpeg', ['-version']).stdout)) || [0, 7])[1]) < 7 ? '-filter_complex_script' : '-/filter_complex';
 const { ff, sonda, misura } = require('./riprese.js');
-const { FPS, X, MIN_SCHEDA, controlla, colloca, regole } = require('./pezzi.js');
+const { FPS, X, MIN_SCHEDA, SCENE_3D, controlla, colloca, regole } = require('./pezzi.js');
 const B = require('./bordi.js'), SC = require('./scritta.js');
-const LUCE = 80, GAMMA = [1.02, 1.4];   // le riprese scure si schiariscono fino a qui; sotto resta il controllo della luce di bordi.js
+const LUCE = 80, GAMMA = [1.02, 1.4], GAMMA_3D = 1.18;   // le riprese scure si schiariscono fino a qui; sotto resta il controllo della luce di bordi.js
 
 /** Gamma che porta la luce media verso LUCE, senza mai scurire. */
-function gamma(luce) { const g = luce > 0 && luce < LUCE ? Math.log(luce / 255) / Math.log(LUCE / 255) : 1; return Math.round(Math.min(GAMMA[1], Math.max(GAMMA[0], g)) * 100) / 100; }
+function gamma(luce, tipo) { const g = luce > 0 && luce < LUCE ? Math.log(luce / 255) / Math.log(LUCE / 255) : 1; return Math.round(Math.min(tipo === '3d' ? GAMMA_3D : GAMMA[1], Math.max(GAMMA[0], g)) * 100) / 100; }
+/** Colore di un pezzo. Le scene 3D nostre nascono gia poco sature e con la grana: stessa dominante calda delle riprese, senza togliere altro colore, e poca luce in piu, che i neri restino neri. */
+const tono = p => (p.tipo === '3d' ? `eq=gamma=${p.gamma}` : `eq=saturation=0.82:contrast=1.03:gamma=${p.gamma}`) + ',colorbalance=rm=0.02:bm=-0.02,';
 /** Catena di ffmpeg: P in fotogrammi con gamma, scritta e tratti facoltativi. */
 function catena(P, scritta, tt) {
   let g = `[0:v]fps=${FPS},format=yuv420p[b0];`;
   P.forEach((p, i) => {
     const n = p.f1 - p.f0, su = i && P[i - 1].f1 === p.f0, giu = P[i + 1] && P[i + 1].f0 === p.f1, e = [];
     if (!su && p.f0 > 0 && !p.n0) e.push(`fade=t=in:s=0:n=${X}:alpha=1`); if (!giu && !p.n1) e.push(`fade=t=out:s=${n - X}:n=${X}:alpha=1`);
-    g += `[${i + 1}:v]fps=${FPS},scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,trim=end_frame=${n},setpts=PTS-STARTPTS,eq=saturation=0.82:contrast=1.03:gamma=${p.gamma},colorbalance=rm=0.02:bm=-0.02,` +
+    g += `[${i + 1}:v]fps=${FPS},scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,trim=end_frame=${n},setpts=PTS-STARTPTS,${tono(p)}` +
       `format=yuva420p${e.length ? ',' + e.join(',') : ''},setpts=PTS+${p.f0}/${FPS}/TB[p${i}];[b${i}][p${i}]overlay=eof_action=pass:format=auto[b${i + 1}];`;
   });
   // stesse misure della scritta nella pagina (lungo/scritta.js): 54 px, in alto a destra
@@ -39,7 +41,7 @@ function monta(schedaF, cop, T, regia, dir, out) {
   const r = regole(P, T, regia.regole); ko = r.ko; if (ko.length) return { ko, pezzi: P };
   for (const p of P) {
     p.file = path.resolve(dir, p.n + '.mp4'); const n = p.f1 - p.f0;
-    try { const s = sonda(p.file); if (s.w < 1920 || s.h < 1080) ko.push(`${p.n} piccola, ${s.w}x${s.h}`); if (s.d * FPS < n - 1) ko.push(`${p.n} corta: servono ${(n / FPS).toFixed(1)} s, ne ha ${s.d.toFixed(1)}`); p.gamma = gamma(misura(p.file, 0, Math.min(s.d, n / FPS)).luce); } catch (e) { ko.push(`${p.n}: ${e.message}`); }
+    try { const s = sonda(p.file); if (s.w < 1920 || s.h < 1080) ko.push(`${p.n} piccola, ${s.w}x${s.h}`); if (s.d * FPS < n - 1) ko.push(`${p.n} corta: servono ${(n / FPS).toFixed(1)} s, ne ha ${s.d.toFixed(1)}`); p.gamma = gamma(misura(p.file, 0, Math.min(s.d, n / FPS)).luce, p.tipo); } catch (e) { ko.push(`${p.n}: ${e.message}`); }
   }
   if (ko.length) return { ko, pezzi: P };
   const scritta = String(cop.scritta_ai || ''); if (scritta && !SC.TESTO_OK.test(scritta)) return { ko: ['scritta_ai non valida'] };
@@ -54,7 +56,8 @@ module.exports = { monta, gamma, catena };
 
 function prova() {
   const as = require('assert'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-')), F = (n, a) => Array.from({ length: n }, (_, i) => `Frase finta numero ${a + i} sul magazzino.`);
-  as.strictEqual(gamma(120), 1.02); as.strictEqual(gamma(10), 1.4); as.ok(gamma(60) > 1.1 && gamma(60) < 1.4);
+  as.strictEqual(gamma(120), 1.02); as.strictEqual(gamma(10), 1.4); as.ok(gamma(60) > 1.1 && gamma(60) < 1.4); as.strictEqual(gamma(10, '3d'), 1.18); as.strictEqual(gamma(120, '3d'), 1.02);
+  as.ok(/saturation/.test(tono({ tipo: 'ripresa', gamma: 1 })) && !/saturation/.test(tono({ tipo: '3d', gamma: 1 })));
   const cop = { scritta_ai: 'Voce generata con AI', scene: [{ tipo: 'titolo', frasi: F(3, 1) }, { tipo: 'elenco', frasi: F(5, 4) }] }, frasi = Array.from({ length: 8 }, (_, i) => ({ start: 0.6 + i * 2, dur: 1.7 })), T = { dur: 18, scene: [{ start: 0, dur: 6.6 }, { start: 6.6, dur: 11.4 }], frasi };
   const u = 'color=c=0x20303F:s=1920x1080:r=30:d=18';
   // la scheda cambia proprio dove entra la terza ripresa (frase 5, 8,6 s): il bordo si deve spostare
@@ -65,6 +68,10 @@ function prova() {
   as.strictEqual(e.pezzi[0].f1, e.pezzi[1].f0); as.ok(e.pezzi[2].f0 !== 258, 'bordo della terza spostato');
   const s = B.leggi(path.join(d, 's.mp4')), f = B.leggi(path.join(d, 'f.mp4')); as.strictEqual(f.length, s.length, 'stessi fotogrammi'); as.deepStrictEqual(B.difetti(f, s, e.pezzi), []);
   as.deepStrictEqual(SC.controlla(cop, T, path.join(d, 'f.mp4')), [], 'la scritta sta sopra le riprese');
+  // una scena 3D nostra fra le riprese: stesso montaggio, e la luce passa il controllo dei bordi
+  const k = SCENE_3D[0]; ff(['-t', '4.4', '-i', path.join(__dirname, 'scene-3d', k.file), '-c:v', 'libx264', '-preset', 'ultrafast', path.join(d, 'R6.mp4')]);
+  const m3 = { v: 1, pezzi: regia.pezzi.concat([{ n: 'R6', tipo: '3d', da: [7], fino: [7], clip: { id: k.id, visto: [0, 4.4] } }]) }, e3 = monta(path.join(d, 's.mp4'), cop, T, m3, d, path.join(d, 't.mp4')); as.deepStrictEqual(e3.ko, []); as.ok(e3.pezzi.some(p => p.tipo === '3d' && p.gamma <= GAMMA_3D));
+  as.deepStrictEqual(B.difetti(B.leggi(path.join(d, 't.mp4')), s, e3.pezzi), [], 'con la scena 3D');
   // scritta non chiesta: nessun disegno in piu, e il controllo passa
   as.ok(!/drawtext/.test(catena(e.pezzi, '', [])) && /drawtext/.test(catena(e.pezzi, 'x', [[0, 6]]))); const senza = Object.assign({}, cop); delete senza.scritta_ai;
   as.deepStrictEqual(monta(path.join(d, 's.mp4'), senza, T, regia, d, path.join(d, 'q.mp4')).ko, []); as.deepStrictEqual(SC.controlla(senza, T, path.join(d, 'q.mp4')), []); as.ok(SC.controlla(cop, T, path.join(d, 'q.mp4')).length, 'nel video non c e');

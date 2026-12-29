@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto'), assert = require('assert');
 const { spawn, spawnSync } = require('child_process');
-const P = require('./prova-privata.js'), { prepara } = require('./prepara.js');
+const P = require('./prova-privata.js'), { prepara } = require('./prepara.js'), { SCENE_3D } = require('./pezzi.js'), { sonda, misura } = require('./riprese.js');
 const W = fs.mkdtempSync(path.join(os.tmpdir(), 'regia-')), RADICE = path.join(__dirname, '..');
 const yml = fs.readFileSync(path.join(RADICE, '.github', 'workflows', 'video-lungo.yml'), 'utf8').replace(/\r/g, ''), lavoro = n => yml.split(`\n  ${n}:\n`)[1].split(/\n  [a-z]+:\n/)[0];
 
@@ -19,7 +19,7 @@ function dati() {
   const a = leggi(senza.dir), b = leggi(con.dir); assert.ok(!a['regia.json']); assert.deepStrictEqual(JSON.parse(b['regia.json']), regia); delete b['regia.json']; assert.deepStrictEqual(a, b, 'gli altri file non cambiano');
   // sbagliate di proposito
   const male = (x, re) => { const r = gira('male', d({ regia: x })); assert.strictEqual(r.r.status, 3); const m = JSON.parse(fs.readFileSync(path.join(r.dir, 'misura.json'), 'utf8')); assert.ok(m.esito === 'NON PASSA' && m.non_passa.some(y => re.test(y)), m.non_passa.join()); };
-  male({ v: 1, pezzi: [pezzo(1, 1, { url: 'https://evil.example/x.mp4' })] }, /clip non valida/); male({ v: 1, pezzi: [Object.assign(pezzo(1, 1), { tipo: '3d' })] }, /non ancora costruito/); male('x', /regia non valida/);
+  male({ v: 1, pezzi: [pezzo(1, 1, { url: 'https://evil.example/x.mp4' })] }, /clip non valida/); male({ v: 1, pezzi: [Object.assign(pezzo(1, 1), { tipo: '3d' })] }, /clip non valida/); male({ v: 1, pezzi: [Object.assign(pezzo(1, 1), { tipo: 'estratto' })] }, /non ancora costruito/); male('x', /regia non valida/);
   assert.ok(prepara(d({ regia: null })).copione);
   // Coverr: l indirizzo firmato arriva cifrato e non finisce ne in lavoro (artefatto pubblico) ne nel log; in chiaro si ferma
   const SP = 'https://storage.coverr.co/videos/x?token=SPIACOVERR', mista = JSON.parse(JSON.stringify(regia)); mista.pezzi[1].clip = { id: 'cv-abcd1', pagina: '', autore: '', visto: [1, 8] };
@@ -33,6 +33,17 @@ function dati() {
     let g = giro(''); assert.strictEqual(g.status, 1); assert.ok(/ripresa del pezzo R2 mancante/.test(g.stdout) && !/SPIACOVERR/.test(g.stdout + g.stderr)); assert.deepStrictEqual(JSON.parse(fs.readFileSync(rg, 'utf8')).media, []);
     g = giro(P.privateKey); assert.strictEqual(g.status, 0, g.stdout + g.stderr); const reg = JSON.parse(fs.readFileSync(rg, 'utf8')); assert.deepStrictEqual(reg.media, [{ pezzo: 'R2', tipo: 'video', id: 'cv-abcd1', autore: '', pagina: '', fonte: 'Coverr' }]); assert.ok(/^Pixabay; Coverr .*Videos by Coverr/.test(reg.fonte));
     assert.ok(!/SPIACOVERR/.test(g.stdout + g.stderr + fs.readFileSync(rg, 'utf8') + fs.readFileSync(rj, 'utf8'))); assert.deepStrictEqual(fs.readdirSync(path.join(w, 'm')), ['R2.mp4']);
+  }
+  // scena 3D nostra: dati e passo vero senza rete, tutte le scene dell elenco con la loro impronta; un file cambiato si ferma e K-Hub ne legge il pezzo
+  {
+    const tre = (id, x) => ({ n: 'R2', tipo: '3d', da: [4], fino: [4], clip: Object.assign({ id, visto: [0.5, 6.5] }, x) }), con3 = JSON.parse(JSON.stringify(regia)); con3.pezzi[1] = tre(SCENE_3D[0].id);
+    const g3 = gira('tre', d({ regia: con3 })); assert.strictEqual(g3.r.status, 0, g3.r.stdout); male({ v: 1, pezzi: [tre('k3d-inventata')] }, /clip non valida/); male({ v: 1, pezzi: [tre(SCENE_3D[0].id, { url: 'https://cdn.pixabay.com/a.mp4' })] }, /clip non valida/);
+    SCENE_3D.forEach(s => { const f = path.join(__dirname, 'scene-3d', s.file), v = sonda(f); assert.strictEqual(crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'), s.sha256, s.id); assert.ok(v.w === 1920 && v.h === 1080 && Math.abs(v.d - s.durata) < 0.05, s.id + ': misure'); assert.ok(misura(f, 0, s.durata).luce > 30 && misura(f, 0, s.durata).tagli === 0, s.id + ': scura o con un taglio'); });
+    assert.deepStrictEqual(fs.readdirSync(path.join(__dirname, 'scene-3d')).filter(x => /\.mp4$/.test(x)).sort(), SCENE_3D.map(s => s.file).sort(), 'nessun file fuori elenco');
+    const w = path.join(W, 'tre-passo'), rj = path.join(w, 'r.json'), rg = path.join(w, 'reg.json'); fs.mkdirSync(path.join(w, 'false'), { recursive: true }); fs.writeFileSync(rj, JSON.stringify({ v: 1, pezzi: [tre(SCENE_3D[0].id)] })); fs.writeFileSync(rg, '{"fonte":"Pixabay","media":[]}');
+    const giro = x => spawnSync(process.execPath, [path.join(__dirname, 'riprese.js'), 'scarica', rj, path.join(w, 'm'), rg], { cwd: w, encoding: 'utf8', env: Object.assign({}, process.env, x) });
+    let g = giro({}); assert.strictEqual(g.status, 0, g.stdout + g.stderr); assert.deepStrictEqual(JSON.parse(fs.readFileSync(rg, 'utf8')), { fonte: 'Pixabay', media: [], scene3d: [SCENE_3D[0].id] }); assert.ok(Math.abs(sonda(path.join(w, 'm', 'R2.mp4')).d - 6) < 0.05);
+    fs.writeFileSync(path.join(w, 'false', SCENE_3D[0].file), 'x'); g = giro({ SCENE_3D_DIR: path.join(w, 'false') }); assert.strictEqual(g.status, 1); assert.strictEqual(fs.readFileSync(path.join(w, 'ko', 'prepara.txt'), 'utf8'), 'ripresa del pezzo R2 mancante\n'); assert.deepStrictEqual(fs.readdirSync(path.join(w, 'm')), []);
   }
   // una clip che non arriva: il motivo che legge K-Hub, e nessun credito scritto
   const rf = path.join(W, 'r.json'), reg = path.join(W, 'reg.json'); fs.writeFileSync(rf, JSON.stringify({ v: 1, pezzi: [pezzo(3, 1, { url: 'https://evil.example/x.mp4' })] })); fs.writeFileSync(reg, '{"media":[]}');

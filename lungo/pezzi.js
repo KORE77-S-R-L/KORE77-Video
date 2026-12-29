@@ -5,17 +5,24 @@
  * frase: da 1, su tutte le frasi del copione. da: inizio della frase, o della parola. fino: con la parola fin li, senza fino all inizio della frase dopo.
  * clip: Pixabay con l indirizzo, Coverr con l id cv-... e senza indirizzo (arriva cifrato, lungo/coverr.js): in chiaro qui e un errore.
  * visto: secondi della clip che Claude ha guardato in K-Hub. Fuori da quel tratto non si mostra niente, nemmeno un fotogramma.
- * Tipi previsti: ripresa (fatto), 3d ed estratto (passo 4, ancora rifiutati). Le frasi senza pezzo restano alla scheda.
+ * Tipi: ripresa; 3d (29/12) = una scena animata nostra di lungo/scene-3d.json, clip: { id: 'k3d-<nome>', visto } e mai un indirizzo, al massimo due per
+ * video e mai la stessa due volte; conta nella quota di immagini, non nel minimo di riprese vere. estratto: passo 4, ancora rifiutato.
+ * Le frasi senza pezzo restano alla scheda.
  *   node lungo/pezzi.js --prova
  */
 'use strict';
 const FPS = 30, X = 6;   // dissolvenza di 6 fotogrammi, solo fra un pezzo e la scheda; fra due pezzi taglio netto
-const TIPI = ['ripresa', '3d', 'estratto'], FATTI = ['ripresa'];
+const TIPI = ['ripresa', '3d', 'estratto'], FATTI = ['ripresa', '3d'], MAX_3D = 2;
 const MIN_PEZZO = 1.2, MIN_SCHEDA = 1.2, MAX_PEZZI = 80;   // secondi: sotto, un pezzo non si legge e una scheda fra due pezzi e un lampo
 const REGOLE = { quota: 0.45, scheda: 10, riprese: 5 };      // default di K-Hub: arrivano nei dati e qui non possono scendere sotto questi
 const PIXABAY = /^https:\/\/(?:[a-z0-9-]+\.)*pixabay\.com\/[^\s"'<>\\]*$/i;
 /** Clip di Pixabay (numero e indirizzo) o di Coverr (id cv-, mai l indirizzo in chiaro). */
 const clipOk = c => (/^cv-/.test(String(c.id)) ? /^cv-[A-Za-z0-9_-]{4,40}$/.test(c.id) && c.url === undefined : /^[0-9]{1,12}$/.test(String(c.id)) && PIXABAY.test(String(c.url || '')));
+/** Scene 3D nostre: elenco chiuso, il file sta in lungo/scene-3d/ e il montaggio ne controlla l impronta (lungo/riprese.js). null se l id non c e. */
+const SCENE_3D = require('./scene-3d.json').scene;
+const scena3d = id => SCENE_3D.find(s => s.id === id) || null;
+/** Una scena 3D arriva solo con il nome: un indirizzo o un altro campo vuol dire dati sbagliati. */
+const clip3dOk = c => !!scena3d(c.id) && Object.keys(c).every(k => k === 'id' || k === 'visto');
 const r3 = x => Math.round(x * 1000) / 1000;
 
 const nudo = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -39,10 +46,12 @@ function controlla(regia, cop) {
     if (!FATTI.includes(p.tipo)) { ko.push(`${n}: tipo ${p.tipo} non ancora costruito`); return; }
     for (const c of ['da', 'fino']) { const x = p[c]; if (!Array.isArray(x) || !Number.isInteger(x[0]) || x[0] < 1 || x[0] > fr.length || (x[1] != null && istante(fr[x[0] - 1], { start: 0, dur: 1 }, x[1]) == null)) ko.push(`${n}: "${c}" non trovato nella voce`); }
     const c = p.clip || {}, v = c.visto;
-    if (!clipOk(c)) ko.push(`${n}: clip non valida`);
+    if (!(p.tipo === '3d' ? clip3dOk(c) : clipOk(c))) ko.push(`${n}: clip non valida`);
     else if (clip.has(String(c.id))) ko.push(`${n}: clip usata due volte`); else clip.add(String(c.id));
     if (!Array.isArray(v) || !(v[0] >= 0 && v[1] - v[0] >= MIN_PEZZO)) ko.push(`${n}: tratto guardato non valido`);
+    else if (p.tipo === '3d' && scena3d(c.id) && v[1] > scena3d(c.id).durata + 0.05) ko.push(`${n}: tratto oltre la fine della scena 3D`);
   });
+  const tre = regia.pezzi.filter(p => p && p.tipo === '3d').length; if (tre > MAX_3D) ko.push(`regia: ${tre} scene 3D, al massimo ${MAX_3D}`);
   return ko;
 }
 
@@ -87,9 +96,11 @@ function regole(P, T, q) {
   const ids = P.filter(p => p.tipo === 'ripresa').map(p => p.id), diverse = new Set(ids).size;
   if (diverse < g.riprese) ko.push(`${diverse} riprese diverse, almeno ${g.riprese}`);
   if (diverse < ids.length) ko.push('una ripresa ripetuta');
+  const tre = P.filter(p => p.tipo === '3d').map(p => p.id);
+  if (tre.length > MAX_3D) ko.push(`${tre.length} scene 3D, al massimo ${MAX_3D}`); if (new Set(tre).size < tre.length) ko.push('una scena 3D ripetuta');
   return { ko, quota: r3(quota) };
 }
-module.exports = { FPS, X, REGOLE, PIXABAY, clipOk, MIN_SCHEDA, controlla, colloca, regole, fineVoce };
+module.exports = { FPS, X, REGOLE, PIXABAY, MAX_3D, SCENE_3D, scena3d, clipOk, MIN_SCHEDA, controlla, colloca, regole, fineVoce };
 
 function prova() {
   const as = require('assert'), F = n => Array.from({ length: n }, (_, i) => `Questa frase numero ${i + 1} parla di magazzino e listino.`);
@@ -102,10 +113,19 @@ function prova() {
   as.strictEqual(c.pezzi[5].f1, Math.round(scene[3].start * 30), 'a fine scena si ferma li'); as.deepStrictEqual(regole(c.pezzi, T).ko, []);
   // sbagliate di proposito: la forma
   const male = (f, re) => { const g = buona(); f(g); const k = controlla(g, cop); as.ok(k.some(x => re.test(x)), re + ': ' + k.join()); };
-  male(g => { g.pezzi[1].clip.id = '101'; }, /usata due volte/); male(g => { g.pezzi[1].clip.url = 'https://evil.example/x.mp4'; }, /clip non valida/); male(g => { g.pezzi[1].clip.id = 'cv-abcd1'; }, /clip non valida/); male(g => { g.pezzi[1].clip = { id: 'cv-../x', visto: [1, 9] }; }, /clip non valida/); male(g => { g.pezzi[1].tipo = '3d'; }, /non ancora costruito/); male(g => { g.pezzi[1].tipo = 'x'; }, /tipo sconosciuto/);
+  male(g => { g.pezzi[1].clip.id = '101'; }, /usata due volte/); male(g => { g.pezzi[1].clip.url = 'https://evil.example/x.mp4'; }, /clip non valida/); male(g => { g.pezzi[1].clip.id = 'cv-abcd1'; }, /clip non valida/); male(g => { g.pezzi[1].clip = { id: 'cv-../x', visto: [1, 9] }; }, /clip non valida/); male(g => { g.pezzi[1].tipo = 'estratto'; }, /non ancora costruito/); male(g => { g.pezzi[1].tipo = 'x'; }, /tipo sconosciuto/);
   male(g => { g.pezzi[1].da = [99]; }, /"da" non trovato/); male(g => { g.pezzi[1].fino = [4, 'assente']; }, /"fino" non trovato/); male(g => { delete g.pezzi[1].clip.visto; }, /tratto guardato/); male(g => { g.regole = { quota: 0.2 }; }, /regola quota/); male(g => { g.regole = { scheda: 20 }; }, /regola scheda/); male(g => { g.pezzi[1].n = 'R1'; }, /ripetuto/);
   as.deepStrictEqual(controlla(null, cop), ['regia non valida']); as.deepStrictEqual(controlla(G(), cop), ['regia non valida']);
   const cv = buona(); cv.pezzi[1].clip = { id: 'cv-S1YbPl1NfI', visto: [1, 9] }; as.deepStrictEqual(controlla(cv, cop), [], 'Coverr senza indirizzo'); as.deepStrictEqual(colloca(cv, cop, T).ko, []);
+  // scene 3D: solo dall elenco, senza indirizzo, due al massimo, nella quota ma non fra le riprese vere
+  const TD = (g, i, k, x) => { g.pezzi[i].tipo = '3d'; g.pezzi[i].clip = Object.assign({ id: SCENE_3D[k].id, visto: [0, 6] }, x); return g; };
+  const td = G(...buona().pezzi, R(7, 12, 12)); TD(td, 1, 0); as.deepStrictEqual(controlla(td, cop), []); c = colloca(td, cop, T); as.deepStrictEqual(c.ko, []); as.deepStrictEqual(regole(c.pezzi, T).ko, []);
+  as.strictEqual(regole(c.pezzi, T).quota, regole(c.pezzi.map(p => Object.assign({}, p, { tipo: 'ripresa' })), T).quota, 'stesso peso nella quota');
+  male(g => { g.pezzi[1].tipo = '3d'; }, /clip non valida/); male(g => { TD(g, 1, 0, { id: 'k3d-inventata' }); }, /clip non valida/); male(g => { TD(g, 1, 0, { id: 'k3d-../x' }); }, /clip non valida/); male(g => { TD(g, 1, 0, { url: 'https://cdn.pixabay.com/a.mp4' }); }, /clip non valida/);
+  male(g => { g.pezzi[1].clip = { id: SCENE_3D[0].id, visto: [0, 6] }; }, /clip non valida/); male(g => { TD(g, 1, 0, { visto: [3, 60] }); }, /oltre la fine della scena/); male(g => { TD(TD(g, 1, 0), 3, 0); }, /usata due volte/); male(g => { TD(TD(TD(g, 1, 0), 2, 1), 3, 2); }, /3 scene 3D, al massimo 2/);
+  // la scena 3D non fa numero: con 4 riprese vere e una scena mancano ancora le 5 riprese
+  const q4 = buona(); q4.pezzi.splice(5, 1); TD(q4, 1, 0); as.ok(/4 riprese diverse, almeno 5/.test(regole(colloca(q4, cop, T).pezzi, T).ko.join()));
+  const q3 = colloca(buona(), cop, T).pezzi; q3.slice(1, 4).forEach(p => { p.tipo = '3d'; p.id = SCENE_3D[0].id; }); as.ok(/3 scene 3D, al massimo 2.*una scena 3D ripetuta/.test(regole(q3, T).ko.join()));
   // mai oltre il tratto guardato: il pezzo si accorcia e il resto torna alla scheda
   c = colloca(G(R(1, 3, 4, { visto: [1, 6] })), cop, T); as.ok(c.pezzi[0].f1 - c.pezzi[0].f0 + X + 2 <= 5 * 30 && !c.ko.length);
   // scheda di un attimo fra due pezzi: si chiude, e se non si puo il pezzo si accorcia
