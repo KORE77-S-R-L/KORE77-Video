@@ -1,5 +1,5 @@
 """
-Voce generica per provare la voce nuova nei video lunghi senza la voce di Dino (.github/workflows/prova-voce5.yml): la voce di serie di
+Voce generica per provare la voce nuova nei video lunghi senza la voce di Dino (.github/workflows/prova-voce5-lunghi.yml): la voce di serie di
 Chatterbox (conds.pt, licenza MIT, stessa revisione di voce5.py) legge frasi qualunque. Scrive USCITA/rif.flac (il riferimento, 8-12 s) e
 USCITA/tenuto.flac (altre frasi, per la somiglianza): gli stessi due file che in produzione vengono dai segreti.
   python tutorial/voce_generica.py USCITA

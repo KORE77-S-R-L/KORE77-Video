@@ -39,12 +39,22 @@ Molte funzioni si accendono solo dai dati inviati da K-Hub. Senza la richiesta, 
 | Reel, storie, reel 4:5 | Attivi |
 | Video lunghi, video del sito, versione TikTok | Solo su richiesta |
 | Voce sintetica nei reel | Facoltativa, spenta in partenza |
-| Nuovo metodo per la voce sintetica | Spento, parte solo se richiesto |
+| Nuovo metodo per la voce sintetica, nei reel e nei video lunghi | Spento, parte solo se richiesto |
 | Scritta che dichiara la voce generata con AI | Quando i dati la chiedono |
 | Taglio veloce fra i punti del reel | Solo su richiesta |
 | Riprese di repertorio sopra le schede dei video lunghi | Spente finché non richieste |
 
 I video lunghi sono narrati con voce sintetica. I file riservati viaggiano cifrati.
+
+### Il nuovo metodo nei video lunghi
+
+Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, dati, lavori e mix restano quelli di sempre.
+
+- **Lavori paralleli.** Le frasi si dividono in 8 pezzi di frasi vicine, con circa le stesse parole e i tagli fra due scene quando si può (`tutorial/voce5_lungo.py`). I file fra un lavoro e l'altro sono cifrati.
+- **Stessa voce in tutti i pezzi.** Ogni lavoro misura somiglianza, tono di base e ritmo contro lo stesso riferimento. Fra le prese valide si sceglie la serie con i passaggi più morbidi da una frase all'altra.
+- **Soglie di sempre.** Parole, scatti, fondo, somiglianza e misura finale non cambiano. Una frase senza una presa valida ferma il video, con il motivo: la voce di prima non la sostituisce mai.
+- **Pause.** Dipendono da come si parla: più corte prima di "ma" o fra due frasi brevi, più lunghe dopo una domanda o a fine scena, mai due uguali di fila (`tutorial/pause5.py`).
+- **Segreti.** Stanno nell'ambiente GitHub `voce-5`, limitato a `main`, e li vede solo il passo che esegue `video/riferimento.py`.
 
 ## Cartelle e file principali
 
@@ -73,6 +83,7 @@ I video lunghi sono narrati con voce sintetica. I file riservati viaggiano cifra
 | `video.yml` | Reel, storia, varianti e video del sito |
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
+| `prova-voce5-lunghi.yml` | Sui rami: prova il nuovo metodo nei video lunghi con una voce generica, mai quella vera. Con `[intera]` nel messaggio del commit su circa 5 minuti di video |
 | `taratura.yml` | Affina la pronuncia delle parole difficili |
 | `consegna-prova.yml` | Collauda la consegna privata con file finti |
 | `cifra-musica.yml` | Aggiunge nuove musiche, già cifrate |
@@ -113,6 +124,7 @@ node video/consegna.js --prova
 node lungo/controllo.js --prova
 node lungo/pezzi.js --prova
 node lungo/prova-artefatti.js
+node lungo/prova-voce5.js
 ```
 
 Le prove che disegnano o montano davvero chiedono anche:

@@ -7,7 +7,7 @@ name: Prova della voce nuova nei video lunghi
 on:
   push:
     branches-ignore: [main]
-    paths: ['.github/workflows/prova-voce5.yml', 'tutorial/voce5_lungo.py', 'tutorial/voce_generica.py', 'tutorial/pause5.py', 'video/voce5.py']
+    paths: ['.github/workflows/prova-voce5-lunghi.yml', 'tutorial/voce5_lungo.py', 'tutorial/voce_generica.py', 'tutorial/pause5.py', 'video/voce5.py']
 
 permissions:
   contents: read
