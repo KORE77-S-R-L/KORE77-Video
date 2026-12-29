@@ -175,6 +175,8 @@ def main(cop_f, parte, parti, rif, uscita):
     # oltre 25 si rifa (stessa misura V.scatto). Solo questo processo: i reel restano a 30.
     V.SCATTO_MAX = float(os.environ.get('SCATTO_VOCE', '25'))
     tutte = frasi(cop)
+    if cop.get('metodo') == 5:   # voce nuova (29/12), solo se i dati di K-Hub la chiedono: lungo/prepara.js
+        import voce5_lungo; return voce5_lungo.main(cop, tutte, parte, parti, rif, uscita)
     mie = [i for i in range(len(tutte)) if i % parti == parte]
     rifai = [int(x) - 1 for x in os.environ.get('RIFAI', '').split(',') if x.strip()]   # solo queste frasi (1 = la prima), le altre restano del run base
     if rifai: mie = [i for i in mie if i in rifai]

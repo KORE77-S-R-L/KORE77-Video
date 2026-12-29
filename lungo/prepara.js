@@ -71,9 +71,15 @@ function prepara(dati) {
   // 28/12: riprese vere sopra le schede, scelte da K-Hub (lungo/pezzi.js). Senza il campo niente cambia
   const regia = dati.regia == null ? null : dati.regia;
   if (regia && !ko.length) ko.push(...require('./pezzi.js').controlla(regia, cop));
+  // 29/12: voce nuova (metodo 5, tutorial/voce5_lungo.py) con lo stesso campo dei reel, voce.metodo. Assente = la voce di sempre; solo con la
+  // consegna privata, come nei reel: mai la voce in chiaro fra gli artefatti
+  const metodo = dati.voce && typeof dati.voce === 'object' ? dati.voce.metodo : null;
+  if (metodo != null && metodo !== 5) ko.push('metodo della voce sconosciuto');
+  if (metodo === 5 && !BL.consegnaOk(dati.consegna)) ko.push('la voce nuova richiede la consegna privata');
   if (ko.length) return { ko };
-  const copione = Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}), veri = separaVeri(copione, BL.consegnaOk(dati.consegna) || fs.existsSync(path.join(__dirname, 'consegna.pub')));
-  return { id, tono, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione, veri, media, regia };
+  const copione = Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}, metodo === 5 ? { metodo: 5 } : {}), veri = separaVeri(copione, BL.consegnaOk(dati.consegna) || fs.existsSync(path.join(__dirname, 'consegna.pub')));
+  if (metodo !== 5) delete copione.metodo;   // si accende solo da voce.metodo, mai dal copione
+  return { id, tono, voce5: metodo === 5, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione, veri, media, regia };
 }
 
 function main() {
@@ -94,9 +100,9 @@ function main() {
   fs.writeFileSync(path.join(dir, 'media.tsv'), p.media.map(x => `${x.scena}\t${x.candidato}\t${x.tipo}\t${x.url}`).join('\n') + (p.media.length ? '\n' : ''));
   fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, candidato: x.candidato, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
   if (p.regia) fs.writeFileSync(path.join(dir, 'regia.json'), JSON.stringify(p.regia));
-  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n`);
+  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n${p.voce5 ? 'voce5=true\n' : ''}`);
   const fr = [].concat(...p.copione.scene.map(s => s.frasi || []));
-  console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media${p.regia ? `, ${p.regia.pezzi.length} riprese` : ''}, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}`);
+  console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media${p.regia ? `, ${p.regia.pezzi.length} riprese` : ''}, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}${p.voce5 ? ', voce nuova' : ''}`);
 }
 
 if (require.main === module) main();

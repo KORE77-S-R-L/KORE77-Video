@@ -1,6 +1,7 @@
 """
 Voce nuova dei reel (metodo 5, ascoltata e approvata da Dino il 29/12). Si accende solo se K-Hub manda voce.metodo = 5 nei dati; senza quel
-campo questo file non viene nemmeno caricato e la voce resta quella di prima. Solo i reel (genera): i video lunghi hanno il loro flusso.
+campo questo file non viene nemmeno caricato e la voce resta quella di prima. I reel passano da genera, i video lunghi prendono una presa alla
+volta (presa) e scelgono con le loro regole in piu: tutorial/voce5_lungo.py.
 
 Ricetta: Chatterbox Multilingual con i pesi v3, riferimento N com e (video/riferimento.py), RICETTA qui sotto. Dino dice sorda la s fra due
 vocali (causa, mese) e il modello la fa sonora: nel solo testo dato al modello si scrive ss, poi il soffio si accorcia a 80-95 ms perche non
@@ -376,7 +377,7 @@ class Voce5:
         s, rit, cod, ms, vel = self.finita(w.squeeze().detach().cpu().numpy(), m.sr, testo, cambiate, out)
         seg = list(wm.transcribe(out, language='it', beam_size=5, word_timestamps=True)[0]); letto = types.SimpleNamespace(transcribe=lambda *a, **k: (seg, None))   # una lettura sola per parole, coda e no
         sentito = ' '.join(g.text for g in seg); r = dict(f=out, s=s, ritmo=rit, coda=cod, ms=ms, vel=vel, voto=V.voto(testo, sentito), grave=V.manca_grave(testo, sentito) or doppia_sentita(V, sentito, testo, cambiate), no=None)
-        r.update(scatto=V.scatto(out)[0], sim=V.SIM['f'](out) if V.SIM['f'] else None, sporca=rumore_coda(V, V.coda(out, letto)), sbagliate=V.sbagliate(testo, sentito), diverse=V.diverse(testo, sentito))
+        r.update(scatto=V.scatto(out)[0], sim=V.SIM['f'](out) if V.SIM['f'] else None, sporca=rumore_coda(V, V.coda(out, letto)), sbagliate=V.sbagliate(testo, sentito), diverse=V.diverse(testo, sentito), sentito=sentito)
         if col_no: r['no_misura'] = V.misura_no(out, letto, testo); r['no'] = V.no_buono(r['no_misura'])
         if giudica(V, r)['buona']:   # seconda lettura solo a chi passa tutto il resto
             if self._grande is None:

@@ -148,6 +148,7 @@ jobs:
           # sopra, librosa e scipy ci sono e la prova degli scatti cade sul torch finto); su due righe, con && bash -e non si fermava
           echo finto > /tmp/tenuto.flac; /usr/bin/python3 video/voce.py --prova; test -s /tmp/tenuto.flac || { echo 'la prova di voce.py cancella il campione tenuto'; exit 1; }; rm -f /tmp/tenuto.flac   # 25/12
           /usr/bin/python3 tutorial/voce_tutorial.py --prova
+          python tutorial/voce5_lungo.py --prova; python tutorial/pause5.py --prova; node lungo/prova-voce5.js   # voce nuova nei video lunghi (29/12)
           /usr/bin/python3 tutorial/ascolto.py --prova   # elenco da ascoltare (25/12)
           /usr/bin/python3 tutorial/completa.py --prova   # voce assente, frase mancante, voce completa (26/12)
           /usr/bin/python3 tutorial/senso.py --prova   # parole che cambiano il senso (26/12)
@@ -229,6 +230,7 @@ jobs:
       id: ${{ steps.dati.outputs.id }}
       tono: ${{ steps.dati.outputs.tono }}
       frasi_da: ${{ steps.dati.outputs.frasi_da }}
+      voce5: ${{ steps.dati.outputs.voce5 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -327,7 +329,7 @@ jobs:
 
   voce:
     needs: prepara
-    if: github.event_name == 'workflow_dispatch' && needs.prepara.outputs.frasi_da == ''   # frasi_da (25/12): prese gia pronte in un altro run, la voce non si rifa. 24/12, audit: mai su push o PR (segreti e voce), anche se prepara non gira
+    if: github.event_name == 'workflow_dispatch' && needs.prepara.outputs.frasi_da == '' && needs.prepara.outputs.voce5 != 'true'   # frasi_da (25/12): prese gia pronte in un altro run, la voce non si rifa. 24/12, audit: mai su push o PR (segreti e voce), anche se prepara non gira
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -403,10 +405,107 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+  voce5:
+    # voce nuova (metodo 5, 29/12), solo se i dati la chiedono: gli stessi passi del lavoro voce, con il suo ambiente e il suo riferimento
+    needs: prepara
+    if: github.event_name == 'workflow_dispatch' && needs.prepara.outputs.voce5 == 'true' && needs.prepara.outputs.frasi_da == ''
+    # voce nuova (29/12): i segreti stanno nell ambiente voce-5; senza metodo 5 il nome e vuoto e il lavoro resta quello di sempre
+    environment: ${{ needs.prepara.outputs.voce5 == 'true' && 'voce-5' || '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false   # 23/12 sera: le altre parti finiscono, cosi l esito elenca tutte le frasi non capite in una volta (audio aspetta comunque tutte)
+      max-parallel: 8   # tutte insieme: due turni raddoppierebbero l attesa
+      matrix:
+        parte: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lavoro
+          path: lavoro
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - name: Campione tenuto da parte
+        env:
+          TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
+        run: |
+          printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/kt; unset TK
+          /usr/bin/python3 -I -S -c "import sys; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(open('/tmp/kt').read().strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))"
+          rm -f /tmp/kt
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Librerie della voce (senza la chiave)
+        timeout-minutes: 15
+        run: |
+          python -m py_compile tutorial/voce_tutorial.py tutorial/audio.py tutorial/misura_tutorial.py
+          python video/voce.py --prova
+          python tutorial/voce_tutorial.py --prova
+          bash tutorial/installa_voce.sh   # 24/12: le stesse librerie della riparazione nel job audio
+          python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto, come nei reel (24/12)
+          test -s /tmp/tenuto.flac || { echo 'campione tenuto sparito prima della voce'; exit 1; }   # 25/12: fermo qui, non dopo la prima frase
+      # unico passo che vede i segreti della voce nuova, solo libreria standard (video/riferimento.py)
+      - name: Voce nuova, riferimento
+        if: needs.prepara.outputs.voce5 == 'true'
+        timeout-minutes: 1
+        env:
+          VOCE5_CHIAVE: ${{ secrets.VOCE5_CHIAVE }}
+          VOCE5_RIF_1: ${{ secrets.VOCE5_RIF_1 }}
+          VOCE5_RIF_2: ${{ secrets.VOCE5_RIF_2 }}
+          VOCE5_RIF_3: ${{ secrets.VOCE5_RIF_3 }}
+          VOCE5_RIF_4: ${{ secrets.VOCE5_RIF_4 }}
+          VOCE5_RIF_5: ${{ secrets.VOCE5_RIF_5 }}
+          VOCE5_RIF_6: ${{ secrets.VOCE5_RIF_6 }}
+          VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
+          VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
+        run: python3 -I -S video/riferimento.py /tmp/voce5
+      - name: Voce
+        timeout-minutes: 72   # voce5_lungo.py si ferma da solo a MINUTI_FINE
+        run: |
+          test -s /tmp/voce5/rif.flac || { echo 'riferimento della voce nuova mancante: nessuna frase, mai la voce di sempre di nascosto'; exit 1; }
+          echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs)"
+          python tutorial/voce_tutorial.py lavoro/copione.json ${{ matrix.parte }} 8 /tmp/voce5/rif.flac /tmp/frasi 2>&1 | grep -vE "Warning|warn|it/s\]|s/it\]|^\s" || true
+          rm -rf /tmp/voce5 /tmp/v5-* /tmp/tenuto.flac
+          test -f /tmp/frasi/voti-${{ matrix.parte }}.json
+      - name: Via il riferimento
+        if: always()
+        run: rm -rf /tmp/voce5 /tmp/v5-* /tmp/tenuto.flac
+      - name: Cifra le frasi
+        env:
+          CHIAVE: ${{ secrets.VOCE_CHIAVE }}
+        run: |
+          printf '%s' "$CHIAVE" > /tmp/k; chmod 600 /tmp/k; unset CHIAVE
+          tar -C /tmp/frasi -cf /tmp/frasi.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/frasi.tar -out voce-${{ matrix.parte }}.enc
+          rm -rf /tmp/k /tmp/frasi /tmp/frasi.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: voce-${{ matrix.parte }}
+          path: voce-${{ matrix.parte }}.enc
+          retention-days: 1
+          if-no-files-found: error
+      - name: Frasi non capite (solo numeri di frase e parole del copione, niente voce)
+        if: failure()
+        run: mkdir -p nc && cp /tmp/frasi/non-capite-*.json nc/ 2>/dev/null; ls nc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: non-capite-${{ matrix.parte }}
+          path: nc
+          retention-days: 1
+          if-no-files-found: ignore
+
   audio:
-    needs: [prepara, voce]   # prepara: il tono della voce per la riparazione (24/12)
+    needs: [prepara, voce, voce5]   # prepara: il tono della voce per la riparazione (24/12)
     # voce saltata solo con frasi_da (25/12): senza !cancelled() un lavoro saltato farebbe saltare anche i seguenti
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && (needs.voce.result == 'success' || (needs.voce.result == 'skipped' && needs.prepara.outputs.frasi_da != '')) }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepara.result == 'success' && (needs.voce.result == 'success' || needs.voce5.result == 'success' || (needs.voce.result == 'skipped' && needs.prepara.outputs.frasi_da != '')) }}
+    # voce nuova (29/12): i segreti stanno nell ambiente voce-5; senza metodo 5 il nome e vuoto e il lavoro resta quello di sempre
+    environment: ${{ needs.prepara.outputs.voce5 == 'true' && 'voce-5' || '' }}
     permissions:
       contents: read
       actions: read   # le prese di un altro run di questo repository (frasi_da)
@@ -451,6 +550,21 @@ jobs:
         env:
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: node lungo/prendi-estratti.js veri
+      # unico passo che vede i segreti della voce nuova, solo libreria standard (video/riferimento.py)
+      - name: Voce nuova, riferimento
+        if: needs.prepara.outputs.voce5 == 'true'
+        timeout-minutes: 1
+        env:
+          VOCE5_CHIAVE: ${{ secrets.VOCE5_CHIAVE }}
+          VOCE5_RIF_1: ${{ secrets.VOCE5_RIF_1 }}
+          VOCE5_RIF_2: ${{ secrets.VOCE5_RIF_2 }}
+          VOCE5_RIF_3: ${{ secrets.VOCE5_RIF_3 }}
+          VOCE5_RIF_4: ${{ secrets.VOCE5_RIF_4 }}
+          VOCE5_RIF_5: ${{ secrets.VOCE5_RIF_5 }}
+          VOCE5_RIF_6: ${{ secrets.VOCE5_RIF_6 }}
+          VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
+          VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
+        run: python3 -I -S video/riferimento.py /tmp/voce5
       - name: Frasi, musica e mix (un difetto del controllo ferma il video qui)
         timeout-minutes: 85
         env:
@@ -540,6 +654,9 @@ jobs:
           tar -C mix -cf /tmp/mix.tar .; openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in /tmp/mix.tar -out mix.enc
           cp mix/tempi.json tempi.json; if [ -d mix/veri ]; then openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix/veri/tempi.json -out tempi-veri.enc; fi   # 28/12: cifrato, dice quali frasi vere ci sono
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
+      - name: Via il riferimento
+        if: always()
+        run: rm -rf /tmp/voce5 /tmp/v5-*
       - name: Nei difetti solo testi
         if: ${{ !cancelled() }}
         run: node lungo/blocco.js ko ko
@@ -900,7 +1017,7 @@ jobs:
 
   # se un passo non passa (dati, voce, controllo del mix, montaggio, misura) K-Hub riceve comunque l esito, senza il video
   esito:
-    needs: [prepara, voce, audio, montaggio, finale]
+    needs: [prepara, voce, voce5, audio, montaggio, finale]
     if: ${{ always() && github.event_name == 'workflow_dispatch' && fromJSON(inputs.dati).provini == null && needs.finale.result != 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -919,7 +1036,7 @@ jobs:
           merge-multiple: true
       - name: Esito NON PASSA
         env:
-          R: "prepara=${{ needs.prepara.result }} voce=${{ needs.prepara.outputs.frasi_da != '' && needs.voce.result == 'skipped' && 'success' || needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
+          R: "prepara=${{ needs.prepara.result }} voce=${{ needs.prepara.outputs.frasi_da != '' && needs.voce.result == 'skipped' && 'success' || needs.prepara.outputs.voce5 == 'true' && needs.voce5.result || needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
         run: |
           mkdir -p esito
           python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); fr = next((json.load(open(f, encoding='utf-8')) for f in ('ko/riparate-finale.json', 'ko/riparate-audio.json') if os.path.exists(f)), []); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {}), **({'frasi_riparate': fr} if fr else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"

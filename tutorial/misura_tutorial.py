@@ -163,6 +163,8 @@ e = subprocess.run(['ffmpeg', '-nostats', '-i', video, '-af', 'ebur128=peak=true
 lu, tp = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', e)[-1]), float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', e)[-1])
 L(f'video: {lu:.1f} LUFS, true peak {tp:.1f} dBFS')
 soglia(abs(lu + 14) <= 0.5 and tp <= -1.0, f'volume {lu:.1f} LUFS o picco {tp:.1f} fuori (-14 +-0,5, picco <= -1)')
+if cop.get('metodo') == 5:   # voce nuova (29/12), generata a pezzi in lavori diversi: tono e ritmo delle frasi unite, solo da ascoltare
+    import voce5_lungo; coe, strane = voce5_lungo.coerenza(clip, testi, VERI); L(coe); att.extend(strane)
 for a in att: L('da ascoltare: ' + a)
 for k in ko: L('NON PASSA: ' + k)
 # scatti nati nel mix o nella codifica, su tutto il video finito, giunture comprese (24/12, Orchestratore): bloccanti
@@ -180,6 +182,6 @@ _m = json.dumps(dict(  # default=float: i numeri di numpy (float32) non sono ser
           esito='PASSA' if not ko else 'NON PASSA', non_passa=ko, da_ascoltare=att, click_vero=round(CLICK_VERO, 1),
                somiglianza_media=round(float(np.mean(som)), 3), utmos_medio=round(float(np.mean(ut)), 2), robotico_max=round(max(rob), 2),
                fondo_traccia=round(fondo_tr, 1), bak_medio=round(bak_tr, 2), voce_sopra_musica_min=round(float(np.nanmin(sopra)), 1) if sopra else None,
-               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe, **({'frasi_riparate': rip} if rip else {})), default=float)
+               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe, **({'frasi_riparate': rip} if rip else {}), **({'metodo': 5, 'coerenza': coe} if cop.get('metodo') == 5 else {})), default=float)
 # 23/12 sera: NaN (fondo non misurabile in una frase senza pause) non e JSON valido e K-Hub non lo legge: diventa null
 json.dump(json.loads(_m, parse_constant=lambda c: None), open('misura.json', 'w'), indent=1, allow_nan=False)
