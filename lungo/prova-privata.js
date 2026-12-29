@@ -3,7 +3,8 @@
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto'), assert = require('assert');
 const { spawn } = require('child_process');
 const L = 'a'.repeat(32), W = fs.mkdtempSync(path.join(os.tmpdir(), 'priv-')), { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-const busta = u => { const t = Buffer.from(JSON.stringify({ l: L, u })), b = []; for (let i = 0; i < t.length; i += 190) b.push(crypto.publicEncrypt({ key: publicKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, t.subarray(i, i + 190)).toString('base64')); return { v: 1, lancio: L, blocchi: b }; };
+const cifra = testo => { const t = Buffer.from(testo), b = []; for (let i = 0; i < t.length; i += 190) b.push(crypto.publicEncrypt({ key: publicKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, t.subarray(i, i + 190)).toString('base64')); return b; };
+const busta = u => ({ v: 1, lancio: L, blocchi: cifra(JSON.stringify({ l: L, u })) });
 const ID = { 'video.mp4': 'V'.repeat(60), 'resto.zip': 'R'.repeat(60) };
 async function giro(rete, chiave, dati) {   // dati: consegna sbagliata di proposito (lungo/prova-cancelli.js)
   const presi = {}, dir = path.join(W, 'u'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
@@ -19,7 +20,7 @@ async function giro(rete, chiave, dati) {   // dati: consegna sbagliata di propo
   assert.deepStrictEqual(fs.readdirSync(dir), ['foglietto.json'], log); assert.strictEqual(codice, 0, log); assert.ok(!/VVVV|RRRR/.test(log + fs.readFileSync(path.join(dir, 'foglietto.json'), 'utf8')), 'indirizzo in chiaro');
   return { f: JSON.parse(fs.readFileSync(path.join(dir, 'foglietto.json'), 'utf8')), presi, video };
 }
-module.exports = { giro, busta, ID, privateKey, pulisci: () => fs.rmSync(W, { recursive: true, force: true }) };
+module.exports = { giro, busta, cifra, L, ID, privateKey, pulisci: () => fs.rmSync(W, { recursive: true, force: true }) };
 if (require.main === module) (async () => {
   try {
     let g = await giro(true, privateKey); const sha = crypto.createHash('sha256').update(g.video).digest('hex');
