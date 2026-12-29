@@ -7,6 +7,7 @@
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), { pathToFileURL } = require('url'), { execFileSync } = require('child_process');
 const RA = require('./racconto/index.js'), cat = require('./racconto/catalogo.json'), risorse = path.join(__dirname, '../tutorial/assets');
+const { FEED } = require('./hf-reel.js');   // reel: con le tolleranze qui sotto (16 px in alto, 24 in basso) i testi fermi stanno nella zona del feed; ogni momento lo guarda prova-feed.js
 const MINIMO = 40, copia = x => JSON.parse(JSON.stringify(x));
 const PAROLE = 'magazzino commerciale ordini prodotto campagna gestionale marketing dati nuovo cambiamento'.split(' ');
 const lungo = n => { let s = '', i = n; while (s.length < n) { const w = PAROLE[i++ % PAROLE.length]; s += (s ? ' ' : '') + (s.length + w.length + 1 > n ? 'commerciale'.slice(0, Math.max(1, n - s.length - 1)) : w); } s = s.slice(0, n).trim(); return s + 'o'.repeat(n - s.length); };
@@ -113,7 +114,7 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'racconto-')), b = await require('puppeteer-core').launch({ executablePath: chrome, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-lcd-text'] });
   try {
     const p = await b.newPage(); let errori = []; p.on('pageerror', e => errori.push(e.message));
-    for (const [formato, H, X, Z1, Y0, Y1] of [['reel', 1920, 72, 960, 250, 1480], ['reel45', 1350, 130, 950, 64, 1286], ['tiktok', 1920, 72, 900, 250, 1440]]) {
+    for (const [formato, H, X, Z1, Y0, Y1] of [['reel', 1920, 72, 960, FEED.su + 16, FEED.giu - 24], ['reel45', 1350, 130, 950, 64, 1286], ['tiktok', 1920, 72, 900, 250, 1440]]) {
       const dir = path.join(base, formato); fs.mkdirSync(dir); execFileSync(process.execPath, [__filename, 'pagine', formato, dir], { stdio: ['ignore', 'ignore', 'inherit'] });
       await p.setViewport({ width: 1080, height: H }); const casi = JSON.parse(fs.readFileSync(path.join(dir, 'casi.json'), 'utf8'));
       for (const id of Object.keys(casi).slice(0, +process.env.CASI || 99)) {
@@ -123,7 +124,7 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
         const vai = s => p.evaluate(s => { tl.seek(s, false); document.querySelectorAll('.clip').forEach(e => { const a = +e.dataset.start, d = +e.dataset.duration; e.style.visibility = s >= a - 1e-6 && s < a + d - 1e-6 ? 'visible' : 'hidden'; }); }, s);
         const fermi = [['copertina', 0, 0], ['copertina di Instagram', RA.copertinaMs(R) / 1000, 0], ['p0', R.COP + R.PUNTO - 0.32, 1], ['p1', R.COP + 2 * R.PUNTO - 0.32, 1], ['p2', R.C0 - 0.32, 1], ['arrivo', R.FINE - 0.1, 1]], male = [];
         for (const [nome, t, logo] of fermi) { await vai(t);
-          (await p.evaluate((X, Z1, Y0, Y1, MINIMO, cop, nome) => {
+          (await p.evaluate((X, Z1, Y0, Y1, MINIMO, cop, nome, formato) => {
             const m = [], l = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             while (w.nextNode()) { const e = w.currentNode.parentElement; if (!w.currentNode.data.trim() || e.closest('script,style') || e.classList.contains('ra-sfondo')) continue;
               let o = 1, q = e, vis = true; while (q && q !== document.body) { const s = getComputedStyle(q); o *= +s.opacity; if (s.visibility === 'hidden') vis = false; q = q.parentElement; } if (!vis || o < 0.5) continue;
@@ -135,10 +136,10 @@ if (process.argv[2] === 'solo-limiti') { console.log(`${n - ko}/${n}`); process.
             { const g = nome === 'arrivo' ? 'k' : /^p\d$/.test(nome) ? nome : '', a = g && l.find(z => z.e.classList.contains(g + '-t')), z = g && l.find(q => q.e.classList.contains(g + '-x')), vuoto = a && z ? z.c.top - a.c.bottom : 0;   // titolo e testo restano insieme (nel conto in alto il testo sta sotto le righe)
               if (vuoto > 90 && !l.some(q => q.c.top > a.c.bottom - 4 && q.c.bottom < z.c.top + 4)) m.push('vuoto fra titolo e testo: ' + Math.round(vuoto)); }
             if (l.length < 4) m.push('quasi vuoto');
-            l.forEach((a, i) => { if (a.px < MINIMO) m.push('piccolo ' + a.px + ': ' + a.s); if (a.c.left < X - 24 || a.c.right > Z1 + 24 || a.c.top < (cop ? Math.min(Y0, 60) : Y0) - 16 || a.c.bottom > Y1 + 24) m.push('fuori zona: ' + a.s + ' ' + [a.c.left, a.c.top, a.c.right, a.c.bottom].map(Math.round));
+            l.forEach((a, i) => { if (a.px < MINIMO) m.push('piccolo ' + a.px + ': ' + a.s); if (a.c.left < X - 24 || a.c.right > Z1 + 24 || a.c.top < (cop && formato !== 'reel' ? Math.min(Y0, 60) : Y0) - 16 || a.c.bottom > Y1 + 24) m.push('fuori zona: ' + a.s + ' ' + [a.c.left, a.c.top, a.c.right, a.c.bottom].map(Math.round));
               const s = a.e.closest('[style*="border-radius"], [style*="border-top: 4px solid"], [style*="border-top:4px solid"]'); if (s && s !== a.e) { const q = s.getBoundingClientRect(); if (a.c.right > q.right - 6 || a.c.left < q.left + 6 || a.c.top < q.top - 6 || a.c.bottom > q.bottom + 6) m.push('esce dal riquadro: ' + a.s); }
               l.slice(i + 1).forEach(z => { const x = Math.min(a.c.right, z.c.right) - Math.max(a.c.left, z.c.left), y = Math.min(a.c.bottom, z.c.bottom) - Math.max(a.c.top, z.c.top); if (x > 4 && y > 4) m.push('sovrapposti: ' + a.s + ' / ' + z.s + ' ' + Math.round(y)); }); });
-            return m; }, X, Z1, Y0, Y1, MINIMO, !logo, nome)).forEach(x => male.push(nome + ' ' + x)); }
+            return m; }, X, Z1, Y0, Y1, MINIMO, !logo, nome, formato)).forEach(x => male.push(nome + ' ' + x)); }
         // copertina su Instagram: la griglia taglia il 9:16 a 3:4, tutto il contenuto deve stare fra 240 e 1680
         if (formato === 'reel') { await vai(require('./racconto').copertinaMs(R) / 1000);
           const f = await p.evaluate(() => [...document.querySelectorAll('#s-ra0 .ra-m, #s-ra0 .ra-i, #s-ra0 svg *')].map(e => { const c = e.getBoundingClientRect(); return c.width && +getComputedStyle(e).opacity > 0.3 && (c.top < 240 || c.bottom > 1680) ? (e.textContent.slice(0, 20) || e.tagName) + ' ' + Math.round(c.top) + '-' + Math.round(c.bottom) : null; }).filter(Boolean));

@@ -74,7 +74,7 @@ function copertinaMs(R) { return Math.round((R.COP - ZOOM - 0.12) * 1000); }
 function reel(d, o) {
   if (d.racconto.continuo) return continuo(d, o);
   if (o.scuro && d.racconto.tiktok) d = Object.assign({}, d, { chiusuraTesto: d.racconto.tiktok.chiusuraTesto });
-  const { R, W, H, finale, T, ANELLO, invito, ev } = o, scuro = !!o.scuro, rc = d.racconto, el = [], tl = [], X = o.X, L = o.L, Y0 = o.Y0, Y1 = o.Y1, basso = H < 1600, p = R.BATTITO || 0.5;
+  const { R, W, H, finale, T, ANELLO, invito, ev } = o, scuro = !!o.scuro, rc = d.racconto, el = [], tl = [], X = o.X, L = o.L, Y0 = o.Y0, Y1 = o.Y1, basso = H < 1600, feed = !!o.feed, p = R.BATTITO || 0.5;
   // arrivo con l elenco da salvare (rc.arrivo.lista, solo nei collaudi): tre battiti passano dai primi due punti all arrivo, che va letto con calma
   const elenco = /^collaudo-/.test(d.id || '') && Array.isArray(rc.arrivo.lista) && rc.arrivo.lista.length >= 3 && rc.arrivo.lista.length <= 5 ? rc.arrivo.lista.map(String) : null;
   if (elenco) { R.TAGLI = [r2(R.COP + R.PUNTO - 2 * p), r2(R.COP + 2 * R.PUNTO - 3 * p)]; R.C0 = r2(R.COP + 3 * R.PUNTO - 3 * p); }
@@ -116,8 +116,8 @@ function reel(d, o) {
   const velo = (c, st) => scuro ? `<div class="ra" style="left:0;top:${Y1}px;width:${W}px;height:${H - Y1}px;background:linear-gradient(180deg,rgba(${c},0) 0%,rgba(${c},0.5) 35%,rgba(${c},0.8) 100%);${st || ''}"></div>` : '', ombra = '', ombraBlu = scuro ? `<div class="ra" style="left:0;top:${Y1}px;width:${W}px;height:${H - Y1}px;background:linear-gradient(180deg,rgba(8,13,26,0) 0%,rgba(8,13,26,0.72) 45%);"></div>` : '';   // l ombra ha sempre la tinta della scena: oro sull oro, blu sul blu
 
   // 1) blocco: l oggetto prova tre volte e non passa, poi la camera entra nel simbolo. Il CSS e gia il primo fotogramma: serve uguale per l anello.
-  // Tre aperture diverse per composizione, colore di partenza e movimento; tutto fra 240 e 1680 px, dove taglia la griglia di Instagram
-  const KX = W / 2, orlo = basso ? Y1 : scuro ? Y1 : 1660, colpi = (rc.apertura && rc.apertura.tipo === 'candidati' ? [0.36] : rc.apertura && rc.apertura.tipo === 'schermi' ? [0.36, 0.36 + 1.5 * p, 0.36 + 3 * p] : [0.36, 0.36 + 4 * p, 0.36 + 7 * p]).filter(t => t < R.COP - 0.75);
+  // Tre aperture diverse per composizione, colore di partenza e movimento; nel reel (feed) tutto nella zona di FEED (video/hf-reel.js), piu stretta della griglia di Instagram
+  const KX = W / 2, orlo = Y1, colpi = (rc.apertura && rc.apertura.tipo === 'candidati' ? [0.36] : rc.apertura && rc.apertura.tipo === 'schermi' ? [0.36, 0.36 + 1.5 * p, 0.36 + 3 * p] : [0.36, 0.36 + 4 * p, 0.36 + 7 * p]).filter(t => t < R.COP - 0.75);
   // la scritta sta accanto all occhiello se c e posto, misurato con il font vero (in TikTok 18 lettere larghe la toccavano); se no va su una riga sua, sotto
   const sotto = ES === -1 && largo(d.occhiello || '', PICCOLO, 'm') > L - 44 - largo(NUMERI.replace(/&nbsp;/g, ' '), PICCOLO, 'i');
   const titolo = (yo, limite, P) => { const yt = yo + OCC + 18 + (sotto ? PICCOLO + 14 : 0), po = misura(d.occhiello || '', L - 20 - (ES === -1 && !sotto ? 400 : 0), OCC, PICCOLO, 'm', 1).pt; let c, mt = basso ? 90 : 98; do { c = misura(d.titolo, L, mt, 50, 'm', 4); mt = c.pt - 2; } while (mt >= 50 && yt + c.n * c.pt * 1.06 > limite);
@@ -132,7 +132,7 @@ function reel(d, o) {
   const APRE = {
     candidati: () => CA.apre({ rc, X, L, Y0, Y1, W, basso, P: PAL.notte, titolo, titoloFine, to, ft, colpi }),
     schermi: () => SC.apre({ rc, X, L, Y0, Y1, W, basso, P: PAL.avorio, titolo, titoloFine, to, colpi }),
-    blocco: () => { const P = PAL.chiaro, w = L, h = basso ? 142 : 196, y = (basso ? Y0 + 84 : Y0 + 110), x = X, KX2 = x + w - 106;
+    blocco: () => { const P = PAL.chiaro, w = L, h = basso ? 142 : feed ? 168 : 196, y = (basso ? Y0 + 84 : Y0 + 110), x = X, KX2 = x + w - 106;
       return { KX: KX2, KY: y + h, fondo: P.fondo, html: k => `<div class="ra ra-m" style="left:${X}px;top:${y - (basso ? 74 : 88)}px;font-size:${basso ? 50 : 58}px;white-space:nowrap;color:${NOTTE};">${esc(rc.apertura.nota)}</div>` + tessere(k, x, y, w, h, P) + titolo(y + 3 * h + (basso ? 44 : 70), orlo, P),
         anima: () => { to('.u-taglio', { opacity: 0, duration: 0.12 }, R.COP - ZOOM); colpi.forEach((t, j) => { const q = [0.6, 1, 0.75][j] * (basso ? 60 : 72); const tira = (c, v, r, s) => { to(c, { x: v, rotation: r, duration: 0.3, ease: 'power2.out' }, t - 0.3 + s); to(c, { x: 0, rotation: 0, duration: 0.34, ease: 'back.out(3)' }, t + 0.16 + s * 0.5); };
           tira('.u-m1', scuro ? -q : q, 0, 0); tira('.u-sim', scuro ? -q * 0.8 : q * 0.8, 0, 0.02); tira('.u-perno', scuro ? -q * 0.8 : q * 0.8, 0, 0.02); tira('.u-m0', (scuro ? -q : q) * 0.55, 0.9, 0.07); tira('.u-m2', (scuro ? -q : q) * 0.55, -0.9, 0.07); }); } }; },
@@ -143,13 +143,13 @@ function reel(d, o) {
           to('.u-b', { y: cad, rotation: 0, duration: j ? 0.38 : 0.36, ease: j ? 'power2.in' : 'none' }, t - (j ? 0.38 : 0.36)); to('.u-b', { scaleY: 0.93, duration: 0.05, transformOrigin: '50% 100%' }, t); to('.u-b', { scaleY: 1, duration: 0.18, ease: 'back.out(3)' }, t + 0.05);
           to('.u-par', { y: 12, duration: 0.05 }, t); to('.u-par', { y: 0, duration: 0.3, ease: 'elastic.out(1,0.4)' }, t + 0.05); trema(t); }) }; },
     // titolo in alto, il biglietto spinge dal basso contro il simbolo e dietro si forma la coda
-    coda: () => { const P = PAL.avorio, dy = basso ? 26 : 32, yb = basso ? orlo - hb - 3 * dy : Y1 - hb + 22, vuoto = sim === 'capo vuoto', KW = basso ? (vuoto ? 266 : 200) : scuro ? (vuoto ? 270 : 220) : 280, urto = 70, KY = yb - urto - 14 - KW * 0.375;
+    coda: () => { const P = PAL.avorio, dy = basso ? 26 : 32, yb = basso ? orlo - hb - 3 * dy : Y1 - hb + (feed ? 0 : 22), vuoto = sim === 'capo vuoto', KW = basso ? (vuoto ? 266 : 200) : scuro ? (vuoto ? 270 : 220) : 280, urto = 70, KY = yb - urto - 14 - KW * 0.375;
       return { KY, fondo: P.fondo, html: k => titolo(basso ? Y0 : Y0 + 30, KY - KW * 0.885 - 20, P) + [2, 1, 0].map(j => `<div class="ra ${k}-z${j}" style="left:${xs + 26 * (j + 1)}px;top:${H + 60}px;width:${wb - 52 * (j + 1)}px;height:${hb}px;border-radius:30px;background:${['#EADFC8', '#D9CBAA', '#C6B58D'][j]};box-shadow:0 20px 34px rgba(0,0,0,0.28);"></div>`).join('') + simbolo(sim, KX, KY, KW, P.s1, P.s2, ORO, k + '-sim') + biglietto(k + '-b', xs, yb, rc.blocco.esito, KO),
         // il primo colpo e gia in viaggio al fotogramma 0
         anima: () => colpi.forEach((t, j) => { if (j) to('.u-b', { y: 26, duration: 0.3, ease: 'power2.out' }, t - 0.5); to('.u-b', { y: -urto, duration: j ? 0.2 : 0.36, ease: j ? 'power3.in' : 'none' }, t - (j ? 0.2 : 0.36)); to('.u-b', { scaleY: 0.93, duration: 0.05, transformOrigin: '50% 0%' }, t); to('.u-b', { scaleY: 1, duration: 0.18, ease: 'back.out(3)' }, t + 0.05); to('.u-b', { y: 0, rotation: [1.6, -1.6, 0][j], duration: 0.45, ease: 'power2.out' }, t + 0.1);
           to('.u-z' + j, { y: yb + dy * (j + 1) - H - 60, duration: 0.42, ease: 'back.out(1.2)' }, t + 0.18); evento(t + 0.4, 'messaggio'); trema(t); }) }; },
     // un biglietto grande si strappa lungo la riga tratteggiata e in mezzo compare il simbolo
-    strappo: () => { const P = PAL.oro, w = basso || scuro ? L : 936, h = basso ? 330 : 430, rig = h - 104, KW = basso ? 128 : 190, su = basso ? 110 : 150, giu = r2(KW * 1.26 + 48 - su), y0 = (basso ? Y0 : Y0 + 12) + su, x = scuro ? X : r2((W - w) / 2), KY = y0 - su + rig + 24 + KW * 0.885, m = { w, h };   // ogni meta ha solo le sue scritte
+    strappo: () => { const P = PAL.oro, w = basso || scuro ? L : 936, h = basso ? 330 : feed ? 400 : 430, rig = h - 104, KW = basso ? 128 : 190, su = basso ? 110 : 150, giu = r2(KW * 1.26 + 48 - su), y0 = (basso ? Y0 : Y0 + 12) + su, x = scuro ? X : r2((W - w) / 2), KY = y0 - su + rig + 24 + KW * 0.885, m = { w, h };   // ogni meta ha solo le sue scritte
       // bordo a denti uguale per le due meta; quella sotto sale di 2 px sotto l altra, cosi da intero non si vede la giuntura. L ombra sta fuori dal taglio e segue lo strappo
       const denti = su => { const q = []; for (let i = 0; i * 26 <= W + 26; i++) q.push(`${i * 26}px ${y0 + rig + (i % 2 ? 9 : -9) - su}px`); return q; };
       const pezzo = (k, c) => `<div class="ra ${k}-${c}" style="left:0;top:0;width:${W}px;height:${H}px;filter:drop-shadow(0 30px 18px rgba(40,26,0,0.38));transform-origin:${c === 'b1' ? '30%' : '70%'} ${y0 + rig}px;"><div class="ra" style="left:0;top:0;width:${W}px;height:${H}px;clip-path:polygon(${c === 'b1' ? `${W + 26}px 0px,0px 0px,` + denti(0).join(',') : `${W + 26}px ${H}px,0px ${H}px,` + denti(2).join(',')});">${biglietto(k + '-b', x, y0, rc.blocco.esito, KO, Object.assign({ parte: c }, m))}</div></div>`;

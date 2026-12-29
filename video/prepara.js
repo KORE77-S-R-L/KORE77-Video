@@ -327,12 +327,13 @@ async function main() {
   dati.cuore = path.join(lavoro, 'sorgente-cuore.png');
   dati.fontTitolo = font('Montserrat:bold');
   dati.fontTesto = font('Inter:regular');
-  fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
   // voce: solo per il reel del carosello (non per il video del sito), file a parte cosi dati.json resta identico
   // con le scene la voce non parte (audit 2026-12-25): i tempi delle scene con la voce non sono ancora provati; scritto in regia.json
   const senzaVoce = (!!dati.mostra || !!dati.racconto) && !!(d.voce && typeof d.voce === 'object');
   if (senzaVoce) { console.log('scene: la voce non parte, reel solo musica'); if (ripiego) console.log('regia.json resta quello del ripiego'); else fs.writeFileSync('regia.json', JSON.stringify({ esito: 'ok', formato: dati.racconto ? 'racconto' : 'mostra', voce: 'non partita: scene con la voce non ancora provate' })); }
   const voce = reel && !scaletta && !senzaVoce && !voceSenzaConsegna(d) ? voceDati(d) : null;
+  if (voce && voce.scritta_ai) dati.conScritta = true;   // il reel lascia alla scritta della voce una fascia nella zona che si vede nel feed; senza, dati.json identico
+  fs.writeFileSync(path.join(lavoro, 'dati.json'), JSON.stringify(dati, null, 2));
   if (voce) fs.writeFileSync(path.join(lavoro, 'voce.json'), JSON.stringify(voce, null, 2));
   // voce chiesta ma testi rifiutati (audit 2026-12-24): voce.json di paracadute nell artefatto (i passi della voce non partono e non lo
   // riscrivono), cosi K-Hub avvisa Dino; prima il reel usciva solo musica senza nessun avviso

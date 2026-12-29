@@ -95,3 +95,35 @@ jobs:
 
       - name: Scritte dei reel almeno a 40 px, e quella di esempio staccata dal fondo
         run: node video/prova-misura.js
+
+  # un lavoro a parte, insieme alle altre prove: ogni famiglia di reel, tutto il tempo
+  feed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Strumenti
+        run: |
+          mkdir -p /tmp/hf && cd /tmp/hf && npm init -y > /dev/null && npm i --no-audit --no-fund hyperframes@0.10.33 gsap@3.15.0 > /dev/null
+          echo "NODE_PATH=/tmp/hf/node_modules" >> "$GITHUB_ENV"
+          echo "HYPERFRAMES_BROWSER_PATH=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+
+      - name: ffmpeg
+        timeout-minutes: 8
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+
+      - name: Zona del feed, niente di leggibile fuori dal ritaglio 4:5
+        env:
+          INSIEME: '4'
+        run: node video/prova-feed.js fogli-feed
+
+      - name: Fogli da guardare
+        if: always() && hashFiles('fogli-feed/*.jpg') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fogli-feed
+          path: fogli-feed
+          retention-days: 3
