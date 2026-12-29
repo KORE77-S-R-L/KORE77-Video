@@ -308,7 +308,7 @@ function reel(d, assets) {
   const G = misureReel(d);
   // racconto: la camera avanza fino al 3%, quindi 8 px in alto e 20 in basso restano liberi perche nulla esca dalla zona del feed
   if (d.racconto) return RA.reel(d, { R, W, H, X: G.sx, L: G.dx - G.sx, Y0: G.y0 + (G.giu ? 8 : 0), Y1: G.y1 - (G.giu ? 20 : 0), feed: !!G.giu, scuro: TT, ev: TTM ? EVENTI : null, finale, T: TT ? TEMI.notte : TEMI.avorio, ANELLO, invito: profilo(d) || TT ? 'Segui KORE77' : 'Leggi su kore77.com' });
-  if (d.mostra && d.mostra.pieno) return PI.reel(d, { R, W, H, M, ANELLO, X: G.sx, L: G.dx - G.sx, Y0: G.y0, Y1: G.y1, battiti: battitiCuore(R.FINE, R.BATTITO), fine: TEMI[d.modello] || TEMI.notte, cuoreFondo: TEMI.avorio.finale, tiktok: TT, eventi: EVENTI });
+  if (d.mostra && d.mostra.pieno) return PI.reel(d, { R, W, H, M, ANELLO, X: G.sx, L: G.dx - G.sx, Y0: G.y0, Y1: G.y1 - (G.giu ? 14 : 0), battiti: battitiCuore(R.FINE, R.BATTITO), fine: TEMI[d.modello] || TEMI.notte, cuoreFondo: TEMI.avorio.finale, tiktok: TT, eventi: EVENTI });
   const T = TEMI[d.modello] || TEMI.notte, ed = d.modello === 'editoriale', SX = G.sx, L = G.dx - G.sx, FX = G.fx, FW = G.fw;
   const fotoX = w => w <= L ? SX : FX;   // riquadro stretto: in riga con testo e logo (nel 4:5 le foto larghe sporgono dalla colonna)
   const formato = Array.isArray(d.scene) && d.scene.length === 3 ? 'foto' : d.formato === 'testo' ? 'testo' : 'standard';
