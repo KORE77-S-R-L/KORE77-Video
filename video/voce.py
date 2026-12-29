@@ -1943,5 +1943,9 @@ if __name__ == '__main__':
     except Exception as e:
         for f in os.listdir('.'):
             if f.endswith('-voce.mp4'): os.remove(f)
-        print('dettaglio:', type(e).__name__, PERCORSI.sub('...', str(e))[:300], flush=True)
+        if VOCE5[0]:   # voce nuova: mai il testo dell'errore, potrebbe citare una parola; bastano tipo, file e riga
+            tb = e.__traceback__
+            while tb and tb.tb_next: tb = tb.tb_next
+            print('dettaglio:', type(e).__name__, '%s:%d' % (os.path.basename(tb.tb_frame.f_code.co_filename), tb.tb_lineno) if tb else '', flush=True)
+        else: print('dettaglio:', type(e).__name__, PERCORSI.sub('...', str(e))[:300], flush=True)
         esito({'esito': 'paracadute', 'motivo': FASE[0]})
