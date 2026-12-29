@@ -100,7 +100,7 @@ K-Hub guarda inoltre i fotogrammi di verifica prima di usare un video.
 
 ## Provare in locale
 
-Queste prove chiedono solo Node (i workflow usano la versione 22), senza installare pacchetti:
+Queste prove non chiedono pacchetti npm. Servono Node (i workflow usano la versione 22), ffmpeg e una shell bash (su Windows va bene Git Bash):
 
 ```bash
 node video/prepara.js --prova
@@ -119,7 +119,6 @@ Le prove che disegnano o montano davvero chiedono anche:
 
 - `hyperframes@0.10.33` e `gsap@3.15.0`, con `NODE_PATH` sulla loro cartella `node_modules`;
 - Chrome o Chromium, indicato in `HYPERFRAMES_BROWSER_PATH`;
-- ffmpeg;
 - per l'audio, Python 3.11 e le librerie indicate nei workflow.
 
 ```bash
