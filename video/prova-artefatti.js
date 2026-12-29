@@ -11,7 +11,7 @@ const AMMESSI = {
   'video.yml': { artefatti: { 'Foglietto della consegna privata': { se: /consegna == 'true'/, percorsi: ['foglietto.json'] }, Artefatto: { se: /^steps\.dati\.outputs\.consegna != 'true'$/, percorsi: VIDEO } }, cache: ['~/ffmpeg-statico', '~/ecapa-0f99f2d0'], giorni: 1, chiaveConConsegna: true },
   // parole lette con la voce di Dino: solo mp3 cifrati e l esito in testo
   'taratura.yml': { artefatti: { 'Esito senza parole': { percorsi: ['esito.json'] }, Parte: { percorsi: ['esito.json', 'tar-*.mp3.enc'] }, Artefatto: { percorsi: ['esito.json', 'tar-*.mp3.enc'] } }, cache: ['~/ffmpeg-statico'], giorni: 1 },
-  'prove-scene.yml': { artefatti: { 'Fogli da guardare': { percorsi: ['schede'] } }, cache: [], giorni: 3 }
+  'prove-scene.yml': { artefatti: { 'Fogli da guardare': { percorsi: ['schede'] }, 'Fogli del feed': { percorsi: ['fogli-feed'] } }, cache: [], giorni: 3 }
 };
 const riga = (p, k) => ((new RegExp('\\n +' + k + ': ([^\\n]*)').exec(p) || [])[1] || '').replace(/ +#.*/, '').trim();
 /** Problemi di un workflow, uno per riga; vuoto se va bene. */

@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { corpo, breve, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, ritmo, copertinaMs, scriviCopertina } = require('./hf-reel');
+const { corpo, breve, TEMI, R, S, css, parole, finale, musica, esc, W, H, FPS, FEED, ritmo, copertinaMs, scriviCopertina } = require('./hf-reel');
 
 const r2 = x => Math.round(x * 100) / 100;
 const SX = R.SX, L = R.DX - R.SX;   // colonna dei testi: da 72 a 960 px (zona sicura di Instagram)
@@ -71,14 +71,18 @@ function clipTesto(el, id, a, b, html) {
   el.push(`<div id="${id}" class="clip" data-start="${r2(a)}" data-duration="${r2(b - a)}" data-track-index="2" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:5;">${html}</div>`);
 }
 
+/** Righe di un testo, con la stessa stima di corpo(). */
+function righeStimate(s, w, pt, em) { const cap = Math.max(1, Math.floor(w / (pt * em))); let n = 1, cur = -1; String(s).split(/\s+/).filter(Boolean).forEach(p => { if (cur >= 0 && cur + 1 + p.length > cap) { n++; cur = p.length; } else cur += 1 + p.length; }); return n; }
+
 /** Reel: aggancio, i 3 punti, chiusura con LEGGI SU KORE77.COM, cuore. */
 function reel(sc, lavoro, assets, clip) {
   const T = TEMI[sc.modello] || TEMI.notte, X = sc.testi, en = sc.lingua === 'en';
   const el = [], tl = [];
   el.push(`<div class="fill" style="background:${T.fondo};"></div><div class="glow" id="glow" style="left:-420px;top:-200px;"></div>`);
   tl.push(`tl.fromTo('#glow', { x: 0, y: 0 }, { x: 300, y: 700, duration: ${R.DUR}, ease: 'none' }, 0);`);
-  // telefono: alto 1180 da y 680 (in fondo a 1860); alla chiusura scala al 78% sul bordo in basso
-  const PH = 1180, PY = 680, PX = Math.round((W - 2 * Math.round(PH * 9 / 32)) / 2);
+  // i testi stanno nella zona del feed (FEED in video/hf-reel.js), che ritaglia il 9:16 in 4:5; il telefono esce in basso, come a tutto schermo dietro la didascalia
+  // telefono: alto 1130 da y 730 (in fondo a 1860); alla chiusura scala al 74% sul bordo in basso
+  const PH = 1130, PY = 730, PX = Math.round((W - 2 * Math.round(PH * 9 / 32)) / 2);
   const A = R.COP + R.PUNTO, B = R.COP + 2 * R.PUNTO;
   el.push(telefono(lavoro, assets, [
     { file: clip(1), a: 0, b: A, da: 0 },
@@ -91,9 +95,10 @@ function reel(sc, lavoro, assets, clip) {
 
   // 1) aggancio: occhiello, titolo, sottotitolo
   const titolo = String(X.titolo || '').toUpperCase(), sot = breve(X.sottotitolo, 90);
-  const titPt = corpo(titolo, L, 76, 48, 0.72, 3), sotPt = corpo(sot, L, 40, 30, 0.53, 2);
+  const sotPt = corpo(sot, L, 40, 30, 0.53, 2), alto = pt => 80 + righeStimate(titolo, L, pt, 0.72) * pt * 1.21 + (sot ? 20 + righeStimate(sot, L, sotPt, 0.53) * sotPt * 1.42 : 0);
+  let titPt = corpo(titolo, L, 76, 48, 0.72, 3); while (titPt > 48 && alto(titPt) > 400) titPt -= 2;   // i testi non escono dalla loro colonna
   clipTesto(el, 's-cop', 0, R.COP,
-    `<div class="col" style="left:${SX}px;top:240px;width:${L}px;height:420px;justify-content:center;">` +
+    `<div class="col" style="left:${SX}px;top:${FEED.su}px;width:${L}px;height:400px;justify-content:center;">` +
     `<div class="riga" id="cop-riga" style="width:120px;margin-bottom:22px;"></div>` +
     `<div class="occ" id="cop-occ" style="width:${L}px;margin-bottom:16px;">KORE77 Insights</div>` +
     `<div class="tit" id="cop-tit" style="width:${L}px;font-size:${titPt}px;">${parole(titolo)}</div>` +
@@ -107,7 +112,7 @@ function reel(sc, lavoro, assets, clip) {
   // barra di avanzamento dei 3 punti
   const bw = Math.round((L + 48) / 3);
   el.push(`<div id="s-barra" class="clip" data-start="${R.COP}" data-duration="${r2(R.C0 - R.COP)}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:6;">` +
-    [0, 1, 2].map(k => `<div class="barra" style="left:${SX + k * bw}px;top:236px;width:${bw - 12}px;"><i id="b${k}"></i></div>`).join('') + `</div>`);
+    [0, 1, 2].map(k => `<div class="barra" style="left:${SX + k * bw}px;top:${FEED.su}px;width:${bw - 12}px;"><i id="b${k}"></i></div>`).join('') + `</div>`);
   [0, 1, 2].forEach(k => tl.push(`tl.fromTo('#b${k}', { scaleX: 0 }, { scaleX: 1, duration: ${R.PUNTO}, ease: 'none' }, ${r2(R.COP + k * R.PUNTO)});`));
 
   // 2) i 3 punti: numero, titolo, testo breve
@@ -116,7 +121,7 @@ function reel(sc, lavoro, assets, clip) {
     const testo = breve(p.testo, 90);
     const tPt = corpo(p.titolo, L, 66, 44, 0.68, 2), xPt = corpo(testo, L, 42, 30, 0.53, 2);
     clipTesto(el, 's-' + id, a, b,
-      `<div class="col" style="left:${SX}px;top:270px;width:${L}px;height:390px;justify-content:center;">` +
+      `<div class="col" style="left:${SX}px;top:${FEED.su + 14}px;width:${L}px;height:386px;justify-content:center;">` +
       `<div class="num" id="${id}-n" style="font-size:84px;margin-bottom:12px;">0${k + 1}</div>` +
       `<div class="tit" id="${id}-t" style="width:${L}px;font-size:${tPt}px;text-transform:none;">${parole(p.titolo)}</div>` +
       (testo ? `<div class="txt" id="${id}-x" style="width:${L}px;font-size:${xPt}px;margin-top:16px;">${esc(testo)}</div>` : '') + `</div>`);
@@ -126,11 +131,11 @@ function reel(sc, lavoro, assets, clip) {
     tl.push(`tl.to('#s-${id} .col', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, ${r2(b - 0.4)});`);
   });
 
-  // 3) chiusura: la frase, il pulsante e l indirizzo sopra il telefono rimpicciolito (in alto a 1860 - 0,74 x 1180 = 987)
+  // 3) chiusura: la frase, il pulsante e l indirizzo sopra il telefono rimpicciolito (in alto a 1860 - 0,74 x 1130 = 1024)
   const ca = R.C0, cb = R.FINE + 0.6, ch = String(X.chiusura || '');
   const ctPt = corpo(ch, L, 72, 48, 0.68, 3);
   clipTesto(el, 's-chiusura', ca, cb,
-    `<div class="col" style="left:${SX}px;top:250px;width:${L}px;height:700px;justify-content:center;align-items:center;text-align:center;">` +
+    `<div class="col" style="left:${SX}px;top:${FEED.su}px;width:${L}px;height:680px;justify-content:center;align-items:center;text-align:center;">` +
     `<div class="tit" id="c-t" style="width:${L}px;font-size:${ctPt}px;text-transform:none;text-align:center;">${parole(ch)}</div>` +
     `<div class="btn" id="c-b" style="width:640px;margin-top:44px;">${en ? 'READ ON KORE77.COM' : 'LEGGI SU KORE77.COM'}</div>` +
     `<div class="url" id="c-u" style="margin-top:26px;">KORE77.COM/INSIGHTS</div></div>`);

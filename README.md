@@ -8,7 +8,7 @@ La regia è di **K-Hub**, lo strumento interno di KORE77: sceglie i contenuti, m
 
 | Prodotto | Formato | Note |
 | --- | --- | --- |
-| Reel | 1080x1920, circa 26 s (versione breve circa 20 s) | Instagram e Facebook |
+| Reel | 1080x1920, circa 26 s (versione breve circa 20 s) | Instagram e Facebook. Testi, foto e pulsanti restano nella parte che si vede anche nel feed del telefono, dove il video è ritagliato in 4:5 |
 | Storia | 1080x1920, 13 s | Instagram e Facebook |
 | Reel 4:5 | 1080x1350 | Pagina LinkedIn |
 | Reel per TikTok | 1080x1920 | Solo se richiesto. Ha anche una versione con suoni e accordi generati dal codice |
@@ -124,6 +124,7 @@ Le prove che disegnano o montano davvero chiedono anche:
 ```bash
 node video/prova-anello.js     # l'ultimo fotogramma di ogni scena è uguale al primo
 node video/prova-misura.js     # le scritte dei reel restano leggibili
+node video/prova-feed.js       # niente di leggibile fuori dal ritaglio 4:5 del feed
 ```
 
 Le musiche in locale restano cifrate. I passi esatti e le versioni fanno fede nei workflow.

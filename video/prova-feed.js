@@ -3,7 +3,7 @@
  * Nel feed di Facebook da telefono il reel 9:16 si vede ritagliato in 4:5 al centro (y 285-1635). Qui ogni famiglia di reel, dal primo all ultimo secondo:
  * tutto cio che si legge o ha significato (testi, schede e pulsanti, logo, barra, foto, disegni delle scene, simboli, cuore) sta fra FEED.su e FEED.giu di
  * video/hf-reel.js e, di lato, nello schermo. Si misura ogni PASSO secondi, quando l elemento si vede almeno per meta ed e fermo o quasi (meno di FERMO px
- * da un fotogramma all altro): chi entra o esce di corsa attraversa il bordo per forza. Dove una scatola nasconde (overflow) conta solo la parte che si vede.
+ * da un fotogramma all altro; sopra mezzo px, cioe mentre comincia a uscire, gli basta il bordo vero del ritaglio, y BORDO): chi entra o esce di corsa attraversa il bordo per forza. Dove una scatola nasconde (overflow) conta solo la parte che si vede.
  * Nel secondo della copertina conta anche chi si muove: deve stare nel 3:4 della griglia del profilo (y 240-1680). Fondi, ombre e decorazioni senza testo sono liberi.
  * Famiglie: con foto, solo testo, 3 foto con la sequenza rapida, scritta della voce, ogni scena (anche a fondi pieni e con il taglio veloce), ogni racconto di
  * prova-racconto.js e la ripresa continua, standard e breve. SOLO=parola solo i casi che la contengono. Serve Chrome (HYPERFRAMES_BROWSER_PATH).
@@ -12,7 +12,7 @@
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const H = require('./hf-reel.js'), M = require('./scene'), S = require('./scritta.js'), RA = require('./racconto'), storia = require('./storia.js'), tipi = require('./scene/catalogo.json').tipi, { VARIANTI, dati } = require('./prova-dati.js');
 const chrome = process.env.HYPERFRAMES_BROWSER_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
-const risorse = path.join(__dirname, '../tutorial/assets'), foto = n => path.join(__dirname, 'foto', n + '.jpg'), fogli = process.argv[2], PASSO = 0.1, FERMO = 3, ARIA = 1, GRIGLIA = [240, 1680];
+const risorse = path.join(__dirname, '../tutorial/assets'), foto = n => path.join(__dirname, 'foto', n + '.jpg'), fogli = process.argv[2], PASSO = 0.1, FERMO = 3, ARIA = 1, GRIGLIA = [240, 1680], BORDO = 285;
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'feed-')), casi = [], solo = process.env.SOLO || '';
 storia.scegliMusica = () => ({});
 let n = 0, ko = 0; const male = x => { ko++; console.log('KO  ' + x); };
@@ -41,7 +41,7 @@ if ('racconto'.indexOf(solo) >= 0 || /^racconto/.test(solo)) { const dir = path.
   ['casi.json', 'continui.json'].forEach(f => Object.entries(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).forEach(([id, c]) => { const nome = 'racconto ' + id; if (nome.indexOf(solo) >= 0) casi.push({ nome, dir: path.join(dir, id), dur: c.R.DUR, cop: RA.copertinaMs(c.R) / 1000 }); })); }
 
 /** Nel browser: gli elementi leggibili che escono, con il punto peggiore di ognuno. */
-const leggi = (dur, cop, { su, giu, PASSO, FERMO, ARIA, GRIGLIA }) => {
+const leggi = (dur, cop, { su, giu, PASSO, FERMO, ARIA, GRIGLIA, BORDO }) => {
   const clip = [...document.querySelectorAll('.clip')].filter(e => e.dataset.start), root = document.getElementById('root'), q = [], peggio = new Map(); let misure = 0;
   window.vai = t => { tl.seek(t, false); clip.forEach(e => { const a = +e.dataset.start, d = +e.dataset.duration; e.style.visibility = t >= a - 1e-6 && t < a + d - 1e-6 ? 'visible' : 'hidden'; }); };
   const nome = e => e.id ? '#' + e.id : '.' + String(e.className.baseVal === undefined ? e.className : e.className.baseVal).trim().split(/\s+/).pop(), sfondo = e => e.closest('.ra-sfondo') || /-gs$/.test(String(e.className.baseVal || ''));
@@ -63,24 +63,24 @@ const leggi = (dur, cop, { su, giu, PASSO, FERMO, ARIA, GRIGLIA }) => {
     return r - l < 1 || b - t < 1 || b <= 0 || t >= 1920 || r <= 0 || l >= 1080 ? null : { l, r, t, b }; };
   const segna = (z, v, s, di) => { const o = peggio.get(z); if (!o || di > o.di) peggio.set(z, { di, s: `${z.testo}: ${Math.round(v.t)}-${Math.round(v.b)}` + (v.l < 0 || v.r > 1080 ? ` (x ${Math.round(v.l)}-${Math.round(v.r)})` : '') + ` a ${s.toFixed(2)} s` }); };
   for (let s = 0; s < dur - 0.04; s += PASSO) { vai(s); const conta = Math.round(s / PASSO) % 10 === 0, a = q.map(z => { const v = misura(z, s); if (!v) return null; v.di = Math.max(su - v.t, v.b - giu, z.r ? Math.max(24 - v.l, v.r - 1056) : 0); return (conta || v.di > ARIA) && vede(z) ? v : null; }); if (conta) misure += a.filter(Boolean).length;
-    if (!a.some(v => v && v.di > ARIA)) continue; vai(s + 1 / 30); q.forEach((z, i) => { const v = a[i], u = v && v.di > ARIA && misura(z, s + 1 / 30); if (!u || Math.max(Math.abs(u.t - v.t), Math.abs(u.b - v.b), Math.abs(u.l - v.l), Math.abs(u.r - v.r)) > FERMO) return; segna(z, v, s, v.di); }); }
+    if (!a.some(v => v && v.di > ARIA)) continue; vai(s + 1 / 30); q.forEach((z, i) => { const v = a[i], u = v && v.di > ARIA && misura(z, s + 1 / 30), m = u ? Math.max(Math.abs(u.t - v.t), Math.abs(u.b - v.b), Math.abs(u.l - v.l), Math.abs(u.r - v.r)) : 9; if (m > FERMO || m > 0.5 && v.t >= BORDO && v.b <= giu + su - BORDO) return; segna(z, v, s, v.di); }); }
   vai(cop); q.forEach(z => { const v = misura(z, cop); if (v && Math.max(GRIGLIA[0] - v.t, v.b - GRIGLIA[1]) > ARIA && vede(z)) segna(z, v, cop, 999); });
   return { misure, l: [...peggio.values()].sort((a, b) => b.di - a.di).map(v => v.s) };
 };
 (async () => {
-  const b = await require('puppeteer-core').launch({ executablePath: chrome, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox'] }), K = { su: H.FEED.su, giu: H.FEED.giu, PASSO, FERMO, ARIA, GRIGLIA }; let tot = 0;
+  const K = { su: H.FEED.su, giu: H.FEED.giu, PASSO, FERMO, ARIA, GRIGLIA, BORDO }; let tot = 0;
   try {
     let provata = false; if (fogli) fs.mkdirSync(fogli, { recursive: true });
-    await Promise.all(Array.from({ length: +process.env.INSIEME || 2 }, async () => { const p = await b.newPage(); await p.setViewport({ width: 1080, height: 1920 });
+    await Promise.all(Array.from({ length: +process.env.INSIEME || 2 }, async () => { const b = await require('puppeteer-core').launch({ executablePath: chrome, headless: true, args: ['--allow-file-access-from-files', '--no-sandbox'] }); try { const p = await b.newPage(); await p.setViewport({ width: 1080, height: 1920 });
       for (let q; (q = casi.shift());) { await p.goto(require('url').pathToFileURL(path.join(q.dir, 'index.html')).href); await p.evaluate(() => document.fonts.ready); n++;
         const r = await p.evaluate(leggi, q.dur, q.cop, K); tot += r.misure; if (r.misure < 60) r.l.unshift('quasi niente da misurare: ' + r.misure);
         if (q.fascia && (q.fascia.y < H.FEED.su || q.fascia.y + q.fascia.h > H.GEO.reel.copTop + H.FASCIA - 6)) r.l.unshift('la scritta della voce esce dalla sua fascia');
         if (r.l.length) male(q.nome + '\n      ' + r.l.slice(0, +process.env.QUANTI || 6).join('\n      '));
-        if (!provata) { provata = true; n++; await p.addStyleTag({ content: '#root{top:-40px}' }); if (!(await p.evaluate(leggi, q.dur, q.cop, K)).l.length) male('la prova non si accorge di un reel spostato di 40 px'); }
+        if (!provata) { provata = true; n++; await p.addStyleTag({ content: '#root{top:-40px}' }); if (!(await p.evaluate(leggi, q.dur, q.cop, K)).l.length) male('la prova non si accorge di un reel spostato di 40 px'); await p.evaluate(() => document.head.lastElementChild.remove()); }
         // fogli da guardare: a sinistra il 9:16 intero, a destra lo stesso fotogramma come nel feed
         if (fogli) { const tempi = [0.9, q.cop].concat([0.12, 0.3, 0.45, 0.62, 0.8].map(x => q.dur * x)), l = []; for (const s of tempi) { await p.evaluate(s => vai(s), s); l.push(await p.screenshot({ encoding: 'base64', type: 'jpeg', quality: 60 })); }
-          const g = await b.newPage(); await g.setViewport({ width: 270 * tempi.length, height: 480 + 338 }); await g.setContent('<body style="margin:0;background:#888;display:flex;flex-wrap:wrap">' + l.map(u => `<img style="width:262px;height:466px;margin:4px" src="data:image/jpeg;base64,${u}">`).join('') + l.map(u => `<div style="width:262px;height:328px;margin:4px;background:url(data:image/jpeg;base64,${u}) 0 -69px/262px 466px"></div>`).join('')); await g.screenshot({ path: path.join(fogli, q.nome.replace(/[^a-z0-9-]+/gi, '-') + '.jpg'), type: 'jpeg', quality: 75 }); await g.close(); }
-      } }));
-  } finally { await b.close(); fs.rmSync(base, { recursive: true, force: true }); }
+          const g = await b.newPage(); await g.setViewport({ width: 270 * tempi.length, height: 480 + 338 }); await g.setContent('<body style="margin:0;background:#888;display:flex;flex-wrap:wrap">' + l.map(u => `<img style="width:262px;height:466px;margin:4px" src="data:image/jpeg;base64,${u}">`).join('') + l.map(u => `<div style="width:262px;height:328px;margin:4px;background:url(data:image/jpeg;base64,${u}) 0 -69px/262px 466px"></div>`).join('')); await g.screenshot({ path: path.join(fogli, q.nome.replace(/[^a-z0-9-]+/gi, '-') + '.jpg'), type: 'jpeg', quality: 75 }); await g.close(); await p.bringToFront(); }
+      } } finally { await b.close(); } }));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
   console.log(`${n - ko}/${n}, ${tot} misure fra ${K.su} e ${K.giu}`); process.exit(ko || !n ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

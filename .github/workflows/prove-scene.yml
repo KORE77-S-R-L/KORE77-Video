@@ -117,10 +117,10 @@ jobs:
 
       - name: Zona del feed, niente di leggibile fuori dal ritaglio 4:5
         env:
-          INSIEME: '4'
+          INSIEME: '3'
         run: node video/prova-feed.js fogli-feed
 
-      - name: Fogli da guardare
+      - name: Fogli del feed
         if: always() && hashFiles('fogli-feed/*.jpg') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
