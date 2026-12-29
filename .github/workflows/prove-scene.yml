@@ -4,7 +4,7 @@ name: Prove delle scene
 # fotogramma uguale al primo per ogni tipo di scena (video/prova-anello.js). Nessun segreto, solo dati di esempio del catalogo.
 on:
   push:
-    paths: ['video/scene/**', 'video/racconto/**', 'video/font/**', 'lungo/larghezza.js', 'video/hf-reel.js', 'video/suono.js', 'video/tempo-suono.js', 'video/prova-*.js', 'video/prova-misura.json', 'video/pieno.js', 'video/taglio.js', 'video/scritta.js', 'lungo/scritta.js', 'video/prepara.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml', '.github/workflows/video.yml', '.github/workflows/taratura.yml']
+    paths: ['video/scene/**', 'video/racconto/**', 'video/font/**', 'lungo/larghezza.js', 'video/hf-reel.js', 'video/suono.js', 'video/tempo-suono.js', 'video/prova-*.js', 'video/prova-misura.json', 'video/pieno.js', 'video/hf-sito.js', 'video/sito-montaggio.js', 'video/storia.js', 'video/taglio.js', 'video/scritta.js', 'lungo/scritta.js', 'video/prepara.js', 'tutorial/assets/**', '.github/workflows/prove-scene.yml', '.github/workflows/video.yml', '.github/workflows/taratura.yml']
   workflow_dispatch:
 
 permissions:
@@ -114,6 +114,9 @@ jobs:
       - name: ffmpeg
         timeout-minutes: 8
         run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+
+      - name: Reel del sito e sua riserva, testi nella zona del feed
+        run: node video/prova-sito.js
 
       - name: Zona del feed, niente di leggibile fuori dal ritaglio 4:5
         env:

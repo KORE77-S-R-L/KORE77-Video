@@ -1,6 +1,7 @@
 /** flusso: due sistemi collegati: il ponte cambia e il valore di esempio non arriva piu.
  *  { da, daDato, ponte, a, aDato: [voce, valore], aDopo (facoltativo: che cosa si legge al posto del valore dopo il guasto, senza vale un punto interrogativo), guasto, domanda } */
 'use strict';
+const BASSO = 190;   // altezza minima dei due riquadri: sotto (chiusura dei fondi pieni, alta 400) la voce del dato copriva il nome del sistema
 const { largo, vera, entro } = require('./disegni/spazio.js');
 module.exports = {
   tipo: 'flusso',
@@ -12,7 +13,7 @@ module.exports = {
   },
   disegna(c, s) {
     const { ev, id, b, D, k, C, box, tw, entra, to, riga, esc, r2, nasc } = c;
-    const cw = 300, ch = Math.max(largo(c) ? 208 : 0, Math.round(b.h * 0.36)), y = b.y + 10, ym = y + ch / 2, x2 = b.x + b.w - cw, l0 = b.x + cw, L = b.w - 2 * cw, dw = Math.min(176, L - 60), cx = l0 + L / 2;
+    const cw = 300, ch = Math.max(largo(c) ? 208 : BASSO, Math.round(b.h * 0.36)), y = b.y + 10, ym = y + ch / 2, x2 = b.x + b.w - cw, l0 = b.x + cw, L = b.w - 2 * cw, dw = Math.min(176, L - 60), cx = l0 + L / 2;
     box('l1', l0, ym - 3, L / 2, 6, 'mo', `background:${C.oro};transform-origin:0 50%;`);
     box('l2', cx, ym - 3, L / 2, 6, 'mo', `background:${C.oro};transform-origin:0 50%;`);
     [0, 1, 2].forEach(j => box('d' + j, l0 - 11, ym - 11, 22, 22, 'mo', `border-radius:50%;background:${C.avorio};opacity:0;`));
@@ -28,8 +29,8 @@ module.exports = {
     const giu = c.numeri && s.aDato && !largo(c) ? 30 : 0;   // la scritta lunga arriva sopra il guasto: scende sotto
     box('g', cx - 230, y + ch + 22 + giu, 460, 56, 'mo mo-f mo-l', `color:${C.ko};font-size:${riga(s.guasto, 440, 46, 0.62)}px;opacity:0;`, esc(s.guasto));
     box('x', cx + dw / 2 + 2, ym - 30, L / 2 - dw / 2 - 4, 60, 'mo mo-f mo-t', `color:${C.ko};font-size:52px;opacity:0;`, '&times;');
-    const yq = y + ch + 100 + giu, hq = b.y + b.h - yq;
-    const om = `<svg class="mo" style="left:44px;top:${r2(hq / 2 - 62)}px;" width="124" height="124" viewBox="0 0 124 124" fill="none" stroke="${C.oro}" stroke-width="5" stroke-dasharray="11 9"><circle cx="62" cy="62" r="57"/><circle cx="62" cy="48" r="19"/><path d="M27 100c5-22 19-31 35-31s30 9 35 31"/></svg>`;
+    const yq = y + ch + (b.h < 480 ? 84 : 100) + giu, hq = b.y + b.h - yq, lo = Math.min(124, hq - 20);   // scena bassa: la domanda e il suo disegno si stringono
+    const om = `<svg class="mo" style="left:44px;top:${r2(hq / 2 - lo / 2)}px;" width="${lo}" height="${lo}" viewBox="0 0 124 124" fill="none" stroke="${C.oro}" stroke-width="5" stroke-dasharray="11 9"><circle cx="62" cy="62" r="57"/><circle cx="62" cy="48" r="19"/><path d="M27 100c5-22 19-31 35-31s30 9 35 31"/></svg>`;
     box('q', b.x, yq, b.w, hq, 'mo-c', `border-style:dashed;border-color:${C.oro};`, om + `<div class="mo mo-t" style="left:206px;top:0;width:${b.w - 240}px;height:100%;display:flex;align-items:center;font-size:${riga(s.domanda, b.w - 250, 62, 0.62)}px;">${esc(s.domanda)}</div>`);
     if (!entra('a', { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, 0.05)) ev('comparsa', 'a');
     entra('b', { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, 0.15); if (s.aDato && !W) entra('es', { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.3);

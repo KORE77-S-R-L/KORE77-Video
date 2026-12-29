@@ -13,8 +13,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { adatta, R } = require('./storia');
-const ALTO = 230;   // riserva con ffmpeg del video del sito: testi da qui. Non segue ancora la zona del feed (FEED in video/hf-reel.js), hf-sito.js si
+const { adatta, R } = require('./storia'), { FEED } = require('./hf-reel');
+const ALTO = 230;   // storia: testi da qui. Il reel parte da FEED.su (zona che si vede nel feed di Facebook, video/hf-reel.js), come hf-sito.js
 
 const FPS = 30, X = 0.5;   // dissolvenza tra le scene (s)
 const C = { fondo: 'F6EEDD', titolo: '3A4A54', testo: '4F5F69', accento: '7A5A15', linea: 'C9A962', bottone: 'C9A962', bottoneTesto: '1F2A30', scuro: '1F2A30' };
@@ -191,11 +191,11 @@ function maschera(nome, w, h, r) {
 }
 
 /* ---------------- 9:16: reel e storia ---------------- */
-// Il testo sta in alto, sotto la fascia coperta dall interfaccia di Instagram (ALTO); il telefono sotto, centrato.
+// Il testo sta in alto, sotto la fascia coperta dall interfaccia di Instagram (ALTO nella storia) o tagliata dal feed (FEED.su nel reel); il telefono sotto, centrato.
 function verticale(sc, uscita, musica) {
   const W = 1080, H = 1920, T = sc.testi, TW = W - 2 * 90;
-  const PH = 1220, PX = Math.round((W - PH * 1080 / 1920) / 2), PY = 640;
-  const testoAlto = o => blocco({ allinea: 'centro', W, x: 0, y: ALTO + 20, w: TW, ptTit: 58, ptTx: 34, righeTit: 2, righeTx: 2, ptOcc: 30, ...o }).filtri;
+  const PH = 1130, PX = Math.round((W - PH * 1080 / 1920) / 2), PY = 730, SU = FEED.su + 10;
+  const testoAlto = o => blocco({ allinea: 'centro', W, x: 0, y: SU, w: TW, ptTit: 58, ptTx: 34, righeTit: 2, righeTx: 2, ptOcc: 30, ...o }).filtri;
   const rs = [];
   rs.push(scenaTelefono('v-aggancio', W, H, 'telefono-1.mp4', 0, r2(R.COP + X), PH, PX, PY, testoAlto({ occhiello: 'KORE77 Insights', titolo: T.titolo, testo: T.sottotitolo, da: 0.2 })));
   const clipPunti = [['telefono-1.mp4', R.COP], ['telefono-2.mp4', 0], ['telefono-3.mp4', 0]];
@@ -204,8 +204,8 @@ function verticale(sc, uscita, musica) {
   });
   // chiusura: telefono piu piccolo in basso, sopra la frase e il pulsante LEGGI SU KORE77.COM
   const dCh = r2(R.CHIUSURA + 0.6), bw = 640, bx = (W - bw) / 2;
-  const ch = blocco({ allinea: 'centro', W, x: 0, y: ALTO + 40, w: TW, titolo: T.chiusura, testo: '', ptTit: 58, ptTx: 30, righeTit: 3, da: 0.2 });
-  const by = ALTO + 40 + ch.h + 50, pyC = by + 96 + 80, PHc = Math.min(980, H - pyC - 90);
+  const ch = blocco({ allinea: 'centro', W, x: 0, y: SU, w: TW, titolo: T.chiusura, testo: '', ptTit: 58, ptTx: 30, righeTit: 3, da: 0.2 });
+  const by = SU + ch.h + 50, pyC = by + 96 + 80, PHc = Math.min(980, H - pyC - 90);
   rs.push(scenaTelefono('v-chiusura', W, H, 'telefono-4.mp4', 0, dCh, PHc, Math.round((W - PHc * 1080 / 1920) / 2), pyC, [...ch.filtri,
     `drawbox=x=${bx}:y=${by}:w=${bw}:h=96:color=0x${C.bottone}@1:t=fill:enable='gte(t,0.6)'`,
     dt({ t: sc.lingua === 'en' ? 'READ ON KORE77.COM' : 'LEGGI SU KORE77.COM', c: C.bottoneTesto, pt: 32, x: `${bx}+(${bw}-text_w)/2`, y: by + 30, alpha: entra(0.6, 0.01) })]));
@@ -254,4 +254,5 @@ async function main() {
   console.log(`ok: 16:9 ${t16} s, reel ${v.totReel} s, storia ${v.totSt} s, musica ${musica.nome || 'nessuna'}`);
 }
 
+module.exports = { verticale, imposta: o => { LAV = o.lavoro; } };   // per video/prova-sito.js
 if (require.main === module) main().catch(e => { console.error(e.stack || e.message); process.exit(1); });
