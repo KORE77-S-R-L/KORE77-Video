@@ -954,7 +954,7 @@ def sopra_musica(video, ini, clip, tempo):
 def capisce(uscita, ini, clip, tempo):
     """Voto di Whisper di ogni frase riletta dal reel finito, con la musica sotto (23/12): stesso voto della presa. Il ritaglio non
     entra mai nelle frasi vicine (revisione dell audit: con pause brevi Whisper leggerebbe parole in piu). Nel log, per le frasi sotto
-    1,00, i numeri delle parole in piu, mancanti e diverse e quali sono (25/12, audit), mai la trascrizione intera."""
+    1,00, i numeri delle parole in piu, mancanti e diverse e quali sono (25/12, audit), mai la trascrizione intera. Voce nuova: solo i numeri."""
     out, fine = [], [ini[j] + durata(f) / tempo for j, f in enumerate(clip)]; MIX['conta'] = []
     for j, f in enumerate(clip):
         a = max(0.0, ini[j] - 0.1, fine[j - 1] + 0.05 if j else 0.0)
@@ -964,7 +964,8 @@ def capisce(uscita, ini, clip, tempo):
         sentito = ' '.join(x.text for x in MIX['wm'].transcribe('/tmp/cm.wav', language='it', beam_size=5)[0])
         testo = MIX['testi'][j]; v = voto(testo, sentito); gr = manca_grave(testo, sentito)
         out.append(min(v, SOGLIA - 0.01) if gr else v); MIX['conta'].append(conta(testo, sentito) + (importante(testo, sentito) or bool(gr),))
-        if v < 1.0: print(f'frase {j + 1} con la musica sotto: {v:.2f}, parole in piu %d, mancanti %d, diverse %d, importante %s' % MIX['conta'][-1] + (f': {dv}' if (dv := diverse(testo, sentito)) else '') + (f', manca {gr}, bocciata' if gr else ''), flush=True)
+        if v < 1.0 and VOCE5[0]: print(f'frase {j + 1} con la musica sotto: {v:.2f}, parole in piu %d, mancanti %d, diverse %d, importante %s' % MIX['conta'][-1] + (', bocciata' if gr else ''), flush=True)
+        elif v < 1.0: print(f'frase {j + 1} con la musica sotto: {v:.2f}, parole in piu %d, mancanti %d, diverse %d, importante %s' % MIX['conta'][-1] + (f': {dv}' if (dv := diverse(testo, sentito)) else '') + (f', manca {gr}, bocciata' if gr else ''), flush=True)
     os.remove('/tmp/cm.wav')
     return out
 

@@ -513,6 +513,35 @@ def prova_log():
     assert 'torch.manual_seed(self.seme)' in inspect.getsource(Voce5.grezza)
 
 
+def prova_log_musica(V):
+    """Rilettura con la musica sotto (V.capisce) e dizionario dai dati: con la voce nuova nel log solo numeri, con quella di sempre la riga di prima."""
+    import contextlib, io
+    testi = ['La causa di un ritardo si vede dai numeri.', 'Ogni reso torna in magazzino.', 'A fine mese i conti non tornano.']
+    sentite = ['La cassa di un ritardo si vede dai numeri.', 'Reso torna in magazzino.', 'A fine mese i conti tornano.']; nel_log = re.compile('|'.join({w for t in testi + sentite for w in re.findall(r'\w{4,}', t.lower())} | {'non'}))
+    nomi = ('subprocess', 'durata'); vero = {k: getattr(V, k) for k in nomi}; mix, diz, var, cinque = dict(V.MIX), list(V.DIZ), {k: list(x) for k, x in V.VARIANTI.items()}, V.VOCE5[0]
+    def ff(cmd, **k): open(cmd[-1], 'w').close()
+    def giro(nuova):
+        V.VOCE5[0] = nuova; frasi = iter(sentite); V.MIX.update(testi=testi, wm=types.SimpleNamespace(transcribe=lambda *a, **k: ([types.SimpleNamespace(text=next(frasi))], None)))
+        with contextlib.redirect_stdout(io.StringIO()) as o, contextlib.redirect_stderr(o): voti = V.capisce('reel.mp4', [0, 3, 6], ['a', 'b', 'c'], 1.0)
+        return voti, list(V.MIX['conta']), o.getvalue()
+    try:
+        V.subprocess, V.durata = types.SimpleNamespace(run=ff), lambda f: 2.0
+        prima, dopo = giro(None), giro(object()); assert prima[:2] == dopo[:2], 'voti e conti non cambiano'
+        assert nel_log.search(prima[2]) and 'causa->cassa' in prima[2] and ', manca non, bocciata' in prima[2], prima[2]   # la voce di sempre: riga identica
+        assert not nel_log.search(dopo[2]) and dopo[2].count('con la musica sotto') == 3 and ', bocciata' in dopo[2] and 'diverse 1' in dopo[2], dopo[2]
+        assert dopo[2] == ''.join(re.sub(r'(importante (?:True|False))(?:: .*?)?(?:, manca .*?(, bocciata))?$', lambda m: m[1] + (m[2] or ''), r) + '\n' for r in prima[2].splitlines()), 'stessi numeri, senza le parole'
+        with contextlib.redirect_stderr(io.StringIO()) as o: V.dati_voce({'diz': [['causa<', 'mese'], 'reso'], 'varianti': {'magazzino': 'no'}})
+        assert o.getvalue() == 'dizionario dai dati: voci scartate 3\n', o.getvalue()
+        # il motivo che va in voce.json resta quello che K-Hub riconosce (IGV_VOCE_RIF_RE)
+        V.MIX.update(duck=None, conta=[])
+        with contextlib.redirect_stdout(io.StringIO()) as o:
+            try: V.con_musica(lambda: V.MIX.update(conta=[(0, 0, 0, False), (0, 1, 0, True)]) or [1.0, .7], lambda: None, scrivi=lambda x: None); assert False
+            except V.Paracadute as e: assert str(e) == 'frase 2 non si capisce con la musica sotto', e
+    finally:
+        for k, x in vero.items(): setattr(V, k, x)
+        V.MIX.clear(); V.MIX.update(mix); V.DIZ[:] = diz; V.VARIANTI.clear(); V.VARIANTI.update(var); V.VOCE5[0] = cinque
+
+
 def prova_suono(V):
     """Voce finta a 24 kHz: vocale, soffio di 160 ms, vocale, coda. Solo con numpy e scipy (nel workflow dopo le librerie)."""
     try:
@@ -561,4 +590,4 @@ def prova_suono(V):
 
 
 def prova(V):
-    prova_testo(V); prova_scelta(V); prova_suono(V); prova_log(); print('voce5.py: prova ok (grafia ss, scelta della presa)', flush=True)
+    prova_testo(V); prova_scelta(V); prova_suono(V); prova_log(); prova_log_musica(V); print('voce5.py: prova ok (grafia ss, scelta della presa)', flush=True)
