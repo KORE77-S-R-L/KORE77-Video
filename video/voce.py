@@ -83,6 +83,7 @@ PRESE_PIU, PRESE_MINUTI, AVVIO = 3, 18, [None]
 # frasi). Soglie della prova del 26/12: silenzio da 80 a 600 ms e volume del "no" da -8 a +10 dB sulla parola prima. Una presa fuori non vale:
 # fino a PRESE_NO prese in piu, sempre entro PRESE_MINUTI; se non ne passa nessuna il reel esce con la sola musica, mai con una presa scartata
 NO_PAUSA, NO_VOLUME, PRESE_NO = (80, 600), (-8.0, 10.0), 9
+VOCE5 = [None]   # voce nuova (29/12, video/voce5.py): solo con voce.metodo = 5 nei dati di K-Hub; None = tutto come prima, il file non si carica nemmeno
 REEL = [False]   # regole del 25/12 solo per i reel (main le accende): i video lunghi usano genera() con i loro criteri
 SIM = {'f': None}   # somiglianza alla voce vera (ECAPA): None se non disponibile, e la scelta della presa resta quella di prima
 
@@ -566,6 +567,7 @@ AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
 
 def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
+    if VOCE5[0]: dati = dict(dati, metodo=5)
     if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
     if SCATTI['max'] is not None: dati = dict(dati, coda=dict(CODA))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
@@ -637,6 +639,7 @@ def altra_presa(m, grave=False):
 
 def genera(m, wm, testi, nome, solo=None, tentativi=3):
     """Prese di ogni frase. Con solo=j rifa la sola frase j (ripresa per la musica, 23/12): stesso file, le altre restano."""
+    if VOCE5[0]: return VOCE5[0].genera(m, wm, testi, nome, solo, tentativi)
     import torch, torchaudio as ta
     clip = []
     if nome == 'reel' and solo is None: FRASI.clear(); MIX['testi'] = list(testi)   # solo le frasi di questo reel, anche se una generazione precedente si e fermata a meta
@@ -1168,17 +1171,22 @@ def main(voce_f, rif, lora=None):
             if not os.path.exists(tf): raise Paracadute('tempi delle scene mancanti per ' + video)
             lavori.append((video, json.load(open(tf)), chiave))
     if not any(c == 'testi' for _, _, c in lavori): raise Paracadute('nessun reel montato con i tempi della regia')
+    if v.get('metodo') is not None:   # 29/12: un metodo che non si conosce o senza riferimento ferma la voce, mai quella di prima di nascosto
+        if v['metodo'] != 5: raise Paracadute('metodo della voce sconosciuto')
+        import voce5; VOCE5[0] = voce5.Voce5(sys.modules[__name__])
     import torch  # noqa: F401
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
     FASE[0] = 'riferimento della voce non leggibile'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
+    if not VOCE5[0]: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', PULIZIA, '/tmp/rif.wav'], check=True)
     SIM['f'] = prepara_somiglianza()   # prima dei modelli grandi: senza lo strumento il reel esce subito solo musica
     if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     if not SIM['f']: raise Paracadute(NON_MISURATA)
     FASE[0] = 'modello della voce non caricato'
-    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
-    if lora: adatta(m, lora)
+    if VOCE5[0]: SIM['f'] = VOCE5[0].somiglianza(SIM['f']); m = VOCE5[0].carica(ChatterboxMultilingualTTS)   # pesi v3 di serie, senza adattamento: cosi e stata approvata
+    else:
+        m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+        if lora: adatta(m, lora)
     wm = WhisperModel('medium', device='cpu', compute_type='int8'); MIX['wm'] = wm; MIX['m'] = m
     FASE[0] = 'sintesi della voce non riuscita'
     fatti, parole = [], []
@@ -1328,12 +1336,19 @@ def prova_somiglianza_reel():
     avvio = ("import runpy, sys, os; os.path.isdir = lambda p, f=os.path.isdir: False if p == '/tmp/ecapa-src' else f(p); "
              "finto = lambda p: 'tenuto-finto.flac' if p == '/tmp/tenuto.flac' else p; "
              "os.path.exists = lambda p, f=os.path.exists: f(finto(p)); os.remove = lambda p, f=os.remove: f(finto(p)); "
+             "import subprocess as S; S.run = (lambda *a, **k: None) if os.name == 'nt' else S.run; "   # Windows non vede il finto ffmpeg qui sotto
              "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
     r = subprocess.run([sys.executable, '-c', avvio,
                         os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, PYTHONPATH=d + '/finti', PATH=d + '/bin:' + os.environ['PATH']), capture_output=True, text=True)
     e = json.load(open(d + '/voce.json'))
     assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == NON_MISURATA and open(d + '/reel.mp4').read() == 'x' and not os.path.exists(d + '/reel-45-voce.mp4') and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stdout[-300:], r.stderr[-300:])
     assert not os.path.exists(d + '/tenuto-finto.flac'), 'il main non cancella piu il campione tenuto'
+    assert 'metodo' not in e and VOCE5[0] is None, 'senza il campo metodo la voce nuova non deve entrare'
+    if not os.path.exists('/tmp/voce5'):   # voce nuova chiesta ma senza riferimento, o metodo sconosciuto: paracadute con il suo motivo
+        for metodo, motivo in ((5, 'riferimento della voce nuova mancante'), (6, 'metodo della voce sconosciuto')):
+            json.dump({'testi': ['a.', 'b.', 'c.', 'd.', 'e.'], 'metodo': metodo}, open(d + '/v.json', 'w'))
+            r = subprocess.run([sys.executable, '-c', "import sys; sys.path.insert(0, sys.argv.pop(1)); " + avvio, os.path.dirname(os.path.abspath(__file__)), os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, PYTHONPATH=d + '/finti'), capture_output=True, text=True)
+            e = json.load(open(d + '/voce.json')); assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == motivo and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stderr[-300:])
     src = inspect.getsource(main)
     assert "clip = genera(m, wm, v['testi'], 'reel'); controlla_voce([f.get('somiglianza') for f in FRASI])" in src and src.index('REEL[0] = True') < src.index('clip = genera('), 'main senza la regola della somiglianza'
     assert 'if gr: v = min(v, SOGLIA - 0.01)' in inspect.getsource(genera), 'genera senza la parola mancante'
@@ -1916,7 +1931,7 @@ def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voc
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); import voce5, riferimento; voce5.prova(sys.modules[__name__]); riferimento.prova(); sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):

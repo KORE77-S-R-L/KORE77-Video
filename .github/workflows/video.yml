@@ -228,6 +228,23 @@ jobs:
           sed -i 's#^pretrained_path: .*#pretrained_path: /tmp/ecapa-src#' hyperparams.yaml
           python -c "import speechbrain.inference.speaker" || { rm -rf /tmp/ecapa-src; exit 1; }
 
+      # voce nuova (29/12, video/voce5.py): solo se K-Hub manda voce.metodo = 5. Unico passo che vede i suoi segreti, solo libreria standard
+      - name: Voce nuova, riferimento
+        if: steps.dati.outputs.voce5 == 'true' && steps.dati.outputs.consegna == 'true' && steps.librerie.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          VOCE5_CHIAVE: ${{ secrets.VOCE5_CHIAVE }}
+          VOCE5_RIF_1: ${{ secrets.VOCE5_RIF_1 }}
+          VOCE5_RIF_2: ${{ secrets.VOCE5_RIF_2 }}
+          VOCE5_RIF_3: ${{ secrets.VOCE5_RIF_3 }}
+          VOCE5_RIF_4: ${{ secrets.VOCE5_RIF_4 }}
+          VOCE5_RIF_5: ${{ secrets.VOCE5_RIF_5 }}
+          VOCE5_RIF_6: ${{ secrets.VOCE5_RIF_6 }}
+          VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
+          VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
+        run: python3 -I -S video/riferimento.py /tmp/voce5
+
       # la chiave apre riferimento e voce addestrata e viene tolta subito, prima di caricare le librerie
       - name: Voce
         if: steps.librerie.outcome == 'success' && steps.dati.outputs.consegna == 'true'   # mai la chiave senza consegna privata (2026-12-27)
@@ -248,7 +265,7 @@ jobs:
           rm -f /tmp/chiave-voce; unset CHIAVE
           if [ -n "$TENUTO" ] && [ -d /tmp/ecapa-src ]; then python3 -I -S -c "import sys, os; sys.path.insert(0, 'video'); import cifra as C; open('/tmp/tenuto.flac', 'wb').write(C.decifra(bytes.fromhex(os.environ['TENUTO'].strip()), open('video/voce/tenuto.flac.enc', 'rb').read()))" || rm -f /tmp/tenuto.flac; fi
           unset TENUTO
-          if [ "$GUASTO" = modello ]; then rm -f /tmp/rif.flac /tmp/lora.pt; fi   # collaudo: riferimento assente, voce.py va nel paracadute
+          if [ "$GUASTO" = modello ]; then rm -rf /tmp/rif.flac /tmp/lora.pt /tmp/voce5; fi   # collaudo: riferimento assente, voce.py va nel paracadute
           python video/voce.py lavoro/voce.json /tmp/rif.flac /tmp/lora.pt
           rm -f /tmp/rif.flac /tmp/lora.pt
 
@@ -256,7 +273,7 @@ jobs:
       - name: Esito della voce
         if: always() && steps.dati.outputs.voce == 'true'
         run: |
-          rm -f /tmp/rif.flac /tmp/lora.pt /tmp/chiave-voce /tmp/tenuto.flac
+          rm -rf /tmp/rif.flac /tmp/lora.pt /tmp/chiave-voce /tmp/tenuto.flac /tmp/voce5 /tmp/v5-*
           grep -q '"esito": "ok"' voce.json 2>/dev/null || rm -f ./*-voce.mp4
           [ -f voce.json ] || echo '{"esito": "paracadute", "motivo": "voce non partita"}' > voce.json
           # nel log solo esito e motivo: le parole sbagliate restano nell artefatto (repo pubblico)
