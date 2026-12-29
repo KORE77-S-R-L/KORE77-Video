@@ -4,11 +4,11 @@
  * prefisso cv- e mai l indirizzo, che qui si apre in memoria e si nasconde nel log prima di usarlo: non va in un file, in un artefatto o in un messaggio.
  *   coverr: { v: 1, blocchi: [base64] }     dentro: { l: lancio della consegna, c: { 'cv-<id>': indirizzo } }
  *   node lungo/coverr.js --prova
- * Host ammesso: solo storage.coverr.co, senza sottodomini. La filigrana, se c e, non si toglie, non si copre e non si ritaglia: solo clip 16:9.
+ * Host ammessi: solo storage.coverr.co e cdn.coverr.co, senza altri sottodomini. La filigrana, se c e, non si toglie, non si copre e non si ritaglia: solo clip 16:9.
  */
 'use strict';
 const { decifra, datiEvento } = require('../video/consegna.js');
-const COVERR = /^https:\/\/storage\.coverr\.co\/(?:(?!["'<>\\])[\x21-\x7e])*$/, ID = /^cv-[A-Za-z0-9_-]{4,40}$/;
+const COVERR = /^https:\/\/(?:storage|cdn)\.coverr\.co\/(?:(?!["'<>\\])[\x21-\x7e])*$/, ID = /^cv-[A-Za-z0-9_-]{4,40}$/;
 const MAX = 160, CREDITO = 'Videos by Coverr (https://coverr.co)';
 const diCoverr = id => ID.test(String(id));
 /** true se il fotogramma e 16:9: portarlo a 1920x1080 non ne taglia nemmeno un bordo. */
@@ -36,8 +36,8 @@ module.exports = { COVERR, CREDITO, diCoverr, intera, apri, riempi };
 
 function prova() {
   const as = require('assert'), P = require('./prova-privata.js'), L = 'a'.repeat(32), U = 'https://storage.coverr.co/videos/abcDEF?token=SEGRETO.123-x_y';
-  for (const x of [U, 'https://storage.coverr.co/videos/a/download?token=b&filename=c']) as.ok(COVERR.test(x), x);
-  for (const x of ['http://storage.coverr.co/a', 'https://storage.coverr.co', 'https://storage.coverr.co.evil.com/a', 'https://evil.com/storage.coverr.co/a', 'https://evil.com/?https://storage.coverr.co/a', 'https://xstorage.coverr.co/a', 'https://a.storage.coverr.co/a', 'https://coverr.co/a',
+  for (const x of [U, U.replace('storage', 'cdn'), 'https://storage.coverr.co/videos/a/download?token=b&filename=c']) as.ok(COVERR.test(x), x);
+  for (const x of ['http://storage.coverr.co/a', 'http://cdn.coverr.co/a', 'https://xcdn.coverr.co/a', 'https://cdn.coverr.co.evil.com/a', 'https://coverr.co/a', 'https://storage.coverr.co', 'https://storage.coverr.co.evil.com/a', 'https://evil.com/storage.coverr.co/a', 'https://evil.com/?https://storage.coverr.co/a', 'https://xstorage.coverr.co/a', 'https://a.storage.coverr.co/a', 'https://coverr.co/a',
     'https://storage.coverr.co@evil.com/a', 'https://u:p@storage.coverr.co/a', 'https://storage.coverr.co:8443/a', 'https://storage-coverr.co/a', 'https://storage.coverr.co\\@evil.com/a', 'https://storage.coverr.co/a b', 'https://storage.coverr.co/a\n', ' https://storage.coverr.co/a', '']) as.ok(!COVERR.test(x), x);
   as.ok(diCoverr('cv-S1YbPl1NfI')); for (const x of ['123', 'S1YbPl1NfI', 'cv-', 'cv-../../x', 'cv-a b c d', null]) as.ok(!diCoverr(x), String(x));
   as.ok(intera(1920, 1080) && intera(3840, 2160) && !intera(4096, 2160) && !intera(1080, 1920));
