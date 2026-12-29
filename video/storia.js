@@ -138,9 +138,9 @@ function costruisci(dati, lavoro) {
 /* ---------------- reel (2026-12-08) ---------------- */
 // Reel di Instagram e Facebook (1080x1920, 26 s) dagli stessi testi del carosello, senza costi di Claude: copertina con la foto in
 // movimento e il titolo (l aggancio dei primi secondi), i 3 punti chiave uno alla volta con il numero, la chiusura con LEGGI SU KORE77.COM
-// e l indirizzo, poi il cuore di KORE77 che batte come nella storia. Zona sicura dei reel: niente testi sopra i 230 px (intestazione),
-// sotto i 1480 px (didascalia, audio e profilo) e oltre i 960 px a destra (pulsanti Mi piace, commenti, condivisioni).
-const R = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, ALTO: 230, ZONA: 380, BASSO: 1480, SX: 72, DX: 960 };
+// e l indirizzo, poi il cuore di KORE77 che batte come nella storia. Zona sicura dei reel: niente testi o foto sopra i 315 px (il feed di Facebook
+// ritaglia il 9:16 in 4:5: FEED in video/hf-reel.js), sotto i 1480 px (didascalia, audio e profilo) e oltre i 960 px a destra (pulsanti Mi piace, commenti, condivisioni).
+const R = { COP: 5.6, PUNTO: 4.5, CHIUSURA: 3.4, ALTO: 315, ZONA: 425, BASSO: 1480, SX: 72, DX: 960 };
 R.P0 = R.COP; R.C0 = R.P0 + 3 * R.PUNTO; R.FINE = R.C0 + R.CHIUSURA; R.CUORE = R.FINE + 0.4;
 R.BATTITI = [R.FINE + 1.1, R.FINE + 2.1]; R.DUR = Math.round((R.FINE + 3.4) * 10) / 10;
 const r2 = x => Math.round(x * 100) / 100;
@@ -181,8 +181,10 @@ function costruisciReel(dati, lavoro) {
   const f = [];
   f.push(`color=c=0x${T.fondo}:s=${W}x${H}:d=${R.DUR}:r=${FPS}[bg]`);
 
-  // 1) copertina: foto in movimento (nell editoriale incorniciata sotto l intestazione), occhiello, titolo e sottotitolo
-  const foto = ed ? { x: R.SX, y: R.ALTO, w: L, h: 640 } : { x: 0, y: 0, w: W, h: 900 };
+  // 1) copertina: foto in movimento (nell editoriale incorniciata sotto l intestazione), occhiello, titolo e sottotitolo. La foto prende lo spazio che i testi lasciano
+  const tit = adatta(String(dati.titolo || '').toUpperCase(), L, 76, 46, 0.70, 4), ht = Math.round(tit.pt * 1.22), sot = adatta(dati.sottotitolo || '', L, 36, 28, 0.53, 3), hs = Math.round(sot.pt * 1.4);
+  const spazio = 2 * Math.floor(Math.max(360, R.BASSO - R.ALTO - 70 - 72 - tit.righe.length * ht - 28 - sot.righe.length * hs) / 2);
+  const foto = ed ? { x: R.SX, y: R.ALTO, w: L, h: Math.min(640, spazio) } : { x: 0, y: R.ALTO, w: W, h: Math.min(700, spazio) };
   f.push(`[0:v]${movimento(Number(dati.movimento) || 0, foto.w, foto.h, NR)},format=rgba,fade=t=in:st=0:d=0.5:alpha=1[ph]`);
   f.push(`[bg][ph]overlay=${foto.x}:${foto.y}:shortest=1[a]`);
   const lineaY = foto.y + foto.h - (ed ? 0 : 4);
@@ -192,13 +194,11 @@ function costruisciReel(dati, lavoro) {
   const occ = finestra(0.15, R.COP, 25);
   cop.push(dt({ font: 'f-titolo.ttf', file: file('r-occ.txt', String(dati.occhiello || '').toUpperCase() || 'KORE77 INSIGHTS'), colore: T.accento, pt: 34, bordo: sp ? 1 : 0, x: xt, y: `'${y}+${occ.off}'`, alpha: occ.alpha, en: occ.en }));
   y += 72;
-  const tit = adatta(String(dati.titolo || '').toUpperCase(), L, 76, 46, 0.70, 4), ht = Math.round(tit.pt * 1.22);
   tit.righe.forEach((r, i) => {
     const a = finestra(0.35 + 0.25 * i, R.COP, 40);
     cop.push(dt({ font: 'f-titolo.ttf', file: file(`r-t${i}.txt`, r), colore: T.titolo, pt: tit.pt, bordo: sp, x: xt, y: `'${y + i * ht}+${a.off}'`, alpha: a.alpha, en: a.en }));
   });
   y += tit.righe.length * ht + 28;
-  const sot = adatta(dati.sottotitolo || '', L, 36, 28, 0.53, 3), hs = Math.round(sot.pt * 1.4);
   sot.righe.forEach((r, i) => {
     const a = finestra(1.5 + 0.25 * i, R.COP, 0);
     cop.push(dt({ font: 'f-testo.ttf', file: file(`r-s${i}.txt`, r), colore: T.testo, pt: sot.pt, bordo: sp ? 1 : 0, x: xt, y: `${y + i * hs}`, alpha: a.alpha, en: a.en }));
@@ -215,7 +215,7 @@ function costruisciReel(dati, lavoro) {
   // blocchi centrati in verticale tra il logo e la zona della didascalia
   const centra = h => Math.round(R.ZONA + Math.max(0, (R.BASSO - R.ZONA - h) / 2));
   // racconto per immagini: ogni scena ha la sua foto in alto (inquadratura e movimento scelti da Claude), il testo sotto e il numero piu piccolo
-  const gal = scene ? 3 : 0, FG = { x: R.SX, y: R.ZONA - 30, w: L, h: 640 };
+  const gal = scene ? 3 : 0, FG = { x: R.SX, y: R.ZONA, w: L, h: 580 };
   if (gal) {
     let ult = '[d]';
     punti.forEach((p, k) => {

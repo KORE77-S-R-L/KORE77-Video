@@ -2,11 +2,12 @@
  * Prova della scritta "Numeri di esempio": NODE_PATH=<node_modules con gsap e puppeteer-core> node video/prova-scritta.js [cartella con hf-reel.js] [cartella per le immagini]
  * La scritta e larga il doppio di "esempio" (2026-12-26): in ogni tipo di scena che la porta, nei tre formati, in copertina e nei punti, con i testi
  * dell esempio e con i piu lunghi ammessi dal catalogo, e nei video lunghi in 16:9, anche accanto alla colonna del volto (lungo/mostra.js), non tocca altri testi, resta nel suo riquadro e nella scena, e non scende sotto i 32 px.
+ * Dal 29/12 anche la scena bassa che resta nella chiusura dei fondi pieni (posto chiusura): li, senza scritta, contano i testi uno sopra l altro e fuori dai riquadri.
  * Serve Chrome (HYPERFRAMES_BROWSER_PATH).
  */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
-const qui = path.resolve(process.argv[2] || __dirname), foto = process.argv[3], M = require(path.join(qui, 'scene/index.js')), H = require(path.join(qui, 'hf-reel.js')), tipi = require(path.join(qui, 'scene/catalogo.json')).tipi;
+const qui = path.resolve(process.argv[2] || __dirname), foto = process.argv[3], M = require(path.join(qui, 'scene/index.js')), H = require(path.join(qui, 'hf-reel.js')), tipi = require(path.join(qui, 'scene/catalogo.json')).tipi, PI = require('./pieno.js');
 const chrome = process.env.HYPERFRAMES_BROWSER_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(f => fs.existsSync(f));
 const { VARIANTI, dati } = require('./prova-dati.js');
 const FORMATI = process.env.FORMATI ? process.env.FORMATI.split(',') : ['reel', 'reel45', 'tiktok', 'largo', 'colonna'];   // FORMATI=reel,tiktok per girarne solo alcuni, insieme agli altri
@@ -17,14 +18,14 @@ const FORMATI = process.env.FORMATI ? process.env.FORMATI.split(',') : ['reel', 
   const caratteri = M.font(as);
   try {
     const p = await b.newPage(); await p.setViewport({ width: 1080, height: 1920 });
-    for (const formato of FORMATI) for (const posto of ['copertina', 'punto']) for (const t of Object.keys(tipi).filter(t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0)) for (const misura of ['corti', 'lunghi'].concat(formato === 'colonna' ? [] : Object.keys(VARIANTI[t] || {}))) {
-      const W = formato === 'largo' || formato === 'colonna', col = formato === 'colonna'; if (W && posto === 'copertina' || col && ['confronto', 'frase', 'errore', 'tabella'].indexOf(t) < 0) continue;
-      const G = W ? { H: 1080 } : H.GEO[formato], ap = posto === 'copertina', r = W ? { x: 120, y: 190, w: col ? 1340 : 1680, h: 728 } : { x: G.sx, y: ap ? G.copTop : G.moTop, w: G.dx - G.sx, h: ap ? G.moCop : G.moH }, es = tipi[t].esempio, s = Object.assign(W ? { larga: true } : {}, es, col ? { stretta: true } : null);
+    for (const formato of FORMATI) for (const posto of ['copertina', 'punto', 'chiusura']) for (const t of Object.keys(tipi).filter(t => !process.env.TIPI || process.env.TIPI.split(',').indexOf(t) >= 0)) for (const misura of ['corti', 'lunghi'].concat(formato === 'colonna' ? [] : Object.keys(VARIANTI[t] || {}))) {
+      const W = formato === 'largo' || formato === 'colonna', col = formato === 'colonna'; if (W && posto !== 'punto' || col && ['confronto', 'frase', 'errore', 'tabella'].indexOf(t) < 0) continue;
+      const G = W ? { H: 1080 } : H.GEO[formato], ap = posto === 'copertina', fin = posto === 'chiusura', r = fin ? { x: G.sx, y: G.y0, w: G.dx - G.sx, h: PI.CHIUSURA } : W ? { x: 120, y: 190, w: col ? 1340 : 1680, h: 728 } : { x: G.sx, y: ap ? G.copTop : G.moTop, w: G.dx - G.sx, h: ap ? G.moCop : G.moH }, es = tipi[t].esempio, s = Object.assign(W ? { larga: true } : {}, es, col ? { stretta: true } : null);
       dati(tipi, t, misura, s);
       if (col && t === 'confronto') s.canali = s.canali.map(v => [v[0].slice(0, 12), v[1]]);   // oltre 12 caratteri lungo/mostra.js non usa la colonna
       const male = M.controllaScena(s); if (male.length) { n++; ko++; console.log('KO  ' + t + ' ' + misura + ': dati della prova sbagliati, ' + male.join('; ')); continue; }
-      for (const voce of misura === 'lunghi' ? ['si', 'dati'] : ['si']) {   // le due formule: in un video misto "Dati di esempio" puo stare su qualunque scena
-      const html = M.scena('p', s, r, 0, 4.5, [], false, { apre: ap, scritta: voce, scala: W ? 1.5 : 1 }); if (voce === 'dati' && !/dati&nbsp;di/i.test(html)) continue; const con = /(numeri|dati)&nbsp;di/i.test(html); if (con) visti.add(t);
+      for (const voce of misura === 'lunghi' && posto !== 'chiusura' ? ['si', 'dati'] : ['si']) {   // le due formule: in un video misto "Dati di esempio" puo stare su qualunque scena
+      const html = M.scena('p', s, r, 0, 4.5, [], false, { apre: ap, scritta: fin ? 'no' : voce, scala: W ? 1.5 : 1 }); if (voce === 'dati' && !/dati&nbsp;di/i.test(html)) continue; const con = /(numeri|dati)&nbsp;di/i.test(html); if (con) visti.add(t);
       fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${caratteri}*{margin:0}body{width:${W ? 1920 : 1080}px;height:${G.H}px;background:#0F172A;position:relative;overflow:hidden}${M.css('notte')}</style>${html}`);
       await p.setViewport({ width: W ? 1920 : 1080, height: W ? 1080 : 1920 }); await p.goto(require('url').pathToFileURL(f).href); await p.evaluate(() => document.fonts.ready);
       const q = await p.evaluate((r, stretto) => {
