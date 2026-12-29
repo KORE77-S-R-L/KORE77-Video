@@ -1344,7 +1344,7 @@ def prova_somiglianza_reel():
     assert r.returncode == 0 and e['esito'] == 'paracadute' and e['motivo'] == NON_MISURATA and open(d + '/reel.mp4').read() == 'x' and not os.path.exists(d + '/reel-45-voce.mp4') and not os.path.exists(d + '/modello-caricato'), (r.returncode, e, r.stdout[-300:], r.stderr[-300:])
     assert not os.path.exists(d + '/tenuto-finto.flac'), 'il main non cancella piu il campione tenuto'
     assert 'metodo' not in e and VOCE5[0] is None, 'senza il campo metodo la voce nuova non deve entrare'
-    if not os.path.exists('/tmp/voce5'):   # voce nuova chiesta ma senza riferimento, o metodo sconosciuto: paracadute con il suo motivo
+    if sys.argv[2:3] == ['5'] and not os.path.exists('/tmp/voce5'):   # voce nuova (--prova 5) chiesta ma senza riferimento, o metodo sconosciuto: paracadute con il suo motivo
         for metodo, motivo in ((5, 'riferimento della voce nuova mancante'), (6, 'metodo della voce sconosciuto')):
             json.dump({'testi': ['a.', 'b.', 'c.', 'd.', 'e.'], 'metodo': metodo}, open(d + '/v.json', 'w'))
             r = subprocess.run([sys.executable, '-c', "import sys; sys.path.insert(0, sys.argv.pop(1)); " + avvio, os.path.dirname(os.path.abspath(__file__)), os.path.abspath(__file__), 'v.json', 'rif'], cwd=d, env=dict(os.environ, PYTHONPATH=d + '/finti'), capture_output=True, text=True)
@@ -1931,7 +1931,9 @@ def prova_tmp(prove, file=('/tmp/tenuto.flac', '/tmp/rif.flac', '/tmp/chiave-voc
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti)); import voce5, riferimento; voce5.prova(sys.modules[__name__]); riferimento.prova(); sys.exit(0)
+    if sys.argv[1:2] == ['--prova']: prova_tmp((prova, prova_no, prova_somiglianza_reel, prova_bordi, prova_scatti))
+    if sys.argv[1:2] == ['--prova'] and sys.argv[2:3] == ['5']: import voce5, riferimento; voce5.prova(sys.modules[__name__]); riferimento.prova()   # voce nuova: solo se chiesta, un suo errore non ferma la voce di sempre
+    if sys.argv[1:2] == ['--prova']: sys.exit(0)
     try: main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else None)
     except Paracadute as e:
         for f in os.listdir('.'):

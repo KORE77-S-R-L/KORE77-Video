@@ -191,6 +191,8 @@ jobs:
         if: steps.dati.outputs.voce == 'true' && steps.dati.outputs.consegna == 'true'
         continue-on-error: true
         timeout-minutes: 12
+        env:
+          VOCE5: ${{ steps.dati.outputs.voce5 }}
         run: |
           echo '{"esito": "paracadute", "motivo": "librerie della voce non installate"}' > voce.json
           python video/voce.py --prova
@@ -198,6 +200,9 @@ jobs:
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 peft==0.13.2
           python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto (23/12)
+          if [ "$VOCE5" = true ]; then   # prove della voce nuova solo se la si chiede: con la voce di sempre non girano e non possono fermarla
+            python video/voce.py --prova 5 || { echo '{"esito": "paracadute", "motivo": "prove della voce nuova non riuscite"}' > voce.json; exit 1; }
+          fi
 
       # somiglianza alla voce vera (23/12, voce.py prepara_somiglianza): ECAPA a revisione e sha256 fissati, speechbrain senza
       # dipendenze nuove (non cambia le librerie della voce). Se non riesce il reel esce solo musica (25/12, audit): per questo i file

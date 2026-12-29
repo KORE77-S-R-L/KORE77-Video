@@ -359,10 +359,12 @@ function prova() {
   assert.strictEqual(voceMotivo({}), '');
   assert.deepStrictEqual([{}, { voce: { testi: cinque } }, { voce: { testi: cinque }, consegna: {} }].map(voceSenzaConsegna), ['', 'voce solo con la consegna privata', '']);
   assert.strictEqual(voceMotivo({ voce: { testi: cinque } }), '');
-  // metodo della voce (29/12): assente = dati di prima identici, 5 = voce nuova, altro = paracadute con il motivo
-  [undefined, null].forEach(m => assert.deepStrictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), voceDati({ voce: { testi: cinque } })));
-  assert.ok(!('metodo' in voceDati({ voce: { testi: cinque } })) && voceDati({ voce: { testi: cinque, metodo: 5 } }).metodo === 5 && voceMotivo({ voce: { testi: cinque, metodo: 5 } }) === '');
-  [4, '5', true].forEach(m => { assert.strictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), null); assert.strictEqual(voceMotivo({ voce: { testi: cinque, metodo: m } }), 'metodo della voce sconosciuto'); });
+  // metodo della voce (29/12): assente = dati di prima identici, 5 = voce nuova, altro = paracadute con il motivo. Solo con --prova 5: un errore qui non ferma i video
+  if (process.argv[3] === '5') {
+    [undefined, null].forEach(m => assert.deepStrictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), voceDati({ voce: { testi: cinque } })));
+    assert.ok(!('metodo' in voceDati({ voce: { testi: cinque } })) && voceDati({ voce: { testi: cinque, metodo: 5 } }).metodo === 5 && voceMotivo({ voce: { testi: cinque, metodo: 5 } }) === '');
+    [4, '5', true].forEach(m => { assert.strictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), null); assert.strictEqual(voceMotivo({ voce: { testi: cinque, metodo: m } }), 'metodo della voce sconosciuto'); });
+  }
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([new Array(16).fill('parola').join(' ')]) } }), '');
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([lunga]) } }), 'frasi troppo lunghe (1 oltre 16 parole)');
   assert.strictEqual(voceDati({ voce: { testi: cinque.slice(0, 4).concat([lunga]) } }), null);

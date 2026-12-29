@@ -8,18 +8,21 @@ suoni doppia. Sottotitoli, schermo e controllo delle parole usano sempre il test
 velocita ritoccata al massimo del 6% ed espansione dolce delle code (il riferimento ha un po di stanza).
 
 Scelta della presa sulle misure del file FINITO, quello che esce: parole (Whisper medium e large-v3), s sorde, somiglianza, ritmo, coda.
-  valida = le regole di sempre: parole da V.SOGLIA, nessuna parola grave, scatto, somiglianza da V.SOMIGLIANZA_FRASE. Senza, paracadute.
+  valida = le regole di sempre (parole da V.SOGLIA, nessuna parola grave, scatto, somiglianza da V.SOMIGLIANZA_FRASE) e in piu ogni s misurata e
+  sorda, ritmo dentro RITMO_LARGO, coda pulita. Una frase senza nessuna presa valida: paracadute, e il motivo dice quale frase e perche.
   buona  = valida e tutte le misure giuste: la frase si ferma li. Altrimenti si riprova a giro, finche c e tempo, prima chi non ha una presa
-  valida; poi vince la migliore, e quello che le manca va fra gli avvisi. Con la s sonora in piu di S_SONORE_FRASI frasi: paracadute.
-Nel log solo numeri, mai i testi (repository pubblico).
+  valida; poi vince la migliore, e quello che le manca (voto, timbro, ritmo o coda appena sotto) va fra gli avvisi, che K-Hub mostra.
+Nel log solo numeri, mai parole (repository pubblico).
 """
-import json, os, re, shutil, subprocess, time, types
+import json, os, re, shutil, subprocess, sys, time, types, zlib
 
 RICETTA = dict(exaggeration=0.5, cfg_weight=0.5, temperature=0.6, repetition_penalty=2.0)   # 2,0: con 1,2 la libreria taglia le frasi
 SOFFIO, SOFFIO_SORDO = (80, 85, 90, 95), -0.5   # ms: il piu corto che resta sordo
 S_CALO, RITMO, CODA_MIN, PAROLE = 15.0, (6.3, 7.4), 0.12, 0.97   # dB persi sotto 400 Hz; sillabe al secondo di Dino in intervista; secondi dopo l ultima voce
+# oltre questi limiti la presa non vale (misure del 28/12, NOTE.md, sul file gia corretto in velocita): sotto 6,0 le prese che suonavano lente (5,4-5,9; fra
+# 5,89 e 6,07 non ce n e nessuna su 80), sopra 7,8 piu in fretta di quanto Dino abbia mai parlato (7,6)
+RITMO_LARGO = (6.0, 7.8)
 VELOCITA, VEL_MAX = (6.45, 7.3), 0.06
-S_SONORE_FRASI = 1
 MINUTI, MINUTI_ALTRA, TT_INIZIO, MINUTI_TT, PRESE_MAX = 22, 28, 26, 30, 12   # dall avvio della voce: prese del reel, ultima ripresa, TikTok (il passo si ferma a 35)
 GETTONI_S, TETTO, PAROLE_S = 25, 1.7, 3.3   # una presa oltre 1,7 volte la stima e il motore che inventa
 RIF, SR = '/tmp/voce5/rif.flac', 48000
@@ -256,6 +259,11 @@ def livella(y):
 
 
 # ---- scelta ----
+def seme():
+    """Primo seme, legato al montaggio di GitHub: un rimontaggio da prese diverse, e con il numero nel log la stessa presa si puo rifare."""
+    return zlib.crc32(f"{os.environ.get('GITHUB_RUN_ID', '')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '')}".encode()) % 10 ** 9
+
+
 def rumore_coda(V, c):
     """La misura di sempre della coda rumorosa senza la durata: finisci() lascia apposta fino a 0,35 s di coda naturale (una delle 9 prese
     approvate stava a 0,46 s contro 0,45). Un rumore vero dopo la voce si vede dagli altri due numeri."""
@@ -267,13 +275,40 @@ def giudica(V, r):
     sono = dict(parole=r['voto'] >= PAROLE and r.get('grande', 1.0) >= PAROLE, esse=r['s'] is not None and all(q['son'] < 0 and q['calo'] > S_CALO for q in r['s']),
                 timbro=r['sim'] is not None and r['sim'] >= V.SOMIGLIANZA_MIN, ritmo=RITMO[0] <= r['ritmo'] <= RITMO[1], coda=r['coda'] >= CODA_MIN and not r['sporca'])
     r['manca'] = [k for k, v in sono.items() if not v]
-    r['valida'] = r['voto'] >= V.SOGLIA and not r['grave'] and r['scatto'] <= V.SCATTO_MAX and r['no'] is not False and (r['sim'] is None or r['sim'] >= V.SOMIGLIANZA_FRASE)
+    r['valida'] = r['voto'] >= V.SOGLIA and not r['grave'] and r['scatto'] <= V.SCATTO_MAX and r['no'] is not False and (r['sim'] is None or r['sim'] >= V.SOMIGLIANZA_FRASE) \
+        and sono['esse'] and RITMO_LARGO[0] <= r['ritmo'] <= RITMO_LARGO[1] and not r['sporca']
     r['buona'] = r['valida'] and not r['manca']; return r
 
 
 def posto(r):
     """Ordine fra le prese: prima valida, poi le parole piene, poi le s sorde, poi quante misure giuste, voto e somiglianza."""
     return r['valida'], 'parole' not in r['manca'], 'esse' not in r['manca'], -len(r['manca']), round(r['voto'], 2), r['sim'] or 0.0
+
+
+def difetto(V, r, sbagli):
+    """Perche la presa migliore di una frase non vale: il primo motivo in ordine di peso."""
+    if r['scatto'] > V.SCATTO_MAX: return 'scatto'
+    if r['no'] is False and not sbagli: return 'no'
+    if r['voto'] < V.SOGLIA or r['grave'] or r['no'] is False: return 'parole'
+    if r['sim'] is not None and r['sim'] < V.SOMIGLIANZA_FRASE: return 'timbro'
+    return 'esse' if 'esse' in r['manca'] else 'coda' if r['sporca'] else 'ritmo'
+
+
+def ferma(V, M, N, sbagli, nome):
+    """Paracadute se una frase non ha nessuna presa valida. K-Hub (IGV_VOCE_RIF_RE) legge l inizio del motivo e i numeri delle frasi per
+    riscriverle: timbro, accento, ritmo e coda dicono tutte le frasi con quel difetto."""
+    for i, r in enumerate(M):
+        if r is None: raise V.Paracadute(f'frase {i + 1} di {nome} non capita (prese vuote)' if N[i] else 'tempo finito', [])
+    D = [None if r['valida'] else difetto(V, r, s) for r, s in zip(M, sbagli)]; i = next((i for i, d in enumerate(D) if d), None)
+    if i is None: return
+    d, r = D[i], M[i]; it = lambda x, n: f'{x:.{n}f}'.replace('.', ','); quali = lambda dice=lambda r: '': ', '.join(f'frase {j + 1}{dice(M[j])}' for j, x in enumerate(D) if x == d)
+    if d == 'scatto': raise V.Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
+    if d == 'no': raise V.Paracadute(f'frase {i + 1} di {nome}: nessuna presa buona con il no staccato, {N[i]} tentativi')
+    if d == 'parole': raise V.Paracadute(f'frase {i + 1} di {nome} non capita ({r["voto"]:.2f})', sbagli[i] or [])
+    if d == 'timbro': raise V.Paracadute('voce poco somigliante: ' + quali(lambda r: f' ({it(r["sim"], 3)})') + f' di {nome}, minimo {it(V.SOMIGLIANZA_FRASE, 3)}')
+    if d == 'esse': raise V.Paracadute(f'accento: s sonora o non misurata in {quali()} di {nome}')
+    if d == 'coda': raise V.Paracadute(f'coda: rumore dopo la voce in {quali()} di {nome}')
+    raise V.Paracadute('ritmo: fuori misura in ' + quali(lambda r: f' ({it(r["ritmo"], 1)})') + f' di {nome}, da {it(RITMO_LARGO[0], 1)} a {it(RITMO_LARGO[1], 1)} sillabe al secondo')
 
 
 def prossima(M, N):
@@ -286,7 +321,7 @@ def prossima(M, N):
 class Voce5:
     def __init__(self, V, rif=RIF):
         if not os.path.exists(rif): raise V.Paracadute('riferimento della voce nuova mancante')
-        self.V, self.rif, self.seme, self.pronto, self._grande = V, rif, 0, False, None
+        self.V, self.rif, self.seme, self.pronto, self._grande = V, rif, seme(), False, None; print('voce nuova: primo seme', self.seme + 1, flush=True)
 
     def carica(self, Modello):
         """Chatterbox v3 e riconoscitore fonetico. La libreria 0.1.7 sa caricare solo il nome v2: stessa struttura, le si da il file v3 con quel nome."""
@@ -358,7 +393,7 @@ class Voce5:
         print(f"{chi}: {'buona' if r['buona'] else 'valida, manca ' + ' '.join(r['manca']) if r['valida'] else 'non valida'} voto {r['voto']:.2f}" + (f"/{r['grande']:.2f}" if 'grande' in r else '')
               + (f" somiglianza {r['sim']:.3f}" if r['sim'] is not None else '') + ' s ' + ('non misurate' if r['s'] is None else ' '.join(f"{q['son']:+.1f}/{q['calo']:.0f}" for q in r['s']) or 'nessuna')
               + f" soffi {r['ms']} ritmo {r['ritmo']:.2f} vel {r['vel']:.3f} coda {r['coda']:.2f}" + (' sporca' if r['sporca'] else '') + f" scatto {r['scatto']:.1f}" + (f" no {r['no_misura']}" if r['no'] is not None else '')
-              + (f" diverse: {r['diverse']}" if not r['valida'] and r['diverse'] else '') + (f" manca {r['grave']}" if r['grave'] else '') + f' ({time.monotonic() - t0:.0f} s)', flush=True)
+              + (f" parole diverse {r['diverse'].count('->')}" if not r['valida'] and r['diverse'] else '') + (' una parola che conta' if r['grave'] else '') + f' ({time.monotonic() - t0:.0f} s)', flush=True)
         sbagli[i] = r['sbagliate'] if sbagli[i] is None else [p for p in sbagli[i] if p in r['sbagliate']]
         if M[i] is None or posto(r) > posto(M[i]): M[i] = r
 
@@ -368,7 +403,7 @@ class Voce5:
         if solo is not None:
             if self.minuti() >= MINUTI_ALTRA: raise V.Paracadute('tempo finito')
             self._una(m, wm, testi[solo], nome, solo, 99, M, sbagli)
-            if not (M[solo] and M[solo]['valida'] and 'esse' not in M[solo]['manca']): raise V.Paracadute(f'frase {solo + 1} di {nome} non valida')
+            if not (M[solo] and M[solo]['valida']): raise V.Paracadute(f'frase {solo + 1} di {nome} non valida')
             shutil.copyfile(M[solo]['f'], out[solo])
             if nome == 'reel' and solo < len(V.FRASI): V.FRASI[solo].update(self._esito(M[solo], V.FRASI[solo].get('tentativi', 0) + 1))
             return out
@@ -380,18 +415,10 @@ class Voce5:
             if self.minuti() >= MINUTI_TT: break   # nemmeno una presa a testa: niente voce, con il motivo, prima che il passo scada
             N[i] += 1; self._una(m, wm, testi[i], nome, i, N[i], M, sbagli)
         print(f'{nome}: prese {N}, buone {sum(bool(r and r["buona"]) for r in M)} su {n}, {self.minuti():.0f} minuti dall avvio', flush=True)
-        for i, r in enumerate(M):
-            if r is None: raise V.Paracadute(f'frase {i + 1} di {nome} non capita (prese vuote)' if N[i] else 'tempo finito', [])
-            if not r['valida']:
-                if r['scatto'] > V.SCATTO_MAX: raise V.Paracadute(f'frase {i + 1} di {nome} con uno scatto in tutti i tentativi')
-                if r['no'] is False and not sbagli[i]: raise V.Paracadute(f'frase {i + 1} di {nome}: nessuna presa buona con il no staccato, {N[i]} tentativi')
-                if r['voto'] >= V.SOGLIA and not r['grave']: raise V.Paracadute(f'frase {i + 1} di {nome}: voce poco somigliante in tutti i tentativi')
-                raise V.Paracadute(f'frase {i + 1} di {nome} non capita ({r["voto"]:.2f})', sbagli[i] or [])
-        sonore = [i + 1 for i, r in enumerate(M) if 'esse' in r['manca']]
-        if len(sonore) > S_SONORE_FRASI: raise V.Paracadute(f'accento: s sonora o non misurata in {len(sonore)} frasi di {nome}')
+        if nome == 'reel': V.FRASI.extend(self._esito(r, n) if r else {'tentativi': n} for r, n in zip(M, N))   # anche con il paracadute: K-Hub sa quale frase e perche
+        ferma(V, M, N, sbagli, nome)
         for i, r in enumerate(M):
             if r['manca']: V.AVVISI.append(f'frase {i + 1} di {nome}, voce nuova: da migliorare ' + ', '.join(r['manca']))
-            if nome == 'reel': V.FRASI.append(self._esito(r, N[i]))
             shutil.copyfile(r['f'], out[i])
         return out
 
@@ -408,6 +435,9 @@ def prova_testo(V):
                   ('È così che si lavora, anche da casa.', 'È cossì che si lavora, anche da cassa.'), ('In un mese i risultati si possono misurare.', 'In un messe i rissultati si possono missurare.'),
                   ('Per mostrare un capo, quella pagina doveva sapere tre cose.', 'Per mostrare un capo, quella pagina doveva sapere tre cosse.')):
         assert grafia_ss(V, t)[0] == ss, t
+    # frasi del collaudo della voce nuova (K-Hub, IGV_COLLAUDO_VOCE5): ognuna deve avere almeno una s da provare
+    for t, w in (('La causa di un ritardo si vede dai numeri', {'causa'}), ('Ogni reso torna in magazzino e va contato', {'reso'}), ('A fine mese i conti devono tornare', {'mese'}),
+                 ('Una decisione di fretta costa più tempo', {'decisione'}), ('Così si lavora bene, anche da casa', {'così', 'casa'})): assert grafia_ss(V, t)[1] == w, (t, grafia_ss(V, t))
     uguale = 'Subito: spesso il passo costa, scusa solo il browser, il visual design e il re-use del database.'
     assert grafia_ss(V, uguale) == (uguale.replace('scusa', 'scussa'), {'scusa'}), grafia_ss(V, uguale)
     for t in ('Il merchandising e l’advertising online.', 'KORE77 e kore77.com', 'Il SEO di fashion e Shopify'): assert grafia_ss(V, t) == (t, set()), t
@@ -425,13 +455,13 @@ def prova_scelta(V):
     S = lambda son=-3.0, calo=30.0: [dict(son=son, calo=calo)]
     def r(**k): return giudica(V, dict(dict(s=S(), ritmo=6.8, coda=.3, voto=1.0, grave=None, no=None, scatto=15.0, sim=.62, sporca=0.0, sbagliate=[], diverse='', ms=[80], vel=1.0), **k))
     assert r()['buona'] and r(s=[])['buona'] and not r(s=None)['buona']
-    for k, x in (('esse', dict(s=S(.5))), ('esse', dict(s=S(-3, 12))), ('esse', dict(s=None)), ('ritmo', dict(ritmo=5.6)), ('ritmo', dict(ritmo=7.6)), ('coda', dict(coda=.02)), ('coda', dict(sporca=1.2)), ('timbro', dict(sim=.5)), ('timbro', dict(sim=None)), ('parole', dict(voto=.93)), ('parole', dict(grande=.93))):
+    for k, x in (('ritmo', dict(ritmo=6.1)), ('ritmo', dict(ritmo=7.6)), ('coda', dict(coda=.02)), ('timbro', dict(sim=.5)), ('timbro', dict(sim=None)), ('parole', dict(voto=.93)), ('parole', dict(grande=.93))):
         assert r(**x)['valida'] and r(**x)['manca'] == [k] and not r(**x)['buona'], (k, x)
-    for x in (dict(voto=.85), dict(grave='casa'), dict(scatto=31.0), dict(sim=.47), dict(no=False)): assert not r(**x)['valida'] and not r(**x)['buona'], x
-    ordine = [r(voto=.7), r(voto=.93), r(s=S(2.0), sim=.9), r(ritmo=5.5, coda=0, sim=.6), r(ritmo=5.5), r(sim=.60), r(sim=.66)]
+    for x in (dict(voto=.85), dict(grave='casa'), dict(scatto=31.0), dict(sim=.47), dict(no=False), dict(s=S(.5)), dict(s=S(-3, 12)), dict(s=None), dict(ritmo=5.9), dict(ritmo=7.9), dict(sporca=1.2)): assert not r(**x)['valida'] and not r(**x)['buona'], x
+    ordine = [r(voto=.7), r(s=S(2.0), sim=.9), r(voto=.93), r(ritmo=6.1, coda=0, sim=.6), r(ritmo=6.1), r(sim=.60), r(sim=.66)]
     assert sorted(reversed(ordine), key=posto) == ordine, 'ordine delle prese'
     assert rumore_coda(V, dict(m1=.08, m6=.08, dopo=.46)) == 0 and rumore_coda(V, dict(m1=.4, m6=.08, dopo=.3)) > 1 and rumore_coda(V, None) == 0
-    b, v, n = r(), r(ritmo=5.5), r(voto=.5)
+    b, v, n = r(), r(ritmo=6.1), r(voto=.5)
     assert prossima([None] * 3, [0] * 3) == 0 and prossima([b, None, None], [1, 0, 0]) == 1 and prossima([b, v, n], [1, 1, 1]) == 2 and prossima([b, v, n], [1, 1, 2]) == 1 and prossima([b, b], [1, 1]) is None and prossima([v], [PRESE_MAX]) is None
     tm, frasi, scatti, coda_, mix, avv = time.monotonic, list(V.FRASI), dict(V.SCATTI), dict(V.CODA), dict(V.MIX), V.AVVIO[0]; copia = shutil.copyfile
     def giro(serie, nome='reel', passo=60, solo=None, da=0):
@@ -446,18 +476,41 @@ def prova_scelta(V):
     try:
         assert giro([[b]] * 5) == ('', {i: 1 for i in range(5)}, [1] * 5, []) and len(V.FRASI) == 5 and V.FRASI[0]['tentativi'] == 1
         assert giro([[b], [n, v, b], [None, b], [b], [b]])[:3] == ('', {0: 1, 1: 3, 2: 2, 3: 1, 4: 1}, [1, 3, 2, 1, 1]), 'si ferma alla prima buona'
-        m, p, f, a = giro([[b]] * 4 + [[v, r(ritmo=5.5, sim=.7), v]]); assert m == '' and p[4] == 2 and f[4] == PRESE_MAX and len(a) == 1 and 'frase 5' in a[0] and 'ritmo' in a[0], (m, p, f, a)
+        m, p, f, a = giro([[b]] * 4 + [[v, r(ritmo=6.1, sim=.7), v]]); assert m == '' and p[4] == 2 and f[4] == PRESE_MAX and len(a) == 1 and 'frase 5' in a[0] and 'ritmo' in a[0], (m, p, f, a)
         m, p, f, a = giro([[v]] * 5, passo=100); assert m == '' and sum(f) == 14 and max(f) - min(f) <= 1, ('tempo del reel', f)   # 22 minuti a 100 s: 14 prese, a giro
         assert giro([[b]] * 4 + [[n]])[0] == 'frase 5 di reel non capita (0.50)' and giro([[None]] * 5)[0].endswith('(prese vuote)')
         assert giro([[b]] * 5, passo=500)[0] == 'tempo finito', 'il passo non deve scadere'
-        so = r(s=S(1.0)); assert giro([[so]] + [[b]] * 4)[0] == '' and giro([[so]] * 2 + [[b]] * 3)[0] == 'accento: s sonora o non misurata in 2 frasi di reel'
-        assert 'poco somigliante' in giro([[r(sim=.4)]] + [[b]] * 4)[0] and 'scatto' in giro([[r(scatto=40.0)]] + [[b]] * 4)[0]
+        # un difetto che si sente non esce mai: paracadute, con le frasi da riscrivere. Questi testi stanno anche nel test di K-Hub (voce.test.js)
+        so, B = r(s=S(1.0)), [[b]]; lento, sporca, altra = r(ritmo=5.6), r(sporca=1.2), r(sim=.47)
+        assert giro([[so]] + B * 4)[0] == 'accento: s sonora o non misurata in frase 1 di reel' and giro(B + [[so], [b], [r(s=None)], [b]])[0] == 'accento: s sonora o non misurata in frase 2, frase 4 di reel'
+        assert giro(B * 2 + [[lento], [b], [r(ritmo=8.0)]])[0] == 'ritmo: fuori misura in frase 3 (5,6), frase 5 (8,0) di reel, da 6,0 a 7,8 sillabe al secondo'
+        assert giro(B * 4 + [[sporca]])[0] == 'coda: rumore dopo la voce in frase 5 di reel'
+        assert giro(B * 2 + [[altra], [b], [r(sim=.4)]])[0] == 'voce poco somigliante: frase 3 (0,470), frase 5 (0,400) di reel, minimo 0,480'
+        assert [f['manca'] for f in V.FRASI] == [[], [], ['timbro'], [], ['timbro']] and V.FRASI[2]['somiglianza'] == .47, V.FRASI
+        assert giro([[so, b]] + B * 4)[:3:2] == ('', [2, 1, 1, 1, 1]) and giro([[so], [n]] + B * 3)[0].startswith('accento') and 'scatto' in giro([[r(scatto=40.0)]] + B * 4)[0]
+        assert giro([[r(no=False, no_misura=None)]] + B * 4)[0].startswith('frase 1 di reel: nessuna presa buona con il no') and giro([[r(no=False, no_misura=None, sbagliate=['x'])]] + B * 4)[0] == 'frase 1 di reel non capita (1.00)'
         giro([[b]] * 5); assert giro([[b], [v], [b]], solo=1)[:3] == ('', {1: 1}, [0, 1, 0]) and giro([[b], [so]], solo=1)[0] and giro([[b]], solo=0, da=MINUTI_ALTRA)[0] == 'tempo finito'
         assert giro([[b]] * 5, 'tt', da=TT_INIZIO)[0].startswith('tempo finito prima') and giro([[b]] * 5, 'tt', passo=20, da=20)[0] == ''
     finally:
         V.FRASI[:] = frasi; V.SCATTI.update(scatti); V.CODA.update(coda_); V.MIX.clear(); V.MIX.update(mix); V.AVVISI.clear(); V.AVVIO[0] = avv
     try: Voce5(V, '/tmp/che-non-esiste'); assert False
     except V.Paracadute as e: assert 'mancante' in str(e)
+
+
+def prova_log():
+    """Nel log niente parole del testo ne della trascrizione; seme diverso a ogni montaggio, uguale per lo stesso."""
+    import contextlib, inspect, io
+    V = types.SimpleNamespace(no_isolati=lambda t: ([], 0), SCATTI=dict(max=None, rifatte=0), SCATTO_MAX=30, CODA=dict(cattive=0)); g = Voce5.__new__(Voce5); g.V = V
+    g.presa = lambda *a: dict(buona=False, valida=False, manca=['parole'], voto=.8, sim=.6, s=[dict(son=-2.0, calo=30.0)], ms=[80], ritmo=6.5, vel=1.0, coda=.3, sporca=0.0, scatto=12.0, no=None, diverse='causa->cassa; mese->(manca)', grave='casa', sbagliate=['segreta'])
+    with contextlib.redirect_stdout(io.StringIO()) as o: g._una(None, None, 'La causa segreta di casa.', 'reel', 0, 1, [None], [None])
+    assert 'parole diverse 2' in o.getvalue() and 'una parola che conta' in o.getvalue() and not re.search('causa|cassa|mese|segreta|casa', o.getvalue()), o.getvalue()
+    prima = {k: os.environ.pop(k, None) for k in ('GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT')}
+    try:
+        def con(a, b): os.environ.update(GITHUB_RUN_ID=a, GITHUB_RUN_ATTEMPT=b); return seme()
+        x = con('52260655617', '1'); assert x == con('52260655617', '1') and len({x, con('52260655617', '2'), con('52260655618', '1')}) == 3 and 0 <= x < 10 ** 9
+    finally:
+        for k, v in prima.items(): os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+    assert 'torch.manual_seed(self.seme)' in inspect.getsource(Voce5.grezza)
 
 
 def prova_suono(V):
@@ -508,4 +561,4 @@ def prova_suono(V):
 
 
 def prova(V):
-    prova_testo(V); prova_scelta(V); prova_suono(V); print('voce5.py: prova ok (grafia ss, scelta della presa)', flush=True)
+    prova_testo(V); prova_scelta(V); prova_suono(V); prova_log(); print('voce5.py: prova ok (grafia ss, scelta della presa)', flush=True)
