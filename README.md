@@ -79,7 +79,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 **`lungo/`: video lunghi**
 
 - Dati e immagine: `prepara.js`, `montaggio.js`, `palco.js`.
-- Riprese sopra le schede: `sopra.js`, `riprese.js`, `provini.js`.
+- Riprese sopra le schede: `sopra.js`, `riprese.js`, `provini.js`. I provini danno anche quanto la clip è ferma (`palco`), con la stessa misura del montaggio.
 - Scene animate in 3D: `scene-3d/` (i video) e `scene-3d.json` (elenco chiuso con durata e impronta sha256). Il montaggio usa solo le scene di questo elenco e si ferma se un file non ha la sua impronta. Contano fra le immagini che non sono schede, non fra le cinque riprese vere obbligatorie.
 - `controllo*.js`, `scene-finite.js` (controlli), `privata.sh` (consegna privata).
 
