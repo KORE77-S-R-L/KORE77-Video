@@ -585,7 +585,9 @@ TRONCHE = {'alcun', 'allor', 'amor', 'ancor', 'andar', 'aver', 'bel', 'ben', 'bu
            'dover', 'esser', 'far', 'fin', 'gran', 'han', 'ingegner', 'mal', 'nessun', 'nord', 'ognun', 'ovest', 'poter',
            'professor', 'pur', 'qual', 'qualcun', 'quel', 'san', 'saper', 'signor', 'son', 'tal', 'tener', 'veder', 'voler',
            'vuol', 'suol', 'maggior', 'miglior', 'peggior', 'minor', 'finor', 'neppur', 'oppur', 'eppur', 'ognor', 'talor', 'tuttor',
-           'lasciar', 'star', 'parlar', 'trovar', 'metter', 'prender', 'venir', 'favor', 'fuor', 'ragion', 'invan', 'almen', 'nemmen', 'valor', 'onor', 'suor', 'cavalier', 'monsignor', 'senator', 'pian'}
+           'lasciar', 'star', 'parlar', 'trovar', 'metter', 'prender', 'venir', 'favor', 'fuor', 'ragion', 'invan', 'almen', 'nemmen', 'valor', 'onor', 'suor', 'cavalier', 'monsignor', 'senator', 'pian',
+           'vien', 'tien', 'perfin', 'infin', 'comun', 'direttor', 'creder', 'legger', 'scriver', 'vender', 'comprar', 'pagar',
+           'portar', 'restar', 'tornar', 'arrivar', 'pensar', 'cambiar', 'sentir', 'finir', 'capir', 'viver'}
 
 
 def straniera(p):
