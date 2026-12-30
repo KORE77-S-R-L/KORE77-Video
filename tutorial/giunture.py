@@ -50,6 +50,11 @@ def da_rifare(B, scene, voce=()):
     rif = set(voce)
     for i, st in salti(B, scene):
         if not np.isnan(st) and abs(st) > TETTO_ST and i not in rif and i + 1 not in rif: rif.add(i + 1)
+    return mire(B, scene, rif)
+
+
+def mire(B, scene, rif):
+    """Le mire delle frasi rif, dalle vicine che restano."""
     out = {}
     for k in sorted(rif):
         ini = B[k - 1][1] if k > 0 and scene[k - 1] == scene[k] and k - 1 not in rif else None
@@ -91,9 +96,9 @@ def main(cop_f, frasi_d, uscita, voce=''):
           + (', '.join(f'{i + 1}-{i + 2} {st:+.1f}' for i, st in oltre) or 'nessuna'), flush=True)
     d = da_rifare(B, sc, [int(x) - 1 for x in voce.split(',') if x.strip()])
     # 30/12: con uno scatto il video si fermerebbe: oltre il tetto si rifanno almeno quelle frasi (SCATTI, da 1), se loro ci stanno
-    sc = {k: v for k, v in d.items() if str(k + 1) in os.environ.get('SCATTI', '').split(',')}
-    if len(d) > RIPARA_MAX and 0 < len(sc) <= RIPARA_MAX:
-        print(f'giunture: {len(d)} frasi da rifare, oltre il tetto di {RIPARA_MAX}: solo quelle con lo scatto', flush=True); d = sc
+    rotte = {k for k in d if str(k + 1) in os.environ.get('SCATTI', '').split(',')}
+    if len(d) > RIPARA_MAX and 0 < len(rotte) <= RIPARA_MAX:
+        print(f'giunture: {len(d)} frasi da rifare, oltre il tetto di {RIPARA_MAX}: solo quelle con lo scatto', flush=True); d = mire(B, sc, rotte)   # mire nuove: le altre frasi restano e tornano a dare la loro
     if len(d) > RIPARA_MAX:
         print(f'giunture: {len(d)} frasi da rifare, oltre il tetto di {RIPARA_MAX}: nessuna riparazione', flush=True); d = {}
     open(uscita, 'w').write(scrivi_mire(d))
@@ -110,6 +115,7 @@ def prova():
     B2 = [(150, 150), (150, 150), (150, 150), (150, 150), (220, 150), (150, 150)]
     assert da_rifare(B2, sc) == {}, 'fra due scene il salto non conta'
     assert da_rifare(B, sc, [2, 3]) == {2: (200, None), 3: (None, None)}   # vicina rifatta: nessuna mira da lei
+    assert mire(B, sc, {2}) == {2: (200, 150)}   # 30/12: la 4 non si rifa piu, quindi da di nuovo la sua mira
     assert leggi_mire(scrivi_mire({2: (200, None), 11: (182.46, 170.0)})) == {2: (200.0, None), 11: (182.5, 170.0)}
     assert errore((150, 150), (150, None)) == 0 and abs(errore((150, 200), (None, 150)) - 4.98) < 0.01 and errore((None, None), (150, None)) == float('inf')
     # intonazione vera su toni sintetici: 150 Hz che finisce a 200

@@ -586,7 +586,7 @@ jobs:
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km
           cp -r frasi /tmp/frasi0   # le prese prima di livella e adeclick: un secondo mix riparte da qui
-          ferma() { mkdir -p ko; { grep -E '^DIFETTO:' /tmp/cm.log || true; } | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; [ -s ko/audio.txt ] || echo 'mix: controllo non arrivato al verdetto' > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; rm -f /tmp/k /tmp/kt /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix /tmp/frasi0 /tmp/rip /tmp/mixrif; exit 1; }
+          ferma() { mkdir -p ko; { grep -E '^DIFETTO:' /tmp/cm.log || true; } | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; [ -s ko/audio.txt ] || echo 'mix: controllo non arrivato al verdetto' > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; for n in $(echo "${DR:-}" | tr , ' '); do echo "frase $n: da rifare dalla voce"; done >> ko/audio.txt; rm -f /tmp/k /tmp/kt /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix /tmp/frasi0 /tmp/rip /tmp/mixrif; exit 1; }
           # 30/12: solo scatti della voce, in frasi note: restano in SC e vanno alla riparazione qui sotto; ogni altro difetto ferma subito
           mixa() {
           SC=""
@@ -648,7 +648,12 @@ jobs:
             fi
             rm -rf /tmp/rip /tmp/mire2.txt /tmp/mixrif
           fi
-          if [ -n "$SC" ]; then echo "scatto nella voce ancora nelle frasi $SC dopo la riparazione: il video si ferma"; ferma; fi   # 30/12
+          if [ -n "$SC" ]; then   # 30/12: il video si ferma, e K-Hub riceve le frasi da rifare e quelle riparate come quando finisce
+            echo "scatto nella voce ancora nelle frasi $SC dopo la riparazione: il video si ferma"
+            DR=$(echo "$(cat mix/voce.txt 2>/dev/null || true),$SC" | tr , '\n' | grep . | sort -nu | paste -sd, -)
+            if [ -n "$M" ]; then mkdir -p ko; python tutorial/riparate.py "$M" /tmp/frasi0 mix ko/riparate-audio.json || echo "frasi riparate: elenco non scritto (errore)"; fi
+            ferma
+          fi
           rm -f /tmp/kt mix/mire.txt
           V=$(cat mix/voce.txt 2>/dev/null || true)
           # 24/12, audit: le frasi da rifare dalla voce arrivano a K-Hub (ko-audio, poi misura.json), solo numeri di frase

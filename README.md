@@ -61,9 +61,10 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 
 Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma il video è 30 dB e non cambia.
 
-- **Alla scelta delle prese.** Ogni presa si misura già come nel mix finito, con un limite più severo (28 dB). Se lo scatto sta nel punto in cui si tagliano i silenzi, a 40 ms dal bordo, due dissolvenze di pochi millesimi lo tolgono (`tutorial/bordi.py`). Altrimenti la frase si rifà.
+- **Alla scelta delle prese.** Con la voce di sempre ogni presa si misura già come nel mix finito, con un limite più severo (28 dB). Il nuovo metodo sceglie con i suoi controlli e usa solo la parte qui sotto. Se lo scatto sta nel punto in cui si tagliano i silenzi, a 40 ms dal bordo, due dissolvenze di pochi millesimi lo tolgono (`tutorial/bordi.py`). Altrimenti la frase si rifà.
 - **Nel mix.** Se ne resta uno, prima si ricuce il bordo della presa, poi la frase entra nella riparazione con una presa nuova. Un tentativo per ciascuna strada: se non basta, il video si ferma con il motivo.
-- **Senza scatti non cambia niente.** Prese e mix restano identici.
+- **Che cosa cambia nei video che già passavano.** Se tutte le prese stanno entro 28 dB, prese e mix restano identici. Una presa fra 28 e 30 dB, che prima usciva così, ora viene ricucita o rifatta.
+- **Se il video si ferma lo stesso.** Il motivo dice quale frase va rifatta dalla voce.
 
 ## Cartelle e file principali
 
