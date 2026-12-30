@@ -85,7 +85,6 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 | `video.yml` | Reel, storia, varianti e video del sito |
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
-| `prova-voce5-lunghi.yml` | Sui rami: prova il nuovo metodo nei video lunghi con una voce generica, mai quella vera. Con `[intera]` nel messaggio del commit su circa 5 minuti di video |
 | `taratura.yml` | Affina la pronuncia delle parole difficili |
 | `consegna-prova.yml` | Collauda la consegna privata con file finti |
 | `cifra-musica.yml` | Aggiunge nuove musiche, già cifrate |
