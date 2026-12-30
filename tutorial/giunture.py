@@ -90,6 +90,10 @@ def main(cop_f, frasi_d, uscita, voce=''):
     print(f'giunture: {len(S)}, intonazione max {np.nanmax([abs(s) for _, s in S]) if S else 0:.1f} st, oltre {TETTO_ST:.0f}: '
           + (', '.join(f'{i + 1}-{i + 2} {st:+.1f}' for i, st in oltre) or 'nessuna'), flush=True)
     d = da_rifare(B, sc, [int(x) - 1 for x in voce.split(',') if x.strip()])
+    # 30/12: con uno scatto il video si fermerebbe: oltre il tetto si rifanno almeno quelle frasi (SCATTI, da 1), se loro ci stanno
+    sc = {k: v for k, v in d.items() if str(k + 1) in os.environ.get('SCATTI', '').split(',')}
+    if len(d) > RIPARA_MAX and 0 < len(sc) <= RIPARA_MAX:
+        print(f'giunture: {len(d)} frasi da rifare, oltre il tetto di {RIPARA_MAX}: solo quelle con lo scatto', flush=True); d = sc
     if len(d) > RIPARA_MAX:
         print(f'giunture: {len(d)} frasi da rifare, oltre il tetto di {RIPARA_MAX}: nessuna riparazione', flush=True); d = {}
     open(uscita, 'w').write(scrivi_mire(d))

@@ -94,6 +94,7 @@ jobs:
           # scatti nati nel mix o nella codifica (24/12, Orchestratore): click in una frase e su una giuntura colti, mix vero dell esempio senza falsi allarmi
           python tutorial/scatti_mix.py --prova
           /tmp/va/bin/python tutorial/bordi.py --prova   # 26/12: nell ambiente del job audio, dove si misurano i bordi delle prese
+          PATH=/tmp/va/bin:$PATH node lungo/prova-scatti.js   # 30/12: il passo audio vero con chiavi e prese finte, scatti riparati nello stesso run
           # gradini della musica (24/12, audit): le frasi dell esempio con 4 e 10 dB in piu, musica piu bassa di tanto sotto di loro e volume uguale
           python tutorial/audio.py --prova; python tutorial/sotto_musica.py --prova; python tutorial/sotto_musica.py --prova-sopra
           N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']) // 2)")
@@ -585,13 +586,25 @@ jobs:
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km
           cp -r frasi /tmp/frasi0   # le prese prima di livella e adeclick: un secondo mix riparte da qui
+          ferma() { mkdir -p ko; { grep -E '^DIFETTO:' /tmp/cm.log || true; } | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; [ -s ko/audio.txt ] || echo 'mix: controllo non arrivato al verdetto' > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; rm -f /tmp/k /tmp/kt /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix /tmp/frasi0 /tmp/rip /tmp/mixrif; exit 1; }
+          # 30/12: solo scatti della voce, in frasi note: restano in SC e vanno alla riparazione qui sotto; ogni altro difetto ferma subito
           mixa() {
+          SC=""
           python3 tutorial/audio.py lavoro/copione.json frasi video/musica mix
           # le righe DIFETTO (solo numeri, tempi e numeri di frase) vanno in un artefatto piccolo: il job esito le mette in misura.json per K-Hub (24/12)
           set -o pipefail
-          python3 tutorial/controllo_mix.py mix 2>&1 | tee /tmp/cm.log || { mkdir -p ko; { grep -E '^DIFETTO:' /tmp/cm.log || true; } | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; [ -s ko/audio.txt ] || echo 'mix: controllo non arrivato al verdetto' > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; rm -f /tmp/k /tmp/kt /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix /tmp/frasi0; exit 1; }
+          python3 tutorial/controllo_mix.py mix 2>&1 | tee /tmp/cm.log || { SC=$(cat mix/scatti.txt 2>/dev/null || true); [ -n "$SC" ] || ferma; }
+          rm -f mix/scatti.txt
           }
           mixa
+          # scatto della voce nel mix (30/12, video lungo 52696183881: 31,5 dB sul salto che il taglio dei silenzi lascia a 40 ms dalla fine).
+          # Due soli tentativi: qui si ricuce il bordo delle prese e si rifa il mix; se resta, la frase entra nella riparazione qui sotto con
+          # una presa nuova, insieme alle altre. Se resta ancora il video si ferma. Prese con i tempi fissi: approvate, ci si ferma subito
+          if [ -n "$SC" ]; then
+            echo "scatto nella voce: frasi $SC da riparare"
+            if python3 -c "import json, sys; sys.exit(0 if json.load(open('lavoro/copione.json', encoding='utf-8')).get('inizi') else 1)"; then ferma; fi
+            if python tutorial/bordi.py --ricuci /tmp/frasi0 "$SC"; then rm -rf frasi mix; cp -r /tmp/frasi0 frasi; mixa; fi
+          fi
           # frasi rilette male con la musica sotto (24/12, video lungo 51483426564): la misura della finale fatta qui, prima del montaggio;
           # la musica scende a gradini (sotto_musica.GRADINI: 4, 7, 10 dB) solo sotto le frasi ancora sotto 0,90 con la voce sola a posto
           # e la voce meno di MARGINE_SOPRA (20 dB) sopra la musica; oltre il margine la frase va alla riparazione dalla voce (audit 24/12),
@@ -613,7 +626,8 @@ jobs:
           # Un solo giro, al massimo giunture.RIPARA_MAX frasi, prese nuove con le stesse librerie del job della voce (installa_voce.sh) e
           # le mire di intonazione delle vicine, poi un mix nuovo con la stessa musica; la finale misura comunque tutto
           V=$(cat mix/voce.txt 2>/dev/null || true)
-          python tutorial/giunture.py lavoro/copione.json frasi mix/mire.txt "$V" || { echo "giunture: non misurate (errore), nessuna riparazione"; : > mix/mire.txt; }
+          if [ -n "$SC" ]; then V=$(echo "$V,$SC" | tr , '\n' | grep . | sort -nu | paste -sd, -); fi
+          SCATTI="$SC" python tutorial/giunture.py lavoro/copione.json frasi mix/mire.txt "$V" || { echo "giunture: non misurate (errore), nessuna riparazione"; : > mix/mire.txt; }
           M=$(cat mix/mire.txt)
           # 26/12: con i tempi fissi (copione.inizi) le prese sono quelle ascoltate e approvate: mai rifatte qui, si segnalano e basta
           if [ -n "$M" ] && python3 -c "import json, sys; sys.exit(0 if json.load(open('lavoro/copione.json', encoding='utf-8')).get('inizi') else 1)"; then echo "tempi fissi: nessuna presa rifatta, frasi segnalate: $M"; M=""; fi
@@ -634,6 +648,7 @@ jobs:
             fi
             rm -rf /tmp/rip /tmp/mire2.txt /tmp/mixrif
           fi
+          if [ -n "$SC" ]; then echo "scatto nella voce ancora nelle frasi $SC dopo la riparazione: il video si ferma"; ferma; fi   # 30/12
           rm -f /tmp/kt mix/mire.txt
           V=$(cat mix/voce.txt 2>/dev/null || true)
           # 24/12, audit: le frasi da rifare dalla voce arrivano a K-Hub (ko-audio, poi misura.json), solo numeri di frase

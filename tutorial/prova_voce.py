@@ -16,6 +16,8 @@ d = tempfile.mkdtemp(); prese = []
 # frasi della prova (24/12, rifacimenti dentro il job della voce): per ognuna come escono le prese, giro dopo giro
 PRIMA, SECONDA, TERZA, QUARTA, QUINTA, SESTA = ('Prima frase di prova.', 'Seconda frase riletta male una volta.', 'Terza frase mai capita.',
                                                 'Quarta frase della giuntura.', 'Quinta frase al limite.', 'Sesta frase della durata.')
+# 30/12: scatto a meta nella prima presa, a 40 ms dalla fine (dove lo lascia TAGLIO) in tutte, a meta in tutte
+META, BORDO, ROTTA = 'Frase con lo scatto a meta.', 'Frase con lo scatto sul bordo.', 'Frase sempre con lo scatto.'
 giri = {}   # testo -> prese gia fatte
 # secondo tentativo per la rilettura (25/12, audit): per ogni giro (voto di genera, rilettura), l ultimo si ripete; la prima
 # presa dura 3 s, le altre 4. Poi i secondi della presa tenuta e i giri attesi (0 = GIRI)
@@ -27,10 +29,11 @@ MARGINE = {'Frase con la seconda peggiore.': (((0.94, 0.94), (0.97, 0.91)), 3, 2
 def voti(t, k): return MARGINE[t][0][min(k, len(MARGINE[t][0])) - 1]   # k = prese gia fatte, da 1
 
 
-def presa(sporca, hz=220, sec=3):
+def presa(sporca, hz=220, sec=3, click=None):
     f = os.path.join(d, f'presa-{len(prese)}.wav'); prese.append(sporca)
     voce = f"0.9*sin(2*PI*{hz}*t)*lt(mod(t\\,1.0)\\,0.7)"   # 0,7 s di tono e 0,3 s di pausa; rumore sporco a circa -38 dB, sotto la soglia di silenzio (voce - 30 dB) e sopra -44
     rumore = "+0.044*(random(0)-0.5)" if sporca else "+0.0005*(random(0)-0.5)"
+    if click: rumore += f'+0.3*between(t\\,{click}\\,{click + 0.00003})'   # 30/12: scatto di un campione o due in una pausa
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f"aevalsrc='{voce}{rumore}':s=48000:d={sec}", '-c:a', 'pcm_s16le', f], check=True)
     return f
 
@@ -40,6 +43,9 @@ def genera(m, wm, testi, nome, solo=None, tentativi=3):
     # seconda: il caso vero di 51541037304 (frase 12), genera 0,93 e finale 0,81 al primo giro; quinta: solo il voto di genera al limite
     V.FRASI.append({'voto': voti(t, k + 1)[0] if t in MARGINE else 0.93 if t in (SECONDA, QUINTA) and k == 0 else 1.0})
     if t in MARGINE: return [presa(False, sec=3 if k == 0 else 4)]
+    if t == META: return [presa(False, click=1.85 if k == 0 else None)]
+    if t == BORDO: return [presa(False, click=2.96)]
+    if t == ROTTA: return [presa(False, click=1.85)]
     if t == SESTA: return [presa(False, sec=3 if k == 0 else 5)]   # la sesta: la prima presa dura 3 s contro i 5 di quella da sostituire
     if t == QUARTA: return [presa(False, 230 if k == 0 else 150)]   # la quarta: la prima presa salta di 7 st dalla vicina (150 Hz)
     return [presa(t == PRIMA and k == 0)]   # la prima presa della prima frase ha il fondo sporco
@@ -102,6 +108,12 @@ def main(percorso):
     import soundfile as sf
     assert abs(sf.info(os.path.join(out, 'f-0.wav')).duration - 5) < 0.05, 'tenuta la presa che cambia la durata'
     assert vt.durata_ok(5.4, 5.0) and not vt.durata_ok(5.9, 5.0) and vt.durata_ok(9.0, 8.0) and not vt.durata_ok(9.3, 8.0)
+    # 30/12: lo scatto si vede gia qui, con la misura del mix: a meta la presa si rifa, sul bordo si ricuce senza rifarla, sempre rotta fa tutti i giri
+    import controllo_mix as CM
+    giri.clear(); out, t = esegui(vt, [META, BORDO, ROTTA], 'uscita-scatti')
+    assert 'frase 1 giro 2:' in t and 'frase 1 giro 3:' not in t and 'frase 2 giro 2:' not in t and f'frase 3 giro {vt.GIRI}:' in t, t
+    assert 'ricucito coda' in t and 'AVVISO: frase 3' in t, t
+    mis = [CM.scatti_presa(os.path.join(out, f'f-{i}.wav'))['corpo'][0] for i in range(3)]; assert max(mis[:2]) <= CM.SCATTO_PRESA < CM.SCATTO_MAX < mis[2], mis
     # secondo tentativo sotto RV_COMODO: uno solo, tenuto solo se il minimo dei due voti e davvero piu alto; sotto 0,90 fino a GIRI
     giri.clear(); out, t = esegui(vt, list(MARGINE), 'uscita-margine')
     for i, (_, sec, n) in enumerate(MARGINE.values()):

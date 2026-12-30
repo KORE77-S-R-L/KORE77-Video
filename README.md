@@ -57,6 +57,14 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 - **Pause.** Dipendono da come si parla: più corte prima di "ma" o fra due frasi brevi, più lunghe dopo una domanda o a fine scena, mai due uguali di fila (`tutorial/pause5.py`).
 - **Segreti.** L'ambiente GitHub `voce-5` oggi non esiste: va creato, limitato a `main`, prima di accendere il metodo. Conterrà i segreti della voce, che vede solo il passo che esegue `video/riferimento.py`.
 
+### Scatti nella voce dei video lunghi
+
+Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma il video è 30 dB e non cambia.
+
+- **Alla scelta delle prese.** Ogni presa si misura già come nel mix finito, con un limite più severo (28 dB). Se lo scatto sta nel punto in cui si tagliano i silenzi, a 40 ms dal bordo, due dissolvenze di pochi millesimi lo tolgono (`tutorial/bordi.py`). Altrimenti la frase si rifà.
+- **Nel mix.** Se ne resta uno, prima si ricuce il bordo della presa, poi la frase entra nella riparazione con una presa nuova. Un tentativo per ciascuna strada: se non basta, il video si ferma con il motivo.
+- **Senza scatti non cambia niente.** Prese e mix restano identici.
+
 ## Cartelle e file principali
 
 **`video/`: reel e storie**

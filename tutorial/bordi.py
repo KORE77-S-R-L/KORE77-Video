@@ -2,6 +2,7 @@
 (silenceremove, start_silence=0.04) a 40 ms dal bordo infila un campione vecchio e ripete quello prima (causa trovata da reel-linkedin):
 l onda salta, in testa e in coda, e il passaggio a 48 kHz allarga il colpo. impulsi() lo misura, ricuci() lo toglie con due dissolvenze brevissime attorno al salto: stessa durata, e
 fuori da quei pochi ms i campioni restano quelli di prima.
+  python tutorial/bordi.py --ricuci cartella 11,15   (30/12: ricuce le prese indicate; uscita 3 se nessuna cambia)
   python tutorial/bordi.py --prova        python tutorial/bordi.py cartella_delle_prese   (solo misura: numeri di frase e dB)"""
 import sys, os, glob
 import numpy as np
@@ -38,13 +39,41 @@ def salto(x, sr, fine):
     return a + int(np.argmax(np.abs(y[2:] - 2 * y[1:-1] + y[:-2])))
 
 
-def ricuci(x, sr):
-    """(presa ricucita, bordi toccati)"""
-    y = x.copy(); im = impulsi(x, sr); fatti = [n for n in ('testa', 'coda') if im[n][0] > EMERGE]; giu = lambda n: np.cos(np.linspace(0, np.pi / 2, n)); su = lambda n: np.sin(np.linspace(0, np.pi / 2, n))
+def ricuci(x, sr, lati=None):
+    """(presa ricucita, bordi toccati). lati: solo quei bordi, senza guardare EMERGE"""
+    y = x.copy(); im = impulsi(x, sr); fatti = lati or [n for n in ('testa', 'coda') if im[n][0] > EMERGE]; giu = lambda n: np.cos(np.linspace(0, np.pi / 2, n)); su = lambda n: np.sin(np.linspace(0, np.pi / 2, n))
     for n in fatti:
         fine = n == 'coda'; k = salto(x, sr, fine); a, b = int((CODA if fine else TESTA_PRIMA) * sr), int((CODA if fine else TESTA_DOPO) * sr)
         y[k - a:k] *= giu(a); y[k:k + b] *= su(b)
     return y, fatti
+
+
+def sporco(m, giu=0.0):
+    """dB oltre il limite della presa (0 = pulita)"""
+    import controllo_mix as CM
+    return max(0.0, m['corpo'][0] - (CM.SCATTO_PRESA - giu), m['attacco'][0] - (CM.ATTACCO_PRESA - giu))
+
+
+def pulita(f, giu=0.0):
+    """30/12: scatto della presa f con la misura del mix (controllo_mix.scatti_presa). Entro il limite il file resta identico; oltre,
+    se lo scatto sta sul salto di TAGLIO a 40 ms dal bordo si ricuce li, e la presa nuova resta solo se la misura scende. Torna (dB oltre il
+    limite che restano, scatto piu forte, riga per il log o None, cambiata). giu: quanto abbassare il limite (la livella puo alzare la voce)."""
+    import controllo_mix as CM, soundfile as sf
+    m = CM.scatti_presa(f); s = prima = sporco(m, giu); alto = lambda q: max(q['corpo'][0], q['attacco'][0]); dice = lambda q: f'{q["corpo"][0]:.1f} dB (attacco {q["attacco"][0]:.1f})'; a0 = dice(m); fatti = []
+    for _ in range(2):   # al massimo i due bordi
+        if s <= 0: break
+        x, sr = sf.read(f, dtype='int16'); lati = []
+        if x.ndim > 1: break
+        for k, lim in (('corpo', CM.SCATTO_PRESA), ('attacco', CM.ATTACCO_PRESA)):
+            v, t = m[k]
+            if v > lim - giu: lati += [n for n, c in (('testa', BORDO), ('coda', len(x) / sr - BORDO)) if abs(t - c) <= 0.005]
+        lati = [n for n in lati if n not in fatti]
+        if not lati: break
+        y = x / 32768; z, _q = ricuci(y, sr, lati); d = z != y; w = x.copy(); w[d] = np.round(z[d] * 32768)   # fuori dalle dissolvenze: gli stessi campioni
+        sf.write(f + '.r.wav', w, sr, subtype='PCM_16'); m2 = CM.scatti_presa(f + '.r.wav'); s2 = sporco(m2, giu)
+        if s2 >= s: os.remove(f + '.r.wav'); break
+        os.replace(f + '.r.wav', f); m, s = m2, s2; fatti += lati
+    return s, alto(m), None if prima <= 0 else f'scatto {a0} con la misura del mix' + (f', ricucito {" e ".join(fatti)} a 40 ms dal bordo: {dice(m)}' if fatti else ', non sui bordi del taglio' if s > 0 else ''), bool(fatti)
 
 
 def prova():
@@ -58,11 +87,26 @@ def prova():
     y, _ = sf.read(f'{d}/b.wav'); k = salto(y, sr, True); assert abs(len(y) - k - 0.04 * sr) < 0.002 * sr, (len(y), k)
     z, fatti = ricuci(y, sr); assert fatti == ['testa', 'coda'], fatti; p, q = impulsi(y, sr), impulsi(z, sr); print('prova dei bordi: prima', {n: round(float(v[0]), 1) for n, v in p.items()}, 'dopo', {n: round(float(v[0]), 1) for n, v in q.items()}, flush=True)
     assert len(z) == len(y) and q['coda'][0] < p['coda'][0] - 6 and q['coda'][1] < p['coda'][1]
+    # 30/12: la stessa presa con la misura del mix: oltre il limite prima, dentro dopo, stessa durata; una pulita resta identica al byte
+    for gu in np.arange(2.0, 40.0, 2.0):   # il salto piu piccolo che passa il limite, come in una presa vera
+        q_ = np.clip(y * 1.0, -0.99, 0.99); k_ = salto(q_, sr, True); q_[k_] += 10 ** (-(42 - gu) / 20); sf.write(f'{d}/c.wav', q_, sr, subtype='PCM_16')
+        import controllo_mix as CM
+        if sporco(CM.scatti_presa(f'{d}/c.wav')) > 1: break
+    n0 = os.path.getsize(f'{d}/c.wav'); s, alto, riga, c = pulita(f'{d}/c.wav'); print('prova dei bordi:', riga, flush=True); assert s == 0 and c and os.path.getsize(f'{d}/c.wav') == n0, (s, alto, riga)
+    b0 = open(f'{d}/c.wav', 'rb').read(); assert pulita(f'{d}/c.wav')[2:] == (None, False) and open(f'{d}/c.wav', 'rb').read() == b0
+    q_ = np.array(sf.read(f'{d}/c.wav')[0]); q_[len(q_) // 2:len(q_) // 2 + 2] = 0.9; q_[len(q_) // 2 - 400:len(q_) // 2] = q_[len(q_) // 2 + 2:len(q_) // 2 + 402] = 0   # click a meta: non e un bordo, non si tocca e resta sporca
+    sf.write(f'{d}/e.wav', q_, sr, subtype='PCM_16'); s, alto, riga, c = pulita(f'{d}/e.wav'); assert s > 0 and not c, (s, alto, riga)
     f = np.flatnonzero(z != y); m = f[f > len(y) // 2]; assert (m[-1] - m[0]) / sr <= 0.0101 and np.ptp(f[f < len(y) // 2]) / sr <= 0.0051
 
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['--prova']: prova(); sys.exit(0)
+    if sys.argv[1:2] == ['--ricuci']:
+        cambiate = 0
+        for n in sys.argv[3].split(','):
+            s, _, riga, c = pulita(os.path.join(sys.argv[2], f'f-{int(n) - 1}.wav'), 5.0); cambiate += c   # 5: il guadagno massimo di audio.livella
+            print(f'frase {n}: ' + (riga or 'scatto non trovato nella presa'), flush=True)
+        sys.exit(0 if cambiate else 3)
     import soundfile as sf
     r = {}
     for f in glob.glob(os.path.join(sys.argv[1], 'f-*.wav')):

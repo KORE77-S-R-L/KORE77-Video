@@ -56,11 +56,12 @@ def puo_rifare(extra, secondi):
     return extra < GIRI_EXTRA_MAX and secondi < MINUTI_EXTRA * 60
 
 
-def scelta(sm, ok, capita, unita, rv, eg, tiene=True):
+def scelta(sm, ok, capita, unita, rv, eg, tiene=True, sporca=0.0, scatto=0.0):
     """Chiave della presa migliore: somiglianza minima (una voce che non sembra Dino non vince mai per la sola pronuncia), poi la presa
     che passa tutto, poi capita (pronuncia), pulita (piatto e fondo), unita alle vicine, durata tenuta, rilettura piu alta, salto piu
-    piccolo, piu somigliante."""
-    return (sm >= 0.48, ok and capita and unita and tiene, capita, ok, unita, tiene, rv, -eg, sm)
+    piccolo, piu somigliante. 30/12: fra prese con lo scatto oltre il limite la meno sporca (sporca = 0 per tutte le altre: ordine di
+    sempre); a parita di tutto quella con lo scatto piu basso."""
+    return (sm >= 0.48, ok and capita and unita and tiene, capita, ok, unita, tiene, -sporca, rv, -eg, sm, -scatto)
 
 
 def rileggi(wm, p, testo):
@@ -184,7 +185,7 @@ def main(cop_f, parte, parti, rif, uscita):
     if scegli: import somiglianza as S
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import controllo_mix as CM   # tratto piatto per presa (23/12)
     import senso as SE, sotto_musica as SM
-    import soundfile as sf, giunture as G   # 24/12: intonazione delle giunture, la stessa misura della finale e del job audio
+    import soundfile as sf, giunture as G, bordi as B   # 24/12: intonazione delle giunture, la stessa misura della finale e del job audio
     os.makedirs(uscita, exist_ok=True)
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
@@ -231,8 +232,11 @@ def main(cop_f, parte, parti, rif, uscita):
                     non_capite.append({'frase': i + 1, 'motivo': str(err.args[0]) if err.args else '', 'parole': list(err.args[1]) if len(err.args) > 1 and err.args[1] else []})
                     print(f'NON CAPITA: frase {i + 1}, parole sbagliate in tutte le prese {non_capite[-1]["parole"]}', flush=True); break
                 continue
+            # 30/12: scatto con la misura e le soglie del mix meno 2 dB; quello che TAGLIO lascia a 40 ms dal bordo si ricuce, un altro vale come presa da rifare
+            sporca, scatto, riga, _ = B.pulita(clip[0])
+            if riga: print(f'frase {i + 1} giro {giro + 1}: {riga}', flush=True)
             sm = S.somiglianza(clip[0]) if scegli else 1.0
-            pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo, CM.VICINO_PIATTO)   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
+            pt = CM.piatto_frase(clip[0]); fo = fondo_presa(clip[0]); ok = presa_ok(pt, fo, CM.VICINO_PIATTO) and not sporca   # 23/12 piatto da 0,22 s, 24/12 fondo sporco: si rifa
             # la presa vale con il voto di genera E la rilettura con la misura della finale sopra soglia (24/12), se no un altro giro
             vg = V.FRASI[-1]['voto']; rv, sentito = rileggi(wm, clip[0], tutte[i]); mv = min(vg, rv); gr = SE.gravi(tutte[i], SM.lettura(cop, i + 1, sentito)); capita = mv >= V.SOGLIA and not gr   # 26/12 (audit): mai una presa che perde o aggiunge un "non"
             letta = sentito if rv < V.SOGLIA or gr else None   # presa caduta alla rilettura (o, sotto, con la musica)
@@ -245,10 +249,10 @@ def main(cop_f, parte, parti, rif, uscita):
             du = sf.info(clip[0]).duration if i in durate else None; tiene = du is None or durata_ok(du, durate[i])
             print(f'frase {i + 1} giro {giro + 1}: somiglianza {sm:.3f} piatto {pt:.2f} s fondo {fo:.1f} dB voto {vg:.2f} riletta {rv:.2f}' + (f' {SE.dice(gr)}' if gr else '')
                   + (f' giuntura {eg:.1f} st' if i in mire else '') + (f' durata {du:.2f} s (prima {durate[i]:.2f})' if du is not None else ''), flush=True)
-            chiave = scelta(sm, ok, capita, unita, mv, eg, tiene)
+            chiave = scelta(sm, ok, capita, unita, mv, eg, tiene, sporca, scatto)
             passa = ok and capita and unita and tiene and (not scegli or sm >= 0.56)
             if not migliore or sostituisce(chiave, migliore['chiave'], primo_rv is not None, passa, mv, migliore['mv']):
-                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, mv=mv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, conta=V.conta(tutte[i], sentito))
+                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, mv=mv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, scatto=scatto, conta=V.conta(tutte[i], sentito))
                 V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
             if basta(ok and capita and unita and tiene, not scegli or sm >= 0.56, mv, fatte): break
             if ok and capita and unita and tiene and (not scegli or sm >= 0.56) and primo_rv is None: primo_rv = mv   # presa in piu per la rilettura
@@ -258,7 +262,7 @@ def main(cop_f, parte, parti, rif, uscita):
             print(f'frase {i + 1}: voto {primo_rv:.2f} (il piu basso fra genera e rilettura) sotto {RV_COMODO}, ' + (f'presa in piu {migliore["mv"]:.2f}, tenuta la seconda' if fatte >= 2 and migliore['mv'] != primo_rv
                   else ('presa in piu fatta, tenuta la prima' if fatte >= 2 else 'presa in piu non fatta (tetto), tenuta la prima')), flush=True)
         if not migliore: continue   # frase non capita, gia annotata
-        if not migliore['ok']: print(f'AVVISO: frase {i + 1} con tratto piatto ({migliore["pt"]:.2f} s) o fondo sporco ({migliore["fo"]:.1f} dB) in tutte le prese, tenuta la migliore', flush=True)
+        if not migliore['ok']: print(f'AVVISO: frase {i + 1} con tratto piatto ({migliore["pt"]:.2f} s) o fondo sporco ({migliore["fo"]:.1f} dB) o scatto ({migliore["scatto"]:.1f} dB) in tutte le prese, tenuta la migliore', flush=True)
         if not migliore['capita']:   # solo numeri (repository pubblico): parole in piu, mancanti e diverse della rilettura
             c = migliore['conta']; print(f'AVVISO: frase {i + 1} incerta in tutte le prese: voto {migliore["voto"]:.2f}, riletta {migliore["rv"]:.2f} '
                                          f'(parole in piu {c[0]}, mancanti {c[1]}, diverse {c[2]}), tenuta la migliore', flush=True)
@@ -330,6 +334,10 @@ def prova():
     assert not basta(True, False, 0.99, 1) and basta(True, True, RV_COMODO, 1)
     # due prese accettabili, 0,91 e 0,95: scelta() tiene la 0,95 (tutto il resto uguale)
     assert scelta(0.6, True, True, True, 0.95, 0.0) > scelta(0.6, True, True, True, 0.91, 0.0)
+    # 30/12: fra due prese con lo scatto la meno sporca, anche se riletta peggio; fra due pulite l ordine di sempre, lo scatto solo a parita
+    assert scelta(0.6, False, True, True, 0.95, 0.0, True, 1.0, 29.0) > scelta(0.6, False, True, True, 1.0, 0.0, True, 3.0, 31.0)
+    assert scelta(0.6, True, True, True, 0.95, 0.0, True, 0.0, 27.0) > scelta(0.6, True, True, True, 0.91, 0.0, True, 0.0, 12.0)
+    assert scelta(0.6, True, True, True, 0.95, 0.0, True, 0.0, 12.0) > scelta(0.6, True, True, True, 0.95, 0.0, True, 0.0, 27.0)
     prova_raccolta()
     print('prova di voce_tutorial: ok (nessun nome di except usato da funzioni annidate; presa in piu sotto 0,96)', flush=True)
 
