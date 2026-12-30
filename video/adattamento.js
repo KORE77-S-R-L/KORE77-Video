@@ -7,6 +7,8 @@
  * cadenza-N, come per le riprese (lungo/prendi-estratti.js). Dentro, prima dei byte, c e una riga con byte, impronta del file intero e misure
  * dell adattamento: una parte vecchia, mancante o scambiata si vede subito.
  *
+ * Il ritiro e paziente (30/12): otto tentativi in circa sei minuti, con attese che crescono e uno scarto a caso, cosi un sito fermo per qualche minuto non
+ * perde la voce e i lavori non bussano insieme. Una risposta che non cambia aspettando (404) si prova quattro volte, in un minuto circa.
  * Se non arriva o non torna ci si ferma: uscita 1 e il motivo in /tmp/cadenza-ko.txt. Mai la voce di sempre di nascosto. Nel log solo numeri.
  *   node video/adattamento.js prepara <lora.pt> <chiave-pubblica.pem> <cartella nuova> rango=16 alfa=32 forza=1 ss=no     sul PC
  *   node video/adattamento.js prendi          nel lavoro: CHIAVE nell ambiente, scrive /tmp/voce5/cadenza.pt e cadenza.json
@@ -17,6 +19,8 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PE = require('../lungo/prendi-estratti.js'), { datiEvento } = require('./consegna.js');
 const CASA = '/tmp/voce5', KO = '/tmp/cadenza-ko.txt', PARTI = 4, PEZZO = 12 * 1024 * 1024, TESTA = 400;
+const ATTESE = [5, 15, 30, 45, 60, 75, 90];   // secondi prima dei tentativi dal secondo all ottavo, fino a 1,4 volte
+const RITIRO = Object.assign({}, PE.OPZ, { tentativi: ATTESE.length + 1, pausa: t => Math.round(ATTESE[t - 2] * 1000 * (1 + 0.4 * Math.random())), fermi: 4, tutte: true, tutto: 540000 });
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 class No extends Error {}
 
@@ -85,8 +89,8 @@ async function prova() {
   const coppia = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
   const K = coppia(), pesi = crypto.randomBytes(PEZZO + 5000), f = path.join(W, 'x.pt'), pem = path.join(W, 'k.pem'), MIS = ['rango=16', 'alfa=32', 'forza=0.6', 'ss=no'], OAEP = { padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' };
   fs.writeFileSync(f, pesi); fs.writeFileSync(pem, K.publicKey.replace(/\s+/g, ' '));   // su una riga, come in K-Hub
-  let serve = {}, chiamate = 0;
-  const srv = http.createServer((q, r) => { let c = ''; q.on('data', d => { c += d; }); q.on('end', () => { chiamate++; const b = serve[JSON.parse(c).file]; if (b) r.end(b); else r.writeHead(404).end(); }); });
+  let serve = {}, chiamate = 0, piano = [];
+  const srv = http.createServer((q, r) => { let c = ''; q.on('data', d => { c += d; }); q.on('end', () => { chiamate++; const b = serve[JSON.parse(c).file], p = piano.shift(); if (p) r.writeHead(p).end(); else if (b) r.end(b); else r.writeHead(404).end(); }); });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
   const opz = { sito: `http://127.0.0.1:${srv.address().port}/`, pausa: 1, tempo: 20000, tutto: 60000 }, vero = console.log;
   try {
@@ -107,6 +111,14 @@ async function prova() {
     await male(/richiesta non valida/, { metodo: 5 }, [e(0), e(1)]); await male(/richiesta non valida/, { cadenza: 2 }, [e(0), e(1)]);
     await male(/parti arrivate 0 su 2/, due, [e(0), e(1)], coppia().privateKey); await male(/parti arrivate 0 su 2/, due, [e(0), e(1)], '');
     serve[nome(1)] = null; await male(/HTTP 404/, due, [e(0), e(1)]);
+    // ritiro paziente: le misure vere con le attese accorciate. Sito fermo per sette tentativi = la voce c e lo stesso; un 404 non si ripete all infinito
+    const somme = Array.from({ length: 200 }, () => ATTESE.reduce((s, x, i) => { const p = RITIRO.pausa(i + 2); assert.ok(p >= x * 1000 && p <= x * 1400); return s + p; }, 0)); assert.ok(RITIRO.tentativi === 8 && Math.min(...somme) >= 320000 && Math.max(...somme) <= 448000 && new Set(somme).size > 100, 'circa sei minuti, mai uguali');
+    assert.ok(ATTESE.every((x, i) => !i || x > ATTESE[i - 1]) && RITIRO.tutto > 448000 + 60000);
+    Object.assign(opz, RITIRO, { sito: opz.sito, pausa: t => { assert.ok(t >= 2 && t <= 8); return 1; }, tutto: 60000 }); serve = { [nome(0)]: enc[0], [nome(1)]: enc[1] };
+    piano = Array(7).fill(503); g = await caso(due, [e(0), e(1)]); assert.ok(g.ok && chiamate === 9, 'arrivato all ottavo tentativo');
+    piano = [404, 503, 404, 429, 404]; g = await caso(due, [e(0), e(1)]); assert.ok(g.ok && chiamate === 7, 'tre 404 non bastano a smettere');
+    piano = Array(20).fill(503); await male(/parti arrivate 0 su 2 \(HTTP 503\)/, due, [e(0), e(1)]); assert.strictEqual(chiamate, 8, 'senza la prima la seconda non serve');
+    piano = Array(20).fill(404); await male(/HTTP 404/, due, [e(0), e(1)]); assert.strictEqual(chiamate, 4); piano = [];
     serve = { [nome(0)]: enc[1] }; await male(/non si apre/, due, [e(0), e(1)]);   // una parte al posto dell altra: l id e legato alla cifratura
     // due preparazioni mescolate: ogni parte si apre, il file intero no
     fs.writeFileSync(f, crypto.randomBytes(PEZZO + 5000)); prepara(f, pem, path.join(W, 'enc2'), MIS); serve = { [nome(0)]: enc[0], [nome(1)]: fs.readFileSync(path.join(W, 'enc2', 'cadenza-2.ke1')) };
@@ -129,7 +141,7 @@ if (require.main === module) {
     catch (e) { console.log('non preparato: ' + (e instanceof No ? e.message : e.code || 'errore')); process.exit(1); }
   } else if (c === 'prendi') {
     const chiave = process.env.CHIAVE || ''; delete process.env.CHIAVE; let d = null; try { d = datiEvento(); } catch (e) { /* richiesta non valida */ }
-    fs.rmSync(KO, { force: true }); prendi(CASA, KO, d, chiave, PE.OPZ).then(ok => process.exit(ok ? 0 : 1));
+    fs.rmSync(KO, { force: true }); prendi(CASA, KO, d, chiave, RITIRO).then(ok => process.exit(ok ? 0 : 1));
   } else { console.log('uso: prepara | prendi | --prova'); process.exit(2); }
 }
 module.exports = { parti };

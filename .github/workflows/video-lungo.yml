@@ -16,9 +16,9 @@ on:
         description: "JSON con id, prova, tono, copione e media (lo manda K-Hub)"
         required: true
   push:   # un workflow nuovo non si lancia a mano finche non e sul ramo principale: al push di questi file solo il controllo dell esempio
-    paths: ['.github/workflows/video-lungo.yml', 'lungo/**', 'avatar/**', 'tutorial/**', 'video/*.py', 'video/scene/**', 'video/ffmpeg.sh']
+    paths: ['.github/workflows/video-lungo.yml', 'lungo/**', 'avatar/**', 'tutorial/**', 'video/*.py', 'video/adattamento.js', 'video/scene/**', 'video/ffmpeg.sh']
   pull_request:   # 24/12: il collaudo anche sulle PR, cosi Dependabot unisce solo con l esempio verde (dependabot-auto.yml)
-    paths: ['.github/workflows/**', '.github/scripts/**', 'lungo/**', 'avatar/**', 'tutorial/**', 'video/*.py', 'video/scene/**', 'video/ffmpeg.sh']   # tutorial: controllo del mix e il suo collaudo (24/12)
+    paths: ['.github/workflows/**', '.github/scripts/**', 'lungo/**', 'avatar/**', 'tutorial/**', 'video/*.py', 'video/adattamento.js', 'video/scene/**', 'video/ffmpeg.sh']   # tutorial: controllo del mix e il suo collaudo (24/12)
 
 permissions:
   contents: read
@@ -477,7 +477,7 @@ jobs:
       # Se non arriva o non torna il lavoro si ferma qui, mai la voce di serie di nascosto
       - name: Voce nuova, adattamento
         if: needs.prepara.outputs.cadenza == 'true'
-        timeout-minutes: 8
+        timeout-minutes: 12   # attesa della parte e ritiro, che si ferma da solo a 9
         env:
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: sleep ${{ matrix.parte }}0; node video/adattamento.js prendi   # le otto parti non bussano al sito tutte insieme
@@ -593,24 +593,18 @@ jobs:
           VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
           VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
         run: python3 -I -S video/riferimento.py /tmp/voce5
-      # adattamento della voce nuova (30/12, video/adattamento.js), solo se i dati lo chiedono: cifrato dal sito, dal gettone chiuso nella busta.
-      # Se non arriva o non torna il lavoro si ferma qui, mai la voce di serie di nascosto
-      - name: Voce nuova, adattamento
-        if: needs.prepara.outputs.cadenza == 'true'
-        timeout-minutes: 8
-        env:
-          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
-        run: node video/adattamento.js prendi || { mkdir -p ko; cp /tmp/cadenza-ko.txt ko/adattamento.txt; exit 1; }
       - name: Frasi, musica e mix (un difetto del controllo ferma il video qui)
         timeout-minutes: 85
         env:
           CV: ${{ secrets.VOCE_CHIAVE }}
           CM: ${{ secrets.MUSICA_CHIAVE }}
           TK: ${{ secrets.VOCE_TENUTO_CHIAVE }}
+          CC: ${{ needs.prepara.outputs.cadenza == 'true' && secrets.CONSEGNA_CHIAVE || '' }}   # adattamento della voce nuova: lo ritira ripara.sh, solo se c e davvero una frase da rifare
         run: |
           echo "processore: $(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs), istruzioni: $(grep -m1 '^flags' /proc/cpuinfo | grep -oE '\b(amx_int8|avx512_vnni|avx512_bf16|avx512f|avx2)\b' | sort | paste -sd' ' - || true)"   # 25/12 (audit): il voto di Whisper cambia con il processore
           T0=$(date +%s)   # durata del passo nel log (audit 24/12: margine sul timeout di 110 minuti)
           printf '%s' "$CV" > /tmp/k; printf '%s' "$CM" > /tmp/km; printf '%s' "$TK" > /tmp/kt; chmod 600 /tmp/k /tmp/km /tmp/kt; unset CV CM TK
+          if [ -n "${CC:-}" ]; then (umask 077; printf '%s' "$CC" > /tmp/kc); fi; unset CC
           set -o pipefail   # voce troncata o chiave sbagliata: ci si ferma qui
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
           set +o pipefail
@@ -621,7 +615,7 @@ jobs:
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done
           rm -f /tmp/km
           cp -r frasi /tmp/frasi0   # le prese prima di livella e adeclick: un secondo mix riparte da qui
-          ferma() { mkdir -p ko; { grep -E '^DIFETTO:' /tmp/cm.log || true; } | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; [ -s ko/audio.txt ] || echo 'mix: controllo non arrivato al verdetto' > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; for n in $(echo "${DR:-}" | tr , ' '); do echo "frase $n: da rifare dalla voce"; done >> ko/audio.txt; rm -f /tmp/k /tmp/kt /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix /tmp/frasi0 /tmp/rip /tmp/mixrif; exit 1; }
+          ferma() { mkdir -p ko; { grep -E '^DIFETTO:' /tmp/cm.log || true; } | sed 's/^DIFETTO: /mix: /' | head -20 > ko/audio.txt; [ -s ko/audio.txt ] || echo 'mix: controllo non arrivato al verdetto' > ko/audio.txt; python3 tutorial/ko_sicuro.py lavoro/copione.json ko/audio.txt; for n in $(echo "${DR:-}" | tr , ' '); do echo "frase $n: da rifare dalla voce"; done >> ko/audio.txt; rm -f /tmp/k /tmp/kt /tmp/kc /tmp/cm.log video/musica/*.mp3; rm -rf frasi mix /tmp/frasi0 /tmp/rip /tmp/mixrif; exit 1; }
           # 30/12: solo scatti della voce, in frasi note: restano in SC e vanno alla riparazione qui sotto; ogni altro difetto ferma subito
           mixa() {
           SC=""
@@ -689,7 +683,7 @@ jobs:
             if [ -n "$M" ]; then mkdir -p ko; python tutorial/riparate.py "$M" /tmp/frasi0 mix ko/riparate-audio.json || echo "frasi riparate: elenco non scritto (errore)"; fi
             ferma
           fi
-          rm -f /tmp/kt mix/mire.txt
+          rm -f /tmp/kt /tmp/kc mix/mire.txt
           V=$(cat mix/voce.txt 2>/dev/null || true)
           # 24/12, audit: le frasi da rifare dalla voce arrivano a K-Hub (ko-audio, poi misura.json), solo numeri di frase
           if [ -n "$V" ]; then
@@ -714,7 +708,7 @@ jobs:
           rm -f /tmp/k /tmp/mix.tar video/musica/*.mp3; rm -rf frasi mix
       - name: Via il riferimento
         if: always()
-        run: rm -rf /tmp/voce5 /tmp/v5-*
+        run: rm -rf /tmp/voce5 /tmp/v5-* /tmp/kc
       - name: Nei difetti solo testi
         if: ${{ !cancelled() }}
         run: node lungo/blocco.js ko ko

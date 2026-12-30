@@ -64,8 +64,9 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 Un file addestrato a parte rende la voce del nuovo metodo più naturale nel ritmo. Si usa solo se i dati hanno `voce.metodo = 5` e `voce.cadenza` con il numero di parti; senza, tutto resta com'era.
 
 - **Dove sta.** Mai nel repository. Si prepara una volta sola, diviso in parti cifrate con la chiave pubblica della consegna (`video/adattamento.js prepara`), e K-Hub ne manda gettoni e impronte nella busta cifrata.
-- **Come si usa.** Ogni lavoro che genera voce lo ritira dopo il riferimento, controlla ogni parte e il file intero, lo fonde nel modello (`video/cadenza.py`) e alla fine lo cancella.
-- **Se non va.** Nomi, forme o impronte diverse, o una parte che manca: la voce si ferma con il motivo. Non parte mai di nascosto quella senza adattamento.
+- **Come si usa.** Ogni lavoro che genera voce lo ritira dopo il riferimento (nei video lunghi il lavoro audio solo se deve rifare una frase), controlla ogni parte e il file intero, lo fonde nel modello (`video/cadenza.py`) e alla fine lo cancella.
+- **Se il sito è fermo.** Il ritiro prova otto volte in circa sei minuti, con attese che crescono e sono diverse in ogni lavoro.
+- **Se non va.** Nomi, forme o impronte diverse, o una parte che manca: la voce si ferma con il motivo. Se manca solo per rifare una frase, restano le prese di prima e il video va avanti. Non parte mai di nascosto quella senza adattamento.
 
 ### Avatar
 

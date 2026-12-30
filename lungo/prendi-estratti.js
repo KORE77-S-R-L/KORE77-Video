@@ -52,9 +52,11 @@ async function scarica(x, opz) {
   } catch (e) { throw e instanceof No ? e : new No('rete'); }
 }
 /** scegli: quali id ritirare. Senza, tutti tranne le clip dell avatar (AV..., aspetto, voce) e l adattamento della voce (cadenza-N), che hanno la loro
- * strada (avatar/, video/adattamento.js, 30/12). opz.coda: che cosa succede se non arriva; opz.motivi: elenco dove finiscono i perche. */
+ * strada (avatar/, video/adattamento.js, 30/12). opz.coda: che cosa succede se non arriva; opz.motivi: elenco dove finiscono i perche.
+ * Per chi ha piu pazienza: opz.tentativi, opz.pausa come funzione del tentativo, opz.fermi = dopo quante risposte che non cambiano aspettando (404 e simili,
+ * impronta diversa) si smette, opz.tutte = al primo che manca gli altri non servono. Senza, tutto come sempre. */
 async function prendi(dir, dati, chiave, opz, scegli) {
-  let e, messi = 0; const coda = opz.coda || 'resta la voce';
+  let e, messi = 0; const coda = opz.coda || 'resta la voce', tentativi = opz.tentativi || TENTATIVI;
   try { e = apri(dati, chiave).e; } catch (err) { console.log('estratti: busta non aperta, ' + coda); return 0; }
   e = e.filter(x => (scegli || (id => !DI_ALTRI.test(id)))(String(x && x.id)));
   if (!e.length) { console.log('estratti: nessuno da ritirare'); return 0; }
@@ -64,18 +66,19 @@ async function prendi(dir, dati, chiave, opz, scegli) {
     const id = x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,20}$/.test(x.id) ? x.id : '';
     if (!id || visti[id] || !/^[A-Za-z0-9_-]{20,100}$/.test(String(x.file)) || !ESA.test(String(x.gettone)) || !ESA.test(String(x.sha256)) || !Number.isSafeInteger(x.scadenza)) { console.log(`estratto ${id || '?'}: dati non validi, ${coda}`); continue; }
     visti[id] = true;
-    let motivo = '';
-    for (let t = 1; t <= TENTATIVI; t++) {
-      if (Date.now() + (t > 1 ? opz.pausa : 0) >= fine) { motivo = (motivo ? motivo + ', ' : '') + 'tempo del ritiro finito'; break; }
-      if (t > 1) await attesa(opz.pausa);
+    let motivo = '', fermi = 0;
+    for (let t = 1; t <= tentativi; t++) {
+      const pausa = t < 2 ? 0 : typeof opz.pausa === 'function' ? opz.pausa(t) : opz.pausa;
+      if (Date.now() + pausa >= fine) { motivo = (motivo ? motivo + ', ' : '') + 'tempo del ritiro finito'; break; }
+      if (t > 1) await attesa(pausa);
       if (Date.now() >= x.scadenza) { motivo = 'scaduto'; break; }
       try {
         const b = decifra(await scarica(x, Object.assign({}, opz, { tempo: Math.max(1, Math.min(opz.tempo, fine - Date.now())) })), id, chiave), f = path.join(dir, id + '.mp4');
         fs.writeFileSync(f + '.tmp', b); fs.renameSync(f + '.tmp', f);
         console.log(`estratto ${id}: arrivato al tentativo ${t}, ${b.length} byte`); messi++; motivo = ''; break;
-      } catch (err) { motivo = err instanceof No ? err.message : 'errore'; if (/chiave|non valido/.test(motivo)) break; }
+      } catch (err) { motivo = err instanceof No ? err.message : 'errore'; if (/chiave|non valido/.test(motivo) || (/HTTP 4(?!08|29)|impronta/.test(motivo) && opz.fermi && ++fermi >= opz.fermi)) break; }
     }
-    if (motivo) { console.log(`estratto ${id}: non arrivato (${motivo}), ${coda}`); if (opz.motivi) opz.motivi.push(motivo); }
+    if (motivo) { console.log(`estratto ${id}: non arrivato (${motivo}), ${coda}`); if (opz.motivi) opz.motivi.push(motivo); if (opz.tutte) break; }
   }
   return messi;
 }

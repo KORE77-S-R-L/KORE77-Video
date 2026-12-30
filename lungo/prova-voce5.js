@@ -43,9 +43,13 @@ assert.strictEqual((y.match(/\n {4}environment:/g) || []).length, 2, 'ambiente s
 const passi = y.split(/\n(?= {6}- )/), segreti = passi.filter(p => /secrets\.VOCE5_/.test(p)); assert.strictEqual(segreti.length, 2);
 segreti.forEach(p => { assert.ok(/\n {8}if: needs\.prepara\.outputs\.voce5 == 'true'\n/.test(p)); assert.deepStrictEqual(p.split('\n').filter(r => /^ {8}run:/.test(r)), ['        run: python3 -I -S video/riferimento.py /tmp/voce5']); assert.ok(!/run: \|/.test(p)); });
 // l adattamento si ritira dopo il riferimento e prima della voce, con la sola chiave della consegna; se manca il lavoro si ferma
-['voce5', 'audio'].forEach(n => { const q = lavoro(n).split(/\n(?= {6}- )/), i = q.findIndex(x => /name: Voce nuova, adattamento\n/.test(x)), a = q[i]; assert.ok(/name: Voce nuova, riferimento\n/.test(q[i - 1]) && /name: (Voce|Frasi, musica e mix.*)\n/.test(q[i + 1]), n);
+['voce5'].forEach(n => { const q = lavoro(n).split(/\n(?= {6}- )/), i = q.findIndex(x => /name: Voce nuova, adattamento\n/.test(x)), a = q[i]; assert.ok(/name: Voce nuova, riferimento\n/.test(q[i - 1]) && /name: (Voce|Frasi, musica e mix.*)\n/.test(q[i + 1]), n);
   assert.ok(/\n {8}if: needs\.prepara\.outputs\.cadenza == 'true'\n/.test(a) && !/continue-on-error/.test(a) && /node video\/adattamento\.js prendi/.test(a)); assert.deepStrictEqual(a.match(/secrets\.\w+/g), ['secrets.CONSEGNA_CHIAVE']); });
-assert.strictEqual((y.match(/adattamento\.js prendi/g) || []).length, 2); assert.ok(/\n {6}cadenza: \$\{\{ steps\.\w+\.outputs\.cadenza \}\}\n/.test(lavoro('prepara')));
+assert.strictEqual((y.match(/adattamento\.js prendi/g) || []).length, 1);
+// nel lavoro audio lo ritira ripara.sh, solo quando c e una frase da rifare: la chiave arriva solo se i dati lo chiedono e se ne va subito
+{ const q = lavoro('audio'), cc = /\n {10}CC: \$\{\{ (.*?) \}\}/.exec(q)[1], val = c => new Function('needs', 'secrets', 'return ' + cc)({ prepara: { outputs: { cadenza: c } } }, { CONSEGNA_CHIAVE: 'segreto' }); assert.deepStrictEqual([val('true'), val(''), val(undefined)], ['segreto', '', '']);
+  assert.ok(!/Voce nuova, adattamento/.test(q) && (q.match(/tutorial\/ripara\.sh "\$M"/g) || []).length === 1 && /rm -rf \/tmp\/voce5 \/tmp\/v5-\* \/tmp\/kc\n/.test(q)); }
+require('./prova-ripara.js'); assert.ok(/\n {6}cadenza: \$\{\{ steps\.\w+\.outputs\.cadenza \}\}\n/.test(lavoro('prepara')));
 ['voce5', 'audio'].forEach(n => assert.ok(/name: Via il riferimento\n {8}if: always\(\)\n {8}run: rm -rf \/tmp\/voce5 /.test(lavoro(n)), n + ': riferimento cancellato sempre'));
 const v5 = lavoro('voce5').split(/\n(?= {6}- )/).filter(p => /^ {6}- name: Voce\n/.test(p))[0]; assert.ok(!/secrets\./.test(v5) && /test -s \/tmp\/voce5\/rif\.flac/.test(v5));
 // gli altri passi di voce5 sono quelli di voce, parola per parola
