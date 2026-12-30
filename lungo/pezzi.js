@@ -14,6 +14,7 @@
 const FPS = 30, X = 6;   // dissolvenza di 6 fotogrammi, solo fra un pezzo e la scheda; fra due pezzi taglio netto
 const TIPI = ['ripresa', '3d', 'estratto'], FATTI = ['ripresa', '3d'], MAX_3D = 2;
 const MIN_PEZZO = 1.2, MIN_SCHEDA = 1.2, MAX_PEZZI = 80;   // secondi: sotto, un pezzo non si legge e una scheda fra due pezzi e un lampo
+const INTERA = 1.6, FERME = ['titolo', 'capitolo', 'finale'];   // secondi finali in cui una scheda gia vista a meta torna intera; queste entrano ed escono da sole
 const REGOLE = { quota: 0.45, scheda: 10, riprese: 5 };      // default di K-Hub: arrivano nei dati e qui non possono scendere sotto questi
 const PIXABAY = /^https:\/\/(?:[a-z0-9-]+\.)*pixabay\.com\/[^\s"'<>\\]*$/i;
 /** Clip di Pixabay (numero e indirizzo) o di Coverr (id cv-, mai l indirizzo in chiaro). */
@@ -58,6 +59,24 @@ function controlla(regia, cop) {
 /** Secondo in cui la voce del video finisce. */
 const fineVoce = T => { const f = T.frasi[T.frasi.length - 1]; return f.voce ? f.voce[1] : f.start + f.dur; };
 
+/**
+ * Una scheda che si riempie con la voce (elenco, tabella, passi, schema) e che si e vista a meta torna intera negli ultimi INTERA secondi della sua scena:
+ * il pezzo che la copriva fino in fondo si accorcia, o cade se resterebbe un lampo (30/12: una tabella con tre righe su quattro mai riempite).
+ * I fotogrammi ceduti restano nel conto della quota: li toglie questa regola, non la regia di K-Hub.
+ * Una scheda coperta per tutta la scena resta coperta: chi guarda non l ha mai vista.
+ */
+function intere(P, cop, T) {
+  cop.scene.forEach((s, i) => {
+    if (FERME.includes(s.tipo) || !T.scene[i]) return;
+    const a = Math.round(T.scene[i].start * FPS), b = Math.round((T.scene[i].start + T.scene[i].dur) * FPS), lim = b - Math.round(INTERA * FPS);
+    const dentro = P.filter(p => p.f1 > a && p.f0 < b).sort((x, y) => x.f0 - y.f0);
+    let da = a, vista = false; dentro.forEach(p => { if (p.f0 - da >= X * 2) vista = true; da = Math.max(da, p.f1); }); if (!vista || da <= lim) return;   // mai vista, o gia intera alla fine
+    dentro.filter(p => p.f1 > lim && p.f1 <= b + 1).reverse().forEach(p => { 
+      const k = P.indexOf(p); if (lim - p.f0 >= MIN_PEZZO * FPS) { p.ceduti = (p.ceduti || 0) + p.f1 - lim; p.f1 = lim; } else if (P.length > 1) { const v = P[k - 1] || P[k + 1]; v.ceduti = (v.ceduti || 0) + p.f1 - p.f0 + (p.ceduti || 0); P.splice(k, 1); }
+    });
+  });
+}
+
 /** Pezzi ai tempi veri: { pezzi: [{ n, tipo, id, f0, f1, tratto, massimo }], ko }. f0 e f1 in fotogrammi; massimo: ultimo fotogramma coperto dal tratto guardato. */
 function colloca(regia, cop, T) {
   const ko = [], fr = frasiDi(cop), dove = []; cop.scene.forEach((s, i) => (s.frasi || []).forEach(() => dove.push(i)));
@@ -76,6 +95,7 @@ function colloca(regia, cop, T) {
     const a = Math.min(vuoto, margine(p) - (p.f1 - p.f0)); p.f1 += a; const resta = q.f0 - p.f1;
     if (resta && margine(q) - (q.f1 - q.f0) >= resta) q.f0 = p.f1; else if (resta) { const via = Math.ceil(MIN_SCHEDA * FPS) - resta; if (p.f1 - p.f0 - via >= MIN_PEZZO * FPS) p.f1 -= via; else ko.push(`scheda di ${(resta / FPS).toFixed(1)} s fra ${p.n} e ${q.n}`); }
   });
+  intere(P, cop, T);
   const veri = (Array.isArray(T.veri) ? T.veri : []).map(v => T.frasi[v.n - 1]).filter(Boolean);
   // accanto a una frase vera di Dino il pezzo lascia 0,3 s; se ci sta sopra, piu sotto si ferma tutto
   veri.forEach(f => P.forEach(p => { const a = Math.floor((f.start - 0.3) * FPS), b = Math.ceil((f.start + f.dur + 0.3) * FPS); if (p.f0 < a && p.f1 > a && p.f1 <= (f.start + 0.05) * FPS) p.f1 = a; if (p.f1 > b && p.f0 < b && p.f0 >= (f.start + f.dur - 0.05) * FPS) p.f0 = b; }));
@@ -91,7 +111,8 @@ function colloca(regia, cop, T) {
 /** Le regole sul video vero: quota non scheda sulla durata intera, tratti di scheda fino alla fine della voce, riprese diverse. */
 function regole(P, T, q) {
   const g = Object.assign({}, REGOLE, q || {}), ko = [], fine = fineVoce(T), tot = P.reduce((s, p) => s + (p.f1 - p.f0) / FPS, 0), quota = tot / T.dur;
-  if (!(quota >= g.quota)) ko.push(`riprese per il ${Math.floor(quota * 100)}% del video, almeno ${Math.round(g.quota * 100)}%`);
+  const conta = quota + P.reduce((s, p) => s + (p.ceduti || 0), 0) / FPS / T.dur;   // vedi intere()
+  if (!(conta >= g.quota)) ko.push(`riprese per il ${Math.floor(quota * 100)}% del video, almeno ${Math.round(g.quota * 100)}%`);
   let da = 0; for (const p of P.concat([{ f0: fine * FPS, f1: Infinity }])) { const d = p.f0 / FPS - da; if (d > g.scheda + 0.05) ko.push(`scheda di ${d.toFixed(1)} s da ${da.toFixed(1)} s, al massimo ${g.scheda}`); da = Math.max(da, p.f1 / FPS); }
   const ids = P.filter(p => p.tipo === 'ripresa').map(p => p.id), diverse = new Set(ids).size;
   if (diverse < g.riprese) ko.push(`${diverse} riprese diverse, almeno ${g.riprese}`);
@@ -110,7 +131,14 @@ function prova() {
   const buona = () => G(R(1, 1, 1), R(2, 3, [4, 'magazzino']), R(3, [4, 'magazzino'], 4), R(4, 6, 6), R(5, 8, 8), R(6, 10, 10));
   as.deepStrictEqual(controlla(buona(), cop), []); let c = colloca(buona(), cop, T); as.deepStrictEqual(c.ko, []);
   as.deepStrictEqual([c.pezzi[0].f0, c.pezzi[0].f1], [0, Math.round(5.2 * 30)], 'la prima apre il video'); as.strictEqual(c.pezzi[1].f1, c.pezzi[2].f0, 'taglio netto sulla parola');
-  as.strictEqual(c.pezzi[5].f1, Math.round(scene[3].start * 30), 'a fine scena si ferma li'); as.deepStrictEqual(regole(c.pezzi, T).ko, []);
+  as.strictEqual(c.pezzi[5].f1, Math.round(scene[3].start * 30) - 48, 'a fine scena torna la scheda, intera per 1,6 s');
+  as.strictEqual(colloca(G(R(1, 1, 2, { visto: [1, 13] })), cop, T).pezzi[0].f1, Math.round(scene[1].start * 30), 'titolo: nessun taglio');
+  { // pezzo corto in fondo: cade; scheda mai vista: resta coperta fino in fondo; scheda gia intera alla fine: niente cambia
+    const corto = colloca(G(R(1, 3, 3), R(2, [10, 'magazzino'], 10)), cop, T).pezzi; as.ok(corto.length >= 1 && corto.every(p => p.f1 <= Math.round(scene[3].start * 30) - 48 && p.f1 - p.f0 >= 36), JSON.stringify(corto));
+    const c3 = { scene: [{ tipo: 'tabella', frasi: F(2) }] }, T3 = { dur: 9, scene: [{ start: 0, dur: 8.8 }], frasi: [{ start: 0, dur: 4 }, { start: 4.4, dur: 4 }] };
+    as.deepStrictEqual(colloca(G(R(1, 1, 1), R(2, 2, 2)), c3, T3).pezzi.map(p => [p.f0, p.f1]), [[0, 132], [132, 252]]);
+    as.deepStrictEqual(colloca(G(R(1, 1, 1)), c3, T3).pezzi.map(p => [p.f0, p.f1]), [[0, 132]]); as.deepStrictEqual(colloca(G(R(1, 2, 2)), c3, T3).pezzi.map(p => [p.f0, p.f1]), [[132, 216]]);
+  } as.deepStrictEqual(regole(c.pezzi, T).ko, []);
   // sbagliate di proposito: la forma
   const male = (f, re) => { const g = buona(); f(g); const k = controlla(g, cop); as.ok(k.some(x => re.test(x)), re + ': ' + k.join()); };
   male(g => { g.pezzi[1].clip.id = '101'; }, /usata due volte/); male(g => { g.pezzi[1].clip.url = 'https://evil.example/x.mp4'; }, /clip non valida/); male(g => { g.pezzi[1].clip.id = 'cv-abcd1'; }, /clip non valida/); male(g => { g.pezzi[1].clip = { id: 'cv-../x', visto: [1, 9] }; }, /clip non valida/); male(g => { g.pezzi[1].tipo = 'estratto'; }, /non ancora costruito/); male(g => { g.pezzi[1].tipo = 'x'; }, /tipo sconosciuto/);
