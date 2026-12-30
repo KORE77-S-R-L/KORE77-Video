@@ -14,7 +14,7 @@
 const FPS = 30, X = 6;   // dissolvenza di 6 fotogrammi, solo fra un pezzo e la scheda; fra due pezzi taglio netto
 const TIPI = ['ripresa', '3d', 'estratto'], FATTI = ['ripresa', '3d'], MAX_3D = 2;
 const MIN_PEZZO = 1.2, MIN_SCHEDA = 1.2, MAX_PEZZI = 80;   // secondi: sotto, un pezzo non si legge e una scheda fra due pezzi e un lampo
-const INTERA = 1.6, FERME = ['titolo', 'capitolo', 'finale'];   // secondi finali in cui una scheda gia vista a meta torna intera; queste entrano ed escono da sole
+const INTERA = 2.1, FERME = ['titolo', 'capitolo', 'finale'];   // secondi finali in cui una scheda gia vista a meta torna intera (bordi.js puo spostare l uscita di 27 fotogrammi: ne restano 1,2); queste entrano ed escono da sole
 const REGOLE = { quota: 0.45, scheda: 10, riprese: 5 };      // default di K-Hub: arrivano nei dati e qui non possono scendere sotto questi
 const PIXABAY = /^https:\/\/(?:[a-z0-9-]+\.)*pixabay\.com\/[^\s"'<>\\]*$/i;
 /** Clip di Pixabay (numero e indirizzo) o di Coverr (id cv-, mai l indirizzo in chiaro). */
@@ -61,19 +61,30 @@ const fineVoce = T => { const f = T.frasi[T.frasi.length - 1]; return f.voce ? f
 
 /**
  * Una scheda che si riempie con la voce (elenco, tabella, passi, schema) e che si e vista a meta torna intera negli ultimi INTERA secondi della sua scena:
- * il pezzo che la copriva fino in fondo si accorcia, o cade se resterebbe un lampo (30/12: una tabella con tre righe su quattro mai riempite).
- * I fotogrammi ceduti restano nel conto della quota: li toglie questa regola, non la regia di K-Hub.
- * Una scheda coperta per tutta la scena resta coperta: chi guarda non l ha mai vista.
+ * la ripresa che la copriva fino in fondo si accorcia, o cade se resterebbe un lampo (30/12: una tabella con tre righe su quattro mai riempite). Una scena 3D
+ * non si taglia (perderebbe il suo momento): si anticipa, e cede il posto la ripresa prima. Una scheda mai vista resta coperta. I fotogrammi ceduti restano
+ * nel conto della quota: li toglie questa regola, non la regia. Se il taglio rompe un altra regola (scheda troppo lunga, riprese troppo poche, un lampo) quella scena resta com era.
  */
-function intere(P, cop, T) {
+function intere(P, cop, T, q) {
+  const g = Object.assign({}, REGOLE, q || {}), I = Math.round(INTERA * FPS), minimo = MIN_PEZZO * FPS, fine = Math.round(fineVoce(T) * FPS);
+  const lunga = L => { let da = 0, m = 0; L.concat([{ f0: fine, f1: fine }]).forEach(p => { m = Math.max(m, p.f0 - da); da = Math.max(da, p.f1); }); return m; };
+  const vere = L => new Set(L.filter(p => p.tipo === 'ripresa').map(p => p.id)).size;
   cop.scene.forEach((s, i) => {
     if (FERME.includes(s.tipo) || !T.scene[i]) return;
-    const a = Math.round(T.scene[i].start * FPS), b = Math.round((T.scene[i].start + T.scene[i].dur) * FPS), lim = b - Math.round(INTERA * FPS);
-    const dentro = P.filter(p => p.f1 > a && p.f0 < b).sort((x, y) => x.f0 - y.f0);
-    let da = a, vista = false; dentro.forEach(p => { if (p.f0 - da >= X * 2) vista = true; da = Math.max(da, p.f1); }); if (!vista || da <= lim) return;   // mai vista, o gia intera alla fine
-    dentro.filter(p => p.f1 > lim && p.f1 <= b + 1).reverse().forEach(p => { 
-      const k = P.indexOf(p); if (lim - p.f0 >= MIN_PEZZO * FPS) { p.ceduti = (p.ceduti || 0) + p.f1 - lim; p.f1 = lim; } else if (P.length > 1) { const v = P[k - 1] || P[k + 1]; v.ceduti = (v.ceduti || 0) + p.f1 - p.f0 + (p.ceduti || 0); P.splice(k, 1); }
-    });
+    const a = Math.round(T.scene[i].start * FPS), b = Math.round((T.scene[i].start + T.scene[i].dur) * FPS), L = P.map(p => Object.assign({}, p));
+    const dentro = L.filter(p => p.f1 > a && p.f0 < b), u = dentro.filter(p => p.f0 < b - X).pop(); if (!u || u.f1 > b + 1) return;   // a cavallo del cambio: la scheda cambia sotto il pezzo
+    let da = a, vista = false; dentro.forEach(p => { if (p !== u || p.f0 - da >= X * 2) vista = vista || p.f0 - da >= X * 2; da = Math.max(da, p.f1); });
+    const dopo = L[L.indexOf(u) + 1], lim = Math.min(b, dopo ? dopo.f0 : b) - I; if (!vista || u.f1 <= lim) return;   // mai vista, o gia intera alla fine
+    const k = L.indexOf(u), prec = L[k - 1], cede = u.f1 - lim, segna = (p, n) => { p.ceduti = (p.ceduti || 0) + n; };
+    if (u.tipo === '3d') {
+      const aria = u.f0 - Math.max(a, prec ? prec.f1 : 0);
+      if (aria >= cede + MIN_SCHEDA * FPS) { u.f0 -= cede; u.f1 -= cede; }
+      else if (prec && !aria && prec.tipo === 'ripresa' && prec.f0 >= a && prec.f1 - prec.f0 - cede >= minimo) { prec.f1 -= cede; segna(prec, cede); u.f0 -= cede; u.f1 -= cede; }
+      else return;
+    } else if (lim - u.f0 >= minimo) { u.f1 = lim; segna(u, cede); }
+    else { const v = prec || dopo; if (!v) return; segna(v, u.f1 - u.f0); L.splice(k, 1); if (prec && prec.f1 > lim) { if (prec.tipo === '3d' || lim - prec.f0 < minimo) return; segna(prec, prec.f1 - lim); prec.f1 = lim; } }
+    const m = lunga(L); if ((m > lunga(P) && m + 27 > g.scheda * FPS) || vere(L) < Math.min(vere(P), g.riprese)) return;
+    P.splice(0, P.length, ...L);
   });
 }
 
@@ -95,7 +106,7 @@ function colloca(regia, cop, T) {
     const a = Math.min(vuoto, margine(p) - (p.f1 - p.f0)); p.f1 += a; const resta = q.f0 - p.f1;
     if (resta && margine(q) - (q.f1 - q.f0) >= resta) q.f0 = p.f1; else if (resta) { const via = Math.ceil(MIN_SCHEDA * FPS) - resta; if (p.f1 - p.f0 - via >= MIN_PEZZO * FPS) p.f1 -= via; else ko.push(`scheda di ${(resta / FPS).toFixed(1)} s fra ${p.n} e ${q.n}`); }
   });
-  intere(P, cop, T);
+  intere(P, cop, T, regia.regole);
   const veri = (Array.isArray(T.veri) ? T.veri : []).map(v => T.frasi[v.n - 1]).filter(Boolean);
   // accanto a una frase vera di Dino il pezzo lascia 0,3 s; se ci sta sopra, piu sotto si ferma tutto
   veri.forEach(f => P.forEach(p => { const a = Math.floor((f.start - 0.3) * FPS), b = Math.ceil((f.start + f.dur + 0.3) * FPS); if (p.f0 < a && p.f1 > a && p.f1 <= (f.start + 0.05) * FPS) p.f1 = a; if (p.f1 > b && p.f0 < b && p.f0 >= (f.start + f.dur - 0.05) * FPS) p.f0 = b; }));
@@ -131,13 +142,22 @@ function prova() {
   const buona = () => G(R(1, 1, 1), R(2, 3, [4, 'magazzino']), R(3, [4, 'magazzino'], 4), R(4, 6, 6), R(5, 8, 8), R(6, 10, 10));
   as.deepStrictEqual(controlla(buona(), cop), []); let c = colloca(buona(), cop, T); as.deepStrictEqual(c.ko, []);
   as.deepStrictEqual([c.pezzi[0].f0, c.pezzi[0].f1], [0, Math.round(5.2 * 30)], 'la prima apre il video'); as.strictEqual(c.pezzi[1].f1, c.pezzi[2].f0, 'taglio netto sulla parola');
-  as.strictEqual(c.pezzi[5].f1, Math.round(scene[3].start * 30) - 48, 'a fine scena torna la scheda, intera per 1,6 s');
+  as.strictEqual(c.pezzi[5].f1, Math.round(scene[3].start * 30), 'a fine scena si ferma li: 2,1 s in meno farebbero una scheda di 10,5 s');
   as.strictEqual(colloca(G(R(1, 1, 2, { visto: [1, 13] })), cop, T).pezzi[0].f1, Math.round(scene[1].start * 30), 'titolo: nessun taglio');
-  { // pezzo corto in fondo: cade; scheda mai vista: resta coperta fino in fondo; scheda gia intera alla fine: niente cambia
-    const corto = colloca(G(R(1, 3, 3), R(2, [10, 'magazzino'], 10)), cop, T).pezzi; as.ok(corto.length >= 1 && corto.every(p => p.f1 <= Math.round(scene[3].start * 30) - 48 && p.f1 - p.f0 >= 36), JSON.stringify(corto));
-    const c3 = { scene: [{ tipo: 'tabella', frasi: F(2) }] }, T3 = { dur: 9, scene: [{ start: 0, dur: 8.8 }], frasi: [{ start: 0, dur: 4 }, { start: 4.4, dur: 4 }] };
-    as.deepStrictEqual(colloca(G(R(1, 1, 1), R(2, 2, 2)), c3, T3).pezzi.map(p => [p.f0, p.f1]), [[0, 132], [132, 252]]);
-    as.deepStrictEqual(colloca(G(R(1, 1, 1)), c3, T3).pezzi.map(p => [p.f0, p.f1]), [[0, 132]]); as.deepStrictEqual(colloca(G(R(1, 2, 2)), c3, T3).pezzi.map(p => [p.f0, p.f1]), [[132, 216]]);
+  { // tempi piccoli: due frasi da 4,4 s, tabella che finisce a 8,8 s (264), poi finale
+    const c3 = { scene: [{ tipo: 'tabella', frasi: F(3) }, { tipo: 'finale', frasi: F(1) }] }, T3 = { dur: 19, scene: [{ start: 0, dur: 13.2 }, { start: 13.2, dur: 5 }], frasi: [0, 4.4, 8.8, 13.2].map(x => ({ start: x, dur: 4 })) };
+    const via = (g, r, t3) => { const o = G(...g); if (r) o.regole = r; const e = colloca(o, c3, t3 || T3); as.deepStrictEqual(e.ko, []); return e.pezzi.map(p => [p.f0, p.f1]); }, D = (n, da, f, k) => { const p = R(n, da, f); p.tipo = '3d'; p.clip = { id: SCENE_3D[k || 0].id, visto: [0, 6] }; return p; };
+    as.deepStrictEqual(via([R(1, 1, 1), R(2, 2, 2), R(3, 3, 3)]), [[0, 132], [132, 264], [264, 396]], 'scheda mai vista: resta coperta');
+    as.deepStrictEqual(via([R(1, 1, 1)]), [[0, 132]], 'gia intera alla fine'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)]), [[0, 132], [264, 333]], 'si accorcia');
+    as.deepStrictEqual(via([R(1, 2, 2), R(2, 3, [3, 'magazzino']), R(3, [3, 'magazzino'], 3)], { riprese: 2 }).pop()[1], 333, 'corto: cade, e quella prima si accorcia');
+    as.strictEqual(via([R(1, 2, 2), R(2, 3, [3, 'magazzino']), R(3, [3, 'magazzino'], 3)], { riprese: 3 }).length, 3, 'servono tutte: annullato');
+    as.deepStrictEqual(via([R(1, 1, 1), D(3, 3, 3)]), [[0, 132], [201, 333]], '3D anticipata intera'); as.deepStrictEqual(via([R(1, 2, 2), D(3, 3, 3)]), [[132, 201], [201, 333]], '3D: cede la ripresa prima');
+    as.deepStrictEqual(via([D(1, 2, 2, 1), D(3, 3, 3)]), [[132, 264], [264, 396]], 'due 3D: niente taglio');
+    // il taglio che romperebbe una regola si annulla: scheda oltre il massimo, riprese sotto il minimo
+    as.deepStrictEqual(via([R(3, 3, 3)], { scheda: 8.8 }), [[264, 333]], 'la scheda piu lunga, 8,8 s, c era gia'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 7.1 }), [[0, 132], [264, 333]], 'ci sta anche con l uscita spostata'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 6.9 }), [[0, 132], [264, 396]], 'non ci sta: annullato');
+    const Tl = JSON.parse(JSON.stringify(T3)); Tl.scene[1].start = 13.2; as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 4.4 }, Object.assign(Tl, { frasi: T3.frasi.slice(0, 3).concat([{ start: 13.2, dur: 5.8, voce: [13.2, 17] }]) })), [[0, 132], [264, 396]], 'scheda di 5,9 s: annullato');
+    // la scena dopo apre con una ripresa: niente buco piu corto di 2,1 s
+    via([R(1, 1, 1), R(3, 3, 3), R(4, 4, 4)]).forEach((p, i, L) => { if (i) as.ok(p[0] === L[i - 1][1] || p[0] - L[i - 1][1] >= 63, JSON.stringify(L)); });
   } as.deepStrictEqual(regole(c.pezzi, T).ko, []);
   // sbagliate di proposito: la forma
   const male = (f, re) => { const g = buona(); f(g); const k = controlla(g, cop); as.ok(k.some(x => re.test(x)), re + ': ' + k.join()); };

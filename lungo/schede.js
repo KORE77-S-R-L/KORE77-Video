@@ -221,7 +221,7 @@ const SCHEDE = {
       righe[j].forEach((_, q) => c.da(`.${id}-l${j}-${q}`, { x: 240, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, x + 0.18 + q * Math.min(0.5, Math.max(0.12, (u - x) / 6))));
       if (n < T.length - 1) { c.set(`#${id}-p${j}`, { opacity: 0 }, u); c.to(`#${id}-a${j}`, { opacity: 0, duration: 0.1 }, u); }
     });
-    c.cursore(T.map(({ j, t: x }) => [x, MARGINI.x0 + 400, y0 + cor + 20 + j * h + Math.max(h * 0.62, h / 2 + nn[j].px * 0.55 * nn[j].righe.length + 16)]), null);   // sempre sotto il nome della voce, mai sopra (30/12)
+    c.cursore(T.map(({ j, t: x }) => [x, MARGINI.x0 + 492, y0 + cor + 20 + j * h + h * 0.62]), null);   // a destra dei nomi, che arrivano a 488: mai sopra una parola (30/12)
   },
 
   /** Mappa: la fonte a sinistra (o al centro se le voci sono tante), i dati corrono sulle linee per tutta la scena e ogni voce nominata si accende. */
