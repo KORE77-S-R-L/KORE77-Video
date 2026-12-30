@@ -1,0 +1,37 @@
+[
+ {
+  "n": "p0",
+  "s": "magazzino giacenza_unica",
+  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+ },
+ {
+  "n": "p2",
+  "s": "promozione regola",
+  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+ },
+ {
+  "n": "p4",
+  "s": "permessi foglio",
+  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+ },
+ {
+  "n": "p6",
+  "s": "ritocco ponte",
+  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+ },
+ {
+  "n": "p8",
+  "s": "catalogo tempo",
+  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+ },
+ {
+  "n": "p10",
+  "s": "lentezza segnalazione",
+  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+ },
+ {
+  "n": "p12",
+  "s": "verifica decisione",
+  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+ }
+]
