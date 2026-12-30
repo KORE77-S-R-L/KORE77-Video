@@ -583,7 +583,9 @@ class Paracadute(Exception):
 # forme italiane tronche che finiscono in consonante: mai fra le parole da evitare (revisione di audit-dicembre, 22/12)
 TRONCHE = {'alcun', 'allor', 'amor', 'ancor', 'andar', 'aver', 'bel', 'ben', 'buon', 'ciascun', 'cuor', 'dir', 'dottor',
            'dover', 'esser', 'far', 'fin', 'gran', 'han', 'ingegner', 'mal', 'nessun', 'nord', 'ognun', 'ovest', 'poter',
-           'professor', 'pur', 'qual', 'qualcun', 'quel', 'san', 'saper', 'signor', 'son', 'tal', 'tener', 'veder', 'voler'}
+           'professor', 'pur', 'qual', 'qualcun', 'quel', 'san', 'saper', 'signor', 'son', 'tal', 'tener', 'veder', 'voler',
+           'vuol', 'suol', 'maggior', 'miglior', 'peggior', 'minor', 'finor', 'neppur', 'oppur', 'eppur', 'ognor', 'talor', 'tuttor',
+           'lasciar', 'star', 'parlar', 'trovar', 'metter', 'prender', 'venir', 'favor', 'fuor', 'ragion', 'invan', 'almen', 'nemmen', 'valor', 'onor', 'suor', 'cavalier', 'monsignor', 'senator', 'pian'}
 
 
 def straniera(p):
@@ -1766,6 +1768,7 @@ def prova():
     assert sbagliate('Il know-how resta.', 'il nou au resta') == ['know-how']
     assert not straniera('per') and not straniera('Il') and straniera('KPI') and straniera('Shopify') and straniera('checkout') and not straniera('città')
     assert not straniera('nessun') and not straniera('quel') and not straniera('Signor') and straniera('Julian')
+    assert not any(straniera(p) for p in ('maggior', 'miglior', 'Peggior', 'vuol')) and straniera('brand') and straniera('retail') and straniera('budget')   # la maggior parte, vuol dire
     assert PERCORSI.sub('...', "Command '['ffmpeg', '-i', '/tmp/rif.flac']' returned 254") == "Command '['ffmpeg', '-i', '...']' returned 254"
     # varianti delle pronunce approvate: valgono solo se la parola e nel testo, la soglia resta 0,9 e gli errori vicini contano
     voto = lambda a, b: difflib.SequenceMatcher(None, norm(a), ammesse(a, b)).ratio()
