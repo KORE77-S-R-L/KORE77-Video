@@ -50,5 +50,10 @@ CON_VOCE.forEach(v => { guasti['torna ' + v] = y.replace(voce, voce + '         
 const tar = leggi('taratura.yml'), chiaro = tar.split('tar-*.mp3.enc\n          retention').join('tar-*.mp3\n          retention');
 esito(chiaro !== tar && problemi('taratura.yml', chiaro).length === 2, 'si accorge: parole della taratura in chiaro, nei due artefatti');
 const nelLog = tar.replace('\njobs:\n', '\nenv:\n  DATI: ${{ github.event.inputs.dati }}\njobs:\n'); esito(nelLog !== tar && problemi('taratura.yml', nelLog).length > 0, 'si accorge: parole della taratura nel log');
+// voce nuova nella taratura (30/12): i segreti li vede solo riferimento.py, nell ambiente voce-5, e solo se i dati la chiedono
+const pt = tar.split(/\n(?= {6}- )/), se5 = /\n {8}if: needs\.prepara\.outputs\.voce5 == 'true'\n/, seg = pt.filter(p => /secrets\.VOCE5_/.test(p)), leggi5 = pt.filter(p => /--solo/.test(p));
+esito(seg.length === 1 && se5.test(seg[0]) && /\n {8}run: python3 -I -S video\/riferimento\.py \/tmp\/voce5\n/.test(seg[0]) && (seg[0].match(/VOCE5_[A-Z0-9_]+: /g) || []).length === 9, 'taratura: segreti della voce nuova in un passo solo');
+esito((tar.match(/\n {4}environment: [^\n]*/g) || []).join() === "\n    environment: ${{ needs.prepara.outputs.voce5 == 'true' && 'voce-5' || '' }}", 'taratura: ambiente voce-5 solo con metodo 5');
+esito(leggi5.length === 2 && se5.test(leggi5[0]) && !/secrets\./.test(leggi5[0]) && /if: needs\.prepara\.outputs\.voce5 != 'true'/.test(leggi5[1]) && /rm -rf [^\n]*\/tmp\/voce5 /.test(pt.filter(p => /name: Esito della parola/.test(p))[0]), 'taratura: una voce sola per lavoro, riferimento cancellato sempre');
 Object.keys(guasti).forEach(g => esito(guasti[g] !== y && problemi('video.yml', guasti[g]).length > 0, 'si accorge: ' + g));
 console.log(`${n - male}/${n}`); process.exit(male ? 1 : 0);

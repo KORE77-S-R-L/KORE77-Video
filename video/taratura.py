@@ -19,6 +19,9 @@ Ogni grafia porta anche sentite: { trascrizione della sola parola: volte }, per 
 esito.json si riscrive dopo ogni parola (esito 'parziale'): se il tempo finisce restano le parole gia fatte.
 In parallelo (2026-12-23, workflow): --solo N fa solo la parola N (da 0) in un job della matrice e scrive esito.json come
 { esito, parola, grafie } con audio tar-(N+1)-G.mp3; video/unisci.py mette insieme le parti nell esito del run.
+Voce nuova (2026-12-30): con metodo: 5 nei dati ogni grafia si legge con la voce dei video nuovi (video/voce5.py: stesso modello, riferimento,
+testo_modello e finitura), qui conta solo se si capisce la parola. L esito della parola dice metodo: 5; senza riferimento c e un errore, mai la voce
+di prima. Senza metodo, o con un altro valore, tutto resta com era e l esito non ha il campo.
 """
 import sys, os, re, json, time, difflib, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,6 +34,9 @@ INIZIO = time.time()
 MINUTI_SOLO = 75   # una parola per job (--solo): Python ha 85 minuti in taratura.yml, 10 restano per mp3, cifratura e caricamento
 MAX_PAROLE = 6
 MAX_LETTURE = 40   # grafie x frasi di tutto il run: circa 1 minuto e mezzo ciascuna su CPU (3 prese e Whisper)
+# voce nuova: 48-63 secondi a presa sulle frasi brevi (video lungo di prova del 30/12), quindi al massimo 20 letture (60 prese, circa un ora) a parola:
+# 10 grafie con 2 frasi, 6 con 3. Le frasi restano tutte, le grafie in fondo tornano in non_provate e K-Hub le manda nel run dopo
+LETTURE_5, PRESA_5 = 20, 60
 
 
 class Errore(Exception):
@@ -70,6 +76,9 @@ def leggi(d, tetto=True):
         if sum(len(v[1]) * len(v[2]) for v in gruppo if isinstance(v, tuple)) > MAX_LETTURE: raise Errore('troppe grafie per un run')
     V.dati_voce({'diz': d.get('diz') or [], 'varianti': d.get('varianti') or {}})
     return multi, voci
+
+
+def metodo5(d): return isinstance(d, dict) and d.get('metodo') == 5 and not isinstance(d.get('metodo'), bool)
 
 
 def senza(parola):
@@ -145,26 +154,56 @@ def valuta(parola, frasi, sentiti):
     return {'voti': voti, 'voti_puri': puri, 'parola_pura': giuste, 'media': round(sum(tutti) / len(tutti), 2), 'minimo': min(tutti), 'passa': passa, 'varianti': varianti, 'sentite': sentite}
 
 
-def tara(m, wm, ta, parola, frasi, grafie, nome, scadenza=None, dopo=None):
+class Nuova:
+    """La voce dei video nuovi per una parola: mentre legge, il dizionario ha la grafia in prova al posto di quella confermata, come nel video vero."""
+    def __init__(self, g, m): self.g, self.m = g, m
+
+    def presa(self, parola, frase, grafia, out):
+        """Scrive la presa finita, come esce nei video; False se e vuota."""
+        import voce5
+        testo, prima = frase.replace('{}', parola), list(V.DIZ)
+        V.DIZ[:] = sorted(senza(parola) + [(parola.lower(), grafia)], key=lambda x: -len(x[0]))
+        try:
+            detto, cambiate = voce5.testo_modello(V, testo); w = self.g.grezza(self.m, detto)
+            if V.presa_vuota(w, self.m.sr): return False
+            self.g.finita(w.squeeze().detach().cpu().numpy(), self.m.sr, testo, cambiate, out); return True
+        finally: V.DIZ[:] = prima
+
+
+def nuova(Modello, solo, rif):
+    """Voce5 pronta, o Errore se il riferimento non e arrivato. Semi diversi per ogni parola, come le parti di un video lungo."""
+    import voce5
+    try: g = voce5.Voce5(V, rif)
+    except V.Paracadute as e: raise Errore(str(e))
+    g.seme += 1009 * ((solo or 0) + 1); return Nuova(g, g.carica(Modello))
+
+
+def tara(m, wm, ta, parola, frasi, grafie, nome, scadenza=None, dopo=None, v5=None):
     """Tutte le grafie di una parola: voti, varianti, mp3 delle grafie che passano (nome(g) senza .enc).
     PIM e KPI del 22-23/12 (10 grafie x 3 frasi lunghe x 3 prese, 25-55 s a presa) non finivano in tempo:
     - una grafia si ferma appena una frase non puo piu avere 2 prese giuste su 3 (non passerebbe comunque, interrotta);
     - con scadenza (secondi da epoca) non si comincia una grafia che non finirebbe in tempo: restano in non_provate;
-    - dopo(risultati, non_provate) dopo ogni grafia, per scrivere l esito man mano."""
+    - dopo(risultati, non_provate) dopo ogni grafia, per scrivere l esito man mano.
+    v5: la voce nuova (Nuova), con il suo tetto di letture; None = la voce dei reel di sempre."""
     risultati, t0 = [], time.time()
+    avanzo = grafie[max(1, LETTURE_5 // len(frasi)):] if v5 else []
+    grafie = grafie[:len(grafie) - len(avanzo)]
     for g, grafia in enumerate(grafie):
-        if scadenza and risultati and time.time() + (time.time() - t0) / len(risultati) * 1.2 > scadenza:
-            if dopo: dopo(sorted(risultati, key=lambda r: (not r['passa'], -r['media'])), grafie[g:])
+        stima = max((time.time() - t0) / len(risultati) * 1.2, len(frasi) * PRESE * PRESA_5 if v5 else 0) if risultati else 0
+        if scadenza and risultati and time.time() + stima > scadenza:
+            if dopo: dopo(sorted(risultati, key=lambda r: (not r['passa'], -r['media'])), grafie[g:] + avanzo)
             break
         sentiti, migliori, interrotta = [], [], False
         for f, frase in enumerate(frasi):
             prese, best = [], None
             for k in range(PRESE):
-                w = m.generate(V.pron(frase).replace('{}', grafia), language_id='it', audio_prompt_path='/tmp/rif.wav',
-                               exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
-                tmp = f'/tmp/t-{g}-{f}-{k}.wav'
-                ta.save(tmp, w, m.sr)
-                s = ' '.join(x.text for x in wm.transcribe(tmp, language='it', beam_size=5)[0]).strip()
+                tmp, piena = f'/tmp/t-{g}-{f}-{k}.wav', True
+                if v5: piena = v5.presa(parola, frase, grafia, tmp)
+                else:
+                    w = m.generate(V.pron(frase).replace('{}', grafia), language_id='it', audio_prompt_path='/tmp/rif.wav',
+                                   exaggeration=0.55, cfg_weight=0.4, temperature=0.6)
+                    ta.save(tmp, w, m.sr)
+                s = '' if not piena else ' '.join(x.text for x in wm.transcribe(tmp, language='it', beam_size=5)[0]).strip()
                 prese.append(s)
                 vt = voto(frase.replace('{}', parola), s)
                 if best is None or vt > best[0]: best = (vt, tmp)
@@ -182,7 +221,7 @@ def tara(m, wm, ta, parola, frasi, grafie, nome, scadenza=None, dopo=None):
             ingressi, filtri = [], []
             for i, clip in enumerate(migliori):
                 ingressi += ['-i', clip]
-                filtri.append(f'[{i}:a]{V.PULIZIA},silenceremove=start_periods=1:start_threshold=-45dB,areverse,'
+                filtri.append(f'[{i}:a]{"" if v5 else V.PULIZIA + ","}silenceremove=start_periods=1:start_threshold=-45dB,areverse,'
                               f'silenceremove=start_periods=1:start_threshold=-45dB,areverse,apad=pad_dur=0.6[a{i}]')
             cat = ''.join(f'[a{i}]' for i in range(len(migliori))) + f'concat=n={len(migliori)}:v=0:a=1,loudnorm=I=-16:TP=-1.5[o]'
             subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ingressi + ['-filter_complex', ';'.join(filtri) + ';' + cat, '-map', '[o]',
@@ -191,21 +230,25 @@ def tara(m, wm, ta, parola, frasi, grafie, nome, scadenza=None, dopo=None):
         risultati.append(r)
         for x in os.listdir('/tmp'):
             if x.startswith('t-') and x.endswith('.wav'): os.remove('/tmp/' + x)
-        if dopo: dopo(sorted(risultati, key=lambda r: (not r['passa'], -r['media'])), [])
+        if dopo: dopo(sorted(risultati, key=lambda r: (not r['passa'], -r['media'])), avanzo)
     risultati.sort(key=lambda r: (not r['passa'], -r['media']))
     return risultati
 
 
 def main(dati_f, rif, solo=None):
-    multi, voci = leggi(json.load(open(dati_f)), tetto=solo is None)
+    dati = json.load(open(dati_f)); multi, voci = leggi(dati, tetto=solo is None); cinque = metodo5(dati)
+    if cinque and solo is None: raise Errore('la voce nuova si prova una parola per job (--solo)')
     if solo is not None:
         if not 0 <= solo < len(voci): raise Errore('parola fuori elenco')
         if isinstance(voci[solo], Errore): raise voci[solo]
     import torchaudio as ta
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
-    m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+    if cinque: v5 = nuova(ChatterboxMultilingualTTS, solo, rif); m = v5.m
+    else:
+        v5 = None
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', rif, '-af', V.PULIZIA, '/tmp/rif.wav'], check=True)
+        m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
     wm = WhisperModel('medium', device='cpu', compute_type='int8')
     base = list(V.DIZ)
     if solo is not None:
@@ -213,10 +256,10 @@ def main(dati_f, rif, solo=None):
         V.DIZ[:] = senza(parola)
         # esito scritto dopo ogni grafia: se il job scade restano quelle finite (non_provate: grafie da rimandare)
         def dopo(fatte, non_provate):
-            d = {'esito': 'ok', 'parola': parola, 'grafie': fatte}
+            d = dict({'esito': 'ok', 'parola': parola, 'grafie': fatte}, **({'metodo': 5} if cinque else {}))
             if non_provate: d['non_provate'] = non_provate
             scrivi(d)
-        tara(m, wm, ta, parola, frasi, grafie, lambda g: f'tar-{solo + 1}-{g + 1}.mp3', scadenza=INIZIO + MINUTI_SOLO * 60, dopo=dopo)
+        tara(m, wm, ta, parola, frasi, grafie, lambda g: f'tar-{solo + 1}-{g + 1}.mp3', scadenza=INIZIO + MINUTI_SOLO * 60, dopo=dopo, v5=v5)
         return
     if not multi:
         parola, frasi, grafie = voci[0]
@@ -329,9 +372,39 @@ def prova():
         tara(mod, Wh(), Ta, 'CRM', ['Il {} raccoglie i clienti.'], ['buona', 'brutta', 'buona'], lambda g: f'/tmp/p-{g}.mp3',
              scadenza=time.time() - 1, dopo=lambda f, n: visti.append((len(f), n)))
         assert mod.n == 3 and visti == [(1, []), (1, ['brutta', 'buona'])], (mod.n, visti)   # la prima grafia si fa sempre
+        prova_nuova(mod, Wh, Ta)
     finally:
         subprocess.run = run
     print('prova della taratura: ok')
+
+
+def prova_nuova(mod, Wh, Ta):
+    """Voce nuova con modello finto: dizionario con la grafia in prova solo mentre legge, tetto di letture, presa vuota, esito con il metodo."""
+    import types, voce5
+    assert [metodo5(x) for x in ({'metodo': 5}, {}, {'metodo': 4}, {'metodo': '5'}, {'metodo': True}, None)] == [True] + [False] * 5
+    diz0, detti, grezze = list(V.DIZ), [], []
+    class Suono:
+        shape = (1, 16000)
+        def squeeze(self): return self
+        detach = cpu = numpy = squeeze
+    class Finta:
+        def grezza(self, m, detto): grezze.append(detto); m.t = detto.replace('caussa', 'causa').replace('buona', 'CRM').replace('brutta', 'zzz'); return Suono()
+        def finita(self, y, sr, testo, cambiate, out): detti.append((testo, sorted(cambiate), dict(V.DIZ).get('crm'))); open(out, 'w').close()
+    vuota, V.presa_vuota = V.presa_vuota, lambda w, sr: len(grezze) == 1
+    try:
+        V.DIZ[:] = senza('CRM'); base = list(V.DIZ); v5 = Nuova(Finta(), types.SimpleNamespace(sr=24000)); v5.m = mod; mod.n = 0
+        r = tara(mod, Wh(), Ta, 'CRM', ['La causa sta nel {}.', 'Nel {} ci sono i dati.'], ['buona', 'brutta'], lambda g: f'/tmp/p-{g}.mp3', v5=v5)
+        assert mod.n == 0 and V.DIZ == base, 'mai il modello di prima; il dizionario torna com era'
+        assert grezze[0] == 'La caussa sta nel buona.' and detti[0] == ('La causa sta nel CRM.', ['causa'], 'buona'), (grezze[0], detti[0])
+        assert r[0]['grafia'] == 'buona' and r[0]['passa'] and r[0]['voti'][0][0] == 0.0 and r[1]['interrotta'], r   # una presa vuota su 3 non boccia
+        visti = []; tante = ['buona ' + x for x in 'abcdefghi']
+        r = tara(mod, Wh(), Ta, 'CRM', ['Il {} conta.', 'Nel {} ci sono i dati.', 'Un {} fatto bene.'], tante, lambda g: f'/tmp/p-{g}.mp3', dopo=lambda f, n: visti.append(n), v5=v5)
+        assert len(r) == 6 and visti[-1] == tante[6:], (len(r), visti[-1])   # 20 letture: 6 grafie con 3 frasi, le altre al run dopo
+        visti = []; tara(mod, Wh(), Ta, 'CRM', ['Il {} conta.'], tante, lambda g: f'/tmp/p-{g}.mp3', scadenza=time.time() + 100, dopo=lambda f, n: visti.append(n), v5=v5)
+        assert visti[-1] == tante[1:], visti   # non comincia una grafia che non finirebbe
+    finally: V.presa_vuota = vuota; V.DIZ[:] = diz0
+    try: nuova(None, 0, '/tmp/non-esiste/rif.flac'); assert False
+    except Errore as e: assert str(e) == 'riferimento della voce nuova mancante'
 
 
 if __name__ == '__main__':

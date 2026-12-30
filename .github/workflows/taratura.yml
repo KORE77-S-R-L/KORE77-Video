@@ -7,6 +7,7 @@ name: Taratura della voce
 # Una taratura alla volta; dentro il run ogni parola ha il suo job in parallelo (fino a 6), poi "unisci" scrive l esito unico.
 # Avvio da K-Hub con workflow_dispatch (il token dei video ha solo Actions in scrittura, audit dell 8/12), dati = JSON con id,
 # parola, frasi, grafie (oppure parole: [...]), diz, varianti; repository_dispatch taratura-voce resta per le prove a mano.
+# Con metodo: 5 nei dati legge la voce dei video nuovi (30/12): il riferimento arriva dai segreti dell ambiente voce-5, come in video-lungo.yml.
 on:
   workflow_dispatch:
     inputs:
@@ -32,6 +33,7 @@ jobs:
     outputs:
       artefatto: ${{ steps.dati.outputs.artefatto }}
       indici: ${{ steps.chiave.outputs.indici }}
+      voce5: ${{ steps.dati.outputs.voce5 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -41,6 +43,7 @@ jobs:
           /usr/bin/python3 -I -S video/evento.py /tmp/dati.json
           ID=$(python3 -c "import json, re; i = str(json.load(open('/tmp/dati.json')).get('id') or ''); print(i if re.fullmatch(r'taratura-[a-z0-9-]{1,51}', i) else 'taratura-senza-id')")
           echo "artefatto=$ID" >> "$GITHUB_OUTPUT"
+          echo "voce5=$(python3 -c "import json, sys; sys.path.insert(0, 'video'); import taratura as T; print('true' if T.metodo5(json.load(open('/tmp/dati.json'))) else '')")" >> "$GITHUB_OUTPUT"
           echo '{"esito": "errore", "motivo": "taratura non partita"}' > esito.json
           python3 video/taratura.py --prova
           /usr/bin/python3 -I -S video/cifra.py --prova
@@ -81,6 +84,8 @@ jobs:
     runs-on: ubuntu-24.04
     # 10 grafie x 3 frasi x 3 prese su CPU: 47-53 minuti il 22/12 (SEO, team e KPI scaduti a 52), ora margine fino a 40 letture
     timeout-minutes: 110   # minuti gratuiti (repository pubblico)
+    # voce nuova (30/12): i segreti stanno nell ambiente voce-5; senza metodo 5 il nome e vuoto e il lavoro resta quello di sempre
+    environment: ${{ needs.prepara.outputs.voce5 == 'true' && 'voce-5' || '' }}
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -118,7 +123,34 @@ jobs:
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1
 
+      # unico passo che vede i segreti della voce nuova, solo libreria standard (video/riferimento.py)
+      - name: Voce nuova, riferimento
+        if: needs.prepara.outputs.voce5 == 'true'
+        timeout-minutes: 1
+        env:
+          VOCE5_CHIAVE: ${{ secrets.VOCE5_CHIAVE }}
+          VOCE5_RIF_1: ${{ secrets.VOCE5_RIF_1 }}
+          VOCE5_RIF_2: ${{ secrets.VOCE5_RIF_2 }}
+          VOCE5_RIF_3: ${{ secrets.VOCE5_RIF_3 }}
+          VOCE5_RIF_4: ${{ secrets.VOCE5_RIF_4 }}
+          VOCE5_RIF_5: ${{ secrets.VOCE5_RIF_5 }}
+          VOCE5_RIF_6: ${{ secrets.VOCE5_RIF_6 }}
+          VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
+          VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
+        run: python3 -I -S video/riferimento.py /tmp/voce5
+
+      - name: Taratura voce nuova
+        if: needs.prepara.outputs.voce5 == 'true'
+        timeout-minutes: 90
+        env:
+          INDICE: ${{ matrix.indice }}
+        run: |
+          echo '{"esito": "errore", "motivo": "taratura non finita (tempo scaduto o errore)"}' > esito.json
+          timeout 85m python video/taratura.py /tmp/dati.json /tmp/voce5/rif.flac --solo "$INDICE" || echo "taratura fermata dal tempo massimo"
+          rm -rf /tmp/voce5 /tmp/v5-*
+
       - name: Taratura
+        if: needs.prepara.outputs.voce5 != 'true'
         timeout-minutes: 90
         env:
           CHIAVE: ${{ secrets.VOCE_CHIAVE }}
@@ -144,7 +176,7 @@ jobs:
       - name: Esito della parola
         if: always()
         run: |
-          rm -f /tmp/rif.flac /tmp/rif.wav /tmp/chiave-voce /tmp/t-*.wav tar-*.mp3
+          rm -rf /tmp/rif.flac /tmp/rif.wav /tmp/chiave-voce /tmp/t-*.wav /tmp/voce5 /tmp/v5-* tar-*.mp3
           grep -q '"esito": "ok"' esito.json 2>/dev/null || rm -f tar-*.enc
           python3 -c "import json; d = json.load(open('esito.json')); print('parola:', d.get('esito'), d.get('motivo', ''), len([x for x in d.get('grafie', []) if x.get('passa')]), 'grafie passano')" || true
 

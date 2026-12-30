@@ -167,7 +167,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
 | `avatar.yml` | Una frase con il volto, calcolata su Kaggle. Su push e PR solo le prove |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
-| `taratura.yml` | Affina la pronuncia delle parole difficili |
+| `taratura.yml` | Affina la pronuncia delle parole difficili, con la stessa voce che poi le dice nei video (il metodo nuovo se i dati hanno `metodo: 5`) |
 | `consegna-prova.yml` | Collauda la consegna privata con file finti |
 | `cifra-musica.yml` | Aggiunge nuove musiche, già cifrate |
 | `guardiano.yml` | Ogni 30 minuti annulla i lavori bloccati |
