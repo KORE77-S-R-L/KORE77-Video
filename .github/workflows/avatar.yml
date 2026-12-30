@@ -15,13 +15,23 @@ name: Avatar (una frase con il volto)
 #   voce       { run, frase }: frase (da 1) di un run di video-lungo.yml lanciato con tieni_frasi o solo_voce. In alternativa a e.voce
 #   seme       facoltativo, intero: le due versioni usano seme e seme + 11. Per un rifacimento va cambiato
 #   tetto_ore  facoltativo, 1-30, di serie 12: ore di Kaggle da usare al massimo in una settimana, contando anche gli altri lavori dell account
-#   { "solo_pulizia": true } da solo: toglie i resti di lanci vecchi e finisce
-# Risposta: artefatto avatar-<id> (1 giorno), c è anche dopo un errore o un annullamento:
+#   I gettoni di e devono valere ancora almeno 75 minuti, meglio 6 ore: dopo il calcolo gli stessi file si riprendono. In coda si resta fino a 45
+#   minuti prima della prima scadenza (al massimo 5 ore), poi si rinuncia senza usare ore
+#   { "solo_pulizia": true } da solo: non guarda le ore, toglie da Kaggle i resti di tutti i lanci e da qui le release della chiave, e finisce. Artefatto
+#              avatar-pulizia: ok solo se non resta niente
+# Risposta: artefatto avatar-<id> (1 giorno), di regola c è anche dopo un errore o un annullamento:
 #   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova, passo, clip, ore, rinnovo_ore, misure, pulito }
 #   foglietto.json  solo con ok: { v, lancio, esito, file: { "avatar.ke1": { byte, sha256 } } }, come per gli altri video
 #   codice: ok, dati, doppio, configurazione, ingresso, quota, privato, kaggle, coda, chiave, calcolo, bocciata, consegna, annullato, errore
+#   ore      ore della sessione di questa clip, dal suo log; 0 se non è partita, null se non si sa
 #   riprova: mai, subito, domani, rinnovo (dalla data rinnovo_ore). motivo è una frase da mostrare così com è
-# Senza artefatto: dati illeggibili (artefatto avatar-senza-id) o run annullato prima di partire. Uno alla volta: un secondo lancio aspetta, un terzo
+# Con dati illeggibili l artefatto si chiama avatar-senza-id.
+# L ARTEFATTO PUÒ MANCARE: run annullato in coda o due volte di fila, macchina di GitHub persa, guasto di GitHub. Un run dura al massimo 11 ore. Quando è
+# finito (status completed) e l artefatto non c è, K-Hub:
+#   1. lo tratta come codice annullato, riprova domani: mai come riuscito, anche se nel Drive è arrivato un file. Il video esce con la sola voce
+#   2. lancia { "solo_pulizia": true } e aspetta il suo ok: su Kaggle possono restare file cifrati o una sessione accesa
+#   3. solo dopo può rilanciare, con lo stesso id e una consegna nuova. Se manca anche l artefatto della pulizia, o non è ok, avvisa e non rilancia
+# Uno alla volta: un secondo lancio aspetta, un terzo
 # annulla quello che aspetta, e il guardiano toglie chi aspetta da più di 60 minuti. K-Hub ne lanci uno solo e guardi l esito prima del prossimo.
 #
 # SEGRETI: KAGGLE_TOKEN nell ambiente avatar, limitato a main. CONSEGNA_CHIAVE e VOCE_CHIAVE ci sono già.
@@ -65,10 +75,14 @@ jobs:
       - name: Prove con volto, rete e Kaggle finti
         run: |
           python avatar/misura.py --prova
-          node avatar/prova.js
-          node avatar/prova-montaggio.js
+          python avatar/pacchetti.py --prova
+          node avatar/prova.js   # prova-montaggio.js gira in video-lungo.yml, che ha GSAP
       - name: La riga di comando di Kaggle si installa con le impronte
         run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt && KAGGLE_API_TOKEN=finto kaggle --version
+      - name: Librerie e modelli veri della misura
+        run: |
+          bash avatar/librerie-misura.sh
+          /tmp/mis/bin/python avatar/misura.py --librerie /tmp/modelli
 
   prepara:
     if: github.event_name == 'workflow_dispatch'
@@ -84,7 +98,6 @@ jobs:
       run: ${{ steps.dati.outputs.run }}
       frase: ${{ steps.dati.outputs.frase }}
       pulizia: ${{ steps.dati.outputs.pulizia }}
-      ore_prima: ${{ steps.quota.outputs.ore_prima }}
       rinnovo: ${{ steps.quota.outputs.rinnovo }}
       codice: ${{ steps.dati.outputs.codice || steps.doppio.outputs.codice || steps.busta.outputs.codice || steps.quota.outputs.codice }}
       motivo: ${{ steps.dati.outputs.motivo || steps.doppio.outputs.motivo || steps.busta.outputs.motivo || steps.quota.outputs.motivo }}
@@ -132,6 +145,7 @@ jobs:
       actions: read   # la voce di un run di video-lungo.yml
     outputs:
       busta: ${{ steps.spedisci.outputs.busta }}
+      partita: ${{ steps.spedisci.outputs.partita }}
       codice: ${{ steps.voce.outputs.codice || steps.ingresso.outputs.codice || steps.spedisci.outputs.codice }}
       motivo: ${{ steps.voce.outputs.motivo || steps.ingresso.outputs.motivo || steps.spedisci.outputs.motivo }}
     steps:
@@ -182,26 +196,28 @@ jobs:
 
   # solo questo lavoro può scrivere nel repository, e non ha segreti né programmi di terzi: riceve la chiave già chiusa e la espone per pochi minuti
   chiave:
-    needs: lancia
-    if: ${{ !cancelled() && needs.lancia.outputs.busta != '' }}
+    needs: [prepara, lancia]
+    if: ${{ !cancelled() && (needs.lancia.outputs.busta != '' || needs.prepara.outputs.pulizia == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: write
     outputs:
-      codice: ${{ steps.metti.outputs.codice }}
-      motivo: ${{ steps.metti.outputs.motivo }}
+      codice: ${{ steps.metti.outputs.codice || steps.togli.outputs.codice }}
+      motivo: ${{ steps.metti.outputs.motivo || steps.togli.outputs.motivo }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Passa la chiave chiusa e toglila
         id: metti
+        if: needs.prepara.outputs.pulizia != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BUSTA: ${{ needs.lancia.outputs.busta }}
         run: node avatar/chiave.js metti
-      - name: Toglila anche in caso di errore o annullamento
+      - name: Toglila anche in caso di errore o annullamento, e i resti nella pulizia
+        id: togli
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -215,6 +231,8 @@ jobs:
     environment: avatar
     outputs:
       consegnata: ${{ steps.consegna.outputs.consegnata }}
+      sessione_s: ${{ steps.ritira.outputs.sessione_s }}
+      finita: ${{ steps.ritira.outputs.finita }}
       misure: ${{ steps.consegna.outputs.misure }}
       foglietto: ${{ steps.consegna.outputs.foglietto }}
       codice: ${{ steps.ingresso.outputs.codice || steps.ritira.outputs.codice || steps.consegna.outputs.codice }}
@@ -254,10 +272,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Librerie e modelli della misura (senza segreti)
-        run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y libgl1 libegl1 libgles2 > /dev/null
-          python -m venv /tmp/mis; /tmp/mis/bin/pip install -q --no-cache-dir -r avatar/dipendenze-misura.txt
-          bash avatar/modelli.sh /tmp/modelli
+        run: bash avatar/librerie-misura.sh
       - name: Riga di comando di Kaggle
         run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt
       - name: Aspetta e ritira
@@ -307,7 +322,7 @@ jobs:
         env:
           RISULTATI: ${{ toJSON(needs) }}
           PULITO: ${{ steps.via.outputs.pulito }}
-          ORE_DOPO: ${{ steps.via.outputs.ore_dopo }}
+          FERMATA: ${{ steps.via.outputs.fermata }}
         run: node avatar/esito.js esito
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

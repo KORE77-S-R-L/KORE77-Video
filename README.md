@@ -76,13 +76,16 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 | `clip` | `AV` più 1-18 caratteri: è legato al file cifrato |
 | `consegna` | Busta cifrata: dove mandare `avatar.ke1` e da dove prendere `aspetto` (e `voce`, se non c'è un run) |
 | `voce` | `{ run, frase }`, frase da 1 |
+| `solo_pulizia` | Da solo: toglie i resti di tutti i lanci, senza guardare le ore |
 | `seme`, `tetto_ore` | Facoltativi: numero di partenza e ore massime a settimana (12) |
 
-**Risposta.** Artefatto `avatar-<id>` con `esito.json`, anche dopo un errore o un annullamento, e `foglietto.json` se la clip è stata consegnata.
+**Risposta.** Artefatto `avatar-<id>` con `esito.json`, di regola anche dopo un errore o un annullamento, e `foglietto.json` se la clip è stata consegnata. `ore` è la durata della sessione.
+
+**Se l'artefatto manca** a run finito (annullato in coda o due volte, macchina persa): K-Hub lo tratta come `annullato`, lancia `{ "solo_pulizia": true }`, aspetta il suo `ok` e solo allora può rilanciare, con una consegna nuova. Il video esce con la sola voce.
 
 | `codice` | Significato | `riprova` |
 | --- | --- | --- |
-| `ok` | Clip consegnata | mai |
+| `ok` | Clip consegnata, o pulizia finita | mai |
 | `dati`, `configurazione`, `privato` | Da sistemare a mano | mai |
 | `doppio` | Clip già fatta con questo id | mai |
 | `quota` | Ore della settimana finite | dalla data `rinnovo_ore` |
@@ -95,6 +98,7 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 - al massimo 2 clip per video, fino a 9 secondi, 512x512;
 - etichetta AI obbligatoria: serve `etichetta_ai`, e `scritta_ai` deve nominare il volto, per esempio "Volto e voce generati con AI". La scritta resta visibile per tutta la clip;
 - la voce del video deve essere proprio quella della clip, e le labbra si ricontrollano nel video finito;
+- il video non si ferma mai per l'avatar: se il montaggio con la clip non va, si rifà con la sola voce e il motivo resta nell'esito;
 - mai al posto di una ripresa vera. Il divieto di mostrare una ripresa vera sulla voce ricreata resta in `lungo/veri.js`.
 
 L'esito del video ha `avatar: { messi, motivi, etichetta_ai }`.
@@ -107,7 +111,7 @@ L'esito del video ha `avatar: { messi, motivi, etichetta_ai }`.
 - Il lavoro che scrive nel repository non ha segreti e non usa programmi di terzi.
 - Durante il calcolo volto e voce sono in chiaro nella macchina di Kaggle. Non si può evitare.
 
-**Segreti.** Ambiente GitHub `avatar`, limitato a `main`, con il solo `KAGGLE_TOKEN`. Va creato prima del primo lancio.
+**Segreti.** Ambiente GitHub `avatar`, limitato a `main`, con il solo `KAGGLE_TOKEN`.
 
 ### Scatti nella voce dei video lunghi
 
@@ -138,7 +142,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 
 **`avatar/`: una frase con il volto**
 
-- `ponte.js` (Kaggle), `sessione.py` (il calcolo), `chiave.js` (passaggio della chiave), `ingresso.js` e `consegna.js` (file cifrati), `misura.py` e `soglie.json` (controlli), `nel-video.js` (montaggio), `esiti.js` (codici per K-Hub).
+- `ponte.js` (Kaggle), `sessione.py` (il calcolo), `chiave.js` (passaggio della chiave), `ingresso.js` e `consegna.js` (file cifrati), `misura.py` e `soglie.json` (controlli), `pacchetti.json` (programmi della sessione a impronta fissa, rifatto da `pacchetti.py`), `nel-video.js` (montaggio), `esiti.js` (codici per K-Hub).
 - Prove: `prova.js` e `prova-montaggio.js`, con volto, rete e Kaggle finti (`finto/`).
 
 **`tutorial/`: audio dei video lunghi**

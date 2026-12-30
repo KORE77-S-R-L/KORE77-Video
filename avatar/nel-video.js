@@ -3,6 +3,7 @@
  * regola, e un avatar non può prendere il loro posto né passare per una di loro. Un dubbio su una clip la toglie: il video esce con la sola voce.
  *   node avatar/nel-video.js metti <copione> <tempi> <avatar.json> <clip/> <frasi/> [regia]   aggiunge avatar: [{ n, id, sha256 }] a tempi.json e scrive avatar-scelta.json
  *   node avatar/nel-video.js immagini <muto.mp4> <copione> <tempi> <clip/>                      nel video finito le labbra stanno al loro istante: uscita 1 se no
+ *   node avatar/nel-video.js togli <tempi> <avatar-scelta.json> <motivo>                        toglie le clip già messe: il video si rimonta con la sola voce
  *   node avatar/nel-video.js nota <misura.json> <avatar-scelta.json>                            campo avatar di misura.json, per K-Hub
  */
 'use strict';
@@ -54,6 +55,8 @@ if (require.main === module) {
   } else if (c === 'immagini') {
     const T = jl(a[2]), { immagine } = require('../lungo/estratti.js'), l = scegli(jl(a[1]), T, a[3]); let ko = l.length !== (T.avatar || []).length;
     l.forEach(x => { const m = immagine(a[0], x.file, x.f.start, x.d, VE.confronto(VE.AVATAR)); console.log(`frase ${x.n}: avatar, ${m || 'immagine al suo posto'}`); if (m) ko = true; }); process.exit(ko ? 1 : 0);
+  } else if (c === 'togli') {
+    const T = jl(a[0]), s = jl(a[1]); delete T.avatar; js(a[0], T); js(a[1], { messi: [], motivi: s.messi.map(k => `${k}: tolto, ${a[2]}`).concat(s.motivi) }); console.log(`avatar tolto, ${a[2]}: si rimonta con la sola voce`);
   } else if (c === 'nota') { if (fs.existsSync(a[0]) && fs.existsSync(a[1])) { const m = jl(a[0]), s = jl(a[1]); m.avatar = { messi: s.messi, motivi: s.motivi.slice(0, 10), etichetta_ai: s.messi.length > 0 }; js(a[0], m); } }
-  else { console.error('uso: metti | immagini | nota'); process.exit(2); }
+  else { console.error('uso: metti | immagini | togli | nota'); process.exit(2); }
 }

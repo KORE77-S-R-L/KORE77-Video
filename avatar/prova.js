@@ -24,7 +24,9 @@ function consegnaChiave(b64) {
   const F = path.join(s.D, 'f'); fs.mkdirSync(F); ['v1', 'v2'].forEach(v => ff(['-f', 'lavfi', '-i', `testsrc2=s=512x512:r=25:d=${cfg.fotogrammi / 25}`, '-i', path.join(s.D, 'i', 'voce.wav'), '-shortest', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(F, v + '.mp4')]));
   const u = crypto.randomBytes(32).toString('hex') + '\n'; fs.writeFileSync(path.join(s.D, 'u'), u); s.enc = ssl(['enc', '-aes-256-cbc', '-pbkdf2', '-md', 'sha256', '-pass', 'file:' + path.join(s.D, 'u')], spawnSync('tar', ['-cf', '-', '.'], { cwd: F, maxBuffer: 1 << 28 }).stdout); s.key = crypto.publicEncrypt({ key: S.ke[n].pubblica, ...OAEP }, Buffer.from(u)); s.log += '[  900s] FINE: riuscito, 2 versioni\n';
 }
-const slug = x => String(x).replace('conto/', ''), csv = o => 'ref,title,x\n' + Object.keys(o).map(k => `conto/${k},t,0`).join('\n') + '\n';
+const slug = x => String(x).replace('conto/', ''), csv = o => 'ref,title,x\n' + o.map(k => `conto/${k},t,0`).join('\n') + '\n';
+// come il vero: 20 voci se non si chiede altro, a pagine, e oltre l ultima una scritta
+const elenco = (o, r, vuoto) => { const v = k => (r.includes(k) ? Number(r[r.indexOf(k) + 1]) : 0), n = v('--page-size') || 20, p = v('-p') || 1, x = Object.keys(o).slice((p - 1) * n, p * n); return { t: x.length ? csv(x) : vuoto }; };
 function kaggle(q) {
   const [c, v, ...r] = q.a; S.chiamate.push(c + ' ' + v); assert.strictEqual(q.token, TOKEN); if (S.muto) return { c: 1, t: 'errore ' + TOKEN };
   if (c === 'config') return { t: '- username: conto\n- path: None\n' };
@@ -32,12 +34,12 @@ function kaggle(q) {
   const file = Object.fromEntries(Object.keys(q.file).map(k => [k, Buffer.from(q.file[k], 'base64')]));
   if (c === 'datasets') {
     if (v === 'create' || v === 'version') { const n = slug(JSON.parse(file['dataset-metadata.json']).id); delete file['dataset-metadata.json']; if (v === 'version') assert.ok(S.ds[n]); S.ds[n] = { file, pub: !!S.pubblico }; return { t: 'ok' }; }
-    if (v === 'list') return { t: Object.keys(S.ds).length ? csv(S.ds) : 'No datasets found\n' }; const n = slug(r.find(x => /^conto\//.test(x)));
+    if (v === 'list') return elenco(S.ds, r, 'No datasets found\n'); const n = slug(r.find(x => /^conto\//.test(x)));
     if (v === 'delete') { if (S.nonSiToglie) return { c: 1 }; if (S.ds[n]) S.tolti.push(n); delete S.ds[n]; return { t: 'ok' }; } if (!S.ds[n]) return { c: 1, t: '403' };
     if (v === 'status') return { t: 'ready' }; if (v === 'files') return { t: 'name\n' + Object.keys(S.ds[n].file).join('\n') }; if (v === 'metadata') return { file: { 'dataset-metadata.json': Buffer.from(JSON.stringify({ info: { isPrivate: !S.ds[n].pub } })).toString('base64') } };
   }
   if (v === 'push') { const m = JSON.parse(file['kernel-metadata.json']), t = String(file['lavoro.py']); assert.strictEqual(m.is_private, 'true'); S.ke[slug(m.id)] = { t, cfg: JSON.parse(/r'''(\{.*\})'''/.exec(t)[1]), pubblica: /-----BEGIN PUBLIC KEY-----[^]+?-----END PUBLIC KEY-----\n/.exec(t)[0] }; return { t: 'Kernel version 1 successfully pushed.' }; }
-  if (v === 'list') return { t: Object.keys(S.ke).length ? csv(S.ke) : 'Not found\n' }; const n = slug(r.find(x => /^conto\//.test(x)));
+  if (v === 'list') return elenco(S.ke, r, 'Not found\n'); const n = slug(r.find(x => /^conto\//.test(x)));
   if (v === 'delete') { if (S.nonSiToglie) return { c: 1 }; if (S.ke[n]) S.tolti.push(n); delete S.ke[n]; return { t: 'ok' }; } if (!S.ke[n]) return { c: 1, t: 'Permission denied' };
   if (v === 'status') { if (S.giri++ < S.inCoda) return { t: '"KernelWorkerStatus.QUEUED"' }; sessione(n); return { t: `"KernelWorkerStatus.${S.sess.fine ? 'COMPLETE' : 'RUNNING'}"` }; }
   if (v === 'logs') return { t: S.sess ? S.sess.log : '' }; if (v === 'output') return S.sess && S.sess.enc ? { file: { 'uscita.enc': S.sess.enc.toString('base64'), 'uscita.key': S.sess.key.toString('base64') } } : { t: '' };
@@ -65,12 +67,12 @@ const srv = http.createServer((q, r) => {
   });
 });
 const busta = (e, dentro) => { const t = Buffer.from(JSON.stringify({ l: LANCIO, u: { 'avatar.ke1': UP }, e })), bl = []; for (let i = 0; i < t.length; i += 190) bl.push(crypto.publicEncrypt({ key: K.publicKey, ...OAEP }, t.subarray(i, i + 190)).toString('base64')); return { v: 1, lancio: LANCIO, blocchi: bl }; };
-const voci = (v = 'voce') => ['aspetto', v].map(n => ({ id: n === 'lunga' ? 'voce' : n, file: n.padEnd(33, '_'), gettone: 'c'.repeat(64), scadenza: Date.now() + 3600000, sha256: sha(FILE[n]) }));
+const voci = (v = 'voce', ore = 6) => ['aspetto', v].map(n => ({ id: n === 'lunga' ? 'voce' : n, file: n.padEnd(33, '_'), gettone: 'c'.repeat(64), scadenza: Date.now() + ore * 3600000, sha256: sha(FILE[n]) }));
 let giro = 0;
 /** Un lancio intero con i passi veri, nell'ordine del workflow; torna esito, log e quello che resta. */
 async function lancio(o = {}, dati = {}, scelta) {
   S = nuovo(o); const D = path.join(W, 'g' + ++giro), ev = path.join(D, 'ev.json'), log = [], needs = {}; fs.mkdirSync(D);
-  const d = Object.assign({ id: 'prova-1', clip: 'AV1', consegna: busta(voci(o.voce)) }, dati); fs.writeFileSync(ev, JSON.stringify({ inputs: { dati: JSON.stringify(d) } }));
+  const d = Object.assign({ id: 'prova-1', clip: 'AV1', consegna: busta(voci(o.voce, o.oreGettoni)) }, dati); fs.writeFileSync(ev, JSON.stringify({ inputs: { dati: JSON.stringify(d) } }));
   const base = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR, HOME: process.env.HOME, FINTO: 'http://127.0.0.1:' + srv.address().port, NODE_OPTIONS: '--require ' + JSON.stringify(path.join(qui, 'finto', 'rete.js').replace(/\\/g, '/')), KAGGLE_FINTO: path.join(qui, 'finto', 'kaggle.js'), AVATAR_TEMPO: String(o.tempo || 0.0005), GITHUB_REPOSITORY: 'x/y', GITHUB_RUN_ID: '123456', GITHUB_RUN_ATTEMPT: '1', GITHUB_EVENT_PATH: ev };
   const passo = (job, a, env, ferma) => new Promise(ok => {
     const go = path.join(D, 'out' + log.length); fs.writeFileSync(go, ''); const p = spawn(process.execPath, [path.join(qui, a[0])].concat(a.slice(1)), { cwd: D, env: Object.assign({}, base, env, { GITHUB_OUTPUT: go }) }); let t = ''; p.stdout.on('data', x => { t += x; if (ferma && t.includes(ferma)) p.kill('SIGKILL'); }); p.stderr.on('data', x => { t += x; });
@@ -86,7 +88,8 @@ async function lancio(o = {}, dati = {}, scelta) {
       }
     }
   }
-  S.usate += 0.7; await passo('pulisci', ['ponte.js', 'pulisci'], kt); const f = needs.pulisci.outputs; delete needs.pulisci; const e = esito(needs, '123456', f), tutto = log.join('\n') + JSON.stringify(e);
+  if (d.solo_pulizia) await passo('chiave', ['chiave.js', 'togli'], gt);
+  await passo('pulisci', ['ponte.js', 'pulisci'], kt); const f = needs.pulisci.outputs; delete needs.pulisci; const e = esito(needs, '123456', f), tutto = log.join('\n') + JSON.stringify(e);
   if (S.guasto) throw S.guasto;
   for (const x of [TOKEN, GH, UP, 'c'.repeat(64), 'SEGNO_DEL_TESTO', 'PRIVATE KEY'].concat(S.sess && S.sess.chiave ? [S.sess.chiave] : [])) assert.ok(!tutto.replace(/::add-mask::\S+/g, '').includes(x), 'segreto nel log: ' + x.slice(0, 8));
   assert.ok(ESITI[e.codice] && e.motivo && !/undefined|\bnull\b/.test(e.motivo)); return { e, S, D, tutto };
@@ -94,12 +97,12 @@ async function lancio(o = {}, dati = {}, scelta) {
 const vuoto = x => assert.deepStrictEqual([Object.keys(x.S.ds).length, Object.keys(x.S.ke).length, x.S.rel.length, x.S.tag.length, x.e.pulito], [0, 0, 0, 0, true], 'resti');
 const prove = [
   ['tutto bene: clip nel Drive, cifrata con il suo id, e niente che resta', async () => {
-    const x = await lancio(); assert.deepStrictEqual([x.e.esito, x.e.codice, x.e.riprova, x.e.clip, x.e.ore], ['ok', 'ok', 'mai', 'AV1', 0.7], x.tutto); vuoto(x);
+    const x = await lancio(); assert.deepStrictEqual([x.e.esito, x.e.codice, x.e.riprova, x.e.clip, x.e.ore], ['ok', 'ok', 'mai', 'AV1', 0.25], x.tutto); vuoto(x);
     const c = PE.decifra(x.S.drive, 'AV1', K.privateKey); assert.ok(c.includes('ftyp')); assert.throws(() => PE.decifra(x.S.drive, 'AV2', K.privateKey)); assert.ok(x.S.pubblicato.length > 400 && !x.S.pubblicato.includes(x.S.sess.chiave));
   }],
   ['quota finita, e tetto nostro sotto quello di Kaggle: non parte niente', async () => { for (const [o, d] of [[{ usate: 29 }, { tetto_ore: 30 }], [{ usate: 10.5 }, {}]]) { const x = await lancio(o, d); assert.deepStrictEqual([x.e.codice, x.e.riprova, x.e.rinnovo_ore], ['quota', 'rinnovo', '2027-01-02']); assert.ok(!x.S.chiamate.some(c => /create|push/.test(c))); vuoto(x); } }],
-  ['coda lunga: si rinuncia e si toglie tutto', async () => { const x = await lancio({ inCoda: 1e9, tempo: 0.0001 }); assert.deepStrictEqual([x.e.codice, x.e.riprova], ['coda', 'domani']); assert.strictEqual(x.S.tolti.length, 2); vuoto(x); }],
-  ['annullamento mentre è in coda: kernel e dataset tolti, esito annullato', async () => { const x = await lancio({ inCoda: 1e9, ferma: 'stato: in coda' }); assert.deepStrictEqual([x.e.codice, x.e.passo], ['annullato', 'lancia']); assert.strictEqual(x.S.tolti.length, 2); vuoto(x); }],
+  ['coda lunga: si rinuncia e si toglie tutto', async () => { const x = await lancio({ inCoda: 1e9, tempo: 0.0001 }); assert.deepStrictEqual([x.e.codice, x.e.riprova, x.e.ore], ['coda', 'domani', 0]); assert.strictEqual(x.S.tolti.length, 2); vuoto(x); }],
+  ['annullamento mentre è in coda: kernel e dataset tolti, esito annullato', async () => { const x = await lancio({ inCoda: 1e9, ferma: 'stato: in coda' }); assert.deepStrictEqual([x.e.codice, x.e.passo, x.e.ore], ['annullato', 'lancia', null]); assert.strictEqual(x.S.tolti.length, 2); vuoto(x); }],
   ['doppio lancio: la clip già fatta non si rifà', async () => { const x = await lancio({ fatti: ['avatar-fatto-prova-1'] }); assert.strictEqual(x.e.codice, 'doppio'); assert.ok(!x.S.chiamate.some(c => /create|push/.test(c))); const y = await lancio({ fatti: ['avatar-fatto-prova-12'] }); assert.strictEqual(y.e.codice, 'ok'); }],
   ['clip bocciata: motivo leggibile, niente nel Drive', async () => { const x = await lancio({}, {}, { scelta: null, misure: null, motivi: ['v1: sorriso 0.95', 'v2: somiglianza 0.60'] }); assert.deepStrictEqual([x.e.codice, x.e.riprova, x.S.drive], ['bocciata', 'subito', null]); assert.ok(/sorriso 0\.95/.test(x.e.motivo)); vuoto(x); }],
   ['dataset pubblico: il file cifrato non parte', async () => { const x = await lancio({ pubblico: true }); assert.strictEqual(x.e.codice, 'privato'); assert.ok(!x.S.chiamate.includes('datasets version') && !x.S.chiamate.includes('kernels push')); vuoto(x); }],
@@ -108,7 +111,19 @@ const prove = [
   ['chiave mai letta: tolta lo stesso', async () => { const x = await lancio({ nessunaLettura: true }); assert.strictEqual(x.e.codice, 'chiave'); vuoto(x); }],
   ['calcolo fallito: il motivo della sessione arriva a K-Hub', async () => { const x = await lancio({ calcoloKo: true }); assert.strictEqual(x.e.codice, 'calcolo'); assert.ok(/memoria/.test(x.e.motivo)); vuoto(x); }],
   ['Drive che rifiuta', async () => { const x = await lancio({ driveKo: true }); assert.strictEqual(x.e.codice, 'consegna'); vuoto(x); }],
-  ['resti di un lancio vecchio tolti all inizio, gli altri lavori del conto no', async () => { const v = { 'avatar-lavoro-99-1': {}, 'altro-lavoro': {} }, x = await lancio({ ke: v, ds: { 'avatar-lavoro-99-1-dati': { file: {} } }, usate: 29 }); assert.deepStrictEqual(Object.keys(x.S.ke), ['altro-lavoro']); assert.strictEqual(Object.keys(x.S.ds).length, 0); const y = await lancio({ ke: { 'avatar-lavoro-99-1': {} } }, { solo_pulizia: true }); assert.strictEqual(y.e.codice, 'ok'); vuoto(y); }],
+  ['resti di un lancio vecchio tolti all inizio, gli altri lavori del conto no', async () => { const v = { 'avatar-lavoro-99-1': {}, 'altro-lavoro': {} }, x = await lancio({ ke: v, ds: { 'avatar-lavoro-99-1-dati': { file: {} } }, usate: 29 }); assert.deepStrictEqual(Object.keys(x.S.ke), ['altro-lavoro']); assert.strictEqual(Object.keys(x.S.ds).length, 0); }],
+  ['solo pulizia: non guarda le ore, legge tutte le pagine, toglie anche le release, e se resta qualcosa non è ok', async () => {
+    const altri = Object.fromEntries(Array.from({ length: 230 }, (_, i) => ['altro-' + i, {}])), resto = () => ({ ke: Object.assign({}, altri, { 'avatar-lavoro-99-1': {} }), ds: Object.assign({}, altri, { 'avatar-lavoro-98-1-dati': { file: {} } }), usate: 30, rel: [{ id: 3, tag_name: 'avatar-chiave-99-1' }, { id: 4, tag_name: 'v1' }], tag: ['avatar-chiave-99-1'] }), p = { solo_pulizia: true };
+    const x = await lancio(resto(), p); assert.deepStrictEqual([x.e.id, x.e.esito, x.e.codice, x.e.pulito, x.e.ore], ['pulizia', 'ok', 'ok', true, 0], x.tutto); assert.ok(!x.S.chiamate.includes('quota -v')); assert.deepStrictEqual([Object.keys(x.S.ke).length, Object.keys(x.S.ds).length, x.S.rel.map(q => q.id), x.S.tag], [230, 230, [4], []]);
+    const y = await lancio(Object.assign(resto(), { nonSiToglie: true }), p); assert.deepStrictEqual([y.e.esito, y.e.codice, y.e.pulito], ['ko', 'kaggle', false]); assert.ok(/Restano lavori vecchi da togliere: 2/.test(y.e.motivo)); const z = await lancio(Object.assign(resto(), { relResta: true }), p); assert.deepStrictEqual([z.e.esito, z.e.codice], ['ko', 'chiave']);
+  }],
+  ['un lancio con molti altri lavori nel conto: pulito solo se è vero', async () => { const altri = Object.fromEntries(Array.from({ length: 130 }, (_, i) => ['altro-' + i, { file: {} }])), x = await lancio({ ke: altri, ds: Object.assign({}, altri), nonSiToglie: true, inCoda: 1e9, tempo: 0.0001 }); assert.strictEqual(x.e.pulito, false); }],
+  ['gettoni che scadono presto: si rinuncia prima di caricare, e in coda ci si ferma 45 minuti prima', async () => {
+    const { fineCoda } = require('./ponte.js'), m = q => Math.round((fineCoda(q.map(x => Date.now() + x * 60000)) - Date.now()) / 60000); assert.deepStrictEqual([m([360, 360]), m([360, 200]), m([76])], [300, 155, 31]); assert.throws(() => m([360, 74]), /busta nuova/);
+    const x = await lancio({ oreGettoni: 0.75 }); assert.deepStrictEqual([x.e.codice, x.e.riprova, x.e.ore], ['ingresso', 'subito', 0]); assert.ok(/scadono troppo presto/.test(x.e.motivo)); assert.ok(!x.S.chiamate.some(c => /create|push/.test(c))); vuoto(x);
+    const y = await lancio({ oreGettoni: 0.75 + 8 / 3600, inCoda: 1e9, tempo: 0.0005 }); assert.strictEqual(y.e.codice, y.S.chiamate.includes('kernels push') ? 'coda' : 'ingresso'); vuoto(y);
+  }],
+  ['sessione: programmi a impronta fissa installati prima della chiave e di volto e voce', () => { const s = require('./ponte.js').sessione({ sigla: 'x' }, 'P'); assert.ok(!/__[A-Z]+__/.test(s)); assert.ok(/\n    installa\(\); chiave\(\); apri\(\); scarica\(\);/.test(s)); assert.deepStrictEqual(s.split('\n').filter(r => /pip install/.test(r)).map(r => /--no-deps --require-hashes/.test(r)), [true]); }],
   ['qualcosa non si toglie: l esito lo dice', async () => { const x = await lancio({ nonSiToglie: true }); assert.strictEqual(x.e.codice, 'ok'); assert.strictEqual(x.e.pulito, false); }],
   ['release che non si toglie: passo rosso, clip comunque valida', async () => { const x = await lancio({ relResta: true }); assert.ok(/ancora pubblicata/.test(x.tutto)); }],
   ['Kaggle muto, senza token, fotogramma non arrivato, frase troppo lunga', async () => { assert.strictEqual((await lancio({ muto: true })).e.codice, 'configurazione'); assert.strictEqual((await lancio({ senzaToken: true })).e.codice, 'configurazione'); assert.strictEqual((await lancio({ senzaFile: true })).e.codice, 'ingresso'); const x = await lancio({ voce: 'lunga' }); assert.strictEqual(x.e.codice, 'dati'); assert.ok(/9\.6 s/.test(x.e.motivo)); }],
@@ -123,6 +138,7 @@ const prove = [
     const y = fs.readFileSync(path.join(qui, '..', '.github', 'workflows', 'avatar.yml'), 'utf8').replace(/\r/g, ''), J = {}; y.split('\njobs:\n')[1].split(/\n(?=  [a-z]+:\n)/).forEach(b => { J[/^\s*([a-z]+):/.exec(b)[1]] = b; });
     assert.deepStrictEqual(Object.keys(J).filter(k => /contents: write/.test(J[k])), ['chiave']); assert.ok(!/secrets\.|pip |environment:/.test(J.chiave)); assert.ok(/always\(\) && github\.event_name == 'workflow_dispatch'/.test(J.pulisci) && /if: always\(\)\n\s+env:[^]*chiave\.js togli/.test(J.chiave));
     const p = y.split(/\n      - /).filter(q => /secrets\./.test(q)); assert.ok(p.length >= 9 && p.every(q => !/pip |modelli\.sh|misura\.py|upload-artifact/.test(q))); assert.ok(p.filter(q => /KAGGLE_TOKEN/.test(q)).every(q => /ponte\.js/.test(q)));
+    const pr = f => fs.readFileSync(path.join(qui, f), 'utf8'); assert.ok([...pr('librerie-misura.sh').split('\n'), ...y.split('\n')].filter(q => /pip install/.test(q)).every(q => /--require-hashes/.test(q) && /--no-deps/.test(q))); for (const f of ['dipendenze-misura.txt', 'dipendenze-kaggle.txt']) assert.ok(pr(f).replace(/\r/g, '').replace(/^#.*\n/gm, '').trim().split(/\n(?! )/).every(q => /^[\w.-]+==[\w.]+ \\\n(\s+--hash=sha256:[0-9a-f]{64}( \\\n)?)+$/.test(q)), f);
     assert.deepStrictEqual(y.split('upload-artifact@').slice(1).map(q => /path: (\S+)/.exec(q)[1]), ['esito', 'esito/esito.json']); assert.ok(!/secrets\./.test(J.collaudo) && (y.match(/checkout@/g) || []).length === (y.match(/persist-credentials: false/g) || []).length);
   }]
 ];

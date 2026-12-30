@@ -1,6 +1,7 @@
 """Controlli sulle versioni di una clip, scelta della migliore e ritaglio finale. Nel log solo numeri, mai immagini.
    python avatar/misura.py <versioni> <ingresso> <modelli> <uscita>     scrive avatar.mp4 e scelta.json; uscita 1 se nessuna versione passa
    python avatar/misura.py --prova                                    regole di scelta con numeri finti, senza modelli e senza librerie
+   python avatar/misura.py --librerie <modelli>                       librerie e modelli veri si aprono e girano su immagini senza volto
 Somiglianza: SFace (Apache 2.0) e YuNet (MIT) contro le impronte di riprese vere, che arrivano cifrate. Punti del volto: MediaPipe (Apache 2.0)."""
 import json, os, subprocess as sp, sys
 QUI = os.path.dirname(os.path.abspath(__file__)); LIM = json.load(open(os.path.join(QUI, 'limiti.json'))); SOG = json.load(open(os.path.join(QUI, 'soglie.json')))
@@ -85,4 +86,13 @@ def prova():
     assert difetti(dict(volto_visto=0, secondi=8)) == ['volto non sempre visibile']
     assert scegli({'v1': b, 'v2': dict(b, somiglianza=.9)}) == 'v2' and scegli({'v1': b, 'v2': dict(b, somiglianza=.9, sorriso=.95)}) == 'v1' and scegli({'v1': dict(b, sorriso=.95)}) is None and scegli({}) is None
     print('misura.py: prova ok')
-if __name__ == '__main__': sys.exit(prova() if sys.argv[1:] == ['--prova'] else principale(*sys.argv[1:5]))
+def librerie(modelli):
+    import tempfile, numpy as np
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, 'x.mp4'); sp.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=512x512:r=25:d=1', '-f', 'lavfi', '-i', 'sine=300:d=1', '-pix_fmt', 'yuv420p', f], check=True)
+        m, dove = misura(f, [[0.1] * 128], modelli, 0, 25); assert m['volto_visto'] == 0 and dove is None and difetti(m), m
+        ritaglia(f, f, (256, 256, 200), 0, 0, 1, os.path.join(d, 'y.mp4')); assert leggi(os.path.join(d, 'y.mp4')).shape[1:] == (512, 512, 3)
+        import cv2; r = cv2.FaceRecognizerSF.create(os.path.join(modelli, 'sface.onnx'), ''); e = r.feature(np.zeros((112, 112, 3), np.uint8)); assert e.shape == (1, 128)
+    print('misura.py: librerie e modelli veri ok')
+if __name__ == '__main__' and sys.argv[1:2] == ['--librerie']: librerie(sys.argv[2])
+elif __name__ == '__main__': sys.exit(prova() if sys.argv[1:] == ['--prova'] else principale(*sys.argv[1:5]))

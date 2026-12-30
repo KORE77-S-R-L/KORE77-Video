@@ -23,26 +23,36 @@ async function utente() { const m = /username: ([a-z0-9][a-z0-9-]{1,50})\s*$/im.
 async function anonimo(url) { try { const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(30000) }); if (r.body) await r.body.cancel(); return r.status; } catch (e) { return 0; } }
 /** Vero solo con una risposta certa: chi non ha fatto l'accesso riceve 404. */
 async function privato(tipo, u, n) { for (let i = 0; i < 4; i++) { const s = await anonimo(`${WEB}/${tipo}/${u}/${n}`); if (s === 404) return true; if (s >= 200 && s < 400) return false; await dormi(15); } return false; }
-/** Elenco dei nostri kernel o dataset; null se non si legge. Senza ricerca: quella di Kaggle non trova i lavori in coda. */
-const elenco = cosa => { const r = kg(cosa, 'list', '-m', '-v'); return r.ok && /^ref,|not found|no (datasets|kernels) found/im.test(r.t) ? r.t : null; };
+/** Nomi di tutti i nostri kernel o dataset; null se non si leggono fino in fondo, cioè fino a una pagina vuota. Senza ricerca: quella di Kaggle non trova i lavori in coda. */
+function elenco(cosa) {
+  const o = [];
+  for (let p = 1; p <= 50; p++) {
+    const r = kg(cosa, 'list', '-m', '-v', '--page-size', '100', '-p', String(p)); if (!r.ok) return null;
+    const righe = /^ref,/m.test(r.t) ? [...r.t.matchAll(/^([\w-]+\/[\w-]+),/gm)].map(x => x[1]) : /not found|no (datasets|kernels) found/i.test(r.t) ? [] : null;
+    if (!righe) return null; if (!righe.length) return o; o.push(...righe);
+  }
+  return null;
+}
+/** Lanci nostri rimasti su Kaggle, oltre a questo; null se non si sa. */
+function resti(u) { const a = elenco('kernels'), b = elenco('datasets'), re = new RegExp(`^${u}/(${PRE}[0-9]+-[0-9]+)(?:-dati)?$`); return a && b ? [...new Set(a.concat(b).map(x => (re.exec(x) || [])[1]).filter(x => x && x !== nome()))] : null; }
 const stato = (u, n) => { const r = kg('kernels', 'status', `${u}/${n}`), m = /KernelWorkerStatus\.([A-Z_]+)/.exec(r.t); return m ? m[1] : r.ok ? 'IGNOTO' : 'MUTO'; };
 async function togli(u, n) {
   let bene = true;
   for (const [cosa, slug] of [['kernels', n], ['datasets', n + '-dati']]) {
-    const ce = () => { const t = elenco(cosa); return t === null ? null : t.includes(`${u}/${slug},`); };
+    const ce = () => { const t = elenco(cosa); return t === null ? null : t.includes(`${u}/${slug}`); };
     let c = null; for (let i = 0; i < 4; i++) { kg(cosa, 'delete', '-y', `${u}/${slug}`); c = ce(); if (c === false) break; await dormi(10); }
     if (c !== false) bene = false;
   }
   return bene;
 }
-async function quota(tetto) {
-  const u = await utente(), vecchi = new Set(), re = new RegExp(`${u}/(${PRE}[0-9]+-[0-9]+)(?:-dati)?\\b`, 'g');
-  for (const c of ['kernels', 'datasets']) { for (const m of (elenco(c) || '').matchAll(re)) vecchi.add(m[1]); }
-  for (const v of vecchi) if (v !== nome()) console.log('resto di un lancio vecchio: ' + (await togli(u, v) ? 'tolto' : 'NON tolto'));
+async function quota(tetto, pulizia) {
+  const u = await utente(), vecchi = resti(u); if (!vecchi) console.log('i lavori rimasti su Kaggle non si leggono');
+  for (const v of vecchi || []) console.log('resto di un lancio vecchio: ' + (await togli(u, v) ? 'tolto' : 'NON tolto'));
+  if (pulizia) { const r = resti(u); if (!r || r.length) throw new Fermo('kaggle', r ? 'Restano lavori vecchi da togliere: ' + r.length + '.' : 'Non si sa che cosa resta.'); console.log('su Kaggle non resta niente dei lanci vecchi'); return; }
   const r = await kgr('quota', '-v'), m = /^GPU,([\d.]+)h,([\d.]+)h,/m.exec(r.t);
   if (!m) throw new Fermo('kaggle', 'Le ore rimaste non si leggono.');
   const usate = Number(m[1]), resto = Math.min(Number(m[2]), tetto - usate), rin = (/^GPU,.*,(\d{4}-\d\d-\d\d)/m.exec(r.t) || [])[1] || '';
-  console.log(`ore di questa settimana: ${usate.toFixed(1)} usate, ${Math.max(0, resto).toFixed(1)} disponibili per gli avatar`); out({ ore_prima: usate, rinnovo: rin });
+  console.log(`ore di questa settimana: ${usate.toFixed(1)} usate, ${Math.max(0, resto).toFixed(1)} disponibili per gli avatar`); out({ rinnovo: rin });
   if (resto < LIMITI.stimaOre) throw new Fermo('quota', `Ne servono ${LIMITI.stimaOre}, ne restano ${Math.max(0, resto).toFixed(1)}.`);
 }
 const ssl = (a, input) => { const r = spawnSync('openssl', a.concat(), { input, maxBuffer: 1 << 28, env: Object.assign({}, process.env, { MSYS_NO_PATHCONV: '1' }) }); if (r.status !== 0) throw new Fermo('errore', 'openssl non riuscito.'); return r.stdout; };
@@ -55,9 +65,16 @@ function impacchetta(dir, nomi, k) {
 }
 function sessione(cfg, pubblica) {
   const s = fs.readFileSync(path.join(__dirname, 'sessione.py'), 'utf8').replace(/\r/g, '');
-  return s.replace('__CFG__', () => JSON.stringify(cfg)).replace('__PUBBLICA__', () => pubblica.trim() + '\n');
+  return s.replace('__CFG__', () => JSON.stringify(cfg)).replace('__PUBBLICA__', () => pubblica.trim() + '\n').replace('__PACCHETTI__', () => fs.readFileSync(path.join(__dirname, 'pacchetti.json'), 'utf8').trim());
 }
-async function spedisci(ing, seme, chiave) {
+/** Fino a quando si può restare in coda: dopo il calcolo voce e fotogramma si riprendono con gli stessi gettoni, che quindi devono valere ancora. */
+function fineCoda(scadenze) {
+  const f = Math.min(Date.now() + minuti(LIMITI.codaMinuti), ...scadenze.map(x => x - LIMITI.margineGettoniMinuti * 60000));
+  if (!(f - Date.now() >= minuti(LIMITI.codaMinimaMinuti))) throw new Fermo('ingresso', 'Gli indirizzi dei file scadono troppo presto per la coda di Kaggle: serve una busta nuova.');
+  return f;
+}
+async function spedisci(ing, seme, chiave, scadenze) {
+  fineCoda(scadenze);   // subito, prima di caricare
   const u = await utente(), n = nome(), ds = n + '-dati', W = fs.mkdtempSync(path.join(os.tmpdir(), 'sped-')), D = path.join(W, 'd'), Q = path.join(W, 'k'); fs.mkdirSync(D); fs.mkdirSync(Q);
   let pubblica; try { pubblica = crypto.createPublicKey(chiave).export({ type: 'spki', format: 'pem' }); } catch (e) { throw new Fermo('errore', 'La chiave della consegna non si legge.'); }
   const clip = JSON.parse(fs.readFileSync(path.join(ing, 'clip.json'), 'utf8')), k = Buffer.from(crypto.randomBytes(32).toString('hex'));
@@ -76,28 +93,32 @@ async function spedisci(ing, seme, chiave) {
   const sigla = crypto.randomBytes(8).toString('hex'), cfg = { sigla, canale: `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/releases/download/avatar-chiave-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}/c`, impronta: crypto.createHash('sha256').update(dati).digest('hex'), fotogrammi: clip.fotogrammi, fps: LIMITI.fps, lato: LIMITI.lato, semi: [seme, seme + 11], parla: { shift: 8, passi: 6, voce: 1.3 } };
   fs.writeFileSync(path.join(Q, 'lavoro.py'), sessione(cfg, pubblica));
   fs.writeFileSync(path.join(Q, 'kernel-metadata.json'), JSON.stringify({ id: `${u}/${n}`, title: n.replace(/-/g, ' '), code_file: 'lavoro.py', language: 'python', kernel_type: 'script', is_private: 'true', enable_gpu: 'true', enable_internet: 'true', dataset_sources: [`${u}/${ds}`], competition_sources: [], kernel_sources: [], model_sources: [] }));
+  const fine = fineCoda(scadenze);   // il caricamento può essere stato lento: si ricontrolla prima di far partire la sessione
   const p = kg('kernels', 'push', '-p', Q, '-t', String(LIMITI.tettoSessione), '--accelerator', 'NvidiaTeslaT4');
   if (!p.ok || !/successfully pushed/i.test(p.t)) throw new Fermo('kaggle', 'Il lavoro non è stato accettato.');
   await dormi(5); if (!await privato('code', u, n)) throw new Fermo('privato');
   console.log('lavoro in coda su Kaggle, privato'); fs.rmSync(W, { recursive: true, force: true });
   // 3. certificato: solo dal log del nostro kernel, letto con l'account, con la sigla di questo lancio
-  const fine = Date.now() + minuti(LIMITI.codaMinuti); let prima = '', muto = 0;
+  let prima = '', muto = 0, partita = 0;
   for (;;) {
     const s = stato(u, n); if (s !== prima) { console.log('stato: ' + ({ QUEUED: 'in coda', RUNNING: 'partito', MUTO: 'Kaggle non risponde' }[s] || 'fermo')); prima = s; }
     if (s === 'MUTO') { if (++muto > 20) throw new Fermo('kaggle'); } else muto = 0;
+    if (!partita && /^(RUNNING|COMPLETE|ERROR|CANCEL)/.test(s)) { partita = Date.now(); out({ partita }); }
     if (/^(COMPLETE|ERROR|CANCEL)/.test(s)) throw new Fermo('calcolo', 'La sessione si è chiusa subito.');
     if (s === 'RUNNING') {
       const t = kg('kernels', 'logs', '-f', `${u}/${n}`, { s: 25 }).t, m = t.includes('sigla ' + sigla) && /CERT (-----BEGIN CERTIFICATE-----\|(?:[A-Za-z0-9+/=]+\|)+-----END CERTIFICATE-----)\|/.exec(t);
       if (m) { out({ busta: chiusa(k, m[1].replace(/\|/g, '\n') + '\n') }); console.log('sessione riconosciuta, chiave chiusa per il suo certificato'); return; }
     }
-    if (Date.now() > fine) throw new Fermo(s === 'RUNNING' ? 'chiave' : 'coda');
+    // partita in tempo: prima del certificato installa i programmi, qualche minuto
+    if (Date.now() > (partita ? partita + minuti(LIMITI.avvioMinuti) : fine)) throw new Fermo(partita ? 'chiave' : 'coda');
     await dormi(s === 'RUNNING' ? 5 : 60);
   }
 }
 async function ritira(dir, chiave) {
   const u = await utente(), n = nome(), fine = Date.now() + minuti(LIMITI.tettoSessione / 60 + 30); let s, muto = 0;
   for (;;) { s = stato(u, n); if (/^(COMPLETE|ERROR|CANCEL)/.test(s)) break; if (s === 'MUTO') { if (++muto > 20) throw new Fermo('kaggle'); } else muto = 0; if (Date.now() > fine) throw new Fermo('calcolo', 'Tempo finito.'); await dormi(60); }
-  const log = kg('kernels', 'logs', `${u}/${n}`).t.replace(/\\u([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), f = [...log.matchAll(/FINE: ([a-zà-ú0-9 ,']{3,90})/gi)].pop(), detto = f ? f[1].trim() : '';
+  out({ finita: Date.now() }); const log = kg('kernels', 'logs', `${u}/${n}`).t.replace(/\\u([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), f = [...log.matchAll(/FINE: ([a-zà-ú0-9 ,']{3,90})/gi)].pop(), detto = f ? f[1].trim() : '';
+  const du = [...log.matchAll(/\[ *(\d+)s\]/g)].pop(); if (du) out({ sessione_s: du[1] });
   console.log('sessione finita: ' + (detto || 'senza esito'));
   if (/chiave non/.test(detto)) throw new Fermo('chiave');
   const G = fs.mkdtempSync(path.join(os.tmpdir(), 'rit-')); await kgr('kernels', 'output', `${u}/${n}`, '-p', G, '-o', '-q', { s: 900 });
@@ -111,16 +132,16 @@ async function ritira(dir, chiave) {
   for (const x of fs.readdirSync(dir)) if (!/^v[12]\.mp4$/.test(x)) fs.rmSync(path.join(dir, x), { recursive: true, force: true });
   if (!fs.readdirSync(dir).length) throw new Fermo('calcolo'); console.log('versioni ritirate: ' + fs.readdirSync(dir).length);
 }
-async function pulisci() {
-  const u = await utente(), b = await togli(u, nome()), m = /^GPU,([\d.]+)h/m.exec(kg('quota', '-v').t); out({ pulito: b, ore_dopo: m ? m[1] : '' });
+async function pulisci(tutto) {
+  const u = await utente(); let b = await togli(u, nome()); const fermata = Date.now(); if (tutto) { const r = resti(u); b = b && !!r && !r.length; } out({ pulito: b, fermata });
   console.log(b ? 'su Kaggle non resta niente di questo lancio' : 'ATTENZIONE: su Kaggle resta qualcosa, lo toglie il prossimo lancio'); if (!b) process.exitCode = 1;
 }
-module.exports = { sessione, impacchetta, chiusa, PRE };
+module.exports = { fineCoda, sessione, impacchetta, chiusa, PRE };
 if (require.main === module) {
   const [c, a] = process.argv.slice(2), chiave = process.env.CHIAVE || ''; delete process.env.CHIAVE;
   esci(async () => {
     if (!process.env.KAGGLE_API_TOKEN) throw new Fermo('configurazione');
     const D = () => require('./dati.js').controlla(require('../video/consegna.js').datiEvento());
-    if (c === 'quota') await quota(D().tetto || LIMITI.tettoOre); else if (c === 'spedisci') await spedisci(a, D().seme, chiave); else if (c === 'ritira') await ritira(a, chiave); else if (c === 'pulisci') await pulisci(); else throw new Fermo('errore');
+    if (c === 'quota') { const d = D(); await quota(d.tetto, d.pulizia); } else if (c === 'spedisci') { const d = D(); let e; try { e = require('../video/consegna.js').apri(d, chiave).e; } catch (x) { throw new Fermo('dati', 'La busta della consegna non si apre.'); } await spedisci(a, d.seme, chiave, e.filter(x => x.id === 'aspetto' || x.id === 'voce').map(x => Number(x.scadenza) || 0)); } else if (c === 'ritira') await ritira(a, chiave); else if (c === 'pulisci') { let p = false; try { p = !!D().pulizia; } catch (x) { /* dati illeggibili: si toglie solo questo lancio */ } await pulisci(p); } else throw new Fermo('errore');
   });
 }

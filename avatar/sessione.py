@@ -3,6 +3,7 @@
 import subprocess as sp,os,time,shutil,glob,sys,json,math,urllib.request as U,base64,hashlib,threading
 CFG=json.loads(r'''__CFG__''')
 PUBBLICA='''__PUBBLICA__'''
+PAC=json.loads(r'''__PACCHETTI__''')   # avatar/pacchetti.json: versioni e impronte fisse, indirette comprese
 T0=time.time(); L='/tmp/lavoro'; M='/tmp/ComfyUI/models'; K='/dev/shm/k'; O='/kaggle/working'
 def dico(*a): print('[%5ds]'%(time.time()-T0),*a,flush=True)
 class Fermo(Exception): pass
@@ -28,11 +29,28 @@ def scarica():
         if h!=sha: raise Fermo('un modello non si scarica o ha un\'impronta diversa')
         dico('modello pronto,','%.1f GB'%(os.path.getsize(f'{d}/{n}')/1e9),'in %.0f s'%(time.time()-t))
     with X(3) as x: list(x.map(uno,PESI))
+def mancanti(blocco,versione):
+    """Pacchetti da installare: come pip, si tiene quello della macchina se va bene, altrimenti la versione fissa e cio che le serve."""
+    from pip._vendor.packaging.requirements import Requirement; from pip._vendor.packaging.utils import canonicalize_name
+    via,coda={},list(blocco['radici'])
+    while coda:
+        q=Requirement(coda.pop(0)); nome=canonicalize_name(q.name)
+        if nome in via or (q.marker and not q.marker.evaluate({'extra':''})): continue
+        v=versione(nome)
+        if v and q.specifier.contains(v,prereleases=True): continue
+        via[nome]=blocco['pacchetti'][nome]; coda+=via[nome]['r']
+    return ''.join('%s==%s %s\n'%(k,x['v'],' '.join('--hash=sha256:'+h for h in x['h'])) for k,x in sorted(via.items()))
 def installa():
+    from importlib import metadata
+    def ce(x):
+        try: return metadata.version(x)
+        except metadata.PackageNotFoundError: return None
     r('apt-get -qq install -y aria2')
     r(f'git clone -q https://github.com/Comfy-Org/ComfyUI /tmp/ComfyUI && cd /tmp/ComfyUI && git checkout -q {COMFY}')
     r(f'git clone -q https://github.com/city96/ComfyUI-GGUF /tmp/ComfyUI/custom_nodes/ComfyUI-GGUF && cd /tmp/ComfyUI/custom_nodes/ComfyUI-GGUF && git checkout -q {GGUF}')
-    r("cd /tmp/ComfyUI && grep -viE '^(torch|torchvision|torchaudio|numpy)([>=<~ ]|$)' requirements.txt > /tmp/req.txt; pip install -q --no-input -r /tmp/req.txt 'gguf>=0.13.0'"); dico('programmi pronti')
+    q=mancanti(PAC,ce); open('/tmp/req.txt','w').write(q)
+    if q: r(f'{sys.executable} -m pip install -q --no-input --no-deps --require-hashes --only-binary=:all: -r /tmp/req.txt')
+    dico('programmi pronti,',q.count('\n'),'pacchetti a versione fissa')
 SRV={}
 def api(p,d=None,s=0): return json.loads(U.urlopen(U.Request(f'http://127.0.0.1:{8188+s}'+p,data=json.dumps(d).encode() if d else None,headers={'Content-Type':'application/json'}),timeout=60).read())
 def accendi(s):
@@ -99,7 +117,8 @@ def chiudi():
     dico('uscita cifrata, %.1f MB'%(os.path.getsize(O+'/uscita.enc')/1e6))
 esito='errore imprevisto'
 try:
-    chiave(); apri(); installa(); scarica(); testo=open(L+'/in/testo.txt',encoding='utf8').read().strip(); blocco=threading.Lock(); male=[]
+    installa(); chiave(); apri(); scarica();   # i programmi di terzi si installano prima che esistano certificato e chiave: volto e voce sono ancora chiusi
+    testo=open(L+'/in/testo.txt',encoding='utf8').read().strip(); blocco=threading.Lock(); male=[]
     def giro(s,seme):
         try:
             nome='v%d'%(s+1); accendi(s); esegui(grafo('voce.wav',testo,CFG['fotogrammi'],seme,nome),nome,s)

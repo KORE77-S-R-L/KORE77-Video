@@ -714,7 +714,7 @@ jobs:
     needs: [prepara, audio]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.audio.result == 'success' && needs.prepara.outputs.solo_voce != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 100   # 28/12: era 75, le riprese sopra le schede sono una seconda codifica
+    timeout-minutes: 145   # 28/12: era 75, le riprese sopra le schede sono una seconda codifica. 30/12: era 100, senza la clip dell avatar il montaggio si può rifare
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -755,7 +755,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in media.enc | tar -C lavoro/media -xf -
           bash lungo/veri-chiusi.sh apri lavoro /tmp/k
           if [ -f tempi-veri.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in tempi-veri.enc -out tempi-veri.json; fi
-          if [ -f lavoro/avatar.json ]; then mkdir -p voce-mix; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C voce-mix -xf - ./frasi; fi   # 30/12: la clip dell avatar deve avere proprio questa voce
+          if [ -f lavoro/avatar.json ]; then mkdir -p voce-mix; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in mix.enc | tar -C voce-mix -xf - ./frasi || { echo 'avatar: voce del mix non letta, resta la voce'; rm -rf voce-mix; }; fi   # 30/12: la clip dell avatar deve avere proprio questa voce
           rm -f /tmp/k media.enc tempi-veri.enc
       # 27/12: le stesse riprese per le immagini, solo se nel mix ce n e almeno una
       - name: Frasi vere di Dino
@@ -774,11 +774,12 @@ jobs:
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: node lungo/prendi-estratti.js avatar-clip avatar
       - name: Montaggio
-        timeout-minutes: 85
+        timeout-minutes: ${{ hashFiles('lavoro/avatar.json') != '' && 130 || 85 }}   # con l avatar può servire un secondo giro
         env:
           VERI_DIR: ${{ github.workspace }}/veri
           AVATAR_DIR: ${{ github.workspace }}/avatar-clip
         run: |
+          trap 'rm -rf veri avatar-clip voce-mix' EXIT   # riprese e clip via comunque finisca
           # 27/12: volto e audio di Dino insieme o nessuno dei due. Con una ripresa che manca o diversa si torna ai tempi della voce, tutti
           echo '{"veri": false}' > scelta.json
           if [ -f tempi-veri.json ]; then
@@ -786,24 +787,33 @@ jobs:
             if node lungo/veri.js tutte lavoro/copione.json tempi-veri.json "$VERI_DIR" scelta.json; then cp tempi-veri.json tempi.json; else echo "riprese di Dino: si torna alla voce"; rm -rf prog; fi
           fi
           if [ -f lavoro/avatar.json ]; then node avatar/nel-video.js metti lavoro/copione.json tempi.json lavoro/avatar.json avatar-clip voce-mix/frasi lavoro/regia.json || { echo 'avatar: non messo (errore), resta la voce'; node -e "const fs=require('fs'),t=JSON.parse(fs.readFileSync('tempi.json'));delete t.avatar;fs.writeFileSync('tempi.json',JSON.stringify(t))"; echo '{"messi":[],"motivi":["controllo non riuscito"]}' > avatar-scelta.json; }; rm -rf voce-mix; fi
-          node lungo/montaggio.js lavoro/copione.json tempi.json prog
-          node lungo/controllo.js prog/scaletta.json prog/ripieghi.json "$(node -p "require('./tempi.json').dur")" || true   # solo numeri nel log per ora: non ferma il run (25/12)
-          PALCO=$(node -p "require('./lavoro/copione.json').palco || ''")
-          if [ -n "$PALCO" ]; then node lungo/palco.js monta lavoro/copione.json tempi.json prog; fi   # 26/12: una pagina sola animata
-          if [ ! -f lavoro/regia.json ]; then node lungo/scritta.js metti lavoro/copione.json tempi.json prog; fi   # 27/12: scritta della voce clonata, ultimo strato; senza testo la pagina non cambia
-          node lungo/montaggio.js lavoro/copione.json tempi.json mini miniatura
-          S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa del video: $(( $(date +%s) - S )) s"
-          $HYPERFRAMES_BIN render mini -o "$PWD/mini.mp4" --fps 30 --quality delivery --quiet
-          ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
-          # 28/12: riprese vere sopra le schede, ai tempi della voce, poi lampi e resti attorno ai bordi. Con la regia la scritta la mette sopra.js
-          if [ -f lavoro/regia.json ]; then mv muto.mp4 scheda.mp4; node lungo/sopra.js monta scheda.mp4 lavoro/copione.json tempi.json lavoro/regia.json lavoro/media muto.mp4 pezzi-finali.json ko/montaggio.txt; fi
-          if [ -f lavoro/regia.json ]; then node lungo/bordi.js controlla muto.mp4 scheda.mp4 pezzi-finali.json ko/montaggio.txt; rm -f scheda.mp4; fi
-          node lungo/controllo-video.js muto.mp4 || true
-          node lungo/scritta.js controlla lavoro/copione.json tempi.json muto.mp4 > /tmp/sc.log || { cat /tmp/sc.log; mkdir -p ko; sed -n 's/^DIFETTO: //p' /tmp/sc.log | head -5 > ko/montaggio.txt; exit 1; }   # chiesta e non visibile: il video si ferma
-          node lungo/palco.js controlla muto.mp4 tempi.json ko/montaggio.txt   # 28/12: tratti fermi e vuoti fermano ogni video, con o senza palco
-          # labbra: il riquadro del video finito contro la ripresa. La frase scritta in ko/ la riconosce K-Hub, che richiede il video una volta senza estratti
-          if [ "$(node -p "require('./scelta.json').veri")" = true ]; then node lungo/estratti.js immagini muto.mp4 lavoro/copione.json tempi.json "$VERI_DIR" || { rm -rf veri muto.mp4; mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: immagine' > ko/montaggio.txt; exit 1; }; fi
-          if [ "$(node -p "(require('./tempi.json').avatar||[]).length")" != 0 ]; then node avatar/nel-video.js immagini muto.mp4 lavoro/copione.json tempi.json avatar-clip || { rm -rf avatar-clip veri muto.mp4; mkdir -p ko; echo 'avatar fuori sincrono nel video finito: immagine' > ko/montaggio.txt; exit 1; }; fi
+          monta() {
+            node lungo/montaggio.js lavoro/copione.json tempi.json prog
+            node lungo/controllo.js prog/scaletta.json prog/ripieghi.json "$(node -p "require('./tempi.json').dur")" || true   # solo numeri nel log per ora: non ferma il run (25/12)
+            PALCO=$(node -p "require('./lavoro/copione.json').palco || ''")
+            if [ -n "$PALCO" ]; then node lungo/palco.js monta lavoro/copione.json tempi.json prog; fi   # 26/12: una pagina sola animata
+            if [ ! -f lavoro/regia.json ]; then node lungo/scritta.js metti lavoro/copione.json tempi.json prog; fi   # 27/12: scritta della voce clonata, ultimo strato; senza testo la pagina non cambia
+            node lungo/montaggio.js lavoro/copione.json tempi.json mini miniatura
+            S=$(date +%s); $HYPERFRAMES_BIN render prog -o "$PWD/muto.mp4" --fps 30 --quality delivery --quiet; echo "resa del video: $(( $(date +%s) - S )) s"
+            $HYPERFRAMES_BIN render mini -o "$PWD/mini.mp4" --fps 30 --quality delivery --quiet
+            ffmpeg -v error -y -ss 0.5 -i mini.mp4 -frames:v 1 miniatura.png
+            # 28/12: riprese vere sopra le schede, ai tempi della voce, poi lampi e resti attorno ai bordi. Con la regia la scritta la mette sopra.js
+            if [ -f lavoro/regia.json ]; then mv muto.mp4 scheda.mp4; node lungo/sopra.js monta scheda.mp4 lavoro/copione.json tempi.json lavoro/regia.json lavoro/media muto.mp4 pezzi-finali.json ko/montaggio.txt; fi
+            if [ -f lavoro/regia.json ]; then node lungo/bordi.js controlla muto.mp4 scheda.mp4 pezzi-finali.json ko/montaggio.txt; rm -f scheda.mp4; fi
+            node lungo/controllo-video.js muto.mp4 || true
+            node lungo/scritta.js controlla lavoro/copione.json tempi.json muto.mp4 > /tmp/sc.log || { cat /tmp/sc.log; mkdir -p ko; sed -n 's/^DIFETTO: //p' /tmp/sc.log | head -5 > ko/montaggio.txt; exit 1; }   # chiesta e non visibile: il video si ferma
+            node lungo/palco.js controlla muto.mp4 tempi.json ko/montaggio.txt   # 28/12: tratti fermi e vuoti fermano ogni video, con o senza palco
+            # labbra: il riquadro del video finito contro la ripresa. La frase scritta in ko/ la riconosce K-Hub, che richiede il video una volta senza estratti
+            if [ "$(node -p "require('./scelta.json').veri")" = true ]; then node lungo/estratti.js immagini muto.mp4 lavoro/copione.json tempi.json "$VERI_DIR" || { rm -f muto.mp4; mkdir -p ko; echo 'frase vera fuori sincrono nel video finito: immagine' > ko/montaggio.txt; exit 1; }; fi
+          }
+          # 30/12: il video non si ferma mai per l avatar. Con una clip il primo giro è di prova: se qualcosa non va, labbra comprese, si toglie e si rimonta con la voce
+          if [ "$(node -p "(require('./tempi.json').avatar||[]).length")" != 0 ]; then
+            set +e; (set -e; monta; node avatar/nel-video.js immagini muto.mp4 lavoro/copione.json tempi.json avatar-clip || exit 9); R=$?; set -e
+            if [ $R != 0 ]; then
+              node avatar/nel-video.js togli tempi.json avatar-scelta.json "$([ $R = 9 ] && echo 'labbra non al loro posto nel video finito' || echo 'il montaggio con la clip non è riuscito')"
+              rm -rf ko prog mini muto.mp4 mini.mp4 scheda.mp4 miniatura.png pezzi-finali.json; monta
+            fi
+          else monta; fi
           rm -rf veri avatar-clip
           cp prog/capitoli.json prog/capitoli.txt prog/sottotitoli.srt .
           ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of compact muto.mp4
@@ -923,7 +933,7 @@ jobs:
           python tutorial/misura_tutorial.py lavoro/copione.json frasi mix uscita/video.mp4 2>&1 | grep -vE "Warning|warn|^\s|it/s\]|s/it\]"
           rm -f /tmp/tenuto.flac /tmp/t*.wav /tmp/w.wav /tmp/d.wav /tmp/rob.wav
           node lungo/estratti.js nota misura.json copione-chiesto.json mix/tempi.json veri-no.json scelta.json   # quali frasi vere ci sono, per la Nota di K-Hub
-          node avatar/nel-video.js nota misura.json avatar-scelta.json   # quali clip dell avatar ci sono: con etichetta_ai K-Hub accende quella di YouTube
+          node avatar/nel-video.js nota misura.json avatar-scelta.json || true   # quali clip dell avatar ci sono: con etichetta_ai K-Hub accende quella di YouTube
           python3 -c "import json, sys, os; d = json.load(open('misura.json')); ok = d['esito'] == 'PASSA'; os.makedirs('ko', exist_ok=True); ok or open('ko/finale.txt', 'w', encoding='utf-8').write(''.join(str(x) + chr(10) for x in d.get('non_passa', [])[:30])); sys.exit(0 if ok else 1)" || { [ -f ko/finale.txt ] && python3 tutorial/ko_sicuro.py lavoro/copione.json ko/finale.txt; exit 1; }
       - name: Nei difetti solo testi
         if: ${{ !cancelled() }}
