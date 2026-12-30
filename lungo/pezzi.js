@@ -67,7 +67,8 @@ const fineVoce = T => { const f = T.frasi[T.frasi.length - 1]; return f.voce ? f
  */
 function intere(P, cop, T, q) {
   const g = Object.assign({}, REGOLE, q || {}), I = Math.round(INTERA * FPS), minimo = MIN_PEZZO * FPS, fine = Math.round(fineVoce(T) * FPS);
-  const lunga = L => { let da = 0, m = 0; L.concat([{ f0: fine, f1: fine }]).forEach(p => { m = Math.max(m, p.f0 - da); da = Math.max(da, p.f1); }); return m; };
+  const schede = L => { let da = 0; const o = []; L.concat([{ f0: fine, f1: fine }]).forEach(p => { if (p.f0 > da) o.push([da, p.f0]); da = Math.max(da, p.f1); }); return o; };
+  const tetto = g.scheda * FPS - 40;   // la scheda allungata dal taglio: 15 fotogrammi per l uscita e 15 per l entrata spostate da bordi.js, 9 per l aria accanto a Dino
   const vere = L => new Set(L.filter(p => p.tipo === 'ripresa').map(p => p.id)).size;
   cop.scene.forEach((s, i) => {
     if (FERME.includes(s.tipo) || !T.scene[i]) return;
@@ -79,7 +80,7 @@ function intere(P, cop, T, q) {
     if (u.tipo === '3d') return;   // il suo momento cade sulla parola: non si taglia e non si sposta
     if (lim - u.f0 >= minimo) { u.f1 = lim; segna(u, cede); }
     else { const v = prec || dopo; if (!v) return; segna(v, u.f1 - u.f0); L.splice(k, 1); if (prec && prec.f1 > lim) { if (prec.tipo === '3d' || lim - prec.f0 < minimo) return; segna(prec, prec.f1 - lim); prec.f1 = lim; } }
-    const m = lunga(L); if ((m > lunga(P) && m + 27 > g.scheda * FPS) || vere(L) < Math.min(vere(P), g.riprese)) return;
+    const prima = schede(P).map(String); if (schede(L).some(x => !prima.includes(String(x)) && x[1] - x[0] > tetto) || vere(L) < Math.min(vere(P), g.riprese)) return;
     P.splice(0, P.length, ...L);
   });
 }
@@ -150,7 +151,7 @@ function prova() {
     as.deepStrictEqual(via([R(1, 1, 1), D(3, 3, 3)]), [[0, 132], [264, 396]], '3D: ne tagliata ne spostata'); as.deepStrictEqual(via([R(1, 2, 2), D(3, 3, 3)]), [[132, 264], [264, 396]], '3D dopo una ripresa: uguale');
     as.deepStrictEqual(via([D(1, 2, 2, 1), D(3, 3, 3)]), [[132, 264], [264, 396]], 'due 3D: niente taglio');
     // il taglio che romperebbe una regola si annulla: scheda oltre il massimo, riprese sotto il minimo
-    as.deepStrictEqual(via([R(3, 3, 3)], { scheda: 8.8 }), [[264, 333]], 'la scheda piu lunga, 8,8 s, c era gia'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 7.1 }), [[0, 132], [264, 333]], 'ci sta anche con l uscita spostata'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 6.9 }), [[0, 132], [264, 396]], 'non ci sta: annullato');
+    as.deepStrictEqual(via([R(3, 3, 3)], { scheda: 8.8 }), [[264, 333]], 'la scheda piu lunga, 8,8 s, c era gia'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 7.5 }), [[0, 132], [264, 333]], 'ci sta anche con l uscita spostata'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 6.9 }), [[0, 132], [264, 396]], 'non ci sta: annullato');
     const Tl = JSON.parse(JSON.stringify(T3)); Tl.scene[1].start = 13.2; as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 4.4 }, Object.assign(Tl, { frasi: T3.frasi.slice(0, 3).concat([{ start: 13.2, dur: 5.8, voce: [13.2, 17] }]) })), [[0, 132], [264, 396]], 'scheda di 5,9 s: annullato');
     // la scena dopo apre con una ripresa: niente buco piu corto di 2,1 s
     via([R(1, 1, 1), R(3, 3, 3), R(4, 4, 4)]).forEach((p, i, L) => { if (i) as.ok(p[0] === L[i - 1][1] || p[0] - L[i - 1][1] >= 63, JSON.stringify(L)); });
