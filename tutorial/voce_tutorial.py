@@ -212,9 +212,14 @@ def main(cop_f, parte, parti, rif, uscita):
     tempi_mix = json.load(open(os.path.join(os.environ['SOTTO_MIX'], 'tempi.json')))['frasi'] if sotto else []
     asc = Raccolta(wm)   # 25/12: parole su cui cadono le prese, per frasi_riparate di misura.json (K-Hub)
     t0, extra, giri_fatti = time.time(), 0, []
-    for i in mie:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
-        migliore, cadute, fatte, primo_rv = None, 0, 0, None
-        for giro in range(GIRI_SOTTO if i in sotto else GIRI if scegli else 2):
+    # 30/12: una frase a posto tranne lo scatto aspetta in fondo alla fila, con la sua presa: i giri in piu e i minuti della parte vanno prima
+    # alle frasi capite male, come se la misura dello scatto non ci fosse
+    fila, rinviate = list(mie), {}
+    for i in fila:   # 23/12 sera: la generazione di produzione V.genera (pulisci_bordi, scarto delle prese con lo scatto), mai una copia
+        ripresa = i in rinviate; migliore, cadute, fatte, primo_rv, da_giro = rinviate.pop(i, (None, 0, 0, None, 0))
+        for giro in range(da_giro, GIRI_SOTTO if i in sotto else GIRI if scegli else 2):
+            if migliore and migliore['solo_scatto'] and not ripresa:
+                rinviate[i] = (migliore, cadute, fatte, primo_rv, giro); fila.append(i); break
             if giro:   # 24/12: tetto dei rifacimenti della parte, cosi il passo resta nel suo timeout
                 solo_sm = bool(migliore) and migliore['chiave'][0] and migliore['chiave'][1]   # tutto a posto, si cerca solo piu somiglianza
                 if solo_sm and giro >= GIRI_SOLO_SM:
@@ -252,11 +257,12 @@ def main(cop_f, parte, parti, rif, uscita):
             chiave = scelta(sm, ok, capita, unita, mv, eg, tiene, sporca, scatto)
             passa = ok and capita and unita and tiene and (not scegli or sm >= 0.56)
             if not migliore or sostituisce(chiave, migliore['chiave'], primo_rv is not None, passa, mv, migliore['mv']):
-                migliore = dict(chiave=chiave, sm=sm, voto=vg, rv=rv, mv=mv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, scatto=scatto, conta=V.conta(tutte[i], sentito))
+                migliore = dict(chiave=chiave, solo_scatto=bool(sporca) and sm >= 0.48 and presa_ok(pt, fo, CM.VICINO_PIATTO) and capita and unita and tiene, sm=sm, voto=vg, rv=rv, mv=mv, ok=ok, capita=capita, unita=unita, tiene=tiene, du=du, eg=eg, pt=pt, fo=fo, scatto=scatto, conta=V.conta(tutte[i], sentito))
                 V.shutil.copyfile(clip[0], os.path.join(uscita, f'f-{i}.wav'))
             if basta(ok and capita and unita and tiene, not scegli or sm >= 0.56, mv, fatte): break
             if ok and capita and unita and tiene and (not scegli or sm >= 0.56) and primo_rv is None: primo_rv = mv   # presa in piu per la rilettura
             if primo_rv is not None and fatte >= 2: break   # una presa in piu al massimo, anche se non passa: resta la prima
+        if i in rinviate: continue   # si riprende dopo le altre
         giri_fatti.append(fatte)
         if primo_rv is not None and migliore:   # 25/12 (audit): da guardare sul prossimo lungo, se la presa in piu serve davvero
             print(f'frase {i + 1}: voto {primo_rv:.2f} (il piu basso fra genera e rilettura) sotto {RV_COMODO}, ' + (f'presa in piu {migliore["mv"]:.2f}, tenuta la seconda' if fatte >= 2 and migliore['mv'] != primo_rv

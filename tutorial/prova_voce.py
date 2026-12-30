@@ -114,6 +114,13 @@ def main(percorso):
     assert 'frase 1 giro 2:' in t and 'frase 1 giro 3:' not in t and 'frase 2 giro 2:' not in t and f'frase 3 giro {vt.GIRI}:' in t, t
     assert 'ricucito coda' in t and 'AVVISO: frase 3' in t, t
     mis = [CM.scatti_presa(os.path.join(out, f'f-{i}.wav'))['corpo'][0] for i in range(3)]; assert max(mis[:2]) <= CM.SCATTO_PRESA < CM.SCATTO_MAX < mis[2], mis
+    # 30/12: lo scatto non toglie giri a una frase capita male che viene dopo. Con 5 giri in piu per la parte la mai capita li ha tutti, come
+    # senza la misura nuova; quella con lo scatto si riprende per ultima e resta la sua presa
+    giri.clear(); prima, vt.GIRI_EXTRA_MAX = vt.GIRI_EXTRA_MAX, 5
+    out, t = esegui(vt, [ROTTA, TERZA], 'uscita-conto'); vt.GIRI_EXTRA_MAX = prima
+    assert f'frase 2 giro {vt.GIRI}:' in t, 'lo scatto ha tolto giri alla frase capita male'
+    assert 'frase 1 giro 2:' not in t and 'frase 1: tetto dei rifacimenti' in t and t.index('frase 1: tetto') > t.index(f'frase 2 giro {vt.GIRI}:'), t
+    assert os.path.exists(os.path.join(out, 'f-0.wav')) and json.load(open(os.path.join(out, 'voti-0.json'))) == {'0': 1.0, '1': 1.0}
     # secondo tentativo sotto RV_COMODO: uno solo, tenuto solo se il minimo dei due voti e davvero piu alto; sotto 0,90 fino a GIRI
     giri.clear(); out, t = esegui(vt, list(MARGINE), 'uscita-margine')
     for i, (_, sec, n) in enumerate(MARGINE.values()):
