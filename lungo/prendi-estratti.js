@@ -8,6 +8,7 @@
  *
  * Un estratto che non arriva non ferma il video: tre tentativi a venti secondi, poi quella frase resta alla voce e il log dice quale e perche.
  *   node lungo/prendi-estratti.js <cartella>                          scrive <cartella>/<id>.mp4, solo nel lavoro
+ *   node lungo/prendi-estratti.js <cartella> avatar                   solo le clip dell avatar (id AV...)
  *   node lungo/prendi-estratti.js cifra <ripresa> <id> <chiave.pem> <uscita>   sul PC, con la chiave PUBBLICA; stampa byte e impronta
  *   node lungo/prendi-estratti.js --prova                             senza rete, con un sito finto
  */
@@ -18,6 +19,7 @@ const SITO = 'https://www.kore77.com/api/estratto', TENTATIVI = 3, PAUSA = 20000
 const SEGNO = Buffer.from('KE1\n'), RSA = 256, IV = 12, TAG = 16;
 const OAEP = { padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, ESA = /^[0-9a-f]{64}$/;
 const sha = b => crypto.createHash('sha256').update(b).digest('hex'), attesa = ms => new Promise(r => setTimeout(r, ms));
+const DI_AVATAR = /^(AV.*|aspetto|voce)$/, OPZ = { sito: SITO, pausa: PAUSA, tempo: TEMPO, tutto: TUTTO };
 class No extends Error {}
 
 /** KE1, chiave AES chiusa con RSA, iv, dati, firma. L id e legato al contenuto: una ripresa non puo prendere il posto di un altra. */
@@ -49,9 +51,11 @@ async function scarica(x, opz) {
     return b;
   } catch (e) { throw e instanceof No ? e : new No('rete'); }
 }
-async function prendi(dir, dati, chiave, opz) {
+/** scegli: quali id ritirare. Senza, tutti tranne le clip dell avatar (AV..., aspetto, voce), che hanno la loro strada (avatar/, 30/12). */
+async function prendi(dir, dati, chiave, opz, scegli) {
   let e, messi = 0;
   try { e = apri(dati, chiave).e; } catch (err) { console.log('estratti: busta non aperta, resta la voce'); return 0; }
+  e = e.filter(x => (scegli || (id => !DI_AVATAR.test(id)))(String(x && x.id)));
   if (!e.length) { console.log('estratti: nessuno da ritirare'); return 0; }
   fs.mkdirSync(dir, { recursive: true });
   const visti = {}, fine = Date.now() + opz.tutto;   // il passo del workflow dura 6 minuti: ci si ferma prima, cosi il log dice chi manca
@@ -126,7 +130,7 @@ if (require.main === module) {
   } else {
     const chiave = process.env.CHIAVE || ''; delete process.env.CHIAVE;
     let d = null; try { d = datiEvento(); } catch (e) { /* busta non aperta */ }
-    prendi(a[0] || 'veri', d, chiave, { sito: SITO, pausa: PAUSA, tempo: TEMPO, tutto: TUTTO }).catch(() => console.log('estratti: errore, resta la voce'));
+    prendi(a[0] || 'veri', d, chiave, OPZ, a[1] === 'avatar' ? id => /^AV/.test(id) : null).catch(() => console.log('estratti: errore, resta la voce'));
   }
 }
-module.exports = { cifra, decifra };
+module.exports = { cifra, decifra, prendi, OPZ };

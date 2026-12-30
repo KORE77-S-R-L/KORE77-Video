@@ -10,6 +10,11 @@ const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
 const TESTO_OK = /^[A-Za-z0-9\u00C0-\u017F][A-Za-z0-9\u00C0-\u017F .,]{2,59}$/, DURA = 6, MINIMO = 5, ARIA = 0.3;
 const BOX = { x: 1100, y: 20, w: 760, h: 88 };   // 54 px: si legge anche sul telefono in verticale (un video 16:9 e largo 390 px). In alto a destra: a sinistra c e il capitolo, in basso a destra il cerchio di Dino, i titoli partono da 120
+const conAvatar = (T, tt) => {   // 30/12: sopra ogni clip dell avatar la scritta c e sempre, oltre ai 6 secondi iniziali
+  if (!Array.isArray(T.avatar) || !T.avatar.length) return tt;
+  const p = tt.concat(T.avatar.map(x => (T.frasi || [])[x.n - 1]).filter(Boolean).map(f => [r2(f.start), r2(f.start + f.dur)])).sort((a, b) => a[0] - b[0]), out = [];
+  p.forEach(x => { const u = out[out.length - 1]; if (u && x[0] <= u[1] + 0.5) u[1] = Math.max(u[1], x[1]); else out.push(x.slice()); }); return out;
+};
 const r2 = x => Math.round(x * 100) / 100, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** Tratti [da, a] in cui la scritta si vede: 6 secondi in tutto fra le frasi clonate, a partire dalla prima. */
@@ -33,7 +38,7 @@ function html(testo, tt) {
 function metti(cop, T, prog) {
   if (!cop.scritta_ai) return [];
   if (!TESTO_OK.test(cop.scritta_ai)) throw new Error('scritta_ai non valida');
-  const f = path.join(prog, 'index.html'), h = fs.readFileSync(f, 'utf8'), tt = tratti(T); if (!tt.length) return [];
+  const f = path.join(prog, 'index.html'), h = fs.readFileSync(f, 'utf8'), tt = conAvatar(T, tratti(T)); if (!tt.length) return [];
   if (h.indexOf('scritta-ai-0') >= 0) throw new Error('scritta gia messa');
   const m = h.match(/<div id="root"[^>]*>/); if (!m) throw new Error('pagina senza root');
   fs.writeFileSync(f, h.replace(m[0], () => m[0] + '\n' + html(cop.scritta_ai, tt))); return tt;
@@ -42,7 +47,7 @@ function metti(cop, T, prog) {
 function vista(px) { let ch = 0, sc = 0; for (const p of px) { if (p > 200) ch++; else if (p < 45) sc++; } return ch / px.length > 0.06 && sc / px.length > 0.4; }
 function controlla(cop, T, video) {
   if (!cop.scritta_ai) return [];
-  const ko = [], tt = tratti(T), tot = tt.reduce((s, x) => s + x[1] - x[0], 0);
+  const ko = [], tt = conAvatar(T, tratti(T)), tot = tt.reduce((s, x) => s + x[1] - x[0], 0);
   if (tt.length && tot < MINIMO) ko.push('scritta della voce: solo ' + r2(tot) + ' secondi');
   tt.forEach(([da, a]) => { const w = 300, r = spawnSync(process.env.FFMPEG || 'ffmpeg', ['-nostdin', '-v', 'error', '-ss', String(r2((da + a) / 2)), '-i', video, '-frames:v', '1', '-vf', `crop=${w}:${BOX.h - 16}:${BOX.x + BOX.w - w - 24}:${BOX.y + 8},format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
     if (r.status !== 0 || !r.stdout.length || !vista(r.stdout)) ko.push('scritta della voce non visibile a ' + r2((da + a) / 2) + ' s'); });
@@ -73,4 +78,4 @@ if (require.main === module) {
   else if (c === 'controlla') { const ko = controlla(jl(copF), jl(temF), dove); ko.forEach(k => console.log('DIFETTO: ' + k)); process.exit(ko.length ? 1 : 0); }
   else { console.error('uso: metti | controlla | --prova'); process.exit(2); }
 }
-module.exports = { TESTO_OK, tratti, metti, controlla };
+module.exports = { TESTO_OK, tratti, conAvatar, metti, controlla };

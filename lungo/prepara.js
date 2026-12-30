@@ -79,7 +79,8 @@ function prepara(dati) {
   if (ko.length) return { ko };
   const copione = Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}, metodo === 5 ? { metodo: 5 } : {}), veri = separaVeri(copione, BL.consegnaOk(dati.consegna) || fs.existsSync(path.join(__dirname, 'consegna.pub')));
   if (metodo !== 5) delete copione.metodo;   // si accende solo da voce.metodo, mai dal copione
-  return { id, tono, voce5: metodo === 5, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione, veri, media, regia };
+  const avatar = require('../avatar/nel-video.js').chiesti(dati, [].concat(...copione.scene.map(s => s.frasi || [])).length, BL.consegnaOk(dati.consegna));   // 30/12
+  return { avatar, tieni: dati.tieni_frasi === true || dati.solo_voce === true, soloVoce: dati.solo_voce === true, id, tono, voce5: metodo === 5, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione, veri, media, regia };
 }
 
 function main() {
@@ -99,8 +100,9 @@ function main() {
   if (p.veri.length) fs.writeFileSync(path.join(dir, 'veri.json'), JSON.stringify(p.veri));
   fs.writeFileSync(path.join(dir, 'media.tsv'), p.media.map(x => `${x.scena}\t${x.candidato}\t${x.tipo}\t${x.url}`).join('\n') + (p.media.length ? '\n' : ''));
   fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, candidato: x.candidato, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
+  if (p.avatar) fs.writeFileSync(path.join(dir, 'avatar.json'), JSON.stringify(p.avatar));   // numeri di frase e id, niente di riservato
   if (p.regia) fs.writeFileSync(path.join(dir, 'regia.json'), JSON.stringify(p.regia));
-  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n${p.voce5 ? 'voce5=true\n' : ''}`);
+  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n${p.voce5 ? 'voce5=true\n' : ''}${p.tieni ? 'tieni_frasi=true\n' : ''}${p.soloVoce ? 'solo_voce=true\n' : ''}`);
   const fr = [].concat(...p.copione.scene.map(s => s.frasi || []));
   console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media${p.regia ? `, ${p.regia.pezzi.length} riprese` : ''}, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}${p.voce5 ? ', voce nuova' : ''}`);
 }

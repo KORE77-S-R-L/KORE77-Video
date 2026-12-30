@@ -43,6 +43,7 @@ Molte funzioni si accendono solo dai dati inviati da K-Hub. Senza la richiesta, 
 | Scritta che dichiara la voce generata con AI | Quando i dati la chiedono |
 | Taglio veloce fra i punti del reel | Solo su richiesta |
 | Riprese di repertorio sopra le schede dei video lunghi | Spente finché non richieste |
+| Avatar: una frase con il volto, nel cerchio in basso a destra dei video lunghi | Spento finché non richiesto |
 | Scene 3D nostre fra le riprese dei video lunghi | Solo quando i dati le chiedono, al massimo due per video |
 
 I video lunghi sono narrati con voce sintetica. I file riservati viaggiano cifrati.
@@ -56,6 +57,57 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 - **Soglie di sempre.** Parole, scatti, fondo, somiglianza e misura finale non cambiano. Una frase senza una presa valida ferma il video, con il motivo: la voce di prima non la sostituisce mai.
 - **Pause.** Dipendono da come si parla: più corte prima di "ma" o fra due frasi brevi, più lunghe dopo una domanda o a fine scena, mai due uguali di fila (`tutorial/pause5.py`).
 - **Segreti.** L'ambiente GitHub `voce-5` oggi non esiste: va creato, limitato a `main`, prima di accendere il metodo. Conterrà i segreti della voce, che vede solo il passo che esegue `video/riferimento.py`.
+
+### Avatar
+
+Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sintetica. Va solo nel cerchio dei video lunghi. La crea `avatar.yml`, il calcolo lo fa una sessione gratuita di Kaggle.
+
+**Giro.**
+
+1. K-Hub lancia `video-lungo.yml` con `solo_voce: true`: le frasi finite restano, cifrate, nell'artefatto `frasi-pronte` (7 giorni).
+2. K-Hub lancia `avatar.yml` con quel run, il numero della frase e un fotogramma. Ne nascono due versioni: i controlli scelgono la migliore o le bocciano, e la clip va nel Drive privato, cifrata.
+3. K-Hub rilancia `video-lungo.yml` con `frasi_da` e `avatar`. Se una clip non arriva o non va bene, il video esce con la sola voce.
+
+**Lancio di `avatar.yml`.** Un solo input `dati`, in JSON. L'elenco completo dei campi è in cima al workflow.
+
+| Campo | Che cos'è |
+| --- | --- |
+| `id` | Uno per clip. Se è già riuscito non si rifà |
+| `clip` | `AV` più 1-18 caratteri: è legato al file cifrato |
+| `consegna` | Busta cifrata: dove mandare `avatar.ke1` e da dove prendere `aspetto` (e `voce`, se non c'è un run) |
+| `voce` | `{ run, frase }`, frase da 1 |
+| `seme`, `tetto_ore` | Facoltativi: numero di partenza e ore massime a settimana (12) |
+
+**Risposta.** Artefatto `avatar-<id>` con `esito.json`, anche dopo un errore o un annullamento, e `foglietto.json` se la clip è stata consegnata.
+
+| `codice` | Significato | `riprova` |
+| --- | --- | --- |
+| `ok` | Clip consegnata | mai |
+| `dati`, `configurazione`, `privato` | Da sistemare a mano | mai |
+| `doppio` | Clip già fatta con questo id | mai |
+| `quota` | Ore della settimana finite | dalla data `rinnovo_ore` |
+| `ingresso`, `consegna` | File non arrivati | subito |
+| `bocciata` | Nessuna versione passa i controlli | subito, con un altro `seme` e un altro `id` |
+| `coda`, `chiave`, `calcolo`, `kaggle`, `annullato`, `errore` | Kaggle, rete o imprevisti | domani |
+
+**Nel video.** `video-lungo.yml` accetta `avatar: { etichetta_ai: true, clip: [{ frase, id }] }`, con i file nella busta della consegna. Regole in `avatar/nel-video.js` e `avatar/limiti.json`:
+
+- al massimo 2 clip per video, fino a 9 secondi, 512x512;
+- etichetta AI obbligatoria: serve `etichetta_ai`, e `scritta_ai` deve nominare il volto, per esempio "Volto e voce generati con AI". La scritta resta visibile per tutta la clip;
+- la voce del video deve essere proprio quella della clip, e le labbra si ricontrollano nel video finito;
+- mai al posto di una ripresa vera. Il divieto di mostrare una ripresa vera sulla voce ricreata resta in `lungo/veri.js`.
+
+L'esito del video ha `avatar: { messi, motivi, etichetta_ai }`.
+
+**Riservatezza.**
+
+- Fotogramma e voce arrivano su Kaggle cifrati, con una chiave nuova a ogni lancio. Kernel e dataset sono privati: lo si verifica prima di caricare e si cancellano alla fine, sempre.
+- La chiave si chiude con un certificato che nasce nella memoria della sessione. Passa per una release temporanea di questo repository, tolta appena letta e comunque entro 15 minuti.
+- Il certificato si legge solo dal log del nostro kernel, con l'accesso al conto e con la sigla di quel lancio. Chi scarica la release trova una busta che non può aprire.
+- Il lavoro che scrive nel repository non ha segreti e non usa programmi di terzi.
+- Durante il calcolo volto e voce sono in chiaro nella macchina di Kaggle. Non si può evitare.
+
+**Segreti.** Ambiente GitHub `avatar`, limitato a `main`, con il solo `KAGGLE_TOKEN`. Va creato prima del primo lancio.
 
 ### Scatti nella voce dei video lunghi
 
@@ -84,6 +136,11 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 - Fine di una scheda: se la scheda si è già vista a metà, negli ultimi 2,1 secondi della sua scena torna intera. La ripresa che la copriva si accorcia o cade; il taglio si annulla se romperebbe un'altra regola. Le scene 3D non si tagliano e non si spostano.
 - `controllo*.js`, `scene-finite.js` (controlli), `privata.sh` (consegna privata).
 
+**`avatar/`: una frase con il volto**
+
+- `ponte.js` (Kaggle), `sessione.py` (il calcolo), `chiave.js` (passaggio della chiave), `ingresso.js` e `consegna.js` (file cifrati), `misura.py` e `soglie.json` (controlli), `nel-video.js` (montaggio), `esiti.js` (codici per K-Hub).
+- Prove: `prova.js` e `prova-montaggio.js`, con volto, rete e Kaggle finti (`finto/`).
+
 **`tutorial/`: audio dei video lunghi**
 
 - Voce, mix con la musica, riparazione delle frasi venute male e misure sul suono (script Python e shell). Una frase capita male solo con la musica sotto si rilegge altre due volte prima di essere bocciata, con la stessa soglia.
@@ -94,6 +151,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 | --- | --- |
 | `video.yml` | Reel, storia, varianti e video del sito |
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
+| `avatar.yml` | Una frase con il volto, calcolata su Kaggle. Su push e PR solo le prove |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
 | `taratura.yml` | Affina la pronuncia delle parole difficili |
 | `consegna-prova.yml` | Collauda la consegna privata con file finti |
@@ -136,6 +194,7 @@ node lungo/controllo.js --prova
 node lungo/pezzi.js --prova
 node lungo/prova-artefatti.js
 node lungo/prova-voce5.js
+node avatar/prova.js             # alcuni minuti
 ```
 
 Le prove che disegnano o montano davvero chiedono anche:
@@ -158,6 +217,7 @@ Le musiche in locale restano cifrate. I passi esatti e le versioni fanno fede ne
 Il repository è pubblico, quindi gli artefatti durano poco.
 
 - Video, audio, dati di lavoro e consegne: **1 giorno**. K-Hub li scarica e poi li cancella.
+- Frasi finite per l'avatar e per un secondo montaggio, cifrate e solo se richieste: **7 giorni**. Ricordo delle clip riuscite, solo l'esito: **14 giorni**.
 - Rapporti sui controlli non superati (solo motivi, numeri e testi tecnici) e fogli delle prove: **3 giorni**.
 
 ## Fonti e licenze
@@ -166,6 +226,7 @@ Il repository è pubblico, quindi gli artefatti durano poco.
 - **Musiche e clip**: [Pixabay](https://pixabay.com/service/license-summary/). La licenza non permette di ridistribuire i file da soli. Per questo le musiche nel repository sono **cifrate** e si aprono solo durante il montaggio. Autore e pagina di ogni traccia sono nel file `.json` accanto. Le clip non sono nel repository: si scaricano al momento.
 - **Riprese dei video lunghi**: arrivano da Pixabay e, se acceso in K-Hub, da [Coverr](https://coverr.co). Da Coverr solo da `storage.coverr.co` e `cdn.coverr.co`, con gli indirizzi firmati cifrati nei dati del lancio e aperti in memoria da `lungo/coverr.js`, mai nei log o negli artefatti. Il credito è nella descrizione del video.
 - **Scene 3D** in `lungo/scene-3d/`: fatte da KORE77 con Blender, geometria nostra e nessuna risorsa di terzi oltre al carattere Montserrat (SIL OFL 1.1). Prezzi e nomi dei paesi sono di esempio.
+- **Avatar**: InfiniteTalk, Wan 2.1, lightx2v e SFace (Apache 2.0), wav2vec2 e YuNet (MIT), MediaPipe (Apache 2.0), ComfyUI (GPL-3.0, usato nella sessione e non distribuito).
 - **Font** Montserrat, Inter e JetBrains Mono: licenze in `video/font/`.
 - **Foto di terzi**: valgono le loro licenze, elencate in [`video/foto/FONTI.md`](video/foto/FONTI.md).
 

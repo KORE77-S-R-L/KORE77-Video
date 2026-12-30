@@ -91,8 +91,8 @@ function foto(f, filtro, da, t) { const b = ff([].concat(da != null ? ['-ss', da
 const diff2 = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return s / a.length; };
 /** Labbra (audit, 26/12): in tre punti della frase, 5 fotogrammi l uno, il riquadro del video deve somigliare di piu alla ripresa dello stesso istante che a
  *  quella di prima o di dopo. Il montaggio va a 30 al secondo, la ripresa a 25: scarto ammesso un fotogramma. Vuoto se va bene. */
-function immagine(video, ripresa, start, d) {
-  const Q = VE.CONFRONTO, FV = 30, FR = 25, C = foto(ripresa, `fps=${FR},${Q.ripresa}`), k0 = Math.ceil(start * FV - 1e-6);
+function immagine(video, ripresa, start, d, dove) {
+  const Q = dove || VE.CONFRONTO, FV = 30, FR = 25, C = foto(ripresa, `fps=${FR},${Q.ripresa}`), k0 = Math.ceil(start * FV - 1e-6);
   const V = foto(video, `fps=${FV},${Q.video}`, (k0 - 0.5) / FV, d), male = [];
   [0.15, 0.5, 0.8].forEach((p, i) => {
     const j0 = Math.floor(p * V.length), err = {};

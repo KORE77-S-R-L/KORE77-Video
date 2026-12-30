@@ -14,7 +14,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const BASE = 'https://www.googleapis.com/upload/drive/v3/files';
 const FOGLIETTO = 'foglietto.json', RESTO = 'resto.zip';
-const NOMI = /^(storia|video|(reel|reel-45|reel-tt)(-voce)?|reel-tt-suono)\.mp4$|^resto\.zip$/;
+const NOMI = /^(storia|video|(reel|reel-45|reel-tt)(-voce)?|reel-tt-suono)\.mp4$|^resto\.zip$|^avatar\.ke1$/;
 const ID_RE = /^[A-Za-z0-9_-]{20,600}$/, LANCIO_RE = /^[0-9a-f]{32}$/, TENTATIVI = 6;
 
 class Fermo extends Error {}

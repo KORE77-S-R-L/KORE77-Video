@@ -47,7 +47,7 @@ function monta(schedaF, cop, T, regia, dir, out) {
   const scritta = String(cop.scritta_ai || ''); if (scritta && !SC.TESTO_OK.test(scritta)) return { ko: ['scritta_ai non valida'] };
   const W = fs.mkdtempSync(path.join(os.tmpdir(), 'sopra-')), qui = process.cwd(), sch = path.resolve(schedaF), fuori = path.resolve(out);
   try {
-    fs.copyFileSync(path.join(__dirname, '..', 'video', 'font', 'Inter-Bold.otf'), path.join(W, 'f.otf')); fs.writeFileSync(path.join(W, 'g.txt'), catena(P, scritta, scritta ? SC.tratti(T) : [])); process.chdir(W);   // il filtro in un file: con 40 pezzi supera la riga di comando di Windows
+    fs.copyFileSync(path.join(__dirname, '..', 'video', 'font', 'Inter-Bold.otf'), path.join(W, 'f.otf')); fs.writeFileSync(path.join(W, 'g.txt'), catena(P, scritta, scritta ? SC.conAvatar(T, SC.tratti(T)) : [])); process.chdir(W);   // il filtro in un file: con 40 pezzi supera la riga di comando di Windows
     ff(['-i', sch].concat(...P.map(p => ['-i', p.file]), [FC, 'g.txt', '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '15', '-map_metadata', '-1', '-movflags', '+faststart', fuori]));
   } finally { process.chdir(qui); fs.rmSync(W, { recursive: true, force: true }); }
   P.forEach(p => { delete p.file; }); return { ko, pezzi: P, quota: r.quota };

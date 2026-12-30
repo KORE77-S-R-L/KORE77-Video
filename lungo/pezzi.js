@@ -104,7 +104,7 @@ function colloca(regia, cop, T) {
     if (resta && margine(q) - (q.f1 - q.f0) >= resta) q.f0 = p.f1; else if (resta) { const via = Math.ceil(MIN_SCHEDA * FPS) - resta; if (p.f1 - p.f0 - via >= MIN_PEZZO * FPS) p.f1 -= via; else ko.push(`scheda di ${(resta / FPS).toFixed(1)} s fra ${p.n} e ${q.n}`); }
   });
   intere(P, cop, T, regia.regole);
-  const veri = (Array.isArray(T.veri) ? T.veri : []).map(v => T.frasi[v.n - 1]).filter(Boolean);
+  const veri = [].concat(Array.isArray(T.veri) ? T.veri : [], Array.isArray(T.avatar) ? T.avatar : []).map(v => T.frasi[v.n - 1]).filter(Boolean);
   // accanto a una frase vera di Dino il pezzo lascia 0,3 s; se ci sta sopra, piu sotto si ferma tutto
   veri.forEach(f => P.forEach(p => { const a = Math.floor((f.start - 0.3) * FPS), b = Math.ceil((f.start + f.dur + 0.3) * FPS); if (p.f0 < a && p.f1 > a && p.f1 <= (f.start + 0.05) * FPS) p.f1 = a; if (p.f1 > b && p.f0 < b && p.f0 >= (f.start + f.dur - 0.05) * FPS) p.f0 = b; }));
   P.forEach(p => {

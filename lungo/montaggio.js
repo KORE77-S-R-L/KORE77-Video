@@ -25,6 +25,7 @@ const path = require('path');
 
 const MO = require('./mostra.js');
 const VE = require('./veri.js');
+const AV = require('../avatar/nel-video.js');
 const SK = require('./schede.js');
 let W = 1920, H = 1080;
 const FPS = 30;
@@ -149,7 +150,7 @@ function main() {
 
   const mo = MO.scegli(cop, T), conMostra = Object.keys(mo.ok).length > 0, tema = cop.tema || 'notte', scaletta = [], colonna = MO.colonne(cop, mo), scritte = MO.scritte(cop, mo.ok), parti = [];
   if (conMostra) MO.font(assets);
-  const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri')), fineMostra = {};   // frasi vere di Dino: solo dove l audio e gia il suo
+  const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri')), av = AV.scegli(cop, T, process.env.AVATAR_DIR || path.join(qui, 'avatar')), fineMostra = {};   // frasi vere: solo dove l audio e gia il suo
   // con la regia (riprese sopra le schede) si usano le schede nuove (lungo/schede.js); senza, tutto come sempre
   const nuove = !cop.tema && !conMostra && fs.existsSync(path.join(qui, 'regia.json')), disegni = [], coperti = nuove ? (r => { try { return (r.pezzi ? require('./pezzi.js').colloca(r, cop, T).pezzi : []).map(p => [p.f0 / 30, p.f1 / 30]); } catch (e) { return []; } })(JSON.parse(fs.readFileSync(path.join(qui, 'regia.json'), 'utf8'))) : [];
   let nf = 0, capitolo = null;
@@ -169,7 +170,7 @@ function main() {
     // finale con le immagini: restano fino a marchio e indirizzo, che entrano con l ultima parola (il cuore dura 3 s e non 4)
     const marchio = mo.ok[i] && s.tipo === 'finale' ? MO.fineImmagini(cop, T, i) : null;
     if (mo.ok[i]) fineMostra[i] = marchio || fineSc;
-    if (mo.ok[i]) { MO.disegna({ stringi: VE.STRINGI, veri: ve.ok.filter(x => x.scena === i + 1).map(x => [x.f.start, x.f.start + x.d]), s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, scritte, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(sc.start), a: r2(marchio || fineSc) }); if (marchio == null) return; }
+    if (mo.ok[i]) { MO.disegna({ stringi: VE.STRINGI, veri: ve.ok.concat(av).filter(x => x.scena === i + 1).map(x => [x.f.start, x.f.start + x.d]), s, i, F, sc, fine: marchio || fineSc, tema, media: path.join(qui, 'media'), assets, el, tl, scaletta, ripieghi: mo.ripieghi, scritte, colonna: !!colonna[i] }); if (colonna[i]) parti.push({ parte: colonna[i], scena: i + 1, da: r2(sc.start), a: r2(marchio || fineSc) }); if (marchio == null) return; }
     let h = '';
     if (media[i] && s.tipo !== 'capitolo' && s.tipo !== 'finale') {
       h += `<img class="foto" id="${id}-fo" src="${media[i]}"><div class="velo"></div>`;
@@ -311,8 +312,9 @@ function main() {
   if (!conMostra && !nuove) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
   if (!conMostra && !nuove) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:97;">`);
 
-  ve.ok.forEach(x => VE.disegna(x, { C, H, esc, corpo, el, tl, assets, sopra: x.f.start + x.d <= (fineMostra[x.scena - 1] || 0) + 0.01 })); mo.ripieghi.push(...ve.ripieghi);
+  ve.ok.concat(av).forEach(x => VE.disegna(x, { C, H, esc, corpo, el, tl, assets, sopra: x.f.start + x.d <= (fineMostra[x.scena - 1] || 0) + 0.01 })); mo.ripieghi.push(...ve.ripieghi);
   if (ve.ok.length) console.log('riprese di Dino: ' + ve.ok.map(x => `${x.e.id} alla frase ${x.n}`).join(', '));
+  if (av.length) console.log('avatar: ' + av.map(x => `${x.e.id} alla frase ${x.n}`).join(', '));
   if (conMostra || mo.ripieghi.length) {
     fs.writeFileSync(path.join(dir, 'scaletta.json'), JSON.stringify(scaletta, null, 1)); fs.writeFileSync(path.join(dir, 'ripieghi.json'), JSON.stringify(mo.ripieghi, null, 1));
     if (cop.colonna === true) fs.writeFileSync(path.join(dir, 'colonna.json'), JSON.stringify(parti, null, 1));   // secondi esatti in cui la colonna del volto e libera

@@ -22,7 +22,7 @@ const M = cop.musica[0], mu = path.join(R, 'video', 'musica');
 ff(['-f', 'lavfi', '-i', "aevalsrc='0.12*(sin(2*PI*220*t)+0.7*sin(2*PI*277.2*t)+0.5*sin(2*PI*329.6*t))':s=48000:d=120", '-c:a', 'libmp3lame', path.join(D, 'm.mp3')]);
 cifra(path.join(D, 'm.mp3'), path.join(mu, M + '.mp3.enc')); fs.writeFileSync(path.join(mu, M + '.json'), '{"bpm": 120, "da": 0}');
 const leggiPasso = altro ? eval('(' + passo.toString().replace("__dirname, '..'", 'RADICE') + ')') : passo;
-fs.writeFileSync(path.join(D, 'passo.sh'), leggiPasso('audio', 'Frasi, musica e mix', { 'needs.prepara.outputs.tono': '0.45,0.4' }));
+fs.writeFileSync(path.join(D, 'passo.sh'), leggiPasso('audio', 'Frasi, musica e mix', { 'needs.prepara.outputs.tono': '0.45,0.4', 'needs.prepara.outputs.tieni_frasi': '' }));
 
 function caso(rotte, nuova, inizi) {   // rotte: { frase da 1: presa }; nuova: la presa che esce dalla riparazione
   for (const x of ['frasi', 'mix', 'ko', 'lavoro', 'mix.enc', 'tempi.json']) fs.rmSync(path.join(R, x), { recursive: true, force: true });

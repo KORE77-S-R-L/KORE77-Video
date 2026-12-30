@@ -1,0 +1,326 @@
+name: Avatar (una frase con il volto)
+
+# Una clip di 1-9 secondi: un volto che dice una frase con la voce sintetica, per il cerchio dei video lunghi. K-Hub decide, qui si prepara, si
+# spedisce e si controlla, il calcolo lo fa una sessione gratuita di Kaggle. Niente viene pubblicato da qui. Spiegazione completa: README, Avatar.
+#
+# CONTRATTO CON K-HUB
+# Lancio: workflow_dispatch con un solo input "dati", JSON:
+#   id         "sito-lento-1", minuscole, cifre e trattini, 3-50. Uno per clip: lo stesso id non si rifà. Per un rifacimento voluto, un id nuovo
+#   clip       "AV" più 1-18 lettere, cifre, _ o -. Legato al file cifrato: è l id da usare poi nel montaggio
+#   consegna   busta cifrata come per i video (video/consegna.js): { v: 1, lancio, blocchi } con dentro { l, u, e }
+#                u: { "avatar.ke1": upload_id }                                    dove va la clip nel Drive privato
+#                e: [ { id: "aspetto", file, gettone, scadenza, sha256 },          file KE1 con id "aspetto": tar di foto.png (512x512), testo.txt
+#                                                                                  (descrizione per il calcolo) e riferimenti.json (impronte del volto)
+#                     { id: "voce", ... } ]                                        file KE1 con id "voce", solo se manca il campo voce
+#   voce       { run, frase }: frase (da 1) di un run di video-lungo.yml lanciato con tieni_frasi o solo_voce. In alternativa a e.voce
+#   seme       facoltativo, intero: le due versioni usano seme e seme + 11. Per un rifacimento va cambiato
+#   tetto_ore  facoltativo, 1-30, di serie 12: ore di Kaggle da usare al massimo in una settimana, contando anche gli altri lavori dell account
+#   { "solo_pulizia": true } da solo: toglie i resti di lanci vecchi e finisce
+# Risposta: artefatto avatar-<id> (1 giorno), c è anche dopo un errore o un annullamento:
+#   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova, passo, clip, ore, rinnovo_ore, misure, pulito }
+#   foglietto.json  solo con ok: { v, lancio, esito, file: { "avatar.ke1": { byte, sha256 } } }, come per gli altri video
+#   codice: ok, dati, doppio, configurazione, ingresso, quota, privato, kaggle, coda, chiave, calcolo, bocciata, consegna, annullato, errore
+#   riprova: mai, subito, domani, rinnovo (dalla data rinnovo_ore). motivo è una frase da mostrare così com è
+# Senza artefatto: dati illeggibili (artefatto avatar-senza-id) o run annullato prima di partire. Uno alla volta: un secondo lancio aspetta, un terzo
+# annulla quello che aspetta, e il guardiano toglie chi aspetta da più di 60 minuti. K-Hub ne lanci uno solo e guardi l esito prima del prossimo.
+#
+# SEGRETI: KAGGLE_TOKEN nell ambiente avatar, limitato a main. CONSEGNA_CHIAVE e VOCE_CHIAVE ci sono già.
+on:
+  workflow_dispatch:
+    inputs:
+      dati:
+        description: 'Dati di K-Hub in JSON (contratto in cima al file)'
+        required: true
+  push:
+    paths: ['avatar/**', '.github/workflows/avatar.yml', 'video/consegna.js', 'lungo/prendi-estratti.js']
+  pull_request:
+    paths: ['avatar/**', '.github/workflows/avatar.yml', 'video/consegna.js', 'lungo/prendi-estratti.js']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avatar-${{ github.event_name == 'workflow_dispatch' && 'lancio' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  collaudo:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Prove con volto, rete e Kaggle finti
+        run: |
+          python avatar/misura.py --prova
+          node avatar/prova.js
+          node avatar/prova-montaggio.js
+      - name: La riga di comando di Kaggle si installa con le impronte
+        run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt && KAGGLE_API_TOKEN=finto kaggle --version
+
+  prepara:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: avatar
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      id: ${{ steps.dati.outputs.id }}
+      clip: ${{ steps.dati.outputs.clip }}
+      run: ${{ steps.dati.outputs.run }}
+      frase: ${{ steps.dati.outputs.frase }}
+      pulizia: ${{ steps.dati.outputs.pulizia }}
+      ore_prima: ${{ steps.quota.outputs.ore_prima }}
+      rinnovo: ${{ steps.quota.outputs.rinnovo }}
+      codice: ${{ steps.dati.outputs.codice || steps.doppio.outputs.codice || steps.busta.outputs.codice || steps.quota.outputs.codice }}
+      motivo: ${{ steps.dati.outputs.motivo || steps.doppio.outputs.motivo || steps.busta.outputs.motivo || steps.quota.outputs.motivo }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # dati letti dal file dell evento e mai da variabili d ambiente: GitHub le stampa nel log
+      - name: Dati di K-Hub
+        id: dati
+        run: node avatar/dati.js
+      - name: Clip già fatta
+        id: doppio
+        if: steps.dati.outputs.pulizia != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID_LANCIO: ${{ steps.dati.outputs.id }}
+        run: node avatar/doppio.js
+      - name: Indirizzi della consegna
+        id: busta
+        if: steps.dati.outputs.pulizia != 'true'
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: |
+          mkdir -p /tmp/cc; node video/consegna.js controlla /tmp/cc || { printf 'codice=dati\nmotivo=La busta della consegna non si apre.\n' >> "$GITHUB_OUTPUT"; exit 1; }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Riga di comando di Kaggle
+        run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt
+      - name: Ore rimaste e resti di lanci vecchi
+        id: quota
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
+        run: node avatar/ponte.js quota
+
+  lancia:
+    needs: prepara
+    if: needs.prepara.outputs.pulizia != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350   # coda di Kaggle fino a 5 ore (avatar/limiti.json); il guardiano legge questo numero
+    environment: avatar
+    permissions:
+      contents: read
+      actions: read   # la voce di un run di video-lungo.yml
+    outputs:
+      busta: ${{ steps.spedisci.outputs.busta }}
+      codice: ${{ steps.voce.outputs.codice || steps.ingresso.outputs.codice || steps.spedisci.outputs.codice }}
+      motivo: ${{ steps.voce.outputs.motivo || steps.ingresso.outputs.motivo || steps.spedisci.outputs.motivo }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.run != ''
+        continue-on-error: true   # il motivo lo dà il passo dopo
+        with:
+          name: frasi-pronte
+          path: frasi-pronte
+          run-id: ${{ needs.prepara.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Voce del video
+        id: voce
+        if: needs.prepara.outputs.run != ''
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+          FRASE: ${{ needs.prepara.outputs.frase }}
+        run: bash avatar/voce-del-video.sh frasi-pronte "$FRASE" /tmp/voce.wav
+      - name: Fotogramma e voce
+        id: ingresso
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node avatar/ingresso.js /tmp/ingresso /tmp/voce.wav
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Riga di comando di Kaggle
+        run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt
+      - name: Cifra, carica e lancia
+        id: spedisci
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}   # serve solo la sua metà pubblica
+        run: node avatar/ponte.js spedisci /tmp/ingresso
+      - name: Via voce e volto
+        if: always()
+        run: rm -rf /tmp/ingresso /tmp/voce.wav frasi-pronte /tmp/sped-*
+
+  # solo questo lavoro può scrivere nel repository, e non ha segreti né programmi di terzi: riceve la chiave già chiusa e la espone per pochi minuti
+  chiave:
+    needs: lancia
+    if: ${{ !cancelled() && needs.lancia.outputs.busta != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      codice: ${{ steps.metti.outputs.codice }}
+      motivo: ${{ steps.metti.outputs.motivo }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Passa la chiave chiusa e toglila
+        id: metti
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUSTA: ${{ needs.lancia.outputs.busta }}
+        run: node avatar/chiave.js metti
+      - name: Toglila anche in caso di errore o annullamento
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node avatar/chiave.js togli
+
+  ritira:
+    needs: [prepara, lancia]   # non aspetta la rimozione della chiave
+    if: ${{ !cancelled() && needs.lancia.outputs.busta != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 230
+    environment: avatar
+    outputs:
+      consegnata: ${{ steps.consegna.outputs.consegnata }}
+      misure: ${{ steps.consegna.outputs.misure }}
+      foglietto: ${{ steps.consegna.outputs.foglietto }}
+      codice: ${{ steps.ingresso.outputs.codice || steps.ritira.outputs.codice || steps.consegna.outputs.codice }}
+      motivo: ${{ steps.ingresso.outputs.motivo || steps.ritira.outputs.motivo || steps.consegna.outputs.motivo }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ffmpeg-statico
+          key: ffmpeg-statico-n8.1.4-43-gfc652537fd
+      - name: ffmpeg
+        timeout-minutes: 13
+        run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
+      # voce e impronte del volto servono ai controlli: si riprendono adesso, i gettoni scadono
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.prepara.outputs.run != ''
+        continue-on-error: true
+        with:
+          name: frasi-pronte
+          path: frasi-pronte
+          run-id: ${{ needs.prepara.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Voce del video
+        if: needs.prepara.outputs.run != ''
+        env:
+          CV: ${{ secrets.VOCE_CHIAVE }}
+          FRASE: ${{ needs.prepara.outputs.frase }}
+        run: bash avatar/voce-del-video.sh frasi-pronte "$FRASE" /tmp/voce.wav
+      - name: Fotogramma e voce
+        id: ingresso
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node avatar/ingresso.js /tmp/ingresso /tmp/voce.wav
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Librerie e modelli della misura (senza segreti)
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y libgl1 libegl1 libgles2 > /dev/null
+          python -m venv /tmp/mis; /tmp/mis/bin/pip install -q --no-cache-dir -r avatar/dipendenze-misura.txt
+          bash avatar/modelli.sh /tmp/modelli
+      - name: Riga di comando di Kaggle
+        run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt
+      - name: Aspetta e ritira
+        id: ritira
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node avatar/ponte.js ritira /tmp/versioni
+      # le librerie di terzi vedono il volto: nessun segreto e nessuna rete
+      - name: Controlla e scegli
+        timeout-minutes: 25
+        run: sudo unshare -n -- sudo -u "$USER" env PATH="$PATH" MPLCONFIGDIR=/tmp/mpl /tmp/mis/bin/python avatar/misura.py /tmp/versioni /tmp/ingresso /tmp/modelli /tmp/scelta || true   # il verdetto lo dà il passo dopo
+      - name: Consegna nel Drive privato
+        id: consegna
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node avatar/consegna.js /tmp/scelta
+      - name: Via voce e volto
+        if: always()
+        run: rm -rf /tmp/ingresso /tmp/voce.wav frasi-pronte /tmp/versioni /tmp/scelta /tmp/rit-*
+
+  pulisci:
+    needs: [prepara, lancia, chiave, ritira]
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: avatar
+    outputs:
+      pulito: ${{ steps.via.outputs.pulito }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Riga di comando di Kaggle
+        run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt
+      - name: Via kernel e dataset da Kaggle
+        id: via
+        continue-on-error: true   # l esito parte comunque, con pulito: false
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
+        run: node avatar/ponte.js pulisci
+      - name: Esito per K-Hub
+        if: always()
+        env:
+          RISULTATI: ${{ toJSON(needs) }}
+          PULITO: ${{ steps.via.outputs.pulito }}
+          ORE_DOPO: ${{ steps.via.outputs.ore_dopo }}
+        run: node avatar/esito.js esito
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: avatar-${{ needs.prepara.outputs.id || 'senza-id' }}
+          path: esito
+          retention-days: 1
+          if-no-files-found: error
+      # ricordo di una clip riuscita, per non rifarla: solo l esito
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && needs.ritira.outputs.consegnata == 'true'
+        with:
+          name: avatar-fatto-${{ needs.prepara.outputs.id }}
+          path: esito/esito.json
+          retention-days: 14
+          if-no-files-found: error

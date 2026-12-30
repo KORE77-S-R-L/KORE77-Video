@@ -1,0 +1,12 @@
+{
+ "somiglianza_media": 0.80,
+ "somiglianza_minima": 0.70,
+ "sorriso_massimo": 0.60,
+ "sopracciglia_massimo": 0.60,
+ "battiti_10s": [1, 7],
+ "ritardo_massimo": 3,
+ "salto_giunta": 3,
+ "luce_giunta": 6,
+ "bocca_minima": 0.03,
+ "volto_visto": 0.98
+}
