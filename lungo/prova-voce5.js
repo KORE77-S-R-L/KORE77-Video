@@ -38,5 +38,17 @@ segreti.forEach(p => { assert.ok(/\n {8}if: needs\.prepara\.outputs\.voce5 == 't
 const v5 = lavoro('voce5').split(/\n(?= {6}- )/).filter(p => /^ {6}- name: Voce\n/.test(p))[0]; assert.ok(!/secrets\./.test(v5) && /test -s \/tmp\/voce5\/rif\.flac/.test(v5));
 // gli altri passi di voce5 sono quelli di voce, parola per parola
 const nomi = n => lavoro(n).split(/\n(?= {6}- )/).slice(1).map(p => p.replace(/\n {6}#.*$/, '').trim()), A = nomi('voce'), B = nomi('voce5');
-assert.deepStrictEqual(A.filter(p => !/^- name: Voce\n/.test(p)), B.filter(p => !/^- name: (Voce|Voce nuova, riferimento|Via il riferimento)\n/.test(p)), 'passi comuni diversi fra voce e voce5');
+assert.deepStrictEqual(A.filter(p => !/^- name: Voce\n/.test(p)), B.filter(p => !/^- name: (Voce|Voce nuova, riferimento|Via il riferimento)\n/.test(p)).map(p => p.replace(/run: mkdir -p nc; cp .*/, 'run: mkdir -p nc && cp /tmp/frasi/non-capite-*.json nc/ 2>/dev/null; ls nc')), 'passi comuni diversi fra voce e voce5');
+// esito vero: il tempo finito arriva a K-Hub come motivo, mai fra frasi_non_capite (che riscrive); senza file di tempo l esito resta quello di sempre
+assert.ok(/tempo-\*\.json nc\//.test(lavoro('voce5')) && !/tempo-/.test(lavoro('voce')));
+const os = require('os'), { spawnSync } = require('child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'esito-')), cmd = lavoro('esito').split('\n').map(r => r.trim()).filter(r => /^python3 -c "import json, os; r = dict/.test(r));
+assert.strictEqual(cmd.length, 1); ['nc', 'esito'].forEach(d => fs.mkdirSync(path.join(dir, d)));
+const esito = () => { const r = spawnSync('bash', ['-c', cmd[0]], { cwd: dir, env: Object.assign({}, process.env, { R: 'prepara=success voce=failure audio=skipped montaggio=skipped finale=skipped' }), encoding: 'utf8' }); if (r.status !== 0) { if (process.env.CI) throw new Error('esito: ' + r.stderr); return null; } return JSON.parse(fs.readFileSync(path.join(dir, 'esito', 'misura.json'), 'utf8')); };
+const vuoto = esito();   // null: sul PC manca python3, la prova vera gira su GitHub
+if (vuoto) {
+  assert.deepStrictEqual(vuoto.non_passa, ['passo voce: failure']);
+  fs.writeFileSync(path.join(dir, 'nc', 'tempo-3.json'), '[21, 22]'); const t = esito(); assert.ok(!('frasi_non_capite' in t)); assert.deepStrictEqual(t.non_passa.slice(1), [21, 22].map(n => `frase ${n} mai provata, tempo della voce finito: il testo va bene, basta rimontare`));
+  fs.writeFileSync(path.join(dir, 'nc', 'non-capite-1.json'), JSON.stringify([{ frase: 9, motivo: 'ritmo: fuori misura', parole: [] }])); const n = esito(); assert.deepStrictEqual(n.frasi_non_capite.map(x => x.frase), [9]); assert.strictEqual(n.non_passa.length, 4);
+} else console.log('esito vero: non provato qui, manca python3');
+fs.rmSync(dir, { recursive: true, force: true });
 console.log('voce nuova nei video lunghi: ok (spenta dati e lavori di sempre, segreti solo a riferimento.py)');

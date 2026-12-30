@@ -491,7 +491,7 @@ jobs:
           if-no-files-found: error
       - name: Frasi non capite (solo numeri di frase e parole del copione, niente voce)
         if: failure()
-        run: mkdir -p nc && cp /tmp/frasi/non-capite-*.json nc/ 2>/dev/null; ls nc
+        run: mkdir -p nc; cp /tmp/frasi/non-capite-*.json /tmp/frasi/tempo-*.json nc/ 2>/dev/null || true; ls nc   # tempo: frasi mai provate, il testo va bene
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
@@ -1040,7 +1040,7 @@ jobs:
           R: "prepara=${{ needs.prepara.result }} voce=${{ needs.prepara.outputs.frasi_da != '' && needs.voce.result == 'skipped' && 'success' || needs.prepara.outputs.voce5 == 'true' && needs.voce5.result || needs.voce.result }} audio=${{ needs.audio.result }} montaggio=${{ needs.montaggio.result }} finale=${{ needs.finale.result }}"
         run: |
           mkdir -p esito
-          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); fr = next((json.load(open(f, encoding='utf-8')) for f in ('ko/riparate-finale.json', 'ko/riparate-audio.json') if os.path.exists(f)), []); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc]}, **({'frasi_non_capite': nc} if nc else {}), **({'frasi_riparate': fr} if fr else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
+          python3 -c "import json, os; r = dict(x.split('=') for x in os.environ['R'].split()); p = next((k for k, v in r.items() if v != 'success'), 'finale'); import glob; nc = sorted((x for f in glob.glob('nc/non-capite-*.json') for x in json.load(open(f, encoding='utf-8'))), key=lambda x: x['frase']); tf = sorted(n for f in glob.glob('nc/tempo-*.json') for n in json.load(open(f))); fr = next((json.load(open(f, encoding='utf-8')) for f in ('ko/riparate-finale.json', 'ko/riparate-audio.json') if os.path.exists(f)), []); json.dump(dict({'esito': 'NON PASSA', 'passo': p, 'risultati': r, 'non_passa': [f'passo {p}: {r[p]}'] + [l.strip() for f in sorted(glob.glob('ko/*.txt')) for l in open(f, encoding='utf-8') if l.strip()][:30] + [f'frase {x[\"frase\"]} non capita, parole: {\", \".join(x[\"parole\"]) or \"nessuna sbagliata in tutte\"}' for x in nc] + [f'frase {n} mai provata, tempo della voce finito: il testo va bene, basta rimontare' for n in tf]}, **({'frasi_non_capite': nc} if nc else {}), **({'frasi_riparate': fr} if fr else {})), open('esito/misura.json', 'w'), indent=1, ensure_ascii=False)"
           cat esito/misura.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

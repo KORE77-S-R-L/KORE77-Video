@@ -55,7 +55,7 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 - **Stessa voce in tutti i pezzi.** Ogni lavoro misura somiglianza, tono di base e ritmo contro lo stesso riferimento. Fra le prese valide si sceglie la serie con i passaggi più morbidi da una frase all'altra, anche fra due pezzi.
 - **Soglie di sempre.** Parole, scatti, fondo, somiglianza e misura finale non cambiano. Una frase senza una presa valida ferma il video, con il motivo: la voce di prima non la sostituisce mai.
 - **Pause.** Dipendono da come si parla: più corte prima di "ma" o fra due frasi brevi, più lunghe dopo una domanda o a fine scena, mai due uguali di fila (`tutorial/pause5.py`).
-- **Segreti.** Stanno nell'ambiente GitHub `voce-5`, limitato a `main`, e li vede solo il passo che esegue `video/riferimento.py`.
+- **Segreti.** L'ambiente GitHub `voce-5` oggi non esiste: va creato, limitato a `main`, prima di accendere il metodo. Conterrà i segreti della voce, che vede solo il passo che esegue `video/riferimento.py`.
 
 ## Cartelle e file principali
 

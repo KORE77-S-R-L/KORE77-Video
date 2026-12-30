@@ -174,6 +174,18 @@ def motivo(r, sbagli):
             'esse': 'accento: s sonora o non misurata', 'coda': 'coda: rumore dopo la voce', 'ritmo': 'ritmo: fuori misura'}[d], (sbagli or []) if d == 'parole' else []
 
 
+def senza_presa(P, ferme):
+    """(non capite, tempo) delle frasi senza una presa valida. tempo: numeri delle frasi mai provate perche il tempo e finito: il testo non ha
+    colpa, quindi mai fra le non capite, che K-Hub riscrive."""
+    import voce5
+    nc, tempo = [], []
+    for i in ferme:
+        if not P[i]: tempo.append(i + 1); continue
+        vere = [r for r in P[i] if r['perche'] != 'vuota']; sb = [set(r['sbagliate']) for r in vere]; comuni = sorted(set.intersection(*sb)) if sb else []
+        q, par = motivo(max(vere, key=lambda r: (r['perche'] != 'voce5', voce5.posto(r))) if vere else None, comuni); nc.append({'frase': i + 1, 'motivo': q, 'parole': par})
+    return nc, tempo
+
+
 def giro(prendi, ordine, scene, mire, limite, fine, minuti, bordo=()):
     """Prese a giro finche serve e c e tempo. prendi(i, k) torna una presa completa o None (vuota). Torna le prese di ogni frase."""
     P = {i: [] for i in ordine}
@@ -218,12 +230,11 @@ def main(cop, tutte, parte, parti, rif, uscita):
     P = giro(prendi, mie, scene, mire, MINUTI_RIPARA if rifai else MINUTI, MINUTI_RIPARA if rifai else MINUTI_FINE, g.minuti, bordo)
     S_ = migliori(P, mie, scene, mire); A = aspre(S_, scene, mire); n = sum(len(x) for x in P.values())
     print(f'parte {parte + 1}: prese {n} per {len(mie)} frasi, buone {sum(r["buona"] for r in S_.values())}, valide {len(S_)}, giunture oltre {G.MIRA_ST:.0f} st attorno a {len(A)} frasi, {g.minuti():.0f} minuti', flush=True)
-    nc = []
-    for i in [i for i in mie if i not in S_]:
-        vere = [r for r in P[i] if r['perche'] != 'vuota']; sb = [set(r['sbagliate']) for r in vere]; comuni = sorted(set.intersection(*sb)) if sb else []
-        q, par = motivo(max(vere, key=lambda r: (r['perche'] != 'voce5', voce5.posto(r))) if vere else None, comuni); nc.append({'frase': i + 1, 'motivo': q if P[i] else 'tempo finito', 'parole': par})
-    if nc:
-        json.dump(nc, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False); print('parte', parte + 1, 'frasi senza una presa valida:', [x['frase'] for x in nc], flush=True)
+    nc, tempo = senza_presa(P, [i for i in mie if i not in S_])
+    if tempo: json.dump(tempo, open(os.path.join(uscita, f'tempo-{parte}.json'), 'w')); print('parte', parte + 1, 'frasi senza prese, tempo finito:', tempo, flush=True)
+    if nc: json.dump(nc, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False)
+    if nc or tempo:
+        print('parte', parte + 1, 'frasi senza una presa valida:', [x['frase'] for x in nc], flush=True)
         if not (rifai and S_): sys.exit(4)   # nella riparazione le frasi riuscite si tengono, per le altre resta la presa di prima
     A = []
     for i in divise:
@@ -276,6 +287,7 @@ def prova():
     q = dict(scatto=10, no=None, voto=1.0, grave=None, sim=.6, sporca=0, manca=['esse'], perche='voce5')
     assert motivo(q, [])[0].startswith('accento') and motivo(dict(q, voto=.5), ['x']) == ('non capita (0.50)', ['x']) and motivo(None, None)[0].endswith('(prese vuote)') and motivo(dict(q, perche='parole'), ['x']) == ('non capita alla rilettura', ['x'])
     assert 'scatt' not in motivo(dict(q, perche='fine'), [])[0]   # K-Hub: uno scatto non si riscrive, un colpo in coda si
+    assert senza_presa({3: [], 4: [dict(valida=False, buona=False, manca=[], perche='vuota')], 5: []}, [3, 4, 5]) == ([{'frase': 5, 'motivo': 'non capita (prese vuote)', 'parole': []}], [4, 6])
     # fra le parti: solo le scene divise; la serie si sceglie di nuovo sulle prese di tutte e due, una presa sola non cambia niente
     assert bordi_parte([2, 3, 4], [0, 0, 0, 1, 1, 1]) == ({2, 4}, [2, 3, 4]) and bordi_parte([3, 4, 5], [0, 0, 0, 1, 1, 1]) == (set(), []) and bordi_parte([], [0]) == (set(), []) and bordi_parte([0, 1, 2], [0, 1, 1, 1]) == ({2}, [1, 2])
     assert prossima({0: [r()]}, [0], [0, 0], None, {0}) == 0 and prossima({0: [r(), r()]}, [0], [0, 0], None, {0}) is None and prossima({0: [r()] + [r(v=0)] * 4}, [0], [0, 0], None, {0}) is None

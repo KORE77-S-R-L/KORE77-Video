@@ -164,7 +164,9 @@ lu, tp = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', e)[-1]), float(re.findall(r'P
 L(f'video: {lu:.1f} LUFS, true peak {tp:.1f} dBFS')
 soglia(abs(lu + 14) <= 0.5 and tp <= -1.0, f'volume {lu:.1f} LUFS o picco {tp:.1f} fuori (-14 +-0,5, picco <= -1)')
 if cop.get('metodo') == 5:   # voce nuova (29/12), generata a pezzi in lavori diversi: tono e ritmo delle frasi unite, solo da ascoltare
-    import voce5_lungo; coe, strane = voce5_lungo.coerenza(clip, testi, VERI); L(coe); att.extend(strane)
+    coe = None
+    try: import voce5_lungo; coe, strane = voce5_lungo.coerenza(clip, testi, VERI); L(coe); att.extend(strane)
+    except Exception as e: L(f'coerenza: non misurata ({type(e).__name__}: {str(e)[:120]})')   # serve solo a segnalare: mai perdere per lei un video montato
 for a in att: L('da ascoltare: ' + a)
 for k in ko: L('NON PASSA: ' + k)
 # scatti nati nel mix o nella codifica, su tutto il video finito, giunture comprese (24/12, Orchestratore): bloccanti
