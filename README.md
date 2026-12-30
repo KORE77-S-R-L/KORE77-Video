@@ -85,7 +85,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 
 **`tutorial/`: audio dei video lunghi**
 
-- Voce, mix con la musica, riparazione delle frasi venute male e misure sul suono (script Python e shell).
+- Voce, mix con la musica, riparazione delle frasi venute male e misure sul suono (script Python e shell). Una frase capita male solo con la musica sotto si rilegge altre due volte prima di essere bocciata, con la stessa soglia.
 
 ## Workflow
 

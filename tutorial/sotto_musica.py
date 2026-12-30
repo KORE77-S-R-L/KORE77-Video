@@ -17,6 +17,47 @@ TAGLIO_PRIMA, TAGLIO_DOPO = 0.05, 0.15   # secondi prima e dopo la frase nel tag
 MARGINE_SOPRA = 20.0   # dB di voce sopra la musica oltre i quali la musica non copre la frase (audit 24/12)
 
 
+# 30/12 (video lungo 52715736210): fermato alla finale dalla frase 26 a 0,78, passata nel job audio e a 1,00 nella voce sola; la 15 al
+# contrario. Una lettura sola di Whisper cambia da un giro all altro: prima di bocciare si rilegge con altri due tagli
+TAGLI_CONFERMA = ((0.15, 0.25), (0.25, 0.10))   # secondi prima e dopo la frase; mai dentro le frasi vicine (tagli_conferma)
+
+
+def tagli_conferma(frasi, j):
+    """I due tagli della frase j (da 0), accorciati a meta della pausa con le vicine: mai parole di un altra frase. Senza spazio per un
+    taglio diverso dal primo la lista e vuota e la frase resta bocciata."""
+    f = frasi[j]; fine = f['start'] + f['dur']
+    prima = (f['start'] - (frasi[j - 1]['start'] + frasi[j - 1]['dur'])) / 2 if j else f['start']
+    dopo = (frasi[j + 1]['start'] - fine) / 2 if j + 1 < len(frasi) else float('inf')
+    out = [(min(a, max(prima, 0.0)), min(b, max(dopo, 0.0))) for a, b in TAGLI_CONFERMA]
+    diverso = lambda x, y: abs(x[0] - y[0]) + abs(x[1] - y[1]) >= 0.05
+    return out if all(diverso(x, (TAGLIO_PRIMA, TAGLIO_DOPO)) for x in out) and diverso(*out) else []
+
+
+def confermata(sola, sp, altre):
+    """Una frase letta male con la musica passa solo se la voce sola passa, la voce sta almeno MARGINE_SOPRA dB sopra la musica e TUTTE
+    e due le riletture passano la stessa soglia (due letture buone su tre). Un difetto vero si ripete e resta KO."""
+    return sola >= SOGLIA and sp >= MARGINE_SOPRA and len(altre) == len(TAGLI_CONFERMA) and all(v >= SOGLIA for v in altre)
+
+
+def prova_conferma():
+    c = confermata
+    assert c(1.0, 26.0, [0.95, 1.0]) and c(0.90, 20.0, [0.90, 0.90])
+    assert not c(1.0, 26.0, [0.95, 0.89]) and not c(1.0, 26.0, [0.5, 0.6]), 'una rilettura sotto soglia: resta KO'
+    assert not c(0.89, 26.0, [1.0, 1.0]) and not c(1.0, 19.9, [1.0, 1.0]), 'voce sola male o musica alta: resta KO'
+    assert not c(1.0, 26.0, []) and not c(1.0, 26.0, [1.0]) and not c(1.0, float('nan'), [1.0, 1.0])
+    F = [{'start': 1.0, 'dur': 2.0}, {'start': 4.0, 'dur': 2.0}, {'start': 6.04, 'dur': 1.0}]
+    assert tagli_conferma(F, 0) == [(0.15, 0.25), (0.25, 0.10)], tagli_conferma(F, 0)
+    for j in range(3):
+        for a, b in tagli_conferma(F, j):
+            assert j == 0 or F[j]['start'] - a >= F[j - 1]['start'] + F[j - 1]['dur'], 'taglio dentro la frase prima'
+            assert j == 2 or F[j]['start'] + F[j]['dur'] + b <= F[j + 1]['start'], 'taglio dentro la frase dopo'
+    G_ = [{'start': 1.0, 'dur': 1.0}, {'start': 2.02, 'dur': 1.0}, {'start': 3.04, 'dur': 1.0}]
+    assert tagli_conferma(G_, 1) == [], 'attaccata alle vicine: nessuna rilettura, resta KO'
+    m = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'misura_tutorial.py'), encoding='utf-8').read()
+    assert 'if SM.confermata(vsola, sp_, altre_):' in m and "soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta" in m, 'misura_tutorial.py senza la conferma o senza la soglia'
+    print('prova della rilettura di conferma: ok', flush=True)
+
+
 def in_dissolvenza(f, dur):
     """La frase (start, dur) con la rampa del gradino piu profondo tocca la dissolvenza d ingresso o d uscita della musica (audit 24/12:
     4 dB sotto la frase 1 nella dissolvenza davano un buco nella musica al controllo del mix, creato da noi): niente gradini li."""
@@ -211,7 +252,7 @@ def prova():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--prova']: prova(); prova_parole(); prova_vere(); sys.exit(0)
+    if sys.argv[1:] == ['--prova']: prova(); prova_parole(); prova_vere(); prova_conferma(); sys.exit(0)
     if sys.argv[1:] == ['--prova-sopra']: prova_sopra(); sys.exit(0)
     if sys.argv[1:2] == ['--gradino']: print(gradino(*sys.argv[2:4])); sys.exit(0)
     main(*sys.argv[1:3])

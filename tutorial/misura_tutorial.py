@@ -147,14 +147,22 @@ wm = WhisperModel('medium', device='cpu', compute_type='int8')
 testi = [x for s in cop['scene'] for x in s.get('frasi', [])]
 V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
 vm = []
-def rileggi(j, f, sorgente):
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - SM.TAGLIO_PRIMA):.3f}', '-t', f'{f["dur"] + SM.TAGLIO_PRIMA + SM.TAGLIO_DOPO:.3f}', '-i', sorgente, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
+def rileggi(j, f, sorgente, prima=SM.TAGLIO_PRIMA, dopo=SM.TAGLIO_DOPO):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - prima):.3f}', '-t', f'{f["dur"] + min(prima, f["start"]) + dopo:.3f}', '-i', sorgente, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
     s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); return SM.lettura(cop, j + 1, ' '.join(s.text for s in s_))
 cambiate = set()
 for j, f in enumerate(T['frasi']):
     sentito = rileggi(j, f, video); vm.append(V.voto(testi[j], sentito))
+    if vm[-1] < 0.9:
+        L(f'frase {j + 1}: parole diverse con la musica: {V.diverse(testi[j], sentito) or "nessuna"}')   # 26/12 (audit): numero e parole
+        # 30/12: due riletture con altri tagli prima di bocciare (sotto_musica.confermata), stessa soglia; la frase resta da ascoltare
+        vsola = V.voto(testi[j], rileggi(j, f, os.path.join(mix_d, 'voce-sola.wav'))); sp_ = float(sopra[j]) if sopra else float('nan')
+        altre_ = [V.voto(testi[j], rileggi(j, f, video, a, b)) for a, b in SM.tagli_conferma(T['frasi'], j)] if vsola >= SM.SOGLIA and sp_ >= SM.MARGINE_SOPRA else []
+        L(f'frase {j + 1}: voce sola {vsola:.2f}, sopra la musica {sp_:.1f} dB, riletture {", ".join(f"{x:.2f}" for x in altre_) or "nessuna"}')
+        if SM.confermata(vsola, sp_, altre_):
+            att.append(f'frase {j + 1} a {SE.minuto(f["start"])}: con la musica {vm[-1]:.2f} alla prima lettura, poi {" e ".join(f"{x:.2f}" for x in altre_)}')
+            vm[-1] = float(np.median([vm[-1]] + altre_))
     righe[j]['mix'] = round(vm[-1], 3)
-    if vm[-1] < 0.9: L(f'frase {j + 1}: parole diverse con la musica: {V.diverse(testi[j], sentito) or "nessuna"}')   # 26/12 (audit): numero e parole
     k_, a_ = SE.frase(j + 1, f["start"], testi[j], sentito, lambda: rileggi(j, f, os.path.join(mix_d, 'voce-sola.wav'))); att.extend(a_)
     for x in k_: soglia(False, x); cambiate.add(j)
     soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta a {vm[-1]:.2f} < 0,90')
