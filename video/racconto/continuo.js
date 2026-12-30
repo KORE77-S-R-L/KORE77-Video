@@ -3,7 +3,8 @@
  * richieste, poi una riga del conto, poi la lista delle cose da fare, e alla fine arriva. Niente scene che ripartono da zero: cambia il fondo
  * attorno a lui, i testi sono pochi e grandi, e sfondo e luce si muovono sempre.
  *   racconto.continuo = { titoli: { apre: [a, b], raccoglie, conta, sblocca: [a, b], chiude }, richieste: [3 cose, la quarta e il biglietto], nostra: quale fate voi, noi, altri, lista: [3 cose] }
- * Misure su un palco di 888 x 1230, scalato nella zona libera di ogni formato: la stessa composizione per 9:16, 4:5 e TikTok. Niente Math.random ne Date.
+ * Misure su un palco di 888 x 1230, scalato nella zona libera di ogni formato: la stessa composizione per 9:16, 4:5 e TikTok. Nel 9:16 (o.feed) conta anche
+ * l altezza della zona, e il palco resta centrato nella colonna. Niente Math.random ne Date.
  */
 'use strict';
 const r2 = x => Math.round(x * 100) / 100;
@@ -11,7 +12,7 @@ const NOTTE = '#0F172A', NOTTE2 = '#1B2944', ORO = '#C9A962', AVORIO = '#F6EEDD'
 
 module.exports = ({ esc, misura, simbolo }) => function continuo(d, o) {
   const { R, W, H, finale, T, ANELLO, invito, ev } = o, rc = d.racconto, c = rc.continuo, b = rc.oggetto, p = R.BATTITO || 0.5, el = [], tl = [];
-  const s = o.L / 888, X = o.X, Y0 = o.Y0 + Math.max(0, (o.Y1 - o.Y0 - 1230 * s) / 2);
+  const s = o.feed ? Math.min(o.L / 888, (o.Y1 - o.Y0 - 8) / 1230) : o.L / 888, X = o.X + (o.feed ? (o.L - 888 * s) / 2 : 0), Y0 = o.Y0 + Math.max(0, (o.Y1 - o.Y0 - 1230 * s) / 2);
   const to = (q, al, t, dur, ease) => tl.push(`tl.to('${q}', ${JSON.stringify(Object.assign({}, al, { duration: r2(dur), ease: ease || 'power3.out' }))}, ${r2(t)});`);
   const evento = (t, tipo) => { if (ev) ev.push({ t: Math.round(Math.ceil(t * 30 - 1e-6) / 30 * 1000) / 1000, tipo }); };
   const clip = (id, a, z, html, da, tr) => el.push(`<div id="${id}" class="clip" data-start="${r2(da)}" data-duration="${r2(a - da)}" data-track-index="${tr}" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;z-index:${z};">${html}</div>`);

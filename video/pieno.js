@@ -28,7 +28,7 @@ function misura(s, w, h, max, min, f, inter) {
 /** "Numeri di esempio" piu grande dove ha una riga tutta sua, sotto il disegno. */
 const grande = h => h.replace(/font-size:32px;(line-height:\d+px;[^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'font-size:44px;$1')
   .replace(/color:#2A2411;([^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'color:#120E04;$1');   // sull oro, nei punti scuri del riflesso, il marrone staccava solo 3,8 a 1 (prova-misura.js)
-const CODA = 4.2, CUORE = 300;   // secondi dopo la chiusura: cuore pulito e ritorno all apertura
+const CHIUSURA = 400, CODA = 4.2, CUORE = 300;   // secondi dopo la chiusura: cuore pulito e ritorno all apertura
 
 function controlla(d, M) {
   const q = d && d.mostra && d.mostra.pieno, ko = [];
@@ -60,7 +60,9 @@ function reel(d, o) {
   const testo = (k, s, y, h, c) => zona(k, y, h, 'pi-t', `font-size:${misura(s, L, h, 54, 40, INTER, 1.28)}px;color:${c};`, esc(s), true);
   // "Numeri di esempio" una volta sola, dove compare il primo numero inventato (M.scritte); dove la scritta ha una riga sua si deve leggere anche dal telefono
   const scritte = M.scritte(mo);
-  const disegno = (id, s, y, h, a, D, f, fermo, apre, corsa) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, breve: d.durata === 'breve', eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no', ...corsa })) + '</div>';
+  // nel reel la scritta ingrandita, se non entra nel suo riquadro, sporge verso sinistra e non oltre il bordo destro
+  const dentro = h => o.feed ? h.replace(/text-align:right;([^"<>]*font-size:44px;[^"<>]*"[^<>]*>(?:Numeri|Dati)&nbsp;)/g, 'text-align:right;direction:rtl;$1') : h;
+  const disegno = (id, s, y, h, a, D, f, fermo, apre, corsa) => `<div class="pz-${f} ${id}-z" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:${r2(X + L / 2)}px ${r2(Y0 + y + h / 2)}px;">` + dentro(grande(M.scena(id, s, { x: X, y: Y0 + y, w: L, h }, a, D, tl, fermo, { tema: FONDI[f].tema, breve: d.durata === 'breve', eventi: fermo ? null : eventi, apre, scritta: scritte[mo.punti.indexOf(s) + 1] && s !== q.chiusura ? scritte[mo.punti.indexOf(s) + 1] : 'no', ...corsa }))) + '</div>';
 
   const tempi = [0, R.COP, r2(R.COP + R.PUNTO), r2(R.COP + 2 * R.PUNTO), R.C0, R.FINE];
   // apertura: gia tutta leggibile al primo fotogramma, uguale a quella che torna alla fine
@@ -89,7 +91,7 @@ function reel(d, o) {
   clip('s-cop', 0, R.COP, cop('cop', false), 2, 2);
 
   // chiusura: il disegno che dice il risultato resta in alto fino alla fine
-  const f = q.fondi[4], c = FONDI[f], hs = q.chiusura ? 400 : 0, ht = q.chiusura ? 380 : 400, y0 = q.chiusura ? hs + 30 : 130, scuro = f === 'notte', invito = q.segui || tiktok ? 'Segui KORE77' : 'Leggi su kore77.com';
+  const f = q.fondi[4], c = FONDI[f], hs = q.chiusura ? CHIUSURA : 0, ht = q.chiusura ? 380 : 400, y0 = q.chiusura ? hs + 30 : 130, scuro = f === 'notte', invito = q.segui || tiktok ? 'Segui KORE77' : 'Leggi su kore77.com';
   clip('s-fin', R.C0, R.FINE + 0.6, (q.chiusura ? disegno('fin-mo', q.chiusura, 0, hs, R.C0, R.FINE - R.C0, f) : '') + titolo('fin-t', d.chiusuraTitolo, y0, ht, c.tit) + testo('fin-x', (tiktok && q.tiktok) || d.chiusuraTesto, y0 + ht + 24, 150, c.txt) +
     `<div class="pi-a pi-m fin-b" style="left:${X}px;top:${r2(Y0 + y0 + ht + 200)}px;height:116px;padding:0 54px;border-radius:58px;display:flex;align-items:center;white-space:nowrap;letter-spacing:0;font-size:50px;background:${scuro ? '#C9A962' : '#0F172A'};color:${scuro ? '#0F172A' : '#F6EEDD'};">${invito}</div>`, 2, 2);
   ft('.fin-t', { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, R.C0 + 0.05); ft('.fin-x', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, R.C0 + 0.45); ft('.fin-b', { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.8)' }, R.C0 + 0.8);
@@ -103,4 +105,4 @@ function reel(d, o) {
   clip('s-rit', ar, R.DUR, `<div class="pi-a rit-tutto" style="left:0;top:0;width:${W}px;height:${H}px;opacity:0;">${fondo('rf', q.fondi[0])}${cop('rit', true)}</div>`, 6, 6); to('.rit-tutto', { opacity: 1 }, ar, ANELLO - 0.05, 'power1.inOut');
   return { el, tl, dur: R.DUR, T: fine, mostra: true };
 }
-module.exports = { grande, reel, controlla, css, FONDI: Object.keys(FONDI) };
+module.exports = { CHIUSURA, grande, reel, controlla, css, FONDI: Object.keys(FONDI) };
