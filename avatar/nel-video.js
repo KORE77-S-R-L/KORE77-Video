@@ -53,10 +53,12 @@ if (require.main === module) {
     const T = jl(a[1]), r = metti(jl(a[0]), T, jl(a[2]), a[3], a[4], a[5] && fs.existsSync(a[5]) ? jl(a[5]) : null); delete T.avatar; if (r.messi.length) T.avatar = r.messi; js(a[1], T);
     js('avatar-scelta.json', { messi: r.messi.map(x => x.id), motivi: Object.keys(r.no).map(k => `${k}: ${r.no[k]}`) }); console.log('avatar: ' + (r.messi.map(x => `${x.id} alla frase ${x.n}`).join(', ') || 'nessuno') + Object.keys(r.no).map(k => `; ${k} resta la voce, ${r.no[k]}`).join(''));
   } else if (c === 'immagini') {
-    const T = jl(a[2]), { immagine } = require('../lungo/estratti.js'), l = scegli(jl(a[1]), T, a[3]); let ko = l.length !== (T.avatar || []).length;
-    l.forEach(x => { const m = immagine(a[0], x.file, x.f.start, x.d, VE.confronto(VE.AVATAR)); console.log(`frase ${x.n}: avatar, ${m || 'immagine al suo posto'}`); if (m) ko = true; }); process.exit(ko ? 1 : 0);
+    const T = jl(a[2]), { immagine } = require('../lungo/estratti.js'), l = scegli(jl(a[1]), T, a[3]); let ko = l.length !== (T.avatar || []).length; const no = [], tutte = ko;
+    l.forEach(x => { const m = immagine(a[0], x.file, x.f.start, x.d, VE.confronto(VE.AVATAR)); console.log(`frase ${x.n}: avatar, ${m || 'immagine al suo posto'}`); if (m) { ko = true; no.push(x.e.id); } }); if (ko && a[4]) js(a[4], tutte ? [] : no); process.exit(ko ? 1 : 0);
   } else if (c === 'togli') {
-    const T = jl(a[0]), s = jl(a[1]); delete T.avatar; js(a[0], T); js(a[1], { messi: [], motivi: s.messi.map(k => `${k}: tolto, ${a[2]}`).concat(s.motivi) }); console.log(`avatar tolto, ${a[2]}: si rimonta con la sola voce`);
+    // con l elenco delle clip sbagliate si tolgono solo quelle; senza elenco, o vuoto, tutte
+    const T = jl(a[0]), s = jl(a[1]), no = a[3] && fs.existsSync(a[3]) ? jl(a[3]) : [], via = k => !no.length || no.includes(k), resta = (T.avatar || []).filter(x => !via(x.id));
+    delete T.avatar; if (resta.length) T.avatar = resta; js(a[0], T); js(a[1], { messi: s.messi.filter(k => !via(k)), motivi: s.messi.filter(via).map(k => `${k}: tolto, ${a[2]}`).concat(s.motivi) }); console.log(`avatar tolto, ${a[2]}: ` + (resta.length ? `si rimonta con le altre ${resta.length}` : 'si rimonta con la sola voce'));
   } else if (c === 'nota') { if (fs.existsSync(a[0]) && fs.existsSync(a[1])) { const m = jl(a[0]), s = jl(a[1]); m.avatar = { messi: s.messi, motivi: s.motivi.slice(0, 10), etichetta_ai: s.messi.length > 0 }; js(a[0], m); } }
   else { console.error('uso: metti | immagini | togli | nota'); process.exit(2); }
 }

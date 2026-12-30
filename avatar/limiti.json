@@ -1,10 +1,10 @@
 {
  "secondi": 9,
  "lato": 512,
- "perVideo": 2,
+ "perVideo": 5,
  "fps": 25,
  "fotogrammiPrima": 10,
- "tettoOre": 12,
+ "tettoOre": 16,
  "stimaOre": 2.5,
  "tettoSessione": 9000,
  "codaMinuti": 300,

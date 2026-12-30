@@ -95,7 +95,7 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 
 **Nel video.** `video-lungo.yml` accetta `avatar: { etichetta_ai: true, clip: [{ frase, id }] }`, con i file nella busta della consegna. Regole in `avatar/nel-video.js` e `avatar/limiti.json`:
 
-- al massimo 2 clip per video, fino a 9 secondi, 512x512;
+- al massimo 5 clip per video, distribuite fra apertura, centro e chiusura, fino a 9 secondi, 512x512; se una non passa si toglie solo quella;
 - etichetta AI obbligatoria: serve `etichetta_ai`, e `scritta_ai` deve nominare il volto, per esempio "Volto e voce generati con AI". La scritta resta visibile per tutta la clip;
 - la voce del video deve essere proprio quella della clip, e le labbra si ricontrollano nel video finito;
 - il video non si ferma mai per l'avatar: se il montaggio con la clip non va, si rifà con la sola voce e il motivo resta nell'esito;
