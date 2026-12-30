@@ -39,7 +39,7 @@ function prepara(dati) {
   if (!TONI[tono]) ko.push('tono sconosciuto (a, b o c)');
   const cop = dati.copione;
   ko.push(...controlla(cop));
-  if (cop && Array.isArray(cop.musica) && cop.musica.length !== 1) ko.push('serve un brano solo nella musica');
+  if (cop && (!Array.isArray(cop.musica) || cop.musica.length !== 1)) ko.push('serve un brano solo nella musica');
   if (cop && Array.isArray(cop.musica) && cop.musica.some(m => !/^[a-z0-9-]{1,60}$/.test(String(m)) || !fs.existsSync(path.join(__dirname, '..', 'video', 'musica', m + '.mp3.enc')))) ko.push('brano sconosciuto (nomi di video/musica)');
   const diz = [];
   for (const d of (cop && Array.isArray(cop.diz) ? cop.diz : [])) {
@@ -76,11 +76,14 @@ function prepara(dati) {
   const metodo = dati.voce && typeof dati.voce === 'object' ? dati.voce.metodo : null;
   if (metodo != null && metodo !== 5) ko.push('metodo della voce sconosciuto');
   if (metodo === 5 && !BL.consegnaOk(dati.consegna)) ko.push('la voce nuova richiede la consegna privata');
+  // 30/12: adattamento della voce nuova (video/adattamento.js), quante parti ritirare dalla busta. Assente = voce nuova di serie
+  const cadenza = require('../video/adattamento.js').parti(dati.voce); if (Number.isNaN(cadenza)) ko.push('adattamento della voce non valido');
   if (ko.length) return { ko };
-  const copione = Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}, metodo === 5 ? { metodo: 5 } : {}), veri = separaVeri(copione, BL.consegnaOk(dati.consegna) || fs.existsSync(path.join(__dirname, 'consegna.pub')));
+  const copione = Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}, metodo === 5 ? { metodo: 5 } : {}, cadenza ? { cadenza } : {}), veri = separaVeri(copione, BL.consegnaOk(dati.consegna) || fs.existsSync(path.join(__dirname, 'consegna.pub')));
   if (metodo !== 5) delete copione.metodo;   // si accende solo da voce.metodo, mai dal copione
+  if (!cadenza) delete copione.cadenza;
   const avatar = require('../avatar/nel-video.js').chiesti(dati, [].concat(...copione.scene.map(s => s.frasi || [])).length, BL.consegnaOk(dati.consegna));   // 30/12
-  return { avatar, tieni: dati.tieni_frasi === true || dati.solo_voce === true, soloVoce: dati.solo_voce === true, id, tono, voce5: metodo === 5, espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione, veri, media, regia };
+  return { avatar, tieni: dati.tieni_frasi === true || dati.solo_voce === true, soloVoce: dati.solo_voce === true, id, tono, voce5: metodo === 5, ...(cadenza ? { cadenza } : {}), espressivita: TONI[tono], prova: dati.prova !== false, frasi_da: da, copione, veri, media, regia };
 }
 
 function main() {
@@ -102,9 +105,9 @@ function main() {
   fs.writeFileSync(path.join(dir, 'registro.json'), JSON.stringify({ fonte: 'Pixabay (licenza Pixabay, senza obbligo di citazione)', media: p.media.map(x => ({ scena: x.scena, candidato: x.candidato, tipo: x.tipo, id: x.id, autore: x.autore, pagina: x.pagina })) }, null, 1));
   if (p.avatar) fs.writeFileSync(path.join(dir, 'avatar.json'), JSON.stringify(p.avatar));   // numeri di frase e id, niente di riservato
   if (p.regia) fs.writeFileSync(path.join(dir, 'regia.json'), JSON.stringify(p.regia));
-  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n${p.voce5 ? 'voce5=true\n' : ''}${p.tieni ? 'tieni_frasi=true\n' : ''}${p.soloVoce ? 'solo_voce=true\n' : ''}`);
+  if (out) fs.appendFileSync(out, `tono=${p.espressivita}\nprova=${p.prova}\nfrasi_da=${p.frasi_da}\n${p.voce5 ? 'voce5=true\n' : ''}${p.cadenza ? 'cadenza=true\n' : ''}${p.tieni ? 'tieni_frasi=true\n' : ''}${p.soloVoce ? 'solo_voce=true\n' : ''}`);
   const fr = [].concat(...p.copione.scene.map(s => s.frasi || []));
-  console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media${p.regia ? `, ${p.regia.pezzi.length} riprese` : ''}, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}${p.voce5 ? ', voce nuova' : ''}`);
+  console.log(`dati ok: ${p.copione.scene.length} scene, ${fr.length} frasi, ${fr.join(' ').split(/\s+/).length} parole, ${p.media.length} media${p.regia ? `, ${p.regia.pezzi.length} riprese` : ''}, tono ${p.tono}, ${p.prova ? 'prova' : 'vero'}${p.voce5 ? ', voce nuova' : ''}${p.cadenza ? ' con adattamento' : ''}`);
 }
 
 if (require.main === module) main();

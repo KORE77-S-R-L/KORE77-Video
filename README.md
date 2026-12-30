@@ -40,6 +40,7 @@ Molte funzioni si accendono solo dai dati inviati da K-Hub. Senza la richiesta, 
 | Video lunghi, video del sito, versione TikTok | Solo su richiesta |
 | Voce sintetica nei reel | Facoltativa, spenta in partenza |
 | Nuovo metodo per la voce sintetica, nei reel e nei video lunghi | Spento, parte solo se richiesto |
+| Adattamento della voce del nuovo metodo, nei reel e nei video lunghi | Spento, parte solo se richiesto |
 | Scritta che dichiara la voce generata con AI | Quando i dati la chiedono |
 | Taglio veloce fra i punti del reel | Solo su richiesta |
 | Riprese di repertorio sopra le schede dei video lunghi | Spente finché non richieste |
@@ -57,6 +58,15 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 - **Soglie di sempre.** Parole, scatti, fondo, somiglianza e misura finale non cambiano. Una frase senza una presa valida ferma il video, con il motivo: la voce di prima non la sostituisce mai.
 - **Pause.** Dipendono da come si parla: più corte prima di "ma" o fra due frasi brevi, più lunghe dopo una domanda o a fine scena, mai due uguali di fila (`tutorial/pause5.py`).
 - **Segreti.** L'ambiente GitHub `voce-5` oggi non esiste: va creato, limitato a `main`, prima di accendere il metodo. Conterrà i segreti della voce, che vede solo il passo che esegue `video/riferimento.py`.
+
+### Adattamento della voce
+
+Un file addestrato a parte rende la voce del nuovo metodo più naturale nel ritmo. Si usa solo se i dati hanno `voce.metodo = 5` e `voce.cadenza` con il numero di parti; senza, tutto resta com'era.
+
+- **Dove sta.** Mai nel repository. Si prepara una volta sola, diviso in parti cifrate con la chiave pubblica della consegna (`video/adattamento.js prepara`), e K-Hub ne manda gettoni e impronte nella busta cifrata.
+- **Come si usa.** Ogni lavoro che genera voce lo ritira dopo il riferimento (nei video lunghi il lavoro audio solo se deve rifare una frase), controlla ogni parte e il file intero, lo fonde nel modello (`video/cadenza.py`) e alla fine lo cancella.
+- **Se il sito è fermo.** Il ritiro prova otto volte in circa sei minuti, con attese che crescono e sono diverse in ogni lavoro.
+- **Se non va.** Nomi, forme o impronte diverse, o una parte che manca: la voce si ferma con il motivo. Se manca solo per rifare una frase, restano le prese di prima e il video va avanti. Non parte mai di nascosto quella senza adattamento.
 
 ### Avatar
 
@@ -198,6 +208,8 @@ node lungo/controllo.js --prova
 node lungo/pezzi.js --prova
 node lungo/prova-artefatti.js
 node lungo/prova-voce5.js
+node video/adattamento.js --prova
+python video/cadenza.py --prova
 node avatar/prova.js             # alcuni minuti
 ```
 

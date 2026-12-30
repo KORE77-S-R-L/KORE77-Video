@@ -194,6 +194,6 @@ _m = json.dumps(dict(  # default=float: i numeri di numpy (float32) non sono ser
           esito='PASSA' if not ko else 'NON PASSA', non_passa=ko, da_ascoltare=att, click_vero=round(CLICK_VERO, 1),
                somiglianza_media=round(float(np.mean(som)), 3), utmos_medio=round(float(np.mean(ut)), 2), robotico_max=round(max(rob), 2),
                fondo_traccia=round(fondo_tr, 1), bak_medio=round(bak_tr, 2), voce_sopra_musica_min=round(float(np.nanmin(sopra)), 1) if sopra else None,
-               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe, **({'frasi_riparate': rip} if rip else {}), **({'metodo': 5, 'coerenza': coe} if cop.get('metodo') == 5 else {})), default=float)
+               whisper_mix_min=round(min(vm), 3), lufs=lu, true_peak=tp, frasi=righe, **({'frasi_riparate': rip} if rip else {}), **({'metodo': 5, 'coerenza': coe} if cop.get('metodo') == 5 else {}), **({'cadenza': True} if cop.get('cadenza') else {})), default=float)
 # 23/12 sera: NaN (fondo non misurabile in una frase senza pause) non e JSON valido e K-Hub non lo legge: diventa null
 json.dump(json.loads(_m, parse_constant=lambda c: None), open('misura.json', 'w'), indent=1, allow_nan=False)

@@ -139,6 +139,7 @@ function scalettaCliente(id, r, d) {
  * (al massimo 16 parole, 8 per TikTok); altrimenti niente voce e il reel resta solo musica, come oggi. Null se non c e voce.
  */
 const metodoOk = v => v.metodo === undefined || v.metodo === null || v.metodo === 5;
+const cadenza = v => v.cadenza === undefined || v.cadenza === null ? 0 : require('./adattamento.js').parti(v);   // 30/12: adattamento della voce nuova, parti da ritirare; NaN = non valido
 function voceDati(d) {
   const v = d && typeof d.voce === 'object' && d.voce ? d.voce : null;
   if (!v) return null;
@@ -148,10 +149,11 @@ function voceDati(d) {
   };
   const testi = frasi(v.testi, 16);
   if (SCRITTA.problema(d.scritta_ai)) return null;   // mai la voce clonata senza la scritta chiesta: il motivo lo da voceMotivo
-  if (!metodoOk(v)) return null;
+  if (!metodoOk(v) || Number.isNaN(cadenza(v))) return null;
   if (!testi) { console.log('voce: servono 5 frasi brevi, reel solo musica (' + voceMotivo(d) + ')'); return null; }
   const out = { testi, testiTt: frasi(v.testi_tt || v.testiTt, 8) || [] };
   if (v.metodo === 5) out.metodo = 5;   // voce nuova (29/12, video/voce5.py): senza il campo la voce resta quella di prima
+  if (cadenza(v)) out.cadenza = cadenza(v);
   if (d.scritta_ai) out.scritta_ai = d.scritta_ai;   // 2026-12-27: la mette video/scritta.js sui file con la voce; senza il campo voce.json resta quello di prima
   // dizionario e varianti confermati in K-Hub (2026-12-23): passano come testo corto, il formato lo controlla voce.py
   if (Array.isArray(v.diz)) out.diz = v.diz.slice(0, 300).filter(x => Array.isArray(x) && x.length === 2).map(x => [corto(x[0], 40), corto(x[1], 40)]);
@@ -175,6 +177,7 @@ function voceMotivo(d) {
   const v = d && typeof d.voce === 'object' && d.voce ? d.voce : null;
   if (!v) return '';
   if (!metodoOk(v)) return 'metodo della voce sconosciuto';
+  if (Number.isNaN(cadenza(v))) return 'adattamento della voce non valido';
   const x = (Array.isArray(v.testi) ? v.testi : []).map(t => corto(t, 140));
   if (x.length !== 5 || !x.every(Boolean)) return 'frasi della voce non valide (' + x.length + ' invece di 5)';
   const lunghe = x.filter(t => t.split(' ').length > 16).length;
@@ -343,7 +346,7 @@ async function main() {
   // recupero orario di K-Hub non lo prende; collaudo.guasto ('modello' o 'chiave') simula il guasto e mostra il paracadute vero
   const collaudo = /^collaudo-/.test(id);
   const guasto = collaudo && d.collaudo && ['modello', 'chiave'].indexOf(d.collaudo.guasto) >= 0 ? d.collaudo.guasto : '';
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=' + (collaudo ? id : 'storia-' + id) + '\nguasto=' + guasto + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\nvoce=' + (voce ? 'true' : 'false') + (voce && voce.metodo === 5 ? '\nvoce5=true' : '') + (d.consegna !== undefined ? '\nconsegna=true' : '') + '\n');   // consegna privata (2026-12-26): anche se malfatta, niente artefatto in chiaro
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'artefatto=' + (collaudo ? id : 'storia-' + id) + '\nguasto=' + guasto + '\nreel=' + (reel ? 'true' : 'false') + '\nsito=' + (scaletta ? 'true' : 'false') + '\nsolo=' + (soloReel ? 'reel' : '') + '\ntiktok=' + (tiktok ? 'true' : 'false') + '\nvoce=' + (voce ? 'true' : 'false') + (voce && voce.metodo === 5 ? '\nvoce5=true' : '') + (voce && voce.cadenza ? '\ncadenza=true' : '') + (d.consegna !== undefined ? '\nconsegna=true' : '') + '\n');   // consegna privata (2026-12-26): anche se malfatta, niente artefatto in chiaro
   console.log('dati pronti per ' + id + (scaletta ? ' con il video del sito' : dati.scene ? ' con il racconto per immagini' : reel ? ' con il reel' : '') + (soloReel ? ', solo il reel' : '') + ' (' + dati.modello + ', movimento ' + dati.movimento + ', font ' + path.basename(dati.fontTitolo) + ' e ' + path.basename(dati.fontTesto) + ')');
 }
 /** Le scene con le regole dei reel e la durata vera, le stesse di hf-reel.js: se no il reel le scarta dopo, senza regia.json, e K-Hub non avvisa (2026-12-27). */
@@ -364,6 +367,8 @@ function prova() {
   if (process.argv[3] === '5') {
     [undefined, null].forEach(m => assert.deepStrictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), voceDati({ voce: { testi: cinque } })));
     assert.ok(!('metodo' in voceDati({ voce: { testi: cinque } })) && voceDati({ voce: { testi: cinque, metodo: 5 } }).metodo === 5 && voceMotivo({ voce: { testi: cinque, metodo: 5 } }) === '');
+    [undefined, null].forEach(c => assert.deepStrictEqual(voceDati({ voce: { testi: cinque, metodo: 5, cadenza: c } }), voceDati({ voce: { testi: cinque, metodo: 5 } }))); assert.strictEqual(voceDati({ voce: { testi: cinque, metodo: 5, cadenza: 2 } }).cadenza, 2);
+    [{ metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: 0 }, { cadenza: 2 }].forEach(x => { const d = { voce: Object.assign({ testi: cinque }, x) }; assert.strictEqual(voceDati(d), null); assert.strictEqual(voceMotivo(d), 'adattamento della voce non valido'); });
     [4, '5', true].forEach(m => { assert.strictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), null); assert.strictEqual(voceMotivo({ voce: { testi: cinque, metodo: m } }), 'metodo della voce sconosciuto'); });
   }
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([new Array(16).fill('parola').join(' ')]) } }), '');

@@ -14,6 +14,14 @@ const p5 = prepara(dati({ consegna, voce: { metodo: 5 } })); assert.ok(p5.voce5 
 delete p5.copione.metodo; p5.voce5 = false; assert.strictEqual(JSON.stringify(p5), base, 'accesa: cambia solo il metodo');
 assert.deepStrictEqual(prepara(dati({ voce: { metodo: 5 } })).ko, ['la voce nuova richiede la consegna privata']);
 [4, '5', true, 0].forEach(m => assert.deepStrictEqual(prepara(dati({ consegna, voce: { metodo: m } })).ko, ['metodo della voce sconosciuto']));
+// adattamento della voce nuova (30/12): solo un numero di parti, solo con il metodo 5, mai dal copione; assente = dati identici
+const n5 = JSON.stringify(prepara(dati({ consegna, voce: { metodo: 5 } })));
+[{ cadenza: null }, {}].forEach(x => assert.strictEqual(JSON.stringify(prepara(dati({ consegna, voce: Object.assign({ metodo: 5 }, x) }))), n5));
+const pc = prepara(dati({ consegna, voce: { metodo: 5, cadenza: 2 } })); assert.ok(pc.cadenza === 2 && pc.copione.cadenza === 2); delete pc.cadenza; delete pc.copione.cadenza; assert.strictEqual(JSON.stringify(pc), n5, 'solo il suo campo');
+[{ metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: 9 }, { cadenza: 2 }].forEach(v => assert.deepStrictEqual(prepara(dati({ consegna, voce: v })).ko, ['adattamento della voce non valido']));
+{ const q = cop(); q.cadenza = 2; assert.ok(!('cadenza' in prepara(dati({ consegna, copione: q, voce: { metodo: 5 } })).copione)); }
+// un brano solo, sempre (30/12): senza il campo il lavoro audio cadeva dopo un quarto d ora, ora si ferma qui con il suo motivo
+[undefined, null, [], 'x', [cop().musica[0], cop().musica[0]]].forEach(m => { const q = cop(); if (m === undefined) delete q.musica; else q.musica = m; assert.deepStrictEqual(prepara(dati({ copione: q })).ko, ['serve un brano solo nella musica'], JSON.stringify(m)); });
 const c = cop(); c.metodo = 5; assert.ok(!('metodo' in prepara({ id: 'prova-voce5', copione: c }).copione), 'mai acceso dal copione');
 // lavori: quali partono
 const y = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'video-lungo.yml'), 'utf8').replace(/\r/g, '');
@@ -34,11 +42,19 @@ assert.strictEqual((y.match(/\n {4}environment:/g) || []).length, 2, 'ambiente s
 // segreti: due passi, tutti e due fanno girare solo riferimento.py, e chi installa o genera non li vede
 const passi = y.split(/\n(?= {6}- )/), segreti = passi.filter(p => /secrets\.VOCE5_/.test(p)); assert.strictEqual(segreti.length, 2);
 segreti.forEach(p => { assert.ok(/\n {8}if: needs\.prepara\.outputs\.voce5 == 'true'\n/.test(p)); assert.deepStrictEqual(p.split('\n').filter(r => /^ {8}run:/.test(r)), ['        run: python3 -I -S video/riferimento.py /tmp/voce5']); assert.ok(!/run: \|/.test(p)); });
+// l adattamento si ritira dopo il riferimento e prima della voce, con la sola chiave della consegna; se manca il lavoro si ferma
+['voce5'].forEach(n => { const q = lavoro(n).split(/\n(?= {6}- )/), i = q.findIndex(x => /name: Voce nuova, adattamento\n/.test(x)), a = q[i]; assert.ok(/name: Voce nuova, riferimento\n/.test(q[i - 1]) && /name: (Voce|Frasi, musica e mix.*)\n/.test(q[i + 1]), n);
+  assert.ok(/\n {8}if: needs\.prepara\.outputs\.cadenza == 'true'\n/.test(a) && !/continue-on-error/.test(a) && /node video\/adattamento\.js prendi/.test(a)); assert.deepStrictEqual(a.match(/secrets\.\w+/g), ['secrets.CONSEGNA_CHIAVE']); });
+assert.strictEqual((y.match(/adattamento\.js prendi/g) || []).length, 1);
+// nel lavoro audio lo ritira ripara.sh, solo quando c e una frase da rifare: la chiave arriva solo se i dati lo chiedono e se ne va subito
+{ const q = lavoro('audio'), cc = /\n {10}CC: \$\{\{ (.*?) \}\}/.exec(q)[1], val = c => new Function('needs', 'secrets', 'return ' + cc)({ prepara: { outputs: { cadenza: c } } }, { CONSEGNA_CHIAVE: 'segreto' }); assert.deepStrictEqual([val('true'), val(''), val(undefined)], ['segreto', '', '']);
+  assert.ok(!/Voce nuova, adattamento/.test(q) && (q.match(/tutorial\/ripara\.sh "\$M"/g) || []).length === 1 && /rm -rf \/tmp\/voce5 \/tmp\/v5-\* \/tmp\/kc\n/.test(q)); }
+require('./prova-ripara.js'); assert.ok(/\n {6}cadenza: \$\{\{ steps\.\w+\.outputs\.cadenza \}\}\n/.test(lavoro('prepara')));
 ['voce5', 'audio'].forEach(n => assert.ok(/name: Via il riferimento\n {8}if: always\(\)\n {8}run: rm -rf \/tmp\/voce5 /.test(lavoro(n)), n + ': riferimento cancellato sempre'));
 const v5 = lavoro('voce5').split(/\n(?= {6}- )/).filter(p => /^ {6}- name: Voce\n/.test(p))[0]; assert.ok(!/secrets\./.test(v5) && /test -s \/tmp\/voce5\/rif\.flac/.test(v5));
 // gli altri passi di voce5 sono quelli di voce, parola per parola
 const nomi = n => lavoro(n).split(/\n(?= {6}- )/).slice(1).map(p => p.replace(/\n {6}#.*$/, '').trim()), A = nomi('voce'), B = nomi('voce5');
-assert.deepStrictEqual(A.filter(p => !/^- name: Voce\n/.test(p)), B.filter(p => !/^- name: (Voce|Voce nuova, riferimento|Via il riferimento)\n/.test(p)).map(p => p.replace(/run: mkdir -p nc; cp .*/, 'run: mkdir -p nc && cp /tmp/frasi/non-capite-*.json nc/ 2>/dev/null; ls nc')), 'passi comuni diversi fra voce e voce5');
+assert.deepStrictEqual(A.filter(p => !/^- name: Voce\n/.test(p)), B.filter(p => !/^- name: (Voce|Voce nuova, riferimento|Voce nuova, adattamento|Adattamento non riuscito, (motivo|a K-Hub)|Via il riferimento)\n/.test(p)).map(p => p.replace(/run: mkdir -p nc; cp .*/, 'run: mkdir -p nc && cp /tmp/frasi/non-capite-*.json nc/ 2>/dev/null; ls nc')), 'passi comuni diversi fra voce e voce5');
 // esito vero: il tempo finito arriva a K-Hub come motivo, mai fra frasi_non_capite (che riscrive); senza file di tempo l esito resta quello di sempre
 assert.ok(/tempo-\*\.json nc\//.test(lavoro('voce5')) && !/tempo-/.test(lavoro('voce')));
 const os = require('os'), { spawnSync } = require('child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'esito-')), cmd = lavoro('esito').split('\n').map(r => r.trim()).filter(r => /^python3 -c "import json, os; r = dict/.test(r));

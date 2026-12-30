@@ -567,7 +567,7 @@ AVVISI = []   # cose non misurate che non fermano il reel, in voce.json (avvisi)
 
 def esito(dati):
     if FRASI: dati = dict(dati, frasi=list(FRASI))
-    if VOCE5[0]: dati = dict(dati, metodo=5)
+    if VOCE5[0]: dati = dict(dati, metodo=5, **({'cadenza': True} if getattr(VOCE5[0], 'adatta', None) else {}))
     if AVVISI: dati = dict(dati, avvisi=list(AVVISI))
     if SCATTI['max'] is not None: dati = dict(dati, coda=dict(CODA))
     if SCATTI['max'] is not None: dati = dict(dati, scatti={'max': round(SCATTI['max'], 1), 'rifatte': SCATTI['rifatte']})
@@ -1174,7 +1174,7 @@ def main(voce_f, rif, lora=None):
     if not any(c == 'testi' for _, _, c in lavori): raise Paracadute('nessun reel montato con i tempi della regia')
     if v.get('metodo') is not None:   # 29/12: un metodo che non si conosce o senza riferimento ferma la voce, mai quella di prima di nascosto
         if v['metodo'] != 5: raise Paracadute('metodo della voce sconosciuto')
-        import voce5; VOCE5[0] = voce5.Voce5(sys.modules[__name__])
+        import voce5; VOCE5[0] = voce5.Voce5(sys.modules[__name__], cadenza=v.get('cadenza'))
     import torch  # noqa: F401
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
@@ -1184,7 +1184,7 @@ def main(voce_f, rif, lora=None):
     if os.path.exists('/tmp/tenuto.flac'): os.remove('/tmp/tenuto.flac')   # registrazioni vere: solo per il centro della somiglianza
     if not SIM['f']: raise Paracadute(NON_MISURATA)
     FASE[0] = 'modello della voce non caricato'
-    if VOCE5[0]: SIM['f'] = VOCE5[0].somiglianza(SIM['f']); m = VOCE5[0].carica(ChatterboxMultilingualTTS)   # pesi v3 di serie, senza adattamento: cosi e stata approvata
+    if VOCE5[0]: SIM['f'] = VOCE5[0].somiglianza(SIM['f']); m = VOCE5[0].carica(ChatterboxMultilingualTTS)   # pesi v3 di serie, cosi e stata approvata; con voce.cadenza si fonde l adattamento
     else:
         m = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
         if lora: adatta(m, lora)

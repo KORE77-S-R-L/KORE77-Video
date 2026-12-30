@@ -68,9 +68,10 @@ def grafia_ss(V, testo):
     return PAROLA.sub(una, testo), cambiate
 
 
-def testo_modello(V, testo):
-    """Quello che legge Chatterbox: pausa prima del no, grafia ss, poi il dizionario. pron() dopo stacca_no non lo ripete."""
-    t, cambiate = grafia_ss(V, V.stacca_no(testo)); return V.pron(t), cambiate
+def testo_modello(V, testo, ss=True):
+    """Quello che legge Chatterbox: pausa prima del no, grafia ss, poi il dizionario. pron() dopo stacca_no non lo ripete. ss=False se l adattamento
+    ha imparato dai testi come sono scritti: al modello va la s semplice, ma le parole da misurare restano le stesse."""
+    s = V.stacca_no(testo); t, cambiate = grafia_ss(V, s); return V.pron(t if ss else s), cambiate
 
 
 def parole_dette(V, testo):
@@ -320,8 +321,14 @@ def prossima(M, N):
 
 
 class Voce5:
-    def __init__(self, V, rif=RIF):
+    adatta = None   # misure dell adattamento (video/cadenza.py), solo se i dati lo chiedono
+
+    def __init__(self, V, rif=RIF, cadenza=None):
         if not os.path.exists(rif): raise V.Paracadute('riferimento della voce nuova mancante')
+        if cadenza:   # chiesto e non arrivato: ci si ferma qui, mai la voce di serie di nascosto
+            import cadenza as C
+            try: self.adatta = C.misure()
+            except C.NonValido as e: raise V.Paracadute(C.segna(e))
         self.V, self.rif, self.seme, self.pronto, self._grande = V, rif, seme(), False, None; print('voce nuova: primo seme', self.seme + 1, flush=True)
 
     def carica(self, Modello):
@@ -331,7 +338,12 @@ class Voce5:
         d, f = scarica(CHATTERBOX), scarica(FONEMI); t = tempfile.mkdtemp(prefix='v5-modello-')
         for n in os.listdir(d): os.symlink(os.path.realpath(os.path.join(d, n)), os.path.join(t, n.replace('_v3.safetensors', '_v2.safetensors')))
         self.vocab = json.load(open(os.path.join(f, 'vocab.json'), encoding='utf-8')); self.fono = Wav2Vec2ForCTC.from_pretrained(f, local_files_only=True).eval()
-        m = Modello.from_local(t, 'cpu'); self.vera = m.t3.inference; print('voce nuova: modello v3 pronto', flush=True); return m
+        m = Modello.from_local(t, 'cpu')
+        if self.adatta:
+            import cadenza as C
+            try: C.fondi(m.t3, self.adatta)
+            except C.NonValido as e: raise self.V.Paracadute(C.segna(e))
+        self.vera = m.t3.inference; print('voce nuova: modello v3 pronto', flush=True); return m
 
     def somiglianza(self, f):
         """La somiglianza si misura sulla frase passata dalla rifinitura di sempre, come nella taratura della soglia; il file che esce non cambia."""
@@ -372,7 +384,7 @@ class Voce5:
         return R3, *ritmo(x, P), ms, v
 
     def presa(self, m, wm, testo, out, col_no):
-        V = self.V; detto, cambiate = testo_modello(V, testo); w = self.grezza(m, detto)
+        V = self.V; detto, cambiate = testo_modello(V, testo, not self.adatta or self.adatta['ss']); w = self.grezza(m, detto)
         if V.presa_vuota(w, m.sr): return None
         s, rit, cod, ms, vel = self.finita(w.squeeze().detach().cpu().numpy(), m.sr, testo, cambiate, out)
         seg = list(wm.transcribe(out, language='it', beam_size=5, word_timestamps=True)[0]); letto = types.SimpleNamespace(transcribe=lambda *a, **k: (seg, None))   # una lettura sola per parole, coda e no
@@ -444,6 +456,7 @@ def prova_testo(V):
     for t in ('Il merchandising e l’advertising online.', 'KORE77 e kore77.com', 'Il SEO di fashion e Shopify'): assert grafia_ss(V, t) == (t, set()), t
     detto, c = testo_modello(V, 'Con KORE77 la causa è chiara.'); assert detto == V.pron('Con KORE77 la caussa è chiara.') and 'kòresettantasette' in detto and c == {'causa'}
     assert testo_modello(V, 'Oggi il mese no.')[0] == 'Oggi il messe, no.', 'pausa prima del no'
+    assert testo_modello(V, 'Oggi il mese no.', False) == ('Oggi il mese, no.', {'mese'}), 'adattamento senza grafia ss: stesse parole da misurare'
     assert parole_dette(V, "L'uso cala del 20% in 3 mesi.") == ["L'uso", 'cala', 'del', 'venti', 'per', 'cento', 'in', 'tre', 'mesi.'], parole_dette(V, "L'uso cala del 20% in 3 mesi.")
     assert doppia_sentita(V, 'anche da cassa', 'Anche da casa.', {'casa'}) == 'casa' and doppia_sentita(V, 'anche da casa', 'Anche da casa.', {'casa'}) is None
     assert doppia_sentita(V, 'dalla cassa a casa', 'Dalla cassa a casa.', {'casa'}) is None
