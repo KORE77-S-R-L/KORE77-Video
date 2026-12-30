@@ -73,21 +73,23 @@ def migliori(P, ordine, scene, mire=None):
     chiudi(); return esce
 
 
-def aspre(S, scene, mire=None):
-    """Frasi della serie S con una giuntura oltre MIRA_ST."""
+def aspre(S, scene, mire=None, tetto=None):
+    """Frasi della serie S con una giuntura oltre tetto semitoni (MIRA_ST se manca)."""
     import giunture as G
-    out = {i for i in S if mire and i in mire and G.errore((S[i]['f0i'], S[i]['f0f']), mire[i]) > G.MIRA_ST}
+    tetto = tetto or G.MIRA_ST
+    out = {i for i in S if mire and i in mire and G.errore((S[i]['f0i'], S[i]['f0f']), mire[i]) > tetto}
     for i in S:
-        if i + 1 in S and scene[i] == scene[i + 1] and costo_giuntura(G.salto(S[i]['f0f'], S[i + 1]['f0i'])) > 0: out |= {i, i + 1}
+        if i + 1 in S and scene[i] == scene[i + 1] and abs(G.salto(S[i]['f0f'], S[i + 1]['f0i'])) > tetto: out |= {i, i + 1}
     return out
 
 
 def prossima(P, ordine, scene, mire=None, bordo=()):
     """Frase da riprovare: prima chi non ha una presa valida, poi chi ha una misura non giusta o una giuntura aspra.
     bordo: frasi attaccate a quelle di un altra parte, almeno due prese valide cosi unisci() puo scegliere. None: basta cosi."""
-    S = migliori(P, ordine, scene, mire); A = aspre(S, scene, mire)
+    import giunture as G
+    S = migliori(P, ordine, scene, mire); A = aspre(S, scene, mire); K = aspre(S, scene, mire, G.TETTO_ST)   # K: la finale boccia il video, si riprova quanto una frase senza presa valida
     senza = [i for i in ordine if i not in S and len(P[i]) < PRESE_MAX]
-    altre = [i for i in S if (not S[i]['buona'] or not S[i].get('tiene', True) or i in A or (i in bordo and sum(r['valida'] for r in P[i]) < 2)) and len(P[i]) < PRESE_MEGLIO]
+    altre = [i for i in S if (not S[i]['buona'] or not S[i].get('tiene', True) or i in A or (i in bordo and sum(r['valida'] for r in P[i]) < 2)) and len(P[i]) < (PRESE_MAX if i in K else PRESE_MEGLIO)]
     if not senza and not altre: return None
     return min(senza + altre, key=lambda i: (len(P[i]) + (0 if i in senza else 1), i))
 
@@ -259,6 +261,9 @@ def prova():
     P = {4: [r(i=110), r(i=150)]}; assert migliori(P, [4], [0] * 5, {4: (160, None)})[4] is P[4][1]
     P = {4: [r(tiene=False), r(b=0)]}; assert migliori(P, [4], [0] * 5)[4] is P[4][1]
     P = {0: [r(f=160)], 1: [r(i=110)]}; assert aspre(migliori(P, [0, 1], [0, 0]), [0, 0]) == {0, 1} and prossima(P, [0, 1], [0, 0]) == 0 and prossima(P, [0, 1], [0, 1]) is None
+    P = {0: [r(f=160)] * PRESE_MEGLIO, 1: [r(i=110)] * PRESE_MEGLIO}; assert prossima(P, [0, 1], [0, 0]) == 0   # oltre il tetto della finale: fino a PRESE_MAX
+    P = {0: [r(f=160)] * PRESE_MEGLIO, 1: [r(i=132)] * PRESE_MEGLIO}; assert aspre(migliori(P, [0, 1], [0, 0]), [0, 0]) == {0, 1} and prossima(P, [0, 1], [0, 0]) is None   # fra mira e tetto: basta PRESE_MEGLIO
+    P = {0: [r(f=160)] * PRESE_MAX, 1: [r(i=110)] * PRESE_MAX}; assert prossima(P, [0, 1], [0, 0]) is None
     assert costo_giuntura(float('nan')) == 0 == costo_giuntura(-G.MIRA_ST) and costo_giuntura(G.TETTO_ST + .1) > 9 > 1 >= costo_giuntura(G.TETTO_ST)
     # il giro: si ferma alla serie buona, tetti di prese e di minuti, prese vuote contate
     def corri(serie, passo=1.0, lim=100, fin=200):
