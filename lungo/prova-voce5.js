@@ -14,6 +14,8 @@ const p5 = prepara(dati({ consegna, voce: { metodo: 5 } })); assert.ok(p5.voce5 
 delete p5.copione.metodo; p5.voce5 = false; assert.strictEqual(JSON.stringify(p5), base, 'accesa: cambia solo il metodo');
 assert.deepStrictEqual(prepara(dati({ voce: { metodo: 5 } })).ko, ['la voce nuova richiede la consegna privata']);
 [4, '5', true, 0].forEach(m => assert.deepStrictEqual(prepara(dati({ consegna, voce: { metodo: m } })).ko, ['metodo della voce sconosciuto']));
+// un brano solo, sempre (30/12): senza il campo il lavoro audio cadeva dopo un quarto d ora, ora si ferma qui con il suo motivo
+[undefined, null, [], 'x', [cop().musica[0], cop().musica[0]]].forEach(m => { const q = cop(); if (m === undefined) delete q.musica; else q.musica = m; assert.deepStrictEqual(prepara(dati({ copione: q })).ko, ['serve un brano solo nella musica'], JSON.stringify(m)); });
 const c = cop(); c.metodo = 5; assert.ok(!('metodo' in prepara({ id: 'prova-voce5', copione: c }).copione), 'mai acceso dal copione');
 // lavori: quali partono
 const y = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'video-lungo.yml'), 'utf8').replace(/\r/g, '');

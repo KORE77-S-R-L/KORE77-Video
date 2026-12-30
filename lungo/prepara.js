@@ -39,7 +39,7 @@ function prepara(dati) {
   if (!TONI[tono]) ko.push('tono sconosciuto (a, b o c)');
   const cop = dati.copione;
   ko.push(...controlla(cop));
-  if (cop && Array.isArray(cop.musica) && cop.musica.length !== 1) ko.push('serve un brano solo nella musica');
+  if (cop && (!Array.isArray(cop.musica) || cop.musica.length !== 1)) ko.push('serve un brano solo nella musica');
   if (cop && Array.isArray(cop.musica) && cop.musica.some(m => !/^[a-z0-9-]{1,60}$/.test(String(m)) || !fs.existsSync(path.join(__dirname, '..', 'video', 'musica', m + '.mp3.enc')))) ko.push('brano sconosciuto (nomi di video/musica)');
   const diz = [];
   for (const d of (cop && Array.isArray(cop.diz) ? cop.diz : [])) {
