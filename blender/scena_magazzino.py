@@ -17,8 +17,8 @@ cubo('binario', 40, 0.22, 0.07, ORO, 0.015, None, (0, PY - 1.0, 0.035)); cubo('p
 for s in (-1, 1): cubo('colonna', 0.13, 0.13, 9, ORO, 0.02, T, (s * 2.46, PY - 1.0, 4.5)); cubo('ruota', 0.5, 0.36, 0.16, LACCA, 0.03, T, (s * 2.46, PY - 1.0, 0.15)); cubo('slitta', 0.26, 0.3, 0.42, LACCA, 0.03, FORCA, (s * 2.46, -1.0, -0.02)); cubo('braccio', 0.12, 0.5, 0.10, LACCA, 0.02, FORCA, (s * 2.36, -0.75, -0.05))
 ROS = luce('rosso', (2.75, -1.6, ZD[0] + 1.6), None, 0.3, 0, 0, ROSSO_S, 'POINT'); a, b = S[1, 0], S[0, 2]
 for f in range(-1, N + 2):
-    t = f / FPS; k = dolce((t - 1.55) / 1.75); v = dolce((t - 4.75) / 2.6); x = -1.55 + 3.1 * k + 1.3 * v; z = ZD[1] + (ZD[0] - ZD[1]) * k; K(T, f, (x, 0, 0)); K(FORCA, f, (0, PY, z + 0.005))
-    q = dolce((t - 0.45) / 1.0); K(a, f, (XB[0] + 3.1 * k + 1.3 * v, -0.10 + (PY + 0.10) * q, z if q >= 1 else ZD[1])); q = dolce((t - 3.35) / 1.0); K(b, f, (XB[2] + 1.3 * v, -0.10 + (PY + 0.10) * q, ZD[0]))
-    C[1, 0][0].segna(f, [0, dolce((t - 1.05) / 0.4)]); C[0, 2][0].segna(f, [0, dolce((t - 3.95) / 0.45)]); r = dolce((t - 4.2) / 0.35); colore(C[0, 2][1], f, 'F2C464', ROSSO_S, r, 5, 14); accendi(C[0, 2][0].smalto, f, 0.14 + 0.12 * r, mist(lin('FBF3E2'), lin('FF6A55'), r), mist(lin('FBF3E2'), lin('F2B3A6'), r)); luce_viva(ROS, f, 70 * r)
-def vista(t): d = avanza(t, 7); e = dolce((t - 1.6) / 4.6); return (-0.5 + 1.9 * e, 0, 2.85 - 0.55 * e), 14.6 - 3.0 * e - 0.4 * d, -17 + 13 * d, 5 + 1 * d, 0.40, (0.5 * e, -1.2, 2.5)
+    t = f / FPS; k = dolce((t - 1.55) / 1.75); v = dolce((t - 4.45) / 3.1); x = -1.55 + 3.1 * k + 6.2 * v; z = ZD[1] + (ZD[0] - ZD[1]) * k; K(T, f, (x, 0, 0)); K(FORCA, f, (0, PY, z + 0.005))
+    q = dolce((t - 0.45) / 1.0); K(a, f, (XB[0] + 3.1 * k + 6.2 * v, -0.10 + (PY + 0.10) * q, z if q >= 1 else ZD[1])); q = dolce((t - 3.35) / 1.0); K(b, f, (XB[2] + 6.2 * v, -0.10 + (PY + 0.10) * q, ZD[0]))
+    C[1, 0][0].segna(f, [0, dolce((t - 1.05) / 0.4)]); C[0, 2][0].segna(f, [0, dolce((t - 3.95) / 0.45)]); r = dolce((t - 4.2) / 0.35); colore(C[0, 2][1], f, 'F2C464', ROSSO_S, r, 5, 1.6); accendi(C[0, 2][0].smalto, f, 0.14 + 0.12 * r, mist(lin('FBF3E2'), lin('FF6A55'), r), mist(lin('FBF3E2'), lin('F2B3A6'), r)); luce_viva(ROS, f, 70 * r)
+def vista(t): d = avanza(t, 7); e = dolce((t - 1.6) / 4.8); return (-0.4 + 1.5 * e, 0, 2.75 - 0.25 * e), 14.2 - 2.6 * e - 0.4 * d, -17 + 13 * d, 5 + 1 * d, 0.40, (0.5 * e, -1.2, 2.5)
 camera(N, vista); resa('magazzino', N)

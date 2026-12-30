@@ -15,8 +15,8 @@ ordine = [i for i in (0, 4, 1, 2)]; T = {i: 0.55 + 0.72 * k for k, i in enumerat
 for f in range(-1, N + 2):
     t = f / FPS
     for i, (O, tb, m, L) in enumerate(CH):
-        if i == RESTA: g = dolce((t - 3.95) / 0.75); K(O, f, rot=(0, rad(-90 * g), 0)); K(tb, f, rot=(0, rad(-90 * g), 0)); e = dolce((t - 4.45) / 0.35); accendi(m, f, 7 + 14 * e); luce_viva(L, f, 18 + 60 * e); continue
+        if i == RESTA: g = dolce((t - 3.75) / 1.1); K(O, f, rot=(0, rad(-180 * g), 0)); K(tb, f, rot=(0, rad(-180 * g), 0)); e = dolce((t - 4.45) / 0.35); accendi(m, f, 7 + 14 * e); luce_viva(L, f, 18 + 60 * e); continue
         u = t - T[i]; g = dolce(u / 0.45); y = dolce((u - 0.40) / 0.65); v = max(0, u - 0.95); K(O, f, (X[i] - 0.5 * v * v, -1.45 * y - 0.8 * v * v, ZK + 3.4 * v * v), (rad(-16 * v), rad(-90 * g * (1 - g) * 1.6), 0)); K(tb, f, rot=(0, rad(-90 * g * (1 - g) * 1.6), 0))
         e = 1 - dolce((u - 0.45) / 0.35); accendi(m, f, 0.03 + 7 * e, base=mist(lin('3A4664'), lin('F2C464'), e)); luce_viva(L, f, 18 * e)
-def vista(t): d = avanza(t, 7); e = dolce((t - 2.2) / 3.8); return (-0.4 + 1.6 * e, -0.4, ZK - 0.05), 11.8 - 3.0 * e - 0.3 * d, -38 + 12 * d, 7 + 5 * d, 0.40, (X[RESTA] * (0.3 + 0.7 * e), -0.7, ZK)
+def vista(t): d = avanza(t, 7); e = dolce((t - 2.2) / 3.8); return (-0.4 + 1.6 * e, -0.4, ZK - 0.05), 12.2 - 3.0 * e - 0.3 * d, -38 + 12 * d, 7 + 5 * d, 0.40, (X[RESTA] * (0.3 + 0.7 * e), -0.7, ZK)
 camera(N, vista); resa('permessi', N)

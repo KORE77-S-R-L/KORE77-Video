@@ -16,6 +16,6 @@ def onda(t): return XF - 9.5 + 9.5 * (t / TA) if t < TA else XF + 5.2 * (t - TA)
 for f in range(-1, N + 2):
     t = f / FPS; w = onda(t)
     for p, m, c in TE: b = math.exp(-((c - w) / 0.95) ** 2); K(p, f, (p.location.x, p.location.y, 0.20 * b)); accendi(m, f, 9 * b)
-    u = t - TA; s = scatta(u / 1.25) if u > 0 else 0; q = dolce((u - 0.12) / 0.8); gal = 0.05 * math.sin(2.1 * max(0, u - 1.2)); K(A, f, (TX, TY, (1.55 + gal) * s)); K(TI, f, rot=(rad(56 * q), 0, rad(8 * q))); e = dolce((u - 0.05) / 0.45); accendi(MA, f, 1.15 * e, lin(AMBRA), mist(lin('223A72'), lin('FFA733'), e)); accendi(SE, f, base=mist(lin('223A72'), lin('0F1E3D'), e)); pul = 1 + 0.15 * math.sin(4 * u); luce_viva(LU, f, 120 * e * pul); luce_viva(L2, f, 30 * e)
+    u = t - TA; s = scatta(u / 1.25) if u > 0 else 0; q = dolce((u - 0.12) / 0.8); gal = 0.05 * math.sin(2.1 * max(0, u - 1.2)); K(A, f, (TX, TY, (1.55 + gal) * s)); K(TI, f, rot=(rad(56 * q), 0, rad(8 * q))); e = dolce((u - 0.05) / 0.45); accendi(MA, f, 0.42 * e, lin('FF8A00'), mist(lin('223A72'), lin('FF9500'), e)); accendi(SE, f, base=mist(lin('223A72'), lin('0F1E3D'), e)); pul = 1 + 0.15 * math.sin(4 * u); luce_viva(LU, f, 120 * e * pul); luce_viva(L2, f, 30 * e)
 def vista(t): d = avanza(t, 7); e = dolce((t - 1.9) / 3.4); return (TX * (0.35 + 0.5 * e), TY + 0.7 * (1 - e), 0.3 + 1.0 * e), 13.2 - 4.4 * e - 0.5 * d, -24 + 28 * d, 36 - 13 * e, 0.36, (TX, TY - 0.3, 0.3 + 1.2 * e)
 camera(N, vista); resa('segnalazione', N)

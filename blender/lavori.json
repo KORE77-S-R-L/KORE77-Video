@@ -2,36 +2,41 @@
  {
   "n": "p0",
   "s": "magazzino giacenza_unica",
-  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+  "a": "--quadri 4,60,90,125,155,207 --campioni 14 --scala 50 --t 1798635175547"
  },
  {
   "n": "p2",
   "s": "promozione regola",
-  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+  "a": "--quadri 4,60,90,125,155,207 --campioni 14 --scala 50 --t 1798635175547"
  },
  {
   "n": "p4",
   "s": "permessi foglio",
-  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+  "a": "--quadri 4,60,90,125,155,207 --campioni 14 --scala 50 --t 1798635175547"
  },
  {
   "n": "p6",
   "s": "ritocco ponte",
-  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+  "a": "--quadri 4,60,90,125,155,207 --campioni 14 --scala 50 --t 1798635175547"
  },
  {
   "n": "p8",
   "s": "catalogo tempo",
-  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+  "a": "--quadri 4,60,90,125,155,207 --campioni 14 --scala 50 --t 1798635175547"
  },
  {
   "n": "p10",
   "s": "lentezza segnalazione",
-  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+  "a": "--quadri 4,60,90,125,155,207 --campioni 14 --scala 50 --t 1798635175547"
  },
  {
   "n": "p12",
   "s": "verifica decisione",
-  "a": "--quadri 40,108,195 --campioni 16 --scala 50 --t 1798634840711"
+  "a": "--quadri 4,60,90,125,155,207 --campioni 14 --scala 50 --t 1798635175547"
+ },
+ {
+  "n": "pieno",
+  "s": "regola magazzino decisione",
+  "a": "--quadri 100,101,102 --campioni 14 --scala 100"
  }
 ]

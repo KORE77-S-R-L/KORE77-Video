@@ -1,7 +1,7 @@
 """promozione: il bollo -25% si aggancia al cartellino e il prezzo scende a € 90; poi si stacca da solo, cade, e il prezzo torna a € 120. Camera: arco lento che segue la caduta."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.05); luce('fronte', (6.0, -8.0, 0.6), (0, 0, 3.0), 5.0, 1.6, 420, 'FFF1DA'); ZP = 5.35; YAW = 7
+N = 210; set_studio(1.05); luce('fronte', (6.0, -8.0, 0.6), (0, 0, 3.0), 5.0, 1.6, 420, 'FFF1DA'); ZP = 4.95; YAW = 7
 P = vuoto('cartellino', None, (0, 0, ZP)); lastra('corpo', [tondo(3.7, 3.45, 0.16, 0, -1.275, tagli=0.95), tondo(2.62, 0.80, 0.08, 0, -2.0), cerchio(0.17)], 0.34, AVORIO, 0.03, P)
 lastra('cornice', [tondo(2.84, 1.02, 0.13, 0, -2.0), tondo(2.60, 0.78, 0.08, 0, -2.0)], 0.07, ORO_V, 0.015, P, (0, -0.19, 0))
 for s in (-1, 1): anello('occhiello', 0.20, 0.055, ORO_L, P, (0, s * 0.17, 0))
@@ -24,8 +24,8 @@ for f in range(-1, N + 2):
     if t < TA: q = lim(t / TA); q = q * q * (2.2 - 1.2 * q); q = lim(q); A0 = Vector((3.6, -4.6, 6.4)); pos = A0 + (sede(TA) - A0) * q; rot = (rad(35 * (1 - q)), rad(-150 * (1 - q)), rad(YAW + 50 * (1 - q)))
     elif t < TS: w = lim((t - 3.35) / 0.7); pos = sede(t) + Vector((0, -0.07 * w * w, 0)); rot = (rad(5 * w * w), oscilla(t) + rad(-9 * w * w + 1.6 * w * math.sin(38 * t)), rad(YAW))
     else:
-        u = t - TS; g = lim((t - TC) / 0.85); th = 90 * g ** 2.1; th -= 5 * math.sin(math.pi * lim((t - TC - 0.85) / 0.22)) if g >= 1 else 0; z = V0.z - G * u * u / 2 if t < TC else TERRA * math.cos(rad(th)) + 0.075 * math.sin(rad(th)); y = V0.y - 0.07 - 0.55 * min(u, TC - TS) + RB * math.sin(rad(th)) * (t >= TC)
-        pos = Vector((V0.x + 0.18 * min(u, TC - TS), y, z)); rot = (rad(5 * (1 - lim(u / 0.7)) - th), rad(-9 - 26 * min(u, TC - TS)), rad(YAW))
+        u = t - TS; g = lim((t - TC) / 0.85); th = 90 * g ** 2.1; th -= 5 * math.sin(math.pi * lim((t - TC - 0.85) / 0.22)) if g >= 1 else 0; z = V0.z - G * u * u / 2 if t < TC else TERRA * math.cos(rad(th)) + 0.075 * math.sin(rad(th)); y = V0.y - 0.07 - 1.5 * min(u, TC - TS) + RB * math.sin(rad(th)) * (t >= TC)
+        pos = Vector((V0.x - 0.10 * min(u, TC - TS), y, z)); rot = (Matrix.Rotation(rad(YAW), 3, 'Z') @ Matrix.Rotation(rad(5 * (1 - lim(u / 0.7)) - th), 3, 'X') @ Matrix.Rotation(rad(-9 + 20 * dolce(min(u, TC - TS))), 3, 'Y')).to_euler()
     K(B, f, pos, rot)
-def vista(t): d = avanza(t, 7); e = dolce((t - 3.7) / 1.6); return (0.15 + 0.2 * e, 0, 3.75 - 1.10 * e), 10.4 - 0.7 * dolce(t / 3) + 2.4 * e, -17 + 27 * d, 3 + 7 * e, 0.40, (0.3, -0.35, 3.6 - 0.6 * e)
+def vista(t): d = avanza(t, 7); e = dolce((t - 3.7) / 1.6); return (0.15 + 0.2 * e, 0, 3.40 - 0.95 * e), 10.4 - 0.7 * dolce(t / 3) + 1.7 * e, -17 + 27 * d, 3 + 9 * e, 0.45, (0.3, -0.35 - 0.6 * e, 3.2 - 1.0 * e)
 camera(N, vista); resa('promozione', N)

@@ -67,5 +67,5 @@ def colore(m, f, a, b, k, f0, f1): accendi(m, f, f0 + (f1 - f0) * k, mist(lin(a)
 def luce_viva(L, f, pot, col=None):
     L.data.energy = pot; L.data.keyframe_insert('energy', frame=f)
     if col: L.data.color = col[:3]; L.data.keyframe_insert('color', frame=f)
-def scambia(o, f, visibile): o.hide_render = not visibile; o.keyframe_insert('hide_render', frame=f)
+def scambia(o, f, visibile): K(o, f, sca=1 if visibile else 0.0001)      # hide_render non passa ai figli: si rimpicciolisce il perno
 def avanza(t, T): k = t / T; return 0.6 * k + 0.4 * dolce(k)      # camera: mai ferma, nemmeno in coda
