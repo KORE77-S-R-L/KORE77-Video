@@ -11,6 +11,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const VE = require('../lungo/veri.js'), LIMITI = require('./limiti.json'), { CLIP } = require('./dati.js');
 const SCARTO = 0.12, ETICHETTA = /\bAI\b/, DI_CHE = /\b(volto|immagine|avatar)\b/i, sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'), jl = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 /** Dal lancio: { clip: [{ frase da 1, id }], no: { id: motivo } }, o null se non chiesto. Mai un errore: senza le condizioni si resta alla voce. */
+const SOLA = 'resterebbe una sola apparizione';
 function chiesti(dati, frasi, privata) {
   const a = dati && dati.avatar; if (a == null) return null; const o = { clip: [], no: {} }, l = Array.isArray(a.clip) ? a.clip : [], fuori = (c, m) => { o.no[CLIP.test(String(c && c.id)) ? c.id : '?'] = m; };
   const tutti = !privata ? 'serve la consegna privata' : a.etichetta_ai !== true ? 'manca etichetta_ai' : !ETICHETTA.test(String(dati.scritta_ai || '')) || !DI_CHE.test(String(dati.scritta_ai || '')) ? 'la scritta nel video deve dire che il volto è generato con AI' : '';
@@ -44,6 +45,7 @@ function metti(cop, T, av, cartella, frasi, regia) {
     if (regia) { let ko; try { ko = require('../lungo/pezzi.js').colloca(regia, cop, Object.assign({}, T, { avatar: si.concat(x) })).ko; } catch (e) { ko = ['regia non leggibile']; } if (ko.length) return via('una ripresa della regia copre quella frase'); }
     si.push(x);
   });
+  if (av.clip.length > 1 && si.length === 1) { no[si[0].id] = SOLA; si.pop(); }   // chieste in più punti: più apparizioni o nessuna
   return { messi: si, no };
 }
 module.exports = { chiesti, scegli, metti, difetto };
@@ -57,8 +59,8 @@ if (require.main === module) {
     l.forEach(x => { const m = immagine(a[0], x.file, x.f.start, x.d, VE.confronto(VE.AVATAR)); console.log(`frase ${x.n}: avatar, ${m || 'immagine al suo posto'}`); if (m) { ko = true; no.push(x.e.id); } }); if (ko && a[4]) js(a[4], tutte ? [] : no); process.exit(ko ? 1 : 0);
   } else if (c === 'togli') {
     // con l elenco delle clip sbagliate si tolgono solo quelle; senza elenco, o vuoto, tutte
-    const T = jl(a[0]), s = jl(a[1]), no = a[3] && fs.existsSync(a[3]) ? jl(a[3]) : [], via = k => !no.length || no.includes(k), resta = (T.avatar || []).filter(x => !via(x.id));
-    delete T.avatar; if (resta.length) T.avatar = resta; js(a[0], T); js(a[1], { messi: s.messi.filter(k => !via(k)), motivi: s.messi.filter(via).map(k => `${k}: tolto, ${a[2]}`).concat(s.motivi) }); console.log(`avatar tolto, ${a[2]}: ` + (resta.length ? `si rimonta con le altre ${resta.length}` : 'si rimonta con la sola voce'));
+    const T = jl(a[0]), s = jl(a[1]), no = a[3] && fs.existsSync(a[3]) ? jl(a[3]) : [], via = k => !no.length || no.includes(k), resta0 = (T.avatar || []).filter(x => !via(x.id)), sola = resta0.length === 1 && s.messi.length > 1 ? resta0[0].id : '', resta = sola ? [] : resta0;
+    delete T.avatar; if (resta.length) T.avatar = resta; js(a[0], T); js(a[1], { messi: resta.map(x => x.id), motivi: s.messi.filter(via).map(k => `${k}: tolto, ${a[2]}`).concat(sola ? `${sola}: ${SOLA}` : [], s.motivi) }); console.log(`avatar tolto, ${a[2]}: ` + (resta.length ? `si rimonta con le altre ${resta.length}` : 'si rimonta con la sola voce'));
   } else if (c === 'nota') { if (fs.existsSync(a[0]) && fs.existsSync(a[1])) { const m = jl(a[0]), s = jl(a[1]); m.avatar = { messi: s.messi, motivi: s.motivi.slice(0, 10), etichetta_ai: s.messi.length > 0 }; js(a[0], m); } }
   else { console.error('uso: metti | immagini | togli | nota'); process.exit(2); }
 }

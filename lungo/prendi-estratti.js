@@ -15,7 +15,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { apri, datiEvento } = require('../video/consegna.js');
-const SITO = 'https://www.kore77.com/api/estratto', TENTATIVI = 3, PAUSA = 20000, TEMPO = 60000, TUTTO = 330000, MAX = 20 * 1024 * 1024, QUANTI = 4;
+const SITO = 'https://www.kore77.com/api/estratto', TENTATIVI = 3, PAUSA = 20000, TEMPO = 60000, TUTTO = 330000, MAX = 20 * 1024 * 1024, QUANTI = 5;
 const SEGNO = Buffer.from('KE1\n'), RSA = 256, IV = 12, TAG = 16;
 const OAEP = { padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, ESA = /^[0-9a-f]{64}$/;
 const sha = b => crypto.createHash('sha256').update(b).digest('hex'), attesa = ms => new Promise(r => setTimeout(r, ms));
