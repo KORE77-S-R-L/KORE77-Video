@@ -206,7 +206,7 @@ def main(cop, tutte, parte, parti, rif, uscita):
     rifai = [int(x) - 1 for x in amb('RIFAI', '').split(',') if x.strip()]; mire = G.leggi_mire(amb('MIRE', '')); durate = coppie('DURATE'); sotto = coppie('SOTTO')
     if sotto: T = json.load(open(os.path.join(amb('SOTTO_MIX'), 'tempi.json')))['frasi']; sotto = {i: T[i] for i in sotto}
     mie = sorted(rifai) if rifai else pezzi([len(t.split()) for t in tutte], scene, parti)[parte]; os.makedirs(uscita, exist_ok=True)
-    g = voce5.Voce5(V, rif); g.seme += 1009 * (parte + 1) + (500000 if rifai else 0)   # stesso montaggio, semi diversi in ogni parte e nella riparazione
+    g = voce5.Voce5(V, rif, cop.get('cadenza')); g.seme += 1009 * (parte + 1) + (500000 if rifai else 0)   # stesso montaggio, semi diversi in ogni parte e nella riparazione
     V.VOCE5[0] = g; print(f'voce nuova: parte {parte + 1} di {parti}, {len(mie)} frasi' + (f', dalla {mie[0] + 1} alla {mie[-1] + 1}' if mie else ''), flush=True)
     base = intonazione(librosa.load(rif, sr=G.SR, mono=True)[0])[2]
     voti, cadute = {}, {}

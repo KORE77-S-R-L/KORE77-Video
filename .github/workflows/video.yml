@@ -201,7 +201,7 @@ jobs:
           pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 peft==0.13.2
           python video/voce.py --prova   # di nuovo con le librerie: pulizia dei bordi e misura dello scatto (23/12)
           if [ "$VOCE5" = true ]; then   # prove della voce nuova solo se la si chiede: con la voce di sempre non girano e non possono fermarla
-            python video/voce.py --prova 5 || { echo '{"esito": "paracadute", "motivo": "prove della voce nuova non riuscite"}' > voce.json; exit 1; }
+            { python video/voce.py --prova 5 && python video/cadenza.py --prova; } || { echo '{"esito": "paracadute", "motivo": "prove della voce nuova non riuscite"}' > voce.json; exit 1; }
           fi
 
       # somiglianza alla voce vera (23/12, voce.py prepara_somiglianza): ECAPA a revisione e sha256 fissati, speechbrain senza
@@ -252,6 +252,16 @@ jobs:
           VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
           VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
         run: python3 -I -S video/riferimento.py /tmp/voce5
+
+      # adattamento della voce nuova (30/12, video/adattamento.js): solo se K-Hub manda voce.cadenza. Se non arriva voce.py va nel paracadute con
+      # il motivo e il reel esce solo musica, mai con la voce di serie di nascosto
+      - name: Voce nuova, adattamento
+        if: steps.dati.outputs.cadenza == 'true' && steps.dati.outputs.consegna == 'true' && steps.librerie.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node video/adattamento.js prendi
 
       # la chiave apre riferimento e voce addestrata e viene tolta subito, prima di caricare le librerie
       - name: Voce

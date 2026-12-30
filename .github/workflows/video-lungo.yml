@@ -150,6 +150,9 @@ jobs:
           echo finto > /tmp/tenuto.flac; /usr/bin/python3 video/voce.py --prova; test -s /tmp/tenuto.flac || { echo 'la prova di voce.py cancella il campione tenuto'; exit 1; }; rm -f /tmp/tenuto.flac   # 25/12
           /usr/bin/python3 tutorial/voce_tutorial.py --prova
           python tutorial/voce5_lungo.py --prova; python tutorial/pause5.py --prova; node lungo/prova-voce5.js   # voce nuova nei video lunghi (29/12)
+          node video/adattamento.js --prova   # adattamento della voce nuova: parti, busta, impronte (30/12)
+          python -m venv /tmp/vt; /tmp/vt/bin/pip install -q --no-cache-dir torch==2.6.0 numpy --index-url https://download.pytorch.org/whl/cpu   # a parte: le altre prove restano senza torch
+          /tmp/vt/bin/python video/cadenza.py --prova | tee /tmp/ca.log; grep -q 'fusione compresa' /tmp/ca.log   # fusione su un modello finto, file non validi
           /usr/bin/python3 tutorial/ascolto.py --prova   # elenco da ascoltare (25/12)
           /usr/bin/python3 tutorial/completa.py --prova   # voce assente, frase mancante, voce completa (26/12)
           /usr/bin/python3 tutorial/senso.py --prova   # parole che cambiano il senso (26/12)
@@ -233,6 +236,7 @@ jobs:
       tono: ${{ steps.dati.outputs.tono }}
       frasi_da: ${{ steps.dati.outputs.frasi_da }}
       voce5: ${{ steps.dati.outputs.voce5 }}
+      cadenza: ${{ steps.dati.outputs.cadenza }}
       tieni_frasi: ${{ steps.dati.outputs.tieni_frasi }}
       solo_voce: ${{ steps.dati.outputs.solo_voce }}
     steps:
@@ -469,6 +473,14 @@ jobs:
           VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
           VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
         run: python3 -I -S video/riferimento.py /tmp/voce5
+      # adattamento della voce nuova (30/12, video/adattamento.js), solo se i dati lo chiedono: cifrato dal sito, dal gettone chiuso nella busta.
+      # Se non arriva o non torna il lavoro si ferma qui, mai la voce di serie di nascosto
+      - name: Voce nuova, adattamento
+        if: needs.prepara.outputs.cadenza == 'true'
+        timeout-minutes: 8
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: sleep ${{ matrix.parte }}0; node video/adattamento.js prendi   # le otto parti non bussano al sito tutte insieme
       - name: Voce
         timeout-minutes: 72   # voce5_lungo.py si ferma da solo a MINUTI_FINE
         run: |
@@ -501,6 +513,18 @@ jobs:
         with:
           name: non-capite-${{ matrix.parte }}
           path: nc
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Adattamento non riuscito, motivo
+        id: adattamento
+        if: failure() && needs.prepara.outputs.cadenza == 'true'
+        run: if [ -s /tmp/cadenza-ko.txt ]; then mkdir -p ko; cp /tmp/cadenza-ko.txt ko/adattamento.txt; node lungo/blocco.js ko ko; echo "c=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Adattamento non riuscito, a K-Hub
+        if: failure() && steps.adattamento.outputs.c == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ko-adattamento-${{ matrix.parte }}
+          path: ko
           retention-days: 1
           if-no-files-found: ignore
 
@@ -569,6 +593,14 @@ jobs:
           VOCE5_RIF_7: ${{ secrets.VOCE5_RIF_7 }}
           VOCE5_RIF_8: ${{ secrets.VOCE5_RIF_8 }}
         run: python3 -I -S video/riferimento.py /tmp/voce5
+      # adattamento della voce nuova (30/12, video/adattamento.js), solo se i dati lo chiedono: cifrato dal sito, dal gettone chiuso nella busta.
+      # Se non arriva o non torna il lavoro si ferma qui, mai la voce di serie di nascosto
+      - name: Voce nuova, adattamento
+        if: needs.prepara.outputs.cadenza == 'true'
+        timeout-minutes: 8
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node video/adattamento.js prendi || { mkdir -p ko; cp /tmp/cadenza-ko.txt ko/adattamento.txt; exit 1; }
       - name: Frasi, musica e mix (un difetto del controllo ferma il video qui)
         timeout-minutes: 85
         env:

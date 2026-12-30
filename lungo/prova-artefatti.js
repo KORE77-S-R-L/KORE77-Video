@@ -7,7 +7,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
 const { spawnSync } = require('child_process');
 const yml = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'video-lungo.yml'), 'utf8').replace(/\r/g, '');
 // artefatto: percorsi ammessi. Cifrati (.enc), testi di controllo, oppure il video montato (uscita e parti)
-const AMMESSI = { 'prova-consegna': ['prova-consegna'], 'ko-prepara': ['ko'], media: ['media.enc'], lavoro: ['lavoro'], 'voce-N': ['voce-N.enc'], 'non-capite-N': ['nc'], 'ko-audio': ['ko'], 'ko-montaggio': ['ko'], 'frasi-pronte': ['frasi-pronte/voce-0.enc'], mix: ['mix.enc', 'tempi.json', 'tempi-veri.enc'], resa: ['resa.enc'],
+const AMMESSI = { 'prova-consegna': ['prova-consegna'], 'ko-prepara': ['ko'], media: ['media.enc'], lavoro: ['lavoro'], 'voce-N': ['voce-N.enc'], 'non-capite-N': ['nc'], 'ko-adattamento-N': ['ko'], 'ko-audio': ['ko'], 'ko-montaggio': ['ko'], 'frasi-pronte': ['frasi-pronte/voce-0.enc'], mix: ['mix.enc', 'tempi.json', 'tempi-veri.enc'], resa: ['resa.enc'],
   'ko-finale': ['ko'], 'provini-N': ['foglio'], 'consegna-cifrata': ['consegna'], 'video-lungo-N': ['uscita', 'esito'] };
 for (let i = 1; i <= 10; i++) AMMESSI[`video-lungo-N-p${i}`] = [`parti/${i}/parte`];
 const passi = testo => testo.split(/\n(?= {6}- )/), pulisci = s => s.replace(/\$\{\{[^}]*\}\}/g, 'N').trim();

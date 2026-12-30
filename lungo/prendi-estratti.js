@@ -19,7 +19,7 @@ const SITO = 'https://www.kore77.com/api/estratto', TENTATIVI = 3, PAUSA = 20000
 const SEGNO = Buffer.from('KE1\n'), RSA = 256, IV = 12, TAG = 16;
 const OAEP = { padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, ESA = /^[0-9a-f]{64}$/;
 const sha = b => crypto.createHash('sha256').update(b).digest('hex'), attesa = ms => new Promise(r => setTimeout(r, ms));
-const DI_AVATAR = /^(AV.*|aspetto|voce)$/, OPZ = { sito: SITO, pausa: PAUSA, tempo: TEMPO, tutto: TUTTO };
+const DI_ALTRI = /^(AV.*|aspetto|voce|cadenza-\d+)$/, OPZ = { sito: SITO, pausa: PAUSA, tempo: TEMPO, tutto: TUTTO };
 class No extends Error {}
 
 /** KE1, chiave AES chiusa con RSA, iv, dati, firma. L id e legato al contenuto: una ripresa non puo prendere il posto di un altra. */
@@ -51,17 +51,18 @@ async function scarica(x, opz) {
     return b;
   } catch (e) { throw e instanceof No ? e : new No('rete'); }
 }
-/** scegli: quali id ritirare. Senza, tutti tranne le clip dell avatar (AV..., aspetto, voce), che hanno la loro strada (avatar/, 30/12). */
+/** scegli: quali id ritirare. Senza, tutti tranne le clip dell avatar (AV..., aspetto, voce) e l adattamento della voce (cadenza-N), che hanno la loro
+ * strada (avatar/, video/adattamento.js, 30/12). opz.coda: che cosa succede se non arriva; opz.motivi: elenco dove finiscono i perche. */
 async function prendi(dir, dati, chiave, opz, scegli) {
-  let e, messi = 0;
-  try { e = apri(dati, chiave).e; } catch (err) { console.log('estratti: busta non aperta, resta la voce'); return 0; }
-  e = e.filter(x => (scegli || (id => !DI_AVATAR.test(id)))(String(x && x.id)));
+  let e, messi = 0; const coda = opz.coda || 'resta la voce';
+  try { e = apri(dati, chiave).e; } catch (err) { console.log('estratti: busta non aperta, ' + coda); return 0; }
+  e = e.filter(x => (scegli || (id => !DI_ALTRI.test(id)))(String(x && x.id)));
   if (!e.length) { console.log('estratti: nessuno da ritirare'); return 0; }
   fs.mkdirSync(dir, { recursive: true });
   const visti = {}, fine = Date.now() + opz.tutto;   // il passo del workflow dura 6 minuti: ci si ferma prima, cosi il log dice chi manca
   for (const x of e.slice(0, QUANTI)) {
     const id = x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,20}$/.test(x.id) ? x.id : '';
-    if (!id || visti[id] || !/^[A-Za-z0-9_-]{20,100}$/.test(String(x.file)) || !ESA.test(String(x.gettone)) || !ESA.test(String(x.sha256)) || !Number.isSafeInteger(x.scadenza)) { console.log(`estratto ${id || '?'}: dati non validi, resta la voce`); continue; }
+    if (!id || visti[id] || !/^[A-Za-z0-9_-]{20,100}$/.test(String(x.file)) || !ESA.test(String(x.gettone)) || !ESA.test(String(x.sha256)) || !Number.isSafeInteger(x.scadenza)) { console.log(`estratto ${id || '?'}: dati non validi, ${coda}`); continue; }
     visti[id] = true;
     let motivo = '';
     for (let t = 1; t <= TENTATIVI; t++) {
@@ -74,7 +75,7 @@ async function prendi(dir, dati, chiave, opz, scegli) {
         console.log(`estratto ${id}: arrivato al tentativo ${t}, ${b.length} byte`); messi++; motivo = ''; break;
       } catch (err) { motivo = err instanceof No ? err.message : 'errore'; if (/chiave|non valido/.test(motivo)) break; }
     }
-    if (motivo) console.log(`estratto ${id}: non arrivato (${motivo}), resta la voce`);
+    if (motivo) { console.log(`estratto ${id}: non arrivato (${motivo}), ${coda}`); if (opz.motivi) opz.motivi.push(motivo); }
   }
   return messi;
 }
