@@ -51,7 +51,7 @@ I video lunghi sono narrati con voce sintetica. I file riservati viaggiano cifra
 Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, dati, lavori e mix restano quelli di sempre.
 
 - **Lavori paralleli.** Le frasi si dividono in 8 pezzi di frasi vicine, con circa le stesse parole e i tagli fra due scene quando si può (`tutorial/voce5_lungo.py`). I file fra un lavoro e l'altro sono cifrati.
-- **Stessa voce in tutti i pezzi.** Ogni lavoro misura somiglianza, tono di base e ritmo contro lo stesso riferimento. Fra le prese valide si sceglie la serie con i passaggi più morbidi da una frase all'altra.
+- **Stessa voce in tutti i pezzi.** Ogni lavoro misura somiglianza, tono di base e ritmo contro lo stesso riferimento. Fra le prese valide si sceglie la serie con i passaggi più morbidi da una frase all'altra, anche fra due pezzi.
 - **Soglie di sempre.** Parole, scatti, fondo, somiglianza e misura finale non cambiano. Una frase senza una presa valida ferma il video, con il motivo: la voce di prima non la sostituisce mai.
 - **Pause.** Dipendono da come si parla: più corte prima di "ma" o fra due frasi brevi, più lunghe dopo una domanda o a fine scena, mai due uguali di fila (`tutorial/pause5.py`).
 - **Segreti.** Stanno nell'ambiente GitHub `voce-5`, limitato a `main`, e li vede solo il passo che esegue `video/riferimento.py`.

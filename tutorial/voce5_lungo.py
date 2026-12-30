@@ -82,13 +82,39 @@ def aspre(S, scene, mire=None):
     return out
 
 
-def prossima(P, ordine, scene, mire=None):
-    """Frase da riprovare: prima chi non ha una presa valida, poi chi ha una misura non giusta o una giuntura aspra. None: basta cosi."""
+def prossima(P, ordine, scene, mire=None, bordo=()):
+    """Frase da riprovare: prima chi non ha una presa valida, poi chi ha una misura non giusta o una giuntura aspra.
+    bordo: frasi attaccate a quelle di un altra parte, almeno due prese valide cosi unisci() puo scegliere. None: basta cosi."""
     S = migliori(P, ordine, scene, mire); A = aspre(S, scene, mire)
     senza = [i for i in ordine if i not in S and len(P[i]) < PRESE_MAX]
-    altre = [i for i in S if (not S[i]['buona'] or not S[i].get('tiene', True) or i in A) and len(P[i]) < PRESE_MEGLIO]
+    altre = [i for i in S if (not S[i]['buona'] or not S[i].get('tiene', True) or i in A or (i in bordo and sum(r['valida'] for r in P[i]) < 2)) and len(P[i]) < PRESE_MEGLIO]
     if not senza and not altre: return None
     return min(senza + altre, key=lambda i: (len(P[i]) + (0 if i in senza else 1), i))
+
+
+# ---- giunture fra due parti ----
+def bordi_parte(mie, scene):
+    """(frasi attaccate a un altra parte, frasi delle scene divise fra due parti): di queste ultime la parte consegna tutte le prese valide."""
+    if not mie: return set(), []
+    b = {i for i, j in ((mie[0], mie[0] - 1), (mie[-1], mie[-1] + 1)) if 0 <= j < len(scene) and scene[i] == scene[j]}
+    return b, [i for i in mie if scene[i] in {scene[j] for j in b}]
+
+
+def unisci(cop, cartella):
+    """Nel lavoro audio, prima del mix: nelle scene divise fra due parti sceglie di nuovo la serie fra le prese valide di tutte e due."""
+    import glob, giunture as G
+    scene = G.scene_di(cop); P = {}
+    for f in sorted(glob.glob(os.path.join(cartella, 'alt-*.json'))):
+        for r in json.load(open(f)): P.setdefault(r['i'], []).append(r)
+    ordine = sorted(P); S = migliori(P, ordine, scene); n = 0
+    for f in sorted(glob.glob(os.path.join(cartella, 'voti-[0-9]*.json'))):
+        v = json.load(open(f))
+        for k in v:
+            r = S.get(int(k))
+            if r: v[k] = r['voto']; n += not r['scelta']; shutil.copyfile(os.path.join(cartella, r['file']), os.path.join(cartella, f'f-{k}.wav'))
+        json.dump(v, open(f, 'w'))
+    s = [abs(x) for i in ordine if i + 1 in S and scene[i] == scene[i + 1] and (x := G.salto(S[i]['f0f'], S[i + 1]['f0i'])) == x]
+    print(f'giunture fra le parti: {len(ordine)} frasi in scene divise, prese {sum(map(len, P.values()))}, cambiate {n}, salto massimo {max(s, default=0):.1f} st', flush=True); return n
 
 
 # ---- misure in piu dei video lunghi ----
@@ -146,10 +172,10 @@ def motivo(r, sbagli):
             'esse': 'accento: s sonora o non misurata', 'coda': 'coda: rumore dopo la voce', 'ritmo': 'ritmo: fuori misura'}[d], (sbagli or []) if d == 'parole' else []
 
 
-def giro(prendi, ordine, scene, mire, limite, fine, minuti):
+def giro(prendi, ordine, scene, mire, limite, fine, minuti, bordo=()):
     """Prese a giro finche serve e c e tempo. prendi(i, k) torna una presa completa o None (vuota). Torna le prese di ogni frase."""
     P = {i: [] for i in ordine}
-    while (i := prossima(P, ordine, scene, mire)) is not None:
+    while (i := prossima(P, ordine, scene, mire, bordo)) is not None:
         tutte = len(migliori(P, ordine, scene, mire)) == len(ordine)
         if minuti() >= (limite if tutte else fine): break
         r = prendi(i, len(P[i]) + 1)
@@ -186,7 +212,8 @@ def main(cop, tutte, parte, parti, rif, uscita):
               + (' sporca' if r['sporca'] else '') + f" scatto {r['scatto']:.1f} fine {r['fine']:.1f} piatto {r['piatto']:.2f} fondo {r['fondo']:.1f}" + (f" (pause {-r['pause']} dB)" if r['pause'] else '')
               + f" tono {r['tono']:+.1f} st durata {r['dur']:.2f}" + (' fuori tolleranza' if not r['tiene'] else '') + f' ({sec:.0f} s)', flush=True)
         return r
-    P = giro(prendi, mie, scene, mire, MINUTI_RIPARA if rifai else MINUTI, MINUTI_RIPARA if rifai else MINUTI_FINE, g.minuti)
+    bordo, divise = (set(), []) if rifai else bordi_parte(mie, scene)
+    P = giro(prendi, mie, scene, mire, MINUTI_RIPARA if rifai else MINUTI, MINUTI_RIPARA if rifai else MINUTI_FINE, g.minuti, bordo)
     S_ = migliori(P, mie, scene, mire); A = aspre(S_, scene, mire); n = sum(len(x) for x in P.values())
     print(f'parte {parte + 1}: prese {n} per {len(mie)} frasi, buone {sum(r["buona"] for r in S_.values())}, valide {len(S_)}, giunture oltre {G.MIRA_ST:.0f} st attorno a {len(A)} frasi, {g.minuti():.0f} minuti', flush=True)
     nc = []
@@ -194,7 +221,13 @@ def main(cop, tutte, parte, parti, rif, uscita):
         vere = [r for r in P[i] if r['perche'] != 'vuota']; sb = [set(r['sbagliate']) for r in vere]; comuni = sorted(set.intersection(*sb)) if sb else []
         q, par = motivo(max(vere, key=lambda r: (r['perche'] != 'voce5', voce5.posto(r))) if vere else None, comuni); nc.append({'frase': i + 1, 'motivo': q if P[i] else 'tempo finito', 'parole': par})
     if nc:
-        json.dump(nc, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False); print('parte', parte + 1, 'frasi senza una presa valida:', [x['frase'] for x in nc], flush=True); sys.exit(4)
+        json.dump(nc, open(os.path.join(uscita, f'non-capite-{parte}.json'), 'w'), ensure_ascii=False); print('parte', parte + 1, 'frasi senza una presa valida:', [x['frase'] for x in nc], flush=True)
+        if not (rifai and S_): sys.exit(4)   # nella riparazione le frasi riuscite si tengono, per le altre resta la presa di prima
+    A = []
+    for i in divise:
+        for k, r in enumerate(x for x in P[i] if x['valida']):
+            shutil.copyfile(r['f'], os.path.join(uscita, f'alt-{i}-{k}.wav')); A.append(dict({q: r.get(q) for q in ('valida', 'buona', 'manca', 'tiene', 'tono', 'f0i', 'f0f')}, i=i, file=f'alt-{i}-{k}.wav', voto=min(r['voto'], r['riletta']), scelta=r is S_[i]))
+    if A: json.dump(A, open(os.path.join(uscita, f'alt-{parte}.json'), 'w'), default=float)
     for i, r in S_.items(): shutil.copyfile(r['f'], os.path.join(uscita, f'f-{i}.wav')); voti[i] = min(r['voto'], r['riletta'])
     r_ = 'r' if rifai else ''
     json.dump(cadute, open(os.path.join(uscita, f'cadute-{r_}{parte}.json'), 'w'), ensure_ascii=False); json.dump(voti, open(os.path.join(uscita, f'voti-{r_}{parte}.json'), 'w'))
@@ -238,7 +271,19 @@ def prova():
     q = dict(scatto=10, no=None, voto=1.0, grave=None, sim=.6, sporca=0, manca=['esse'], perche='voce5')
     assert motivo(q, [])[0].startswith('accento') and motivo(dict(q, voto=.5), ['x']) == ('non capita (0.50)', ['x']) and motivo(None, None)[0].endswith('(prese vuote)') and motivo(dict(q, perche='parole'), ['x']) == ('non capita alla rilettura', ['x'])
     assert 'scatt' not in motivo(dict(q, perche='fine'), [])[0]   # K-Hub: uno scatto non si riscrive, un colpo in coda si
-    print('prova di voce5_lungo: ok (pezzi, serie, giro, motivi)', flush=True)
+    # fra le parti: solo le scene divise; la serie si sceglie di nuovo sulle prese di tutte e due, una presa sola non cambia niente
+    assert bordi_parte([2, 3, 4], [0, 0, 0, 1, 1, 1]) == ({2, 4}, [2, 3, 4]) and bordi_parte([3, 4, 5], [0, 0, 0, 1, 1, 1]) == (set(), []) and bordi_parte([], [0]) == (set(), []) and bordi_parte([0, 1, 2], [0, 1, 1, 1]) == ({2}, [1, 2])
+    assert prossima({0: [r()]}, [0], [0, 0], None, {0}) == 0 and prossima({0: [r(), r()]}, [0], [0, 0], None, {0}) is None and prossima({0: [r()] + [r(v=0)] * 4}, [0], [0, 0], None, {0}) is None
+    import tempfile
+    d = tempfile.mkdtemp(); p = lambda n: os.path.join(d, n)
+    for n in ('alt-1-0.wav', 'alt-1-1.wav', 'alt-2-0.wav', 'f-0.wav', 'f-1.wav', 'f-2.wav'): open(p(n), 'w').write(n)
+    q = lambda i, k, s, **a: dict(r(**a), i=i, file=f'alt-{i}-{k}.wav', voto=.9 + k / 100, scelta=s)
+    json.dump([q(1, 0, True, f=110), q(1, 1, False, f=158)], open(p('alt-0.json'), 'w')); json.dump([dict(q(2, 0, True), f0i=160)], open(p('alt-1.json'), 'w'))
+    json.dump({'0': 1.0, '1': .9}, open(p('voti-0.json'), 'w')); json.dump({'2': .9}, open(p('voti-1.json'), 'w'))
+    assert unisci({'scene': [{'frasi': ['a']}, {'frasi': ['b', 'c']}]}, d) == 1
+    assert [open(p(f'f-{i}.wav')).read() for i in range(3)] == ['f-0.wav', 'alt-1-1.wav', 'alt-2-0.wav'] and json.load(open(p('voti-0.json'))) == {'0': 1.0, '1': .91}; shutil.rmtree(d)
+    print('prova di voce5_lungo: ok (pezzi, serie, giro, giunture fra le parti, motivi)', flush=True)
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['--prova']: prova()
+elif __name__ == '__main__' and sys.argv[1:2] == ['--unisci']: unisci(json.load(open(sys.argv[2], encoding='utf-8')), sys.argv[3])

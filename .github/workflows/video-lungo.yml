@@ -579,6 +579,7 @@ jobs:
           mkdir -p frasi; for f in voce-*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in $f | tar -C frasi -xf -; done
           set +o pipefail
           bash lungo/veri-chiusi.sh apri lavoro /tmp/k   # 28/12: frasi vere di Dino chieste, di nuovo nel copione
+          if ls frasi/alt-*.json > /dev/null 2>&1; then python tutorial/voce5_lungo.py --unisci lavoro/copione.json frasi || echo 'giunture fra le parti: scelta non rifatta (errore)'; rm -f frasi/alt-*; fi   # voce nuova (29/12)
           python tutorial/bordi.py frasi || echo "bordi delle prese: non misurati (errore)"   # 26/12: impulso a 40 ms dai bordi, solo informativo
           for m in $(python3 -c "import json; print(' '.join(json.load(open('lavoro/copione.json', encoding='utf-8'))['musica']))"); do
             openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/km -in video/musica/$m.mp3.enc -out video/musica/$m.mp3; done

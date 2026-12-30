@@ -17,6 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  SCATTO_VOCE: '30'   # solo in questa prova: la voce generica ha le s piu brillanti; il tetto della misura finale (30) resta, in produzione le prese stanno a 25
   FINTA: chiave-finta-${{ github.run_id }}   # non e un segreto: protegge una voce che non e di nessuno
 
 jobs:
@@ -110,7 +111,6 @@ jobs:
       - name: Voce (il comando vero)
         env:
           CHIAVE: ${{ env.FINTA }}
-          SCATTO_VOCE: '30'   # solo qui: la voce generica ha le s piu brillanti; il tetto della misura finale (30) resta, in produzione le prese stanno a 25
         run: |
           printf '%s' "$CHIAVE" > /tmp/k; mkdir -p /tmp/voce5; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:/tmp/k -in generica.enc | tar -C /tmp/voce5 -xf -; mv /tmp/voce5/tenuto.flac /tmp/tenuto.flac
           node lungo/passo.js voce5 Voce matrix.parte=${{ matrix.parte }} | sed 's# ${{ matrix.parte }} 8 /tmp/voce5# ${{ matrix.parte }} ${{ needs.riferimento.outputs.n }} /tmp/voce5#' > /tmp/voce.sh
