@@ -88,7 +88,8 @@ function prova() {
   assert.strictEqual(fineVoce({ frasi: [{ start: 1, dur: 2 }] }), 3); assert.strictEqual(fineVoce({ frasi: [{ start: 1, dur: 2, voce: [1.1, 2.8] }] }), 2.8); assert.ok(!(fineVoce({}) > 0));
   // il workflow la fa valere per ogni video, non solo con un palco, e il motivo arriva a K-Hub
   const yml = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'video-lungo.yml'), 'utf8');
-  assert.ok(/\n {10}node lungo\/palco\.js controlla muto\.mp4 tempi\.json ko\/montaggio\.txt/.test(yml), 'la misura dei tratti fermi non vale per tutti i video');
+  const giro = (/\n {10}monta\(\) \{\n([\s\S]*?)\n {10}\}\n/.exec(yml) || [])[1] || '';   // 30/12: il montaggio e una funzione, che con l avatar si puo rifare
+  assert.ok(/(^|\n) {12}node lungo\/palco\.js controlla muto\.mp4 tempi\.json ko\/montaggio\.txt/.test(giro) && /\n {10}else monta; fi\n/.test(yml) && /avatar-ko\.json; monta\n/.test(yml), 'la misura dei tratti fermi non vale per tutti i video');
   assert.deepStrictEqual(g([...muove(24), ...vuota(3), ...muove(24)]), []);
   assert.ok(/vuoto/.test(g([...muove(24), ...vuota(4), ...muove(24)]).join()));
   const T = { dur: 5, frasi: [{ voce: [0.3, 1] }, { voce: [2, 3] }] }, P = [[0, 0], [0.3, 0], [1, 1.2], [2, 2], [3, 3], [5, 6]];
