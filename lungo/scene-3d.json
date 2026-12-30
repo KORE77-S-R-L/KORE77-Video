@@ -6,5 +6,19 @@
   { "id": "k3d-errore", "file": "errore.mp4", "durata": 7, "mostra": "un errore fa cadere tutte le tessere", "sha256": "16817e75e4d3a4e9b049f06e87867e6055fc0bc2dbe2fc35030bcae362d6e330" },
   { "id": "k3d-controllo", "file": "controllo.mp4", "durata": 7.5, "mostra": "il prezzo sbagliato viene fermato", "sha256": "da48c6bda5f1434eeec5d115a441381deaa30fd0bf427981a40759d168f57249" },
   { "id": "k3d-comando", "file": "comando.mp4", "durata": 7.5, "mostra": "una manopola cambia tre contatori", "sha256": "5006d973797ea724a59e0443e07284a1fd55d828a4bae72f483ac4a945f8ee98" },
-  { "id": "k3d-nuovo-mercato", "file": "nuovo-mercato.mp4", "durata": 7.5, "mostra": "si aggancia un mercato nuovo", "sha256": "8499f5f11a647a479a4629c5c781ea64ca61cef1b853acef34bdec0014ab5fac" }
+  { "id": "k3d-nuovo-mercato", "file": "nuovo-mercato.mp4", "durata": 7.5, "mostra": "si aggancia un mercato nuovo", "sha256": "8499f5f11a647a479a4629c5c781ea64ca61cef1b853acef34bdec0014ab5fac" },
+  { "id": "k3d-catalogo", "file": "catalogo.mp4", "durata": 6.5, "mostra": "le schede prodotto si mettono in ordine", "sha256": "c73028409aa0e168568caad753db8b3b204bd1899c61929f5112775426a4a817" },
+  { "id": "k3d-decisione", "file": "decisione.mp4", "durata": 7, "mostra": "una strada sola si accende al bivio", "sha256": "053e55ad789ae471648dd31327247d4ba5fc2f47772b2c403edceba8b55bb2bc" },
+  { "id": "k3d-foglio", "file": "foglio.mp4", "durata": 7, "mostra": "tanti fogli diventano una scheda sola", "sha256": "345328399ecd17f50b0b8981d1147cc4182b3d187a39c3549db65c18e79aa8d6" },
+  { "id": "k3d-giacenza-unica", "file": "giacenza-unica.mp4", "durata": 6.5, "mostra": "una vendita azzera la giacenza in due negozi", "sha256": "7393deb17b7408d3cc2792cf6b592c3ce2d8698fa3bbc96f3989d3beb7db79f4" },
+  { "id": "k3d-lentezza", "file": "lentezza.mp4", "durata": 6.5, "mostra": "una pagina lenta accanto a una veloce", "sha256": "e515afcc5cb976db775fd2f536d0bb8767fe3e35bd9bb6c68eb26fd36c91c406" },
+  { "id": "k3d-magazzino", "file": "magazzino.mp4", "durata": 7, "mostra": "l ultima scatola esce e la giacenza va a zero", "sha256": "9d193477af4aae12d145864aa6b8e385f8bbce0f2fe5eba2ed4ab3411d779ff3" },
+  { "id": "k3d-permessi", "file": "permessi.mp4", "durata": 7, "mostra": "resta una sola chiave accesa", "sha256": "99a5fab9203367d6a79153c005f98bd6445c27bf1e216b06a4a0e97817240c61" },
+  { "id": "k3d-ponte", "file": "ponte.mp4", "durata": 6.5, "mostra": "un blocco unisce gestionale e negozio", "sha256": "bbdb9a758f22220ced80fb42c1ab9e08238a2bc0af8d8308c065b36c795e676a" },
+  { "id": "k3d-promozione", "file": "promozione.mp4", "durata": 7, "mostra": "lo sconto finisce e il prezzo torna", "sha256": "b4668cf0f435576e740b1aa1d683569ffb162addc519a046d8824c55a841054b" },
+  { "id": "k3d-regola", "file": "regola.mp4", "durata": 7, "mostra": "la stessa maggiorazione su ogni cartellino", "sha256": "9457b3fe6a8bd99439b14e79d78e084385dc7a27f83af123526b5e9637d6fcb1" },
+  { "id": "k3d-ritocco", "file": "ritocco.mp4", "durata": 6.5, "mostra": "un solo prezzo cambiato a mano", "sha256": "c3a7012d4b452cb19985203a8561ba3e377aa73b71ac5c59837031e6a593f8e9" },
+  { "id": "k3d-segnalazione", "file": "segnalazione.mp4", "durata": 6.5, "mostra": "una tessera si alza e avvisa", "sha256": "2ce24b8355baa7749f097612716fea10e795ca51775e3455e1141caa2e056755" },
+  { "id": "k3d-tempo", "file": "tempo.mp4", "durata": 7, "mostra": "passano sei mesi e la spia diventa ambra", "sha256": "0ee64448ff36beb554bed895d2e4812d6fbd336083cd9f1d162086388590a21f" },
+  { "id": "k3d-verifica", "file": "verifica.mp4", "durata": 7, "mostra": "una lente controlla le schede", "sha256": "3d8883fec01849818dc72bf6fff8b0bccf41371ccc9097efe6cf4c17f04bd3b2" }
 ] }
