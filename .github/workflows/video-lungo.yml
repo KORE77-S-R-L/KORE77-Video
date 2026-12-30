@@ -808,7 +808,7 @@ jobs:
           }
           # 30/12: il video non si ferma mai per l avatar. Con una clip il primo giro è di prova: se qualcosa non va, labbra comprese, si toglie e si rimonta con la voce
           if [ "$(node -p "(require('./tempi.json').avatar||[]).length")" != 0 ]; then
-            set +e; (set -e; monta; node avatar/nel-video.js immagini muto.mp4 lavoro/copione.json tempi.json avatar-clip || exit 9); R=$?; set -e
+            set +e; (set -e; HYPERFRAMES_BIN="timeout -k 30 40m $HYPERFRAMES_BIN"; monta; node avatar/nel-video.js immagini muto.mp4 lavoro/copione.json tempi.json avatar-clip || exit 9); R=$?; set -e
             if [ $R != 0 ]; then
               node avatar/nel-video.js togli tempi.json avatar-scelta.json "$([ $R = 9 ] && echo 'labbra non al loro posto nel video finito' || echo 'il montaggio con la clip non è riuscito')"
               rm -rf ko prog mini muto.mp4 mini.mp4 scheda.mp4 miniatura.png pezzi-finali.json; monta
