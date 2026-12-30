@@ -150,16 +150,18 @@ vm = []
 def rileggi(j, f, sorgente, prima=SM.TAGLIO_PRIMA, dopo=SM.TAGLIO_DOPO):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, f["start"] - prima):.3f}', '-t', f'{f["dur"] + min(prima, f["start"]) + dopo:.3f}', '-i', sorgente, '-vn', '-ac', '1', '-ar', '16000', '/tmp/w.wav'], check=True)
     s_, _ = wm.transcribe('/tmp/w.wav', language='it', beam_size=5); return SM.lettura(cop, j + 1, ' '.join(s.text for s in s_))
-cambiate = set()
+cambiate = set(); rilette = 0
 for j, f in enumerate(T['frasi']):
     sentito = rileggi(j, f, video); vm.append(V.voto(testi[j], sentito))
     if vm[-1] < 0.9:
         L(f'frase {j + 1}: parole diverse con la musica: {V.diverse(testi[j], sentito) or "nessuna"}')   # 26/12 (audit): numero e parole
         # 30/12: due riletture con altri tagli prima di bocciare (sotto_musica.confermata), stessa soglia; la frase resta da ascoltare
         vsola = V.voto(testi[j], rileggi(j, f, os.path.join(mix_d, 'voce-sola.wav'))); sp_ = float(sopra[j]) if sopra else float('nan')
-        altre_ = [V.voto(testi[j], rileggi(j, f, video, a, b)) for a, b in SM.tagli_conferma(T['frasi'], j)] if vsola >= SM.SOGLIA and sp_ >= SM.MARGINE_SOPRA else []
-        L(f'frase {j + 1}: voce sola {vsola:.2f}, sopra la musica {sp_:.1f} dB, riletture {", ".join(f"{x:.2f}" for x in altre_) or "nessuna"}')
-        if SM.confermata(vsola, sp_, altre_):
+        rifa = vsola >= SM.SOGLIA and sp_ >= SM.MARGINE_SOPRA and rilette < SM.CONFERME_MAX; rilette += rifa
+        lette_ = [rileggi(j, f, video, a, b) for a, b in SM.tagli_conferma(T['frasi'], j)] if rifa else []
+        altre_ = [V.voto(testi[j], x) for x in lette_]; gravi_ = [(SE.vere if j in VERI else SE.gravi)(testi[j], x) for x in lette_]
+        L(f'frase {j + 1}: voce sola {vsola:.2f}, sopra la musica {sp_:.1f} dB, riletture {", ".join(f"{x:.2f}" for x in altre_) or "nessuna"}' + (', con parole che cambiano il senso' if any(gravi_) else ''))
+        if SM.confermata(vsola, sp_, altre_, gravi_):
             att.append(f'frase {j + 1} a {SE.minuto(f["start"])}: con la musica {vm[-1]:.2f} alla prima lettura, poi {" e ".join(f"{x:.2f}" for x in altre_)}')
             vm[-1] = float(np.median([vm[-1]] + altre_))
     righe[j]['mix'] = round(vm[-1], 3)

@@ -33,10 +33,14 @@ def tagli_conferma(frasi, j):
     return out if all(diverso(x, (TAGLIO_PRIMA, TAGLIO_DOPO)) for x in out) and diverso(*out) else []
 
 
-def confermata(sola, sp, altre):
+CONFERME_MAX = 8   # frasi rilette al massimo in un video: oltre, il difetto e del mix e il passo deve finire nei suoi minuti
+
+
+def confermata(sola, sp, altre, gravi=()):
     """Una frase letta male con la musica passa solo se la voce sola passa, la voce sta almeno MARGINE_SOPRA dB sopra la musica e TUTTE
-    e due le riletture passano la stessa soglia (due letture buone su tre). Un difetto vero si ripete e resta KO."""
-    return sola >= SOGLIA and sp >= MARGINE_SOPRA and len(altre) == len(TAGLI_CONFERMA) and all(v >= SOGLIA for v in altre)
+    e due le riletture passano la stessa soglia (due letture buone su tre) senza perdere o aggiungere una parola che cambia il senso
+    (gravi: senso.py sulle riletture). Un difetto vero si ripete e resta KO."""
+    return not any(gravi) and sola >= SOGLIA and sp >= MARGINE_SOPRA and len(altre) == len(TAGLI_CONFERMA) and all(v >= SOGLIA for v in altre)
 
 
 def prova_conferma():
@@ -44,6 +48,7 @@ def prova_conferma():
     assert c(1.0, 26.0, [0.95, 1.0]) and c(0.90, 20.0, [0.90, 0.90])
     assert not c(1.0, 26.0, [0.95, 0.89]) and not c(1.0, 26.0, [0.5, 0.6]), 'una rilettura sotto soglia: resta KO'
     assert not c(0.89, 26.0, [1.0, 1.0]) and not c(1.0, 19.9, [1.0, 1.0]), 'voce sola male o musica alta: resta KO'
+    assert not c(1.0, 26.0, [1.0, 1.0], [[], [('non', 'manca')]]) and c(1.0, 26.0, [1.0, 1.0], [[], []]), 'il non perso in una rilettura: resta KO'
     assert not c(1.0, 26.0, []) and not c(1.0, 26.0, [1.0]) and not c(1.0, float('nan'), [1.0, 1.0])
     F = [{'start': 1.0, 'dur': 2.0}, {'start': 4.0, 'dur': 2.0}, {'start': 6.04, 'dur': 1.0}]
     assert tagli_conferma(F, 0) == [(0.15, 0.25), (0.25, 0.10)], tagli_conferma(F, 0)
@@ -54,7 +59,7 @@ def prova_conferma():
     G_ = [{'start': 1.0, 'dur': 1.0}, {'start': 2.02, 'dur': 1.0}, {'start': 3.04, 'dur': 1.0}]
     assert tagli_conferma(G_, 1) == [], 'attaccata alle vicine: nessuna rilettura, resta KO'
     m = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'misura_tutorial.py'), encoding='utf-8').read()
-    assert 'if SM.confermata(vsola, sp_, altre_):' in m and "soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta" in m, 'misura_tutorial.py senza la conferma o senza la soglia'
+    assert 'if SM.confermata(vsola, sp_, altre_, gravi_):' in m and "soglia(vm[-1] >= 0.9, f'frase {j + 1} con la musica sotto riletta" in m, 'misura_tutorial.py senza la conferma o senza la soglia'
     print('prova della rilettura di conferma: ok', flush=True)
 
 
