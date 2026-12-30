@@ -18,13 +18,13 @@ const LUCE = 80, GAMMA = [1.02, 1.4], GAMMA_3D = 1.18;   // le riprese scure si 
 /** Gamma che porta la luce media verso LUCE, senza mai scurire. */
 function gamma(luce, tipo) { const g = luce > 0 && luce < LUCE ? Math.log(luce / 255) / Math.log(LUCE / 255) : 1; return Math.round(Math.min(tipo === '3d' ? GAMMA_3D : GAMMA[1], Math.max(GAMMA[0], g)) * 100) / 100; }
 /** Dominante di una ripresa: [u, v] da aggiungere perche i grigi tornino grigi. Conta solo i punti quasi grigi di luce media: un prato o un muro rosso non sono una dominante.
- *  Mediana, non media; se i grigi sono pochi non si tocca niente. Si toglie una parte (TINTA.parte), con un tetto: la luce calda di una lampada resta calda. */
-const TINTA = { parte: 0.6, tetto: 6, vicino: 20, quota: 0.2, w: 64, h: 36 };
+ *  Mediana, non media; se i grigi sono pochi non si tocca niente. Si toglie una parte (TINTA.parte), con un tetto, piu basso sulle tinte calde: lampade, legno e cartone restano caldi. */
+const TINTA = { parte: 0.6, tetto: 4, caldo: 2, vicino: 20, quota: 0.2, w: 64, h: 36 };
 function tinta(b) {
   const n = TINTA.w * TINTA.h, q = Math.floor(b.length / (n * 3)), U = [], V = [];
   for (let k = 0; k < q; k++) for (let i = 0, o = k * n * 3; i < n; i++) { const y = b[o + i], u = b[o + n + i] - 128, v = b[o + 2 * n + i] - 128; if (y >= 50 && y <= 210 && Math.hypot(u, v) <= TINTA.vicino) { U.push(u); V.push(v); } }
   if (!q || U.length < n * q * TINTA.quota) return [0, 0];
-  const m = a => a.sort((x, y) => x - y)[a.length >> 1], g = x => Math.max(-TINTA.tetto, Math.min(TINTA.tetto, Math.round(-x * TINTA.parte))) || 0; return [g(m(U)), g(m(V))];
+  const m = a => a.sort((x, y) => x - y)[a.length >> 1], g = (x, giu, su) => Math.max(-giu, Math.min(su, Math.round(-x * TINTA.parte))) || 0; return [g(m(U), TINTA.tetto, TINTA.caldo), g(m(V), TINTA.caldo, TINTA.tetto)];
 }
 const quadretti = (f, d) => require('child_process').execFileSync(process.env.FFMPEG || 'ffmpeg', ['-v', 'error', '-t', String(d), '-i', f, '-vf', `fps=2,scale=${TINTA.w}:${TINTA.h}:flags=area,format=yuv444p`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 });
 /** Colore di un pezzo. Le scene 3D nostre nascono gia poco sature e con la grana: stessa dominante calda delle riprese, senza togliere altro colore, e poca luce in piu, che i neri restino neri. */
@@ -53,7 +53,7 @@ function monta(schedaF, cop, T, regia, dir, out) {
   const r = regole(P, T, regia.regole); ko = r.ko; if (ko.length) return { ko, pezzi: P };
   for (const p of P) {
     p.file = path.resolve(dir, p.n + '.mp4'); const n = p.f1 - p.f0;
-    try { const s = sonda(p.file); if (s.w < 1920 || s.h < 1080) ko.push(`${p.n} piccola, ${s.w}x${s.h}`); if (s.d * FPS < n - 1) ko.push(`${p.n} corta: servono ${(n / FPS).toFixed(1)} s, ne ha ${s.d.toFixed(1)}`); p.gamma = gamma(misura(p.file, 0, Math.min(s.d, n / FPS)).luce, p.tipo); if (p.tipo !== '3d') p.tinta = tinta(quadretti(p.file, n / FPS)); } catch (e) { ko.push(`${p.n}: ${e.message}`); }
+    try { const s = sonda(p.file); if (s.w < 1920 || s.h < 1080) ko.push(`${p.n} piccola, ${s.w}x${s.h}`); if (s.d * FPS < n - 1) ko.push(`${p.n} corta: servono ${(n / FPS).toFixed(1)} s, ne ha ${s.d.toFixed(1)}`); p.gamma = gamma(misura(p.file, 0, Math.min(s.d, n / FPS)).luce, p.tipo); if (p.tipo !== '3d') try { p.tinta = tinta(quadretti(p.file, n / FPS)); } catch (e) { p.tinta = [0, 0]; } } catch (e) { ko.push(`${p.n}: ${e.message}`); }
   }
   if (ko.length) return { ko, pezzi: P };
   const scritta = String(cop.scritta_ai || ''); if (scritta && !SC.TESTO_OK.test(scritta)) return { ko: ['scritta_ai non valida'] };
@@ -71,7 +71,8 @@ function prova() {
   as.strictEqual(gamma(120), 1.02); as.strictEqual(gamma(10), 1.4); as.ok(gamma(60) > 1.1 && gamma(60) < 1.4); as.strictEqual(gamma(10, '3d'), 1.18); as.strictEqual(gamma(120, '3d'), 1.02);
   // dominante: grigio azzurrato corretto in parte e con il tetto, grigio neutro e prato lasciati stare
   const N0 = TINTA.w * TINTA.h, tinto = (u, v, y = 120) => Buffer.concat([Buffer.alloc(N0, y), Buffer.alloc(N0, 128 + u), Buffer.alloc(N0, 128 + v)]);
-  as.deepStrictEqual([tinta(tinto(5, -5)), tinta(tinto(15, -12)), tinta(tinto(0, 0)), tinta(tinto(-30, -25)), tinta(tinto(8, 0, 20)), tinta(Buffer.alloc(0))], [[-3, 3], [-6, 6], [0, 0], [0, 0], [0, 0], [0, 0]]);
+  as.deepStrictEqual([tinta(tinto(5, -5)), tinta(tinto(15, -12)), tinta(tinto(0, 0)), tinta(tinto(-30, -25)), tinta(tinto(8, 0, 20)), tinta(Buffer.alloc(0))], [[-3, 3], [-4, 4], [0, 0], [0, 0], [0, 0], [0, 0]]); as.deepStrictEqual(tinta(tinto(-15, 12)), [2, -2]);
+  { const q = bil({ tinta: [-4, 4] }), y = ff(['-f', 'lavfi', '-i', 'color=c=0x707884:s=64x36:d=1', '-vf', q + 'format=yuv444p', '-frames:v', '1', '-f', 'rawvideo', '-'], true), n = ff(['-f', 'lavfi', '-i', 'color=c=0x000000:s=64x36:d=1', '-vf', q + 'format=yuv444p', '-frames:v', '1', '-f', 'rawvideo', '-'], true); as.ok(Math.abs(y[N0] - 128) <= 2 && Math.abs(y[2 * N0] - 128) <= 2, 'azzurro tolto da ffmpeg: ' + [y[N0], y[2 * N0]]); as.deepStrictEqual([n[N0], n[2 * N0]], [128, 128], 'nero fermo'); }
   as.strictEqual(tono({ tipo: 'ripresa', gamma: 1, tinta: [-3, 3] }), 'colorchannelmixer=rr=1.039:gg=0.993:bb=0.954,' + tono({ tipo: 'ripresa', gamma: 1 })); as.strictEqual(tono({ tipo: 'ripresa', gamma: 1, tinta: [0, 0] }), tono({ tipo: 'ripresa', gamma: 1 }));
   as.ok(/saturation/.test(tono({ tipo: 'ripresa', gamma: 1 })) && !/saturation/.test(tono({ tipo: '3d', gamma: 1 })));
   const cop = { scritta_ai: 'Voce generata con AI', scene: [{ tipo: 'titolo', frasi: F(3, 1) }, { tipo: 'elenco', frasi: F(5, 4) }] }, frasi = Array.from({ length: 8 }, (_, i) => ({ start: 0.6 + i * 2, dur: 1.7 })), T = { dur: 18, scene: [{ start: 0, dur: 6.6 }, { start: 6.6, dur: 11.4 }], frasi };
