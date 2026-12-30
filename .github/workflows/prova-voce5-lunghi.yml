@@ -3,7 +3,7 @@ name: Prova della voce nuova nei video lunghi
 # Voce nuova (metodo 5) nei video lunghi con una voce generica, quella di serie di Chatterbox (29/12): mai la voce di Dino, mai i secret del
 # repository. Chiavi finte, legate al run. Il lavoro della voce, il mix con la riparazione e la misura finale girano con i comandi veri di
 # video-lungo.yml (lungo/passo.js), su una parte dell esempio; con [intera] nel messaggio del commit su tutto l esempio, circa 5 minuti di video.
-# Solo sui rami: su main la prova veloce e gia nel collaudo di video-lungo.yml.
+# Il lavoro spenta confronta con main di adesso: prima si unisce main nel ramo. Solo sui rami: su main la prova veloce e gia nel collaudo di video-lungo.yml.
 on:
   push:
     branches-ignore: [main]
