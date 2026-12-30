@@ -62,7 +62,7 @@ const fineVoce = T => { const f = T.frasi[T.frasi.length - 1]; return f.voce ? f
 /**
  * Una scheda che si riempie con la voce (elenco, tabella, passi, schema) e che si e vista a meta torna intera negli ultimi INTERA secondi della sua scena:
  * la ripresa che la copriva fino in fondo si accorcia, o cade se resterebbe un lampo (30/12: una tabella con tre righe su quattro mai riempite). Una scena 3D
- * non si taglia (perderebbe il suo momento): si anticipa, e cede il posto la ripresa prima. Una scheda mai vista resta coperta. I fotogrammi ceduti restano
+ * resta dov e: il suo momento cade sulla parola. Una scheda mai vista resta coperta. I fotogrammi ceduti restano
  * nel conto della quota: li toglie questa regola, non la regia. Se il taglio rompe un altra regola (scheda troppo lunga, riprese troppo poche, un lampo) quella scena resta com era.
  */
 function intere(P, cop, T, q) {
@@ -76,12 +76,8 @@ function intere(P, cop, T, q) {
     let da = a, vista = false; dentro.forEach(p => { if (p !== u || p.f0 - da >= X * 2) vista = vista || p.f0 - da >= X * 2; da = Math.max(da, p.f1); });
     const dopo = L[L.indexOf(u) + 1], lim = Math.min(b, dopo ? dopo.f0 : b) - I; if (!vista || u.f1 <= lim) return;   // mai vista, o gia intera alla fine
     const k = L.indexOf(u), prec = L[k - 1], cede = u.f1 - lim, segna = (p, n) => { p.ceduti = (p.ceduti || 0) + n; };
-    if (u.tipo === '3d') {
-      const aria = u.f0 - Math.max(a, prec ? prec.f1 : 0);
-      if (aria >= cede + MIN_SCHEDA * FPS) { u.f0 -= cede; u.f1 -= cede; }
-      else if (prec && !aria && prec.tipo === 'ripresa' && prec.f0 >= a && prec.f1 - prec.f0 - cede >= minimo) { prec.f1 -= cede; segna(prec, cede); u.f0 -= cede; u.f1 -= cede; }
-      else return;
-    } else if (lim - u.f0 >= minimo) { u.f1 = lim; segna(u, cede); }
+    if (u.tipo === '3d') return;   // il suo momento cade sulla parola: non si taglia e non si sposta
+    if (lim - u.f0 >= minimo) { u.f1 = lim; segna(u, cede); }
     else { const v = prec || dopo; if (!v) return; segna(v, u.f1 - u.f0); L.splice(k, 1); if (prec && prec.f1 > lim) { if (prec.tipo === '3d' || lim - prec.f0 < minimo) return; segna(prec, prec.f1 - lim); prec.f1 = lim; } }
     const m = lunga(L); if ((m > lunga(P) && m + 27 > g.scheda * FPS) || vere(L) < Math.min(vere(P), g.riprese)) return;
     P.splice(0, P.length, ...L);
@@ -151,7 +147,7 @@ function prova() {
     as.deepStrictEqual(via([R(1, 1, 1)]), [[0, 132]], 'gia intera alla fine'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)]), [[0, 132], [264, 333]], 'si accorcia');
     as.deepStrictEqual(via([R(1, 2, 2), R(2, 3, [3, 'magazzino']), R(3, [3, 'magazzino'], 3)], { riprese: 2 }).pop()[1], 333, 'corto: cade, e quella prima si accorcia');
     as.strictEqual(via([R(1, 2, 2), R(2, 3, [3, 'magazzino']), R(3, [3, 'magazzino'], 3)], { riprese: 3 }).length, 3, 'servono tutte: annullato');
-    as.deepStrictEqual(via([R(1, 1, 1), D(3, 3, 3)]), [[0, 132], [201, 333]], '3D anticipata intera'); as.deepStrictEqual(via([R(1, 2, 2), D(3, 3, 3)]), [[132, 201], [201, 333]], '3D: cede la ripresa prima');
+    as.deepStrictEqual(via([R(1, 1, 1), D(3, 3, 3)]), [[0, 132], [264, 396]], '3D: ne tagliata ne spostata'); as.deepStrictEqual(via([R(1, 2, 2), D(3, 3, 3)]), [[132, 264], [264, 396]], '3D dopo una ripresa: uguale');
     as.deepStrictEqual(via([D(1, 2, 2, 1), D(3, 3, 3)]), [[132, 264], [264, 396]], 'due 3D: niente taglio');
     // il taglio che romperebbe una regola si annulla: scheda oltre il massimo, riprese sotto il minimo
     as.deepStrictEqual(via([R(3, 3, 3)], { scheda: 8.8 }), [[264, 333]], 'la scheda piu lunga, 8,8 s, c era gia'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 7.1 }), [[0, 132], [264, 333]], 'ci sta anche con l uscita spostata'); as.deepStrictEqual(via([R(1, 1, 1), R(3, 3, 3)], { scheda: 6.9 }), [[0, 132], [264, 396]], 'non ci sta: annullato');
