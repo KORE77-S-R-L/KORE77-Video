@@ -43,6 +43,7 @@ Molte funzioni si accendono solo dai dati inviati da K-Hub. Senza la richiesta, 
 | Scritta che dichiara la voce generata con AI | Quando i dati la chiedono |
 | Taglio veloce fra i punti del reel | Solo su richiesta |
 | Riprese di repertorio sopra le schede dei video lunghi | Spente finché non richieste |
+| Scene 3D nostre fra le riprese dei video lunghi | Solo quando i dati le chiedono, al massimo due per video |
 
 I video lunghi sono narrati con voce sintetica. I file riservati viaggiano cifrati.
 
@@ -70,6 +71,7 @@ Si accende solo se i dati hanno `voce.metodo = 5` e la consegna privata. Senza, 
 
 - Dati e immagine: `prepara.js`, `montaggio.js`, `palco.js`.
 - Riprese sopra le schede: `sopra.js`, `riprese.js`, `provini.js`.
+- Scene animate in 3D: `scene-3d/` (i video) e `scene-3d.json` (elenco chiuso con durata e impronta sha256). Il montaggio usa solo le scene di questo elenco e si ferma se un file non ha la sua impronta. Contano fra le immagini che non sono schede, non fra le cinque riprese vere obbligatorie.
 - `controllo*.js`, `scene-finite.js` (controlli), `privata.sh` (consegna privata).
 
 **`tutorial/`: audio dei video lunghi**
@@ -154,6 +156,7 @@ Il repository è pubblico, quindi gli artefatti durano poco.
 - **HyperFrames**: licenza Apache 2.0.
 - **Musiche e clip**: [Pixabay](https://pixabay.com/service/license-summary/). La licenza non permette di ridistribuire i file da soli. Per questo le musiche nel repository sono **cifrate** e si aprono solo durante il montaggio. Autore e pagina di ogni traccia sono nel file `.json` accanto. Le clip non sono nel repository: si scaricano al momento.
 - **Riprese dei video lunghi**: arrivano da Pixabay e, se acceso in K-Hub, da [Coverr](https://coverr.co). Da Coverr solo da `storage.coverr.co` e `cdn.coverr.co`, con gli indirizzi firmati cifrati nei dati del lancio e aperti in memoria da `lungo/coverr.js`, mai nei log o negli artefatti. Il credito è nella descrizione del video.
+- **Scene 3D** in `lungo/scene-3d/`: fatte da KORE77 con Blender, geometria nostra e nessuna risorsa di terzi oltre al carattere Montserrat (SIL OFL 1.1). Prezzi e nomi dei paesi sono di esempio.
 - **Font** Montserrat, Inter e JetBrains Mono: licenze in `video/font/`.
 - **Foto di terzi**: valgono le loro licenze, elencate in [`video/foto/FONTI.md`](video/foto/FONTI.md).
 
