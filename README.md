@@ -44,7 +44,7 @@ Molte funzioni si accendono solo dai dati inviati da K-Hub. Senza la richiesta, 
 | Taglio veloce fra i punti del reel | Solo su richiesta |
 | Riprese di repertorio sopra le schede dei video lunghi | Spente finché non richieste |
 | Avatar: una frase con il volto, nel cerchio in basso a destra dei video lunghi | Spento finché non richiesto |
-| Scene 3D nostre fra le riprese dei video lunghi | Solo quando i dati le chiedono, al massimo due per video |
+| Scene 3D nostre fra le riprese dei video lunghi | Solo quando i dati le chiedono, al massimo nove per video, mai due di fila e mai la stessa due volte |
 
 I video lunghi sono narrati con voce sintetica. I file riservati viaggiano cifrati.
 
@@ -136,7 +136,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 
 - Dati e immagine: `prepara.js`, `montaggio.js`, `palco.js`.
 - Riprese sopra le schede: `sopra.js`, `riprese.js`, `provini.js`. I provini danno anche quanto la clip è ferma (`palco`), con la stessa misura del montaggio.
-- Scene animate in 3D: `scene-3d/` (i video) e `scene-3d.json` (elenco chiuso con durata e impronta sha256). Il montaggio usa solo le scene di questo elenco e si ferma se un file non ha la sua impronta. Contano fra le immagini che non sono schede, non fra le cinque riprese vere obbligatorie.
+- Scene animate in 3D: `scene-3d/` (i video) e `scene-3d.json` (elenco chiuso con durata e impronta sha256). Il montaggio usa solo le scene di questo elenco e si ferma se un file non ha la sua impronta. Contano fra le immagini che non sono schede, non fra le cinque riprese vere obbligatorie. Le scene sono 22: al massimo nove per video e, fra due, almeno un pezzo di un altro tipo (la sola scheda non basta).
 - Fine di una scheda: se la scheda si è già vista a metà, negli ultimi 2,1 secondi della sua scena torna intera. La ripresa che la copriva si accorcia o cade; il taglio si annulla se romperebbe un'altra regola. Le scene 3D non si tagliano e non si spostano.
 - `controllo*.js`, `scene-finite.js` (controlli), `privata.sh` (consegna privata).
 
@@ -229,7 +229,7 @@ Il repository è pubblico, quindi gli artefatti durano poco.
 - **HyperFrames**: licenza Apache 2.0.
 - **Musiche e clip**: [Pixabay](https://pixabay.com/service/license-summary/). La licenza non permette di ridistribuire i file da soli. Per questo le musiche nel repository sono **cifrate** e si aprono solo durante il montaggio. Autore e pagina di ogni traccia sono nel file `.json` accanto. Le clip non sono nel repository: si scaricano al momento.
 - **Riprese dei video lunghi**: arrivano da Pixabay e, se acceso in K-Hub, da [Coverr](https://coverr.co). Da Coverr solo da `storage.coverr.co` e `cdn.coverr.co`, con gli indirizzi firmati cifrati nei dati del lancio e aperti in memoria da `lungo/coverr.js`, mai nei log o negli artefatti. Il credito è nella descrizione del video.
-- **Scene 3D** in `lungo/scene-3d/`: fatte da KORE77 con Blender, geometria nostra e nessuna risorsa di terzi oltre al carattere Montserrat (SIL OFL 1.1). Prezzi e nomi dei paesi sono di esempio.
+- **Scene 3D** in `lungo/scene-3d/`: fatte da KORE77 con Blender, geometria nostra e nessuna risorsa di terzi oltre al carattere Montserrat (SIL OFL 1.1). Prezzi, giacenze, date, prodotti e nomi dei paesi sono di esempio.
 - **Avatar**: InfiniteTalk, Wan 2.1, lightx2v e SFace (Apache 2.0), wav2vec2 e YuNet (MIT), MediaPipe (Apache 2.0), ComfyUI (GPL-3.0, usato nella sessione e non distribuito).
 - **Font** Montserrat, Inter e JetBrains Mono: licenze in `video/font/`.
 - **Foto di terzi**: valgono le loro licenze, elencate in [`video/foto/FONTI.md`](video/foto/FONTI.md).

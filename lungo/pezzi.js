@@ -5,14 +5,14 @@
  * frase: da 1, su tutte le frasi del copione. da: inizio della frase, o della parola. fino: con la parola fin li, senza fino all inizio della frase dopo.
  * clip: Pixabay con l indirizzo, Coverr con l id cv-... e senza indirizzo (arriva cifrato, lungo/coverr.js): in chiaro qui e un errore.
  * visto: secondi della clip che Claude ha guardato in K-Hub. Fuori da quel tratto non si mostra niente, nemmeno un fotogramma.
- * Tipi: ripresa; 3d (29/12) = una scena animata nostra di lungo/scene-3d.json, clip: { id: 'k3d-<nome>', visto } e mai un indirizzo, al massimo due per
- * video e mai la stessa due volte; conta nella quota di immagini, non nel minimo di riprese vere. estratto: passo 4, ancora rifiutato.
+ * Tipi: ripresa; 3d (29/12) = una scena animata nostra di lungo/scene-3d.json, clip: { id: 'k3d-<nome>', visto } e mai un indirizzo, al massimo nove per
+ * video (30/12), mai la stessa due volte e mai due di fila: fra due scene 3D ci vuole almeno un pezzo di un altro tipo, la scheda non basta; conta nella quota di immagini, non nel minimo di riprese vere. estratto: passo 4, ancora rifiutato.
  * Le frasi senza pezzo restano alla scheda.
  *   node lungo/pezzi.js --prova
  */
 'use strict';
 const FPS = 30, X = 6;   // dissolvenza di 6 fotogrammi, solo fra un pezzo e la scheda; fra due pezzi taglio netto
-const TIPI = ['ripresa', '3d', 'estratto'], FATTI = ['ripresa', '3d'], MAX_3D = 2;
+const TIPI = ['ripresa', '3d', 'estratto'], FATTI = ['ripresa', '3d'], MAX_3D = 9;
 const MIN_PEZZO = 1.2, MIN_SCHEDA = 1.2, MAX_PEZZI = 80;   // secondi: sotto, un pezzo non si legge e una scheda fra due pezzi e un lampo
 const INTERA = 2.1, FERME = ['titolo', 'capitolo', 'finale'];   // secondi finali in cui una scheda gia vista a meta torna intera (bordi.js puo spostare l uscita di 27 fotogrammi: ne restano 1,2); queste entrano ed escono da sole
 const REGOLE = { quota: 0.45, scheda: 10, riprese: 5 };      // default di K-Hub: arrivano nei dati e qui non possono scendere sotto questi
@@ -24,6 +24,8 @@ const SCENE_3D = require('./scene-3d.json').scene;
 const scena3d = id => SCENE_3D.find(s => s.id === id) || null;
 /** Una scena 3D arriva solo con il nome: un indirizzo o un altro campo vuol dire dati sbagliati. */
 const clip3dOk = c => !!scena3d(c.id) && Object.keys(c).every(k => k === 'id' || k === 'visto');
+/** Scene 3D una dopo l altra, senza un pezzo di un altro tipo in mezzo: i nomi delle seconde. P gia in ordine di tempo. */
+const diFila = P => P.filter((p, i) => i && p.tipo === '3d' && P[i - 1].tipo === '3d').map(p => p.n);
 const r3 = x => Math.round(x * 1000) / 1000;
 
 const nudo = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -53,6 +55,9 @@ function controlla(regia, cop) {
     else if (p.tipo === '3d' && scena3d(c.id) && v[1] > scena3d(c.id).durata + 0.05) ko.push(`${n}: tratto oltre la fine della scena 3D`);
   });
   const tre = regia.pezzi.filter(p => p && p.tipo === '3d').length; if (tre > MAX_3D) ko.push(`regia: ${tre} scene 3D, al massimo ${MAX_3D}`);
+  // in ordine di voce, anche se i dati arrivano mescolati
+  const dove = p => { const [f, w] = Array.isArray(p.da) ? p.da : []; return (f || 0) + (w != null && fr[f - 1] ? istante(fr[f - 1], { start: 0, dur: 1 }, w) || 0 : 0); };
+  diFila(regia.pezzi.filter(Boolean).sort((a, b) => dove(a) - dove(b))).forEach(n => ko.push(`regia, pezzo ${n}: due scene 3D di fila`));
   return ko;
 }
 
@@ -80,7 +85,7 @@ function intere(P, cop, T, q) {
     if (u.tipo === '3d') return;   // il suo momento cade sulla parola: non si taglia e non si sposta
     if (lim - u.f0 >= minimo) { u.f1 = lim; segna(u, cede); }
     else { const v = prec || dopo; if (!v) return; segna(v, u.f1 - u.f0); L.splice(k, 1); if (prec && prec.f1 > lim) { if (prec.tipo === '3d' || lim - prec.f0 < minimo) return; segna(prec, prec.f1 - lim); prec.f1 = lim; } }
-    const prima = schede(P).map(String); if (schede(L).some(x => !prima.includes(String(x)) && x[1] - x[0] > tetto) || vere(L) < Math.min(vere(P), g.riprese)) return;
+    const prima = schede(P).map(String); if (schede(L).some(x => !prima.includes(String(x)) && x[1] - x[0] > tetto) || vere(L) < Math.min(vere(P), g.riprese) || diFila(L).length > diFila(P).length) return;
     P.splice(0, P.length, ...L);
   });
 }
@@ -127,9 +132,10 @@ function regole(P, T, q) {
   if (diverse < ids.length) ko.push('una ripresa ripetuta');
   const tre = P.filter(p => p.tipo === '3d').map(p => p.id);
   if (tre.length > MAX_3D) ko.push(`${tre.length} scene 3D, al massimo ${MAX_3D}`); if (new Set(tre).size < tre.length) ko.push('una scena 3D ripetuta');
+  diFila(P).forEach(n => ko.push(`${n}: due scene 3D di fila`));
   return { ko, quota: r3(quota) };
 }
-module.exports = { FPS, X, REGOLE, PIXABAY, MAX_3D, SCENE_3D, scena3d, clipOk, MIN_SCHEDA, controlla, colloca, regole, fineVoce };
+module.exports = { FPS, X, REGOLE, PIXABAY, MAX_3D, SCENE_3D, scena3d, clipOk, MIN_SCHEDA, controlla, colloca, regole, fineVoce, diFila };
 
 function prova() {
   const as = require('assert'), F = n => Array.from({ length: n }, (_, i) => `Questa frase numero ${i + 1} parla di magazzino e listino.`);
@@ -162,15 +168,22 @@ function prova() {
   male(g => { g.pezzi[1].da = [99]; }, /"da" non trovato/); male(g => { g.pezzi[1].fino = [4, 'assente']; }, /"fino" non trovato/); male(g => { delete g.pezzi[1].clip.visto; }, /tratto guardato/); male(g => { g.regole = { quota: 0.2 }; }, /regola quota/); male(g => { g.regole = { scheda: 20 }; }, /regola scheda/); male(g => { g.pezzi[1].n = 'R1'; }, /ripetuto/);
   as.deepStrictEqual(controlla(null, cop), ['regia non valida']); as.deepStrictEqual(controlla(G(), cop), ['regia non valida']);
   const cv = buona(); cv.pezzi[1].clip = { id: 'cv-S1YbPl1NfI', visto: [1, 9] }; as.deepStrictEqual(controlla(cv, cop), [], 'Coverr senza indirizzo'); as.deepStrictEqual(colloca(cv, cop, T).ko, []);
-  // scene 3D: solo dall elenco, senza indirizzo, due al massimo, nella quota ma non fra le riprese vere
+  // scene 3D: solo dall elenco, senza indirizzo, nove al massimo, mai due di fila, nella quota ma non fra le riprese vere
   const TD = (g, i, k, x) => { g.pezzi[i].tipo = '3d'; g.pezzi[i].clip = Object.assign({ id: SCENE_3D[k].id, visto: [0, 6] }, x); return g; };
   const td = G(...buona().pezzi, R(7, 12, 12)); TD(td, 1, 0); as.deepStrictEqual(controlla(td, cop), []); c = colloca(td, cop, T); as.deepStrictEqual(c.ko, []); as.deepStrictEqual(regole(c.pezzi, T).ko, []);
   as.strictEqual(regole(c.pezzi, T).quota, regole(c.pezzi.map(p => Object.assign({}, p, { tipo: 'ripresa' })), T).quota, 'stesso peso nella quota');
   male(g => { g.pezzi[1].tipo = '3d'; }, /clip non valida/); male(g => { TD(g, 1, 0, { id: 'k3d-inventata' }); }, /clip non valida/); male(g => { TD(g, 1, 0, { id: 'k3d-../x' }); }, /clip non valida/); male(g => { TD(g, 1, 0, { url: 'https://cdn.pixabay.com/a.mp4' }); }, /clip non valida/);
-  male(g => { g.pezzi[1].clip = { id: SCENE_3D[0].id, visto: [0, 6] }; }, /clip non valida/); male(g => { TD(g, 1, 0, { visto: [3, 60] }); }, /oltre la fine della scena/); male(g => { TD(TD(g, 1, 0), 3, 0); }, /usata due volte/); male(g => { TD(TD(TD(g, 1, 0), 2, 1), 3, 2); }, /3 scene 3D, al massimo 2/);
+  male(g => { g.pezzi[1].clip = { id: SCENE_3D[0].id, visto: [0, 6] }; }, /clip non valida/); male(g => { TD(g, 1, 0, { visto: [3, 60] }); }, /oltre la fine della scena/); male(g => { TD(TD(g, 1, 0), 3, 0); }, /usata due volte/); male(g => { TD(TD(g, 1, 0), 2, 1); }, /pezzo R3: due scene 3D di fila/); male(g => { TD(TD(g, 1, 0), 2, 1); g.pezzi.reverse(); }, /pezzo R3: due scene 3D di fila/);
+  male(g => { TD(TD(g, 1, 0), 2, 1); g.pezzi[2].da = [4, 'listino']; g.pezzi[1].fino = [4, 'magazzino']; g.pezzi.push(R(9, [4, 'frase'], [4, 'numero'])); g.pezzi[6].tipo = '3d'; g.pezzi[6].clip = { id: SCENE_3D[2].id, visto: [0, 6] }; }, /R9: due scene 3D di fila/);
+  // nove alternate con le riprese passano, la decima no; una scheda fra due 3D non basta
+  const lungo = { scene: [{ tipo: 'elenco', frasi: F(20) }] }, tante = n => G(...Array.from({ length: 2 * n - 1 }, (_, i) => (i % 2 ? R(i + 1, i + 1, i + 1) : Object.assign(R(i + 1, i + 1, i + 1), { tipo: '3d', clip: { id: SCENE_3D[i / 2].id, visto: [0, 6] } }))));
+  as.strictEqual(MAX_3D, 9); if (SCENE_3D.length > 9) { as.deepStrictEqual(controlla(tante(9), lungo), []); as.deepStrictEqual(controlla(tante(10), lungo), ['regia: 10 scene 3D, al massimo 9']); }
+  { let s = 0; const corto = { scene: [{ tipo: 'elenco', frasi: F(18) }] }, LT = { frasi: F(18).map(() => { const x = { start: s, dur: 4 }; s += 4.4; return x; }) }; LT.dur = s; LT.scene = [{ start: 0, dur: s }]; const n9 = colloca(tante(9), corto, LT); as.deepStrictEqual(n9.ko, []); as.deepStrictEqual(regole(n9.pezzi, LT).ko, []); }
+  male(g => { TD(TD(g, 3, 0), 4, 1); }, /pezzo R5: due scene 3D di fila/); { const g = TD(TD(buona(), 1, 0), 3, 1); as.deepStrictEqual(controlla(g, cop), [], 'una ripresa in mezzo basta'); }
   // la scena 3D non fa numero: con 4 riprese vere e una scena mancano ancora le 5 riprese
   const q4 = buona(); q4.pezzi.splice(5, 1); TD(q4, 1, 0); as.ok(/4 riprese diverse, almeno 5/.test(regole(colloca(q4, cop, T).pezzi, T).ko.join()));
-  const q3 = colloca(buona(), cop, T).pezzi; q3.slice(1, 4).forEach(p => { p.tipo = '3d'; p.id = SCENE_3D[0].id; }); as.ok(/3 scene 3D, al massimo 2.*una scena 3D ripetuta/.test(regole(q3, T).ko.join()));
+  const q3 = colloca(buona(), cop, T).pezzi; q3.slice(1, 4).forEach(p => { p.tipo = '3d'; p.id = SCENE_3D[0].id; }); as.ok(/una scena 3D ripetuta.*R3: due scene 3D di fila.*R4: due scene 3D di fila/.test(regole(q3, T).ko.join()));
+  const q10 = Array.from({ length: 20 }, (_, i) => ({ n: 'R' + (i + 1), tipo: i % 2 ? 'ripresa' : '3d', id: 'x' + i, f0: i * 60, f1: i * 60 + 60 })); as.ok(/10 scene 3D, al massimo 9/.test(regole(q10, T).ko.join())); as.ok(!/3D/.test(regole(q10.slice(0, 18), T).ko.join()));
   // mai oltre il tratto guardato: il pezzo si accorcia e il resto torna alla scheda
   c = colloca(G(R(1, 3, 4, { visto: [1, 6] })), cop, T); as.ok(c.pezzi[0].f1 - c.pezzi[0].f0 + X + 2 <= 5 * 30 && !c.ko.length);
   // scheda di un attimo fra due pezzi: si chiude, e se non si puo il pezzo si accorcia
@@ -182,6 +195,9 @@ function prova() {
   const con = (...p) => regole(colloca(G(...p), cop, T).pezzi, T).ko.join('; ');
   as.ok(/riprese per il \d+% del video, almeno 45%/.test(con(R(1, 1, 1), R(2, 6, 6)))); as.ok(/scheda di 1\d\.\d s da/.test(con(R(1, 1, 1), R(2, 6, 6)))); as.ok(/2 riprese diverse, almeno 5/.test(con(R(1, 1, 1), R(2, 6, 6))));
   const due = colloca(buona(), cop, T).pezzi; due[1].id = due[0].id; as.ok(/ripetuta/.test(regole(due, T).ko.join()));
+  // la scheda che torna intera non toglie l unica ripresa fra due scene 3D
+  { const T1 = { frasi: [{ start: 0, dur: 40 }], scene: [{ start: 0, dur: 20 }, { start: 20, dur: 20 }] }, c1 = { scene: [{ tipo: 'elenco' }, { tipo: 'elenco' }] }, tris = t => [['3d', 12, 17], ['ripresa', 17, 20], [t, 20, 25]].map(([tipo, a, b], i) => ({ n: 'R' + i, tipo, id: 'x' + i, f0: a * FPS, f1: b * FPS }));
+    const a = tris('3d'), b = tris('ripresa'); intere(a, c1, T1, { riprese: 0 }); intere(b, c1, T1, { riprese: 0 }); as.deepStrictEqual([a.length, diFila(a).length, b.length], [3, 0, 2]); }
   console.log('prova dei pezzi: ok');
 }
 if (require.main === module) { if (process.argv[2] === '--prova') prova(); else { console.error('uso: pezzi.js --prova'); process.exit(2); } }
