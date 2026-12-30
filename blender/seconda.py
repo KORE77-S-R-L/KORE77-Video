@@ -7,14 +7,14 @@ CARTONE = carta(mat('cartone', 'E9DCC0', Roughness=0.7), 0.12, 70); NASTRO = mat
 GRIGIO = mat('grigio', 'B9B09C', Roughness=0.6); SCURO = mat('scuro', '0A1226', Roughness=0.5); ACCIAIO = mat('acciaio', '8C97B0', Metallic=1.0, Roughness=0.3)
 ROSSO_S, AMBRA, VERDE = 'E5342A', 'FF9A1F', '3CCB74'
 
-def chiudi(m, o):                                  # una luce che si vede solo per quello che illumina
-    o.visible_camera = o.visible_glossy = False; return o
+def opaco(m): bsdf(m)['Roughness'].default_value = 0.75; bsdf(m)['Specular IOR Level'].default_value = 0.12; return m
+opaco(BLU)                                         # inchiostro: in controluce le cifre restano scure, non grigie
 
 class Rulli:
     """Rulli a sei facce con le cifre che si vogliono: colonne = liste di al massimo sei testi; segna(f, [posizione per colonna]), anche oltre 6 (giri interi)."""
     def __init__(s, padre, colonne, R=0.45, passi=None, pos=(0, 0, 0), luce=0.14, alt=0.70):
         s.p = vuoto('rulli', padre, pos); s.R = R; passi = passi or [R * 1.06] * len(colonne); s.L = sum(passi); s.r = []; x = -s.L / 2
-        s.smalto = luminoso('smalto', 'FBF3E2', luce, Roughness=0.3); s.cifra = mat('cifra', '0F1E3D', Roughness=0.3); ap = R * math.cos(rad(30))
+        s.smalto = luminoso('smalto', 'FBF3E2', luce, Roughness=0.3); s.cifra = opaco(mat('cifra', '0F1E3D')); ap = R * math.cos(rad(30))
         for w, facce in zip(passi, colonne):
             t = vuoto('rullo', s.p, (x + w / 2, 0, 0)); x += w; s.r.append(t); P = [(-R * math.cos(rad(30 + 60 * j)), R * math.sin(rad(30 + 60 * j))) for j in range(6)]; L = w * 0.96 / 2
             me = bpy.data.meshes.new('esa'); me.from_pydata([(a, y, z) for a in (-L, L) for y, z in P], [], [(0, 1, 2, 3, 4, 5), (11, 10, 9, 8, 7, 6)] + [(j, j + 6, (j + 1) % 6 + 6, (j + 1) % 6) for j in range(6)])

@@ -9,7 +9,7 @@ arrivo = list(range(18)); random.shuffle(arrivo); CAR = []
 for i in range(18):                                 # i = posto finale: una riga per tipo
     k = i // NC; p = vuoto('scheda', None); lastra('corpo', [tondo(1.60, 1.68, 0.07)], 0.08, AVORIO, 0.015, p); lastra('foto', [tondo(1.44, 1.10, 0.05, 0, 0.21)], 0.03, FON[k], 0.006, p, (0, -0.045, 0)); s = 0.86 + 0.05 * (i % 3)
     lastra('prodotto', [[(a * s, b * s) for a, b in q] for q in sagoma(TIPI[k])], 0.06, OGG[k], 0.012, p, (0, -0.075, 0.21)); quadri([(-0.72 + w / 2, y, w, h) for w, y, h in ((0.86 - 0.07 * (i % 3), -0.47, 0.075), (0.52 + 0.06 * (i % 4), -0.62, 0.06))], BLU, p, (0, -0.0415, 0)); cubo('tasto', 0.34, 0.03, 0.17, ORO_V, 0.02, p, (0.53, -0.045, -0.56), seg=3)
-    j = arrivo[i]; CAR.append((p, j, 0.05 + 0.115 * ((j * 7) % 18), random.uniform(-13, 13), random.uniform(-0.13, 0.13), random.uniform(-0.1, 0.1), random.uniform(-1, 1)))
+    j = arrivo[i]; CAR.append((p, j, -0.45 + 0.14 * ((j * 7) % 18), random.uniform(-13, 13), random.uniform(-0.13, 0.13), random.uniform(-0.1, 0.1), random.uniform(-1, 1)))
 LS = luce('passata', (0, -1.6, ZC), (0, 0.2, ZC), 0.25, 6.0, 0, 'FFE2A8'); LS.visible_camera = LS.visible_glossy = False
 for f in range(-1, N + 2):
     t = f / FPS

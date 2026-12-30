@@ -27,5 +27,5 @@ for f in range(-1, N + 2):
     for i, (o, l) in enumerate(IMP):
         t0 = (0.55, 3.75)[i]; s = (-1, 1)[i]; q = dolce((t - t0) / 0.95); a = lim((t - t0) / 0.1) * lim((t0 + 1.0 - t) / 0.1); x = s * (XE - 0.7 - (XE - 1.6) * q); K(o, f, (x, YE, ZB + 0.05), sca=(3.4 * a + .001, a + .001, a + .001)); K(l, f, (x, YE - 0.2, ZB + 0.4)); luce_viva(l, f, 28 * a)
     e = dolce((t - 2.0) / 0.6); accendi(AN, f, 5 + 8 * math.exp(-((t - 1.5) / 0.3) ** 2) - 4.8 * e + 3.5 * math.exp(-((t - 4.75) / 0.22) ** 2))
-def vista(t): d = avanza(t, 7); return (0, 0, 1.75), 12.1 - 1.0 * d, 13 - 22 * d, 12 - 3 * d, 0.45, (0, YE, 1.4)
+def vista(t): d = avanza(t, 7); return (0, 0, 1.75), 12.1 - 0.4 * d, 13 - 22 * d, 12 - 3 * d, 0.45, (0, YE, 1.4)
 camera(N, vista); resa('giacenza_unica', N)

@@ -15,6 +15,6 @@ ROS = luce('rosso', (0, -1.3, 0.55), None, 0.3, 0, 0, ROSSO_S, 'POINT'); R2 = lu
 for f in range(-1, N + 2):
     t = f / FPS; g = dolce((t - 0.15) / 1.35); su = dolce((t - 4.05) / 1.5); K(M, f, (0.0, 0, ZM + 3.6 * (1 - g) + 4.2 * su)); ch = dolce((t - 1.45) / 0.35) * (1 - dolce((t - 3.7) / 0.35)); k = lim((t - 1.95) / 1.55); gi = 150 * (0.5 * k + 0.5 * dolce(k)); K(POL, f, rot=(0, 0, rad(-gi))); K(C[2][3], f, rot=(0, 0, rad(-gi)))
     for q in DITA: K(q, f, rot=(0, rad(2 - 24 * (1 - ch)), 0))
-    u = min(5.0, 5 * k); C[2][0].segna(f, [0, 0, dolce((k - 0.45) / 0.4), 5 if k >= 1 else scatti(u)]); r = dolce((t - 3.35) / 0.45); colore(C[2][2], f, 'F2C464', ROSSO_S, r, 4, 1.5); accendi(C[2][1], f, 0.05 * r, base=mist(lin('F7EEDC'), lin('EBA293'), r)); pul = 1 + 0.25 * math.sin(4.5 * (t - 3.4)) * r; luce_viva(ROS, f, 75 * r * pul); luce_viva(R2, f, 35 * r * pul)
+    u = min(5.0, 5 * k); C[2][0].segna(f, [0, 0, dolce((k - 0.45) / 0.4), 5 if k >= 1 else scatti(u)]); r = dolce((t - 3.35) / 0.45); colore(C[2][2], f, 'F2C464', ROSSO_S, r, 4, 1.5); accendi(C[2][1], f, 0.05 * r, base=mist(lin('F7EEDC'), lin('E28A7B'), r)); pul = 1 + 0.25 * math.sin(4.5 * (t - 3.4)) * r; luce_viva(ROS, f, 75 * r * pul); luce_viva(R2, f, 35 * r * pul)
 def vista(t): d = avanza(t, 7); e = dolce((t - 0.6) / 4.6); return (0, 0, 2.15 - 0.20 * e), 13.4 - 2.9 * e, -20 + 27 * d, 6 + 2 * d, 0.36, (0, -0.1, 1.8)
 camera(N, vista); resa('ritocco', N)
