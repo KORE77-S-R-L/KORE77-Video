@@ -1,7 +1,7 @@
 """catalogo: le schede prodotto arrivano alla rinfusa e riempiono la parete, poi si scambiano di posto e si ordinano per tipo; una luce le percorre. Camera: arretra e gira piano."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.05); random.seed(5); NC, NR = 6, 3; PX, PZ = 1.86, 1.94; ZC = 3.15; TIPI = ('borsa', 'maglia', 'flacone'); FON = [mat('fondo_' + k, c, Roughness=0.55) for k, c in (('borsa', '24457F'), ('maglia', 'C9A050'), ('flacone', '6F86B8'))]; OGG = [AVORIO, mat('blu_prod', '14244A', Roughness=0.4), AVORIO]
+N = 195; set_studio(1.05); random.seed(5); NC, NR = 6, 3; PX, PZ = 1.86, 1.94; ZC = 3.15; TIPI = ('borsa', 'maglia', 'flacone'); FON = [mat('fondo_' + k, c, Roughness=0.55) for k, c in (('borsa', '24457F'), ('maglia', 'C9A050'), ('flacone', '6F86B8'))]; OGG = [AVORIO, mat('blu_prod', '14244A', Roughness=0.4), AVORIO]
 def cella(i): return ((i % NC) - (NC - 1) / 2) * PX, ZC + (1 - i // NC) * PZ
 lastra('parete', [tondo(NC * PX + 0.5, NR * PZ + 0.5, 0.2, 0, ZC)], 0.24, LACCA, 0.04, None, (0, 0.30, 0)); lastra('bordo', [tondo(NC * PX + 0.62, NR * PZ + 0.62, 0.26, 0, ZC), tondo(NC * PX + 0.46, NR * PZ + 0.46, 0.18, 0, ZC)], 0.10, ORO_V, 0.02, None, (0, 0.16, 0))
 for i in range(NC * NR): x, z = cella(i); lastra('sede', [tondo(1.68, 1.76, 0.09, x, z), tondo(1.63, 1.71, 0.075, x, z)], 0.02, ORO, 0.005, None, (0, 0.18, 0))

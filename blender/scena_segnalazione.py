@@ -1,7 +1,7 @@
 """segnalazione: una passata di luce attraversa un campo di tessere tutte uguali; una sola si alza, si gira verso chi guarda e si accende. Camera: scende e stringe sulla tessera."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.0); P = 1.32; NX, NY = 13, 11; X0, Y0 = -(NX - 1) / 2 * P, -5.4; SX, SY = 7, 4; TX, TY = X0 + SX * P, Y0 + SY * P; TA = 2.55; TE = []; S = 1.18
+N = 195; set_studio(1.0); P = 1.32; NX, NY = 13, 11; X0, Y0 = -(NX - 1) / 2 * P, -5.4; SX, SY = 7, 4; TX, TY = X0 + SX * P, Y0 + SY * P; TA = 2.55; TE = []; S = 1.18
 LAC2 = mat('lacca2', '223A72', Roughness=0.32, Coat_Weight=0.6, Coat_Roughness=0.12); me = None; mf = None
 for j in range(NY):
     for i in range(NX):

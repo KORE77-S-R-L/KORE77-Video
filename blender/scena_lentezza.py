@@ -1,7 +1,7 @@
 """lentezza: a sinistra una pagina arriva a pezzi e resta a meta; accanto un altra si riempie in un istante. Camera: passa dalla pagina lenta a quella veloce."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.05); W, H = 3.9, 4.5; ZC = 2.62; T0 = 3.45; VUOTO = mat('vuoto', '24355F', Roughness=0.6); FOTO = mat('foto', '2C5AA8', Roughness=0.5); SAB = mat('sabbia', 'D9BE8A', Roughness=0.55); CIE = mat('cielo', '7F9BD0', Roughness=0.55)
+N = 195; set_studio(1.05); W, H = 3.9, 4.5; ZC = 2.62; T0 = 3.45; VUOTO = mat('vuoto', '24355F', Roughness=0.6); FOTO = mat('foto', '2C5AA8', Roughness=0.5); SAB = mat('sabbia', 'D9BE8A', Roughness=0.55); CIE = mat('cielo', '7F9BD0', Roughness=0.55)
 def pagina(x, giro):
     p = vuoto('pagina', None, (x, 0, ZC), (0, 0, rad(giro))); lastra('schermo', [tondo(W, H, 0.16)], 0.16, LACCA, 0.03, p); lastra('bordo', [tondo(W + 0.10, H + 0.10, 0.20), tondo(W - 0.02, H - 0.02, 0.15)], 0.20, ORO_V, 0.02, p); zt = H / 2 - 0.28
     for i, c in enumerate((ORO_V, AVORIO, GRIGIO)): cilindro('punto', 0.055, 0.03, c, 0.008, p, (-W / 2 + 0.24 + 0.18 * i, -0.09, zt), 'y', 32)

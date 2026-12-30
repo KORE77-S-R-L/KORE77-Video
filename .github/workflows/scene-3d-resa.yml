@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: scene-3d-resa
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   VER: 4.5.18
   SHA: 1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad
@@ -16,11 +16,13 @@ jobs:
   leggi:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
-    outputs: { m: "${{ steps.l.outputs.m }}" }
+    outputs: { m: "${{ steps.l.outputs.m }}", s: "${{ steps.l.outputs.s }}" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: l
-        run: echo "m=$(jq -c . blender/lavori.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "m=$(jq -c . blender/lavori.json)" >> "$GITHUB_OUTPUT"
+          echo "s=$(jq -c '[.[]|select(.n|startswith("z-"))|.s]|unique' blender/lavori.json)" >> "$GITHUB_OUTPUT"
   resa:
     needs: leggi
     runs-on: ubuntu-24.04
@@ -45,3 +47,26 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: "v-${{ matrix.l.n }}", path: fuori, retention-days: 1, compression-level: 0 }
+  film:
+    needs: [leggi, resa]
+    if: ${{ !cancelled() && needs.leggi.outputs.s != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { s: "${{ fromJSON(needs.leggi.outputs.s) }}" } }
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: pezzi, pattern: 'v-z-${{ matrix.s }}-*', merge-multiple: true }
+      - name: Film con la stessa finitura delle prime otto
+        env: { S: "${{ matrix.s }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          mkdir -p fuori; D="pezzi/$S"; echo "$S: $(ls $D/q*.png | wc -l) fotogrammi"
+          C='eq=contrast=1.05:saturation=0.92,vignette=PI/6,noise=alls=4:allf=t+u,format=yuv420p'
+          ffmpeg -v error -y -framerate 30 -i $D/q%04d.png -vf "$C" -c:v libx264 -preset slow -crf 14 -movflags +faststart fuori/$S-master.mp4
+          for q in 17 18 19 20 21 22 23 24 25 26; do
+            ffmpeg -v error -y -framerate 30 -i $D/q%04d.png -vf "$C" -c:v libx264 -preset slow -crf $q -movflags +faststart fuori/$S.mp4
+            [ "$(stat -c%s fuori/$S.mp4)" -lt 2750000 ] && break
+          done
+          echo "$S crf $q, $(stat -c%s fuori/$S.mp4) byte"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "film-${{ matrix.s }}", path: fuori, retention-days: 3, compression-level: 0 }

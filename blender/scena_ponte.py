@@ -1,7 +1,7 @@
 """ponte: GESTIONALE e NEGOZIO sono separati e la luce si ferma sul bordo; un blocco scende nel vuoto fra i due e la luce passa. Camera: di lato, poi frontale."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.1); W, D, H, WC = 3.35, 1.7, 2.95, 2.7; XB = WC / 2 + 0.05 + W / 2; TA = 2.45; ZL = 1.0; Z0 = 0.16; NS = 12; STR = []; ETI = []
+N = 195; set_studio(1.1); W, D, H, WC = 3.35, 1.7, 2.95, 2.7; XB = WC / 2 + 0.05 + W / 2; TA = 2.45; ZL = 1.0; Z0 = 0.16; NS = 12; STR = []; ETI = []
 def blocco(nome, x, w, m):
     p = vuoto('blocco', None, (x, 0, Z0)); cubo('corpo', w, D, H, m, 0.09, p, (0, 0, H / 2 + 0.02), seg=5); lastra('filetto', [tondo(w - 0.22, H - 0.22, 0.10, 0, H / 2 + 0.02), tondo(w - 0.28, H - 0.28, 0.08, 0, H / 2 + 0.02)], 0.03, ORO_V, 0.008, p, (0, -D / 2, 0)); cubo('canale', w + 0.0, 0.05, 0.24, SCURO, 0.01, p, (0, -D / 2 + 0.005, ZL), seg=2); return p
 A, B = blocco('GESTIONALE', -XB, W, LACCA), blocco('NEGOZIO', XB, W, LACCA); C = blocco('', 0, WC, AVORIO)

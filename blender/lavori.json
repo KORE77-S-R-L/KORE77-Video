@@ -1,72 +1,282 @@
 [
  {
-  "n": "a-magazzino",
+  "n": "z-magazzino-0",
   "s": "magazzino",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
  },
  {
-  "n": "a-giacenza_unica",
+  "n": "z-giacenza_unica-0",
   "s": "giacenza_unica",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,49 --campioni 16 --scala 100"
  },
  {
-  "n": "a-promozione",
+  "n": "z-promozione-0",
   "s": "promozione",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
  },
  {
-  "n": "a-regola",
+  "n": "z-regola-0",
   "s": "regola",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
  },
  {
-  "n": "a-permessi",
+  "n": "z-permessi-0",
   "s": "permessi",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
  },
  {
-  "n": "a-foglio",
+  "n": "z-foglio-0",
   "s": "foglio",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
  },
  {
-  "n": "a-ritocco",
+  "n": "z-ritocco-0",
   "s": "ritocco",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,49 --campioni 16 --scala 100"
  },
  {
-  "n": "a-ponte",
+  "n": "z-ponte-0",
   "s": "ponte",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,49 --campioni 16 --scala 100"
  },
  {
-  "n": "a-catalogo",
+  "n": "z-catalogo-0",
   "s": "catalogo",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,49 --campioni 16 --scala 100"
  },
  {
-  "n": "a-tempo",
+  "n": "z-tempo-0",
   "s": "tempo",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
  },
  {
-  "n": "a-lentezza",
+  "n": "z-lentezza-0",
   "s": "lentezza",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,49 --campioni 16 --scala 100"
  },
  {
-  "n": "a-segnalazione",
+  "n": "z-segnalazione-0",
   "s": "segnalazione",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,49 --campioni 16 --scala 100"
  },
  {
-  "n": "a-verifica",
+  "n": "z-verifica-0",
   "s": "verifica",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
  },
  {
-  "n": "a-decisione",
+  "n": "z-decisione-0",
   "s": "decisione",
-  "a": "--quadri 0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200,205 --campioni 6 --scala 40"
+  "a": "--da-a 0,53 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-magazzino-1",
+  "s": "magazzino",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-giacenza_unica-1",
+  "s": "giacenza_unica",
+  "a": "--da-a 49,98 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-promozione-1",
+  "s": "promozione",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-regola-1",
+  "s": "regola",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-permessi-1",
+  "s": "permessi",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-foglio-1",
+  "s": "foglio",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-ritocco-1",
+  "s": "ritocco",
+  "a": "--da-a 49,98 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-ponte-1",
+  "s": "ponte",
+  "a": "--da-a 49,98 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-catalogo-1",
+  "s": "catalogo",
+  "a": "--da-a 49,98 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-tempo-1",
+  "s": "tempo",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-lentezza-1",
+  "s": "lentezza",
+  "a": "--da-a 49,98 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-segnalazione-1",
+  "s": "segnalazione",
+  "a": "--da-a 49,98 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-verifica-1",
+  "s": "verifica",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-decisione-1",
+  "s": "decisione",
+  "a": "--da-a 53,105 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-magazzino-2",
+  "s": "magazzino",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-giacenza_unica-2",
+  "s": "giacenza_unica",
+  "a": "--da-a 98,146 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-promozione-2",
+  "s": "promozione",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-regola-2",
+  "s": "regola",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-permessi-2",
+  "s": "permessi",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-foglio-2",
+  "s": "foglio",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-ritocco-2",
+  "s": "ritocco",
+  "a": "--da-a 98,146 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-ponte-2",
+  "s": "ponte",
+  "a": "--da-a 98,146 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-catalogo-2",
+  "s": "catalogo",
+  "a": "--da-a 98,146 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-tempo-2",
+  "s": "tempo",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-lentezza-2",
+  "s": "lentezza",
+  "a": "--da-a 98,146 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-segnalazione-2",
+  "s": "segnalazione",
+  "a": "--da-a 98,146 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-verifica-2",
+  "s": "verifica",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-decisione-2",
+  "s": "decisione",
+  "a": "--da-a 105,158 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-magazzino-3",
+  "s": "magazzino",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-giacenza_unica-3",
+  "s": "giacenza_unica",
+  "a": "--da-a 146,195 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-promozione-3",
+  "s": "promozione",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-regola-3",
+  "s": "regola",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-permessi-3",
+  "s": "permessi",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-foglio-3",
+  "s": "foglio",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-ritocco-3",
+  "s": "ritocco",
+  "a": "--da-a 146,195 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-ponte-3",
+  "s": "ponte",
+  "a": "--da-a 146,195 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-catalogo-3",
+  "s": "catalogo",
+  "a": "--da-a 146,195 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-tempo-3",
+  "s": "tempo",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-lentezza-3",
+  "s": "lentezza",
+  "a": "--da-a 146,195 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-segnalazione-3",
+  "s": "segnalazione",
+  "a": "--da-a 146,195 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-verifica-3",
+  "s": "verifica",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
+ },
+ {
+  "n": "z-decisione-3",
+  "s": "decisione",
+  "a": "--da-a 158,210 --campioni 16 --scala 100"
  }
 ]

@@ -1,7 +1,7 @@
 """giacenza_unica: due negozi, un pezzo solo al centro. Il negozio a sinistra lo prende e nello stesso istante il contatore va a zero in tutti e due. Camera: arco basso davanti ai due negozi."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.1); PELLE = carta(mat('pelle', 'EBD3A6', Roughness=0.42), 0.18, 40); XS, YS, A = 3.45, 0.95, 18; F = 1.42; XE = XS - F * math.sin(rad(A)); YE = YS - F * math.cos(rad(A)); NEG = []; W, D, ZB = 2.9, 1.7, 0.42
+N = 195; set_studio(1.1); PELLE = carta(mat('pelle', 'EBD3A6', Roughness=0.42), 0.18, 40); XS, YS, A = 3.45, 0.95, 18; F = 1.42; XE = XS - F * math.sin(rad(A)); YE = YS - F * math.cos(rad(A)); NEG = []; W, D, ZB = 2.9, 1.7, 0.42
 def negozio(s):
     p = vuoto('negozio', None, (s * XS, YS, 0), (0, 0, rad(-s * A))); cubo('base', W + 0.3, D + 1.5, ZB, LACCA, 0.04, p, (0, -0.70, ZB / 2)); cubo('filo', W + 0.32, D + 1.52, 0.03, ORO_L, 0.01, p, (0, -0.70, ZB - 0.07))
     cubo('retro', W, 0.12, 1.9, LACCA, 0.03, p, (0, D / 2 - 0.06, ZB + 0.95)); cubo('insegna', W + 0.06, 0.60, 1.02, LACCA, 0.05, p, (0, -0.30, ZB + 2.42)); lastra('insegna_filo', [tondo(W - 0.12, 0.84, 0.06), tondo(W - 0.17, 0.79, 0.045)], 0.02, ORO_V, 0.005, p, (0, -0.605, ZB + 2.42)); cubo('tetto', W, D, 0.12, LACCA, 0.03, p, (0, 0, ZB + 1.86))

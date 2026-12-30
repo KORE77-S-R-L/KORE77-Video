@@ -1,7 +1,7 @@
 """ritocco: una mano meccanica scende, gira la manopola di un solo cartellino e lo porta a € 135; gli altri restano a € 120 e si accende il rosso. Camera: stringe sul cartellino cambiato."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.05); XT = (-5.0, -2.5, 0, 2.5, 5.0); ZW = 1.42; R = 0.40; C = []; ZM = 3.02
+N = 195; set_studio(1.05); XT = (-5.0, -2.5, 0, 2.5, 5.0); ZW = 1.42; R = 0.40; C = []; ZM = 3.02
 for i, x in enumerate(XT):
     p = vuoto('cartellino', None, (x, 0.22 * abs(i - 2) ** 1.3, 0), (0, 0, rad(-3.5 * (i - 2)))); m = carta(luminoso('carta', 'E5342A', 0.0, 'F7EEDC', Roughness=0.5)); cubo('base', 1.7, 1.1, 0.22, LACCA, 0.04, p, (0, 0.2, 0.11)); cubo('fascia', 1.72, 1.12, 0.03, ORO_L, 0.008, p, (0, 0.2, 0.15))
     lastra('corpo', [tondo(2.12, 2.62, 0.10, 0, 0.22 + 1.31, tagli=0.52), tondo(1.80, R * 1.18, 0.05, 0, ZW)], 0.16, m, 0.02, p); lastra('cornice', [tondo(1.93, R * 1.18 + 0.13, 0.09, 0, ZW), tondo(1.78, R * 1.16, 0.05, 0, ZW)], 0.05, ORO_V, 0.012, p, (0, -0.095, 0)); cubo('scatola', 1.95, 0.05, 0.98, PIASTRA, 0.02, p, (0, 0.76, ZW)); [cubo('scatola', 0.05, 0.72, 0.98, PIASTRA, 0.02, p, (s * 0.95, 0.42, ZW)) for s in (-1, 1)]; [cubo('scatola', 1.95, 0.72, 0.05, PIASTRA, 0.02, p, (0, 0.42, ZW + s * 0.47)) for s in (-1, 1)]

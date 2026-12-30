@@ -1,7 +1,7 @@
 """permessi: cinque chiavi d oro nella parete; quattro girano, si sfilano e la loro luce si spegne, ne resta una sola, accesa. Camera: di tre quarti, stringe sulla chiave rimasta."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seconda import *
-N = 210; set_studio(1.0); ZK = 2.55; X = [-3.7 + 1.85 * i for i in range(5)]; RESTA = 3
+N = 210; set_studio(1.25); ZK = 2.55; X = [-3.7 + 1.85 * i for i in range(5)]; RESTA = 3
 lastra('parete', [tondo(11.5, 3.5, 0.25, 0, ZK)], 0.5, LACCA, 0.05, None, (0, 0.27, 0)); lastra('bordo', [tondo(11.62, 3.62, 0.31, 0, ZK), tondo(11.42, 3.42, 0.21, 0, ZK)], 0.10, ORO_V, 0.02, None, (0, 0.02, 0)); cubo('zoccolo', 12.2, 1.3, 0.70, LACCA, 0.05, None, (0, 0.27, 0.35)); cubo('filo', 12.22, 1.32, 0.03, ORO_L, 0.01, None, (0, 0.27, 0.58))
 for x in [a + 0.925 for a in X[:-1]]: cubo('fuga', 0.02, 0.02, 3.2, BLU, 0.004, None, (x, 0.015, ZK), seg=1)
 CH = []

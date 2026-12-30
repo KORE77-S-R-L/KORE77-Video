@@ -11,6 +11,6 @@ MA = vuoto('volano', p, (W / 2 + 0.22, 0.1, 0)); q = vuoto('v', MA, rot=(0, 0, m
 ZL = H / 2 - 0.02; cilindro('ghiera', 0.50, 0.16, ORO, 0.03, p, (0, 0.05, ZL + 0.07)); SP = luminoso('spia', VERDE, 3, Roughness=0.12, Coat_Weight=0.6); cu = sfera('cupola', 0.38, SP, p, (0, 0.05, ZL + 0.18)); cu.scale.z = 1.25; LU = luce('spia', (0, -0.75, ZL + 0.75), None, 0.4, 0, 60, VERDE, 'POINT', p); LV, LA = lin('0FB45A'), lin('FFA200')
 for f in range(-1, N + 2):
     t = f / FPS; k = lim((t - 0.25) / 5.0); u = 35 * (0.25 * k + 0.75 * (k * k * (3 - 2 * k)) ** 1.15); u = 35 if k >= 1 else u; g = scatti(u) if (k < 0.12 or k > 0.93) else u; m = u / 6; n = math.floor(m); r.segna(f, [g, min(5, n + dolce((m - n - 0.72) / 0.28))]); K(MA, f, rot=(rad(-u * 26), 0, 0))
-    a = dolce((t - 4.15) / 0.75); c = mist(LV, LA, a); pul = 1 + 0.35 * a * math.sin(6.3 * (t - 4.7)) * (t > 4.7); accendi(SP, f, (0.75 - 0.25 * a) * pul, c, c); luce_viva(LU, f, (60 + 40 * a) * pul, c); u2 = t - 5.25; K(G, f, rot=(rad(0.9) * math.exp(-5 * u2) * math.sin(18 * u2) if u2 > 0 else 0, 0, 0))
+    a = dolce((t - 4.15) / 0.75); c = mist(LV, LA, a); pul = 1 + 0.35 * a * math.sin(6.3 * (t - 4.7)) * (t > 4.7); accendi(SP, f, (0.75 - 0.40 * a) * pul, c, mist(LV, lin('D98000'), a)); luce_viva(LU, f, (60 + 40 * a) * pul, c); u2 = t - 5.25; K(G, f, rot=(rad(0.9) * math.exp(-5 * u2) * math.sin(18 * u2) if u2 > 0 else 0, 0, 0))
 def vista(t): d = avanza(t, 7); return (0.1, 0, 2.38 - 0.03 * d), 13.0 - 2.4 * d, -24 + 32 * d, 3 + 4 * d, 0.40, (0, -1.0, 2.3)
 camera(N, vista); resa('tempo', N)
