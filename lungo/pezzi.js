@@ -15,6 +15,7 @@ const FPS = 30, X = 6;   // dissolvenza di 6 fotogrammi, solo fra un pezzo e la 
 const TIPI = ['ripresa', '3d', 'estratto'], FATTI = ['ripresa', '3d'], MAX_3D = 9;
 const MIN_PEZZO = 1.2, MIN_SCHEDA = 1.2, MAX_PEZZI = 80;   // secondi: sotto, un pezzo non si legge e una scheda fra due pezzi e un lampo
 const INTERA = 2.1, FERME = ['titolo', 'capitolo', 'finale'];   // secondi finali in cui una scheda gia vista a meta torna intera (bordi.js puo spostare l uscita di 27 fotogrammi: ne restano 1,2); queste entrano ed escono da sole
+const CON_SCHERMI = { scheda: 12, riprese: 1 };   // 31/12: con almeno 6 schermate del caso i minimi sono piu larghi, perche una ripresa messa solo per il numero o per chiudere un tratto finiva fuori tema
 const REGOLE = { quota: 0.45, scheda: 10, riprese: 5 };      // default di K-Hub: arrivano nei dati e qui non possono scendere sotto questi
 const PIXABAY = /^https:\/\/(?:[a-z0-9-]+\.)*pixabay\.com\/[^\s"'<>\\]*$/i;
 /** Clip di Pixabay (numero e indirizzo) o di Coverr (id cv-, mai l indirizzo in chiaro). */
@@ -40,8 +41,8 @@ const frasiDi = cop => [].concat(...((cop || {}).scene || []).map(s => s.frasi |
 function controlla(regia, cop) {
   const ko = [], fr = frasiDi(cop);
   if (!regia || regia.v !== 1 || !Array.isArray(regia.pezzi) || !regia.pezzi.length || regia.pezzi.length > MAX_PEZZI) return ['regia non valida'];
-  const nomi = new Set(), clip = new Set(), q = regia.regole || {}, conSchermi = Array.isArray(regia.schermi) && regia.schermi.length >= 6;   // con le schermate bastano 3 riprese
-  for (const k of Object.keys(REGOLE)) if (q[k] !== undefined && !(typeof q[k] === 'number' && (k === 'scheda' ? q[k] > 0 && q[k] <= REGOLE[k] : q[k] >= (k === 'riprese' && conSchermi ? 3 : REGOLE[k])))) ko.push(`regia: regola ${k} piu larga di quella minima`);
+  const nomi = new Set(), clip = new Set(), q = regia.regole || {}, conSchermi = Array.isArray(regia.schermi) && regia.schermi.length >= 6;   // con le schermate valgono i limiti di CON_SCHERMI
+  for (const k of Object.keys(REGOLE)) if (q[k] !== undefined && !(typeof q[k] === 'number' && (k === 'scheda' ? q[k] > 0 && q[k] <= (conSchermi ? CON_SCHERMI : REGOLE)[k] : q[k] >= (k === 'riprese' && conSchermi ? CON_SCHERMI : REGOLE)[k]))) ko.push(`regia: regola ${k} piu larga di quella minima`);
   regia.pezzi.forEach((p, i) => {
     const n = `regia, pezzo ${p && p.n || i + 1}`;
     if (!p || !/^R[1-9][0-9]?$/.test(String(p.n)) || nomi.has(p.n)) { ko.push(`${n}: nome non valido o ripetuto`); return; } nomi.add(p.n);
@@ -129,9 +130,9 @@ function regole(P, T, q, schermi) {   // schermi: schermate gia ai tempi veri (l
   const g = Object.assign({}, REGOLE, q || {}), ko = [], fine = fineVoce(T), tot = L.reduce((s, p) => { const d = Math.max(0, p.f1 - Math.max(fin, p.f0)); fin = Math.max(fin, p.f1); return s + d / FPS; }, 0), quota = tot / T.dur;
   const conta = quota + P.reduce((s, p) => s + (p.ceduti || 0), 0) / FPS / T.dur;   // vedi intere()
   if (!(conta >= g.quota)) ko.push(`riprese per il ${Math.floor(quota * 100)}% del video, almeno ${Math.round(g.quota * 100)}%`);
+  if (S.length < 6) { g.riprese = Math.max(g.riprese, REGOLE.riprese); g.scheda = Math.min(g.scheda, REGOLE.scheda); }   // i limiti larghi valgono solo se le schermate ci sono davvero
   let da = 0; for (const p of L.concat([{ f0: fine * FPS, f1: Infinity }])) { const d = p.f0 / FPS - da; if (d > g.scheda + 0.05) ko.push(`scheda di ${d.toFixed(1)} s da ${da.toFixed(1)} s, al massimo ${g.scheda}`); da = Math.max(da, p.f1 / FPS); }
   const ids = P.filter(p => p.tipo === 'ripresa').map(p => p.id), diverse = new Set(ids).size;
-  if (S.length < 6) g.riprese = Math.max(g.riprese, REGOLE.riprese);   // 3 riprese bastano solo se le schermate ci sono davvero
   if (diverse < g.riprese) ko.push(`${diverse} riprese diverse, almeno ${g.riprese}`);
   if (diverse < ids.length) ko.push('una ripresa ripetuta');
   const tre = P.filter(p => p.tipo === '3d').map(p => p.id);
@@ -186,6 +187,9 @@ function prova() {
   male(g => { TD(TD(g, 3, 0), 4, 1); }, /pezzo R5: due scene 3D di fila/); { const g = TD(TD(buona(), 1, 0), 3, 1); as.deepStrictEqual(controlla(g, cop), [], 'una ripresa in mezzo basta'); }
   // la scena 3D non fa numero: con 4 riprese vere e una scena mancano ancora le 5 riprese
   const q4 = buona(); q4.pezzi.splice(5, 1); TD(q4, 1, 0); as.ok(/4 riprese diverse, almeno 5/.test(regole(colloca(q4, cop, T).pezzi, T).ko.join()));
+  // 31/12: con sei schermate una scheda arriva a 12 s e basta una ripresa vera; senza schermate, o se nel montaggio non ci sono, valgono i limiti di sempre
+  { const g = buona(), sei = Array.from({ length: 6 }, (_, i) => ({ n: 'S' + (i + 1) })); g.regole = { scheda: 12, riprese: 1 }; as.strictEqual(controlla(g, cop).filter(x => /piu larga/.test(x)).length, 2); g.schermi = sei; as.deepStrictEqual(controlla(g, cop).filter(x => /piu larga/.test(x)), []); g.regole = { scheda: 13, riprese: 0 }; as.strictEqual(controlla(g, cop).filter(x => /piu larga/.test(x)).length, 2);
+    const TT = { dur: 100, scene: [{ start: 0, dur: 100 }], frasi: [{ start: 0, dur: 100 }] }, uno = [{ n: 'R1', tipo: 'ripresa', id: '1', f0: 0, f1: 150 }], sm = [17, 34, 51, 68, 85, 92].map(a => ({ a, b: a + 5 })); as.ok(!/scheda|riprese diverse/.test(regole(uno, TT, { scheda: 12, riprese: 1 }, sm).ko.join())); as.ok(/scheda di 12\.0.*1 riprese diverse, almeno 5/.test(regole(uno, TT, { scheda: 12, riprese: 1 }, sm.slice(0, 5)).ko.join())); }
   const q3 = colloca(buona(), cop, T).pezzi; q3.slice(1, 4).forEach(p => { p.tipo = '3d'; p.id = SCENE_3D[0].id; }); as.ok(/una scena 3D ripetuta.*R3: due scene 3D di fila.*R4: due scene 3D di fila/.test(regole(q3, T).ko.join()));
   const q10 = Array.from({ length: 20 }, (_, i) => ({ n: 'R' + (i + 1), tipo: i % 2 ? 'ripresa' : '3d', id: 'x' + i, f0: i * 60, f1: i * 60 + 60 })); as.ok(/10 scene 3D, al massimo 9/.test(regole(q10, T).ko.join())); as.ok(!/3D/.test(regole(q10.slice(0, 18), T).ko.join()));
   // mai oltre il tratto guardato: il pezzo si accorcia e il resto torna alla scheda
