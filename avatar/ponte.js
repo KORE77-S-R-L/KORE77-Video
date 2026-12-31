@@ -1,7 +1,7 @@
 /**
  * Ponte con Kaggle, dalla sua riga di comando ufficiale. Il token è solo nell'ambiente del passo e non si stampa; delle risposte di Kaggle nel log
  * vanno solo parole nostre. Kernel e dataset sono sempre privati, e lo si verifica prima di caricare qualunque cosa.
- *   node avatar/ponte.js quota                    ore rimaste, toglie i resti di lanci vecchi
+ *   node avatar/ponte.js quota                    dove si calcola (AVATAR_DOVE), ore rimaste, toglie i resti di lanci vecchi
  *   node avatar/ponte.js spedisci <ingresso>      cifra, carica, lancia, aspetta la sessione e chiude la chiave per il suo certificato
  *   node avatar/ponte.js ritira <cartella>        aspetta la fine, scarica e apre
  *   node avatar/ponte.js pulisci                  toglie kernel e dataset di questo lancio e verifica
@@ -35,6 +35,15 @@ function elenco(cosa) {
 }
 /** Lanci nostri rimasti su Kaggle, oltre a questo; null se non si sa. */
 function resti(u) { const a = elenco('kernels'), b = elenco('datasets'), re = new RegExp(`^${u}/(${PRE}[0-9]+-[0-9]+)(?:-dati)?$`); return a && b ? [...new Set(a.concat(b).map(x => (re.exec(x) || [])[1]).filter(x => x && x !== nome()))] : null; }
+/**
+ * Dove si calcola: kaggle, colab, oppure misto, cioè Kaggle e, se rifiuta o la coda supera codaRiservaMinuti, Colab. Di serie misto. Senza il segreto
+ * di Colab resta solo Kaggle, con la coda lunga di sempre.
+ */
+function dove(voluto, colab) {
+  const v = String(voluto || '').trim() || 'kaggle-poi-colab'; if (!['kaggle', 'colab', 'kaggle-poi-colab'].includes(v)) throw new Fermo('configurazione', 'La variabile AVATAR_DOVE deve essere kaggle, colab o kaggle-poi-colab.', true);
+  if (v === 'colab' && !colab) throw new Fermo('configurazione', 'AVATAR_DOVE chiede Colab, ma manca il segreto COLAB_TOKEN.', true);
+  return v === 'colab' ? 'colab' : v === 'kaggle' || !colab ? 'kaggle' : 'misto';
+}
 const stato = (u, n) => { const r = kg('kernels', 'status', `${u}/${n}`), m = /KernelWorkerStatus\.([A-Z_]+)/.exec(r.t); return m ? m[1] : r.ok ? 'IGNOTO' : 'MUTO'; };
 async function togli(u, n) {
   let bene = true;
@@ -46,9 +55,17 @@ async function togli(u, n) {
   return bene;
 }
 async function quota(tetto, pulizia) {
-  const u = await utente(), vecchi = resti(u); if (!vecchi) console.log('i lavori rimasti su Kaggle non si leggono');
+  const d = pulizia ? '' : dove(process.env.AVATAR_DOVE, process.env.COLAB_C_E === 'true'), u = await utente(), vecchi = resti(u); if (!vecchi) console.log('i lavori rimasti su Kaggle non si leggono');
   for (const v of vecchi || []) console.log('resto di un lancio vecchio: ' + (await togli(u, v) ? 'tolto' : 'NON tolto'));
   if (pulizia) { const r = resti(u); if (!r || r.length) throw new Fermo('kaggle', r ? 'Restano lavori vecchi da togliere: ' + r.length + '.' : 'Non si sa che cosa resta.'); console.log('su Kaggle non resta niente dei lanci vecchi'); return; }
+  if (d === 'kaggle') { await ore(tetto); return out({ dove: d }); }
+  // verso Colab si va solo sapendo che su Kaggle non gira più niente di nostro: mai due calcoli della stessa clip
+  const libero = () => { const r = resti(u); if (!r || r.length) throw new Fermo('kaggle', 'Non è certo che i lanci vecchi siano tolti: Colab non parte.'); };
+  if (d === 'colab') libero();
+  try { await ore(tetto); out({ dove: d }); console.log('si calcola su ' + (d === 'colab' ? 'Colab' : 'Kaggle, con Colab di riserva')); }
+  catch (e) { if (!(e instanceof Fermo)) throw e; libero(); out({ dove: 'colab' }); console.log((d === 'colab' ? 'ore di Kaggle non contate: ' : 'Kaggle non può: ') + e.message + ' Si calcola su Colab'); }
+}
+async function ore(tetto) {
   const r = await kgr('quota', '-v'), m = /^GPU,([\d.]+)h,([\d.]+)h,/m.exec(r.t);
   if (!m) throw new Fermo('kaggle', 'Le ore rimaste non si leggono.');
   const usate = Number(m[1]), resto = Math.min(Number(m[2]), tetto - usate), rin = (/^GPU,.*,(\d{4}-\d\d-\d\d)/m.exec(r.t) || [])[1] || '';
@@ -68,13 +85,24 @@ function sessione(cfg, pubblica) {
   return s.replace('__CFG__', () => JSON.stringify(cfg)).replace('__PUBBLICA__', () => pubblica.trim() + '\n').replace('__PACCHETTI__', () => fs.readFileSync(path.join(__dirname, 'pacchetti.json'), 'utf8').trim());
 }
 /** Fino a quando si può restare in coda: dopo il calcolo voce e fotogramma si riprendono con gli stessi gettoni, che quindi devono valere ancora. */
-function fineCoda(scadenze) {
-  const f = Math.min(Date.now() + minuti(LIMITI.codaMinuti), ...scadenze.map(x => x - LIMITI.margineGettoniMinuti * 60000));
+function fineCoda(scadenze, coda) {
+  const f = Math.min(Date.now() + minuti(coda || LIMITI.codaMinuti), ...scadenze.map(x => x - LIMITI.margineGettoniMinuti * 60000));
   if (!(f - Date.now() >= minuti(LIMITI.codaMinimaMinuti))) throw new Fermo('ingresso', 'Gli indirizzi dei file scadono troppo presto per la coda di Kaggle: serve una busta nuova.');
   return f;
 }
-async function spedisci(ing, seme, chiave, scadenze) {
-  fineCoda(scadenze);   // subito, prima di caricare
+let vista = false;   // la sessione di questo lancio è partita su Kaggle
+/** Con la riserva: coda più corta e, se Kaggle rifiuta o non fa partire il lavoro, si passa a Colab solo dopo averlo tolto e verificato. */
+async function spedisciOPassa(...a) {
+  if (process.env.DOVE !== 'misto') return spedisci(...a);
+  try { await spedisci(...a, LIMITI.codaRiservaMinuti); }
+  catch (e) {
+    if (!(e instanceof Fermo) || !['coda', 'kaggle'].includes(e.codice) || vista) throw e;
+    console.log(e.message + ' Si toglie il lavoro da Kaggle'); if (!await togli(await utente(), nome())) throw new Fermo('kaggle', 'Il lavoro non risulta tolto: Colab non parte.');
+    out({ passa: true }); console.log('su Kaggle non resta niente: si passa a Colab');
+  }
+}
+async function spedisci(ing, seme, chiave, scadenze, coda) {
+  fineCoda(scadenze, coda);   // subito, prima di caricare
   const u = await utente(), n = nome(), ds = n + '-dati', W = fs.mkdtempSync(path.join(os.tmpdir(), 'sped-')), D = path.join(W, 'd'), Q = path.join(W, 'k'); fs.mkdirSync(D); fs.mkdirSync(Q);
   let pubblica; try { pubblica = crypto.createPublicKey(chiave).export({ type: 'spki', format: 'pem' }); } catch (e) { throw new Fermo('errore', 'La chiave della consegna non si legge.'); }
   const clip = JSON.parse(fs.readFileSync(path.join(ing, 'clip.json'), 'utf8')), k = Buffer.from(crypto.randomBytes(32).toString('hex'));
@@ -93,7 +121,7 @@ async function spedisci(ing, seme, chiave, scadenze) {
   const sigla = crypto.randomBytes(8).toString('hex'), cfg = { sigla, canale: `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/releases/download/avatar-chiave-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}/c`, impronta: crypto.createHash('sha256').update(dati).digest('hex'), fotogrammi: clip.fotogrammi, fps: LIMITI.fps, lato: LIMITI.lato, semi: [seme, seme + 11], parla: { shift: 8, passi: 6, voce: 1.3 } };
   fs.writeFileSync(path.join(Q, 'lavoro.py'), sessione(cfg, pubblica));
   fs.writeFileSync(path.join(Q, 'kernel-metadata.json'), JSON.stringify({ id: `${u}/${n}`, title: n.replace(/-/g, ' '), code_file: 'lavoro.py', language: 'python', kernel_type: 'script', is_private: 'true', enable_gpu: 'true', enable_internet: 'true', dataset_sources: [`${u}/${ds}`], competition_sources: [], kernel_sources: [], model_sources: [] }));
-  const fine = fineCoda(scadenze);   // il caricamento può essere stato lento: si ricontrolla prima di far partire la sessione
+  const fine = fineCoda(scadenze, coda);   // il caricamento può essere stato lento: si ricontrolla prima di far partire la sessione
   const p = kg('kernels', 'push', '-p', Q, '-t', String(LIMITI.tettoSessione), '--accelerator', 'NvidiaTeslaT4');
   if (!p.ok || !/successfully pushed/i.test(p.t)) throw new Fermo('kaggle', 'Il lavoro non è stato accettato.');
   await dormi(5); if (!await privato('code', u, n)) throw new Fermo('privato');
@@ -103,7 +131,7 @@ async function spedisci(ing, seme, chiave, scadenze) {
   for (;;) {
     const s = stato(u, n); if (s !== prima) { console.log('stato: ' + ({ QUEUED: 'in coda', RUNNING: 'partito', MUTO: 'Kaggle non risponde' }[s] || 'fermo')); prima = s; }
     if (s === 'MUTO') { if (++muto > 20) throw new Fermo('kaggle'); } else muto = 0;
-    if (!partita && /^(RUNNING|COMPLETE|ERROR|CANCEL)/.test(s)) { partita = Date.now(); out({ partita }); }
+    if (!partita && /^(RUNNING|COMPLETE|ERROR|CANCEL)/.test(s)) { partita = Date.now(); vista = true; out({ partita }); }
     if (/^(COMPLETE|ERROR|CANCEL)/.test(s)) throw new Fermo('calcolo', 'La sessione si è chiusa subito.');
     if (s === 'RUNNING') {
       const t = kg('kernels', 'logs', '-f', `${u}/${n}`, { s: 25 }).t, m = t.includes('sigla ' + sigla) && /CERT (-----BEGIN CERTIFICATE-----\|(?:[A-Za-z0-9+/=]+\|)+-----END CERTIFICATE-----)\|/.exec(t);
@@ -136,12 +164,12 @@ async function pulisci(tutto) {
   const u = await utente(); let b = await togli(u, nome()); const fermata = Date.now(); if (tutto) { const r = resti(u); b = b && !!r && !r.length; } out({ pulito: b, fermata });
   console.log(b ? 'su Kaggle non resta niente di questo lancio' : 'ATTENZIONE: su Kaggle resta qualcosa, lo toglie il prossimo lancio'); if (!b) process.exitCode = 1;
 }
-module.exports = { fineCoda, sessione, impacchetta, chiusa, PRE };
+module.exports = { dove, fineCoda, sessione, impacchetta, chiusa, PRE };
 if (require.main === module) {
   const [c, a] = process.argv.slice(2), chiave = process.env.CHIAVE || ''; delete process.env.CHIAVE;
   esci(async () => {
     if (!process.env.KAGGLE_API_TOKEN) throw new Fermo('configurazione');
     const D = () => require('./dati.js').controlla(require('../video/consegna.js').datiEvento());
-    if (c === 'quota') { const d = D(); await quota(d.tetto, d.pulizia); } else if (c === 'spedisci') { const d = D(); let e; try { e = require('../video/consegna.js').apri(d, chiave).e; } catch (x) { throw new Fermo('dati', 'La busta della consegna non si apre.'); } await spedisci(a, d.seme, chiave, e.filter(x => x.id === 'aspetto' || x.id === 'voce').map(x => Number(x.scadenza) || 0)); } else if (c === 'ritira') await ritira(a, chiave); else if (c === 'pulisci') { let p = false; try { p = !!D().pulizia; } catch (x) { /* dati illeggibili: si toglie solo questo lancio */ } await pulisci(p); } else throw new Fermo('errore');
+    if (c === 'quota') { const d = D(); await quota(d.tetto, d.pulizia); } else if (c === 'spedisci') { const d = D(); let e; try { e = require('../video/consegna.js').apri(d, chiave).e; } catch (x) { throw new Fermo('dati', 'La busta della consegna non si apre.'); } await spedisciOPassa(a, d.seme, chiave, e.filter(x => x.id === 'aspetto' || x.id === 'voce').map(x => Number(x.scadenza) || 0)); } else if (c === 'ritira') await ritira(a, chiave); else if (c === 'pulisci') { let p = false; try { p = !!D().pulizia; } catch (x) { /* dati illeggibili: si toglie solo questo lancio */ } await pulisci(p); } else throw new Fermo('errore');
   });
 }

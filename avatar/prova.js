@@ -38,7 +38,7 @@ function kaggle(q) {
     if (v === 'delete') { if (S.nonSiToglie) return { c: 1 }; if (S.ds[n]) S.tolti.push(n); delete S.ds[n]; return { t: 'ok' }; } if (!S.ds[n]) return { c: 1, t: '403' };
     if (v === 'status') return { t: 'ready' }; if (v === 'files') return { t: 'name\n' + Object.keys(S.ds[n].file).join('\n') }; if (v === 'metadata') return { file: { 'dataset-metadata.json': Buffer.from(JSON.stringify({ info: { isPrivate: !S.ds[n].pub } })).toString('base64') } };
   }
-  if (v === 'push') { const m = JSON.parse(file['kernel-metadata.json']), t = String(file['lavoro.py']); assert.strictEqual(m.is_private, 'true'); S.ke[slug(m.id)] = { t, cfg: JSON.parse(/r'''(\{.*\})'''/.exec(t)[1]), pubblica: /-----BEGIN PUBLIC KEY-----[^]+?-----END PUBLIC KEY-----\n/.exec(t)[0] }; return { t: 'Kernel version 1 successfully pushed.' }; }
+  if (v === 'push') { if (S.rifiuta) return { c: 1, t: 'Maximum batch GPU session count reached' }; const m = JSON.parse(file['kernel-metadata.json']), t = String(file['lavoro.py']); assert.strictEqual(m.is_private, 'true'); S.ke[slug(m.id)] = { t, cfg: JSON.parse(/r'''(\{.*\})'''/.exec(t)[1]), pubblica: /-----BEGIN PUBLIC KEY-----[^]+?-----END PUBLIC KEY-----\n/.exec(t)[0] }; return { t: 'Kernel version 1 successfully pushed.' }; }
   if (v === 'list') return elenco(S.ke, r, 'Not found\n'); const n = slug(r.find(x => /^conto\//.test(x)));
   if (v === 'delete') { if (S.nonSiToglie) return { c: 1 }; if (S.ke[n]) S.tolti.push(n); delete S.ke[n]; return { t: 'ok' }; } if (!S.ke[n]) return { c: 1, t: 'Permission denied' };
   if (v === 'status') { if (S.giri++ < S.inCoda) return { t: '"KernelWorkerStatus.QUEUED"' }; sessione(n); return { t: `"KernelWorkerStatus.${S.sess.fine ? 'COMPLETE' : 'RUNNING'}"` }; }
@@ -71,28 +71,38 @@ const voci = (v = 'voce', ore = 6) => ['aspetto', v].map(n => ({ id: n === 'lung
 let giro = 0;
 /** Un lancio intero con i passi veri, nell'ordine del workflow; torna esito, log e quello che resta. */
 async function lancio(o = {}, dati = {}, scelta) {
-  S = nuovo(o); const D = path.join(W, 'g' + ++giro), ev = path.join(D, 'ev.json'), log = [], needs = {}; fs.mkdirSync(D);
+  S = nuovo(o); const D = path.join(W, 'g' + ++giro), C = path.join(D, 'colab.json'), mondo = () => JSON.parse(fs.readFileSync(C, 'utf8')), ev = path.join(D, 'ev.json'), log = [], needs = {}; fs.mkdirSync(path.join(D, 'mac'), { recursive: true }); fs.writeFileSync(C, JSON.stringify(Object.assign({ dir: path.join(D, 'mac'), mac: [], chiamate: [] }, o.colab)));
   const d = Object.assign({ id: 'prova-1', clip: 'AV1', consegna: busta(voci(o.voce, o.oreGettoni)) }, dati); fs.writeFileSync(ev, JSON.stringify({ inputs: { dati: JSON.stringify(d) } }));
   const base = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR, HOME: process.env.HOME, FINTO: 'http://127.0.0.1:' + srv.address().port, NODE_OPTIONS: '--require ' + JSON.stringify(path.join(qui, 'finto', 'rete.js').replace(/\\/g, '/')), KAGGLE_FINTO: path.join(qui, 'finto', 'kaggle.js'), AVATAR_TEMPO: String(o.tempo || 0.0005), GITHUB_REPOSITORY: 'x/y', GITHUB_RUN_ID: '123456', GITHUB_RUN_ATTEMPT: '1', GITHUB_EVENT_PATH: ev };
   const passo = (job, a, env, ferma) => new Promise(ok => {
     const go = path.join(D, 'out' + log.length); fs.writeFileSync(go, ''); const p = spawn(process.execPath, [path.join(qui, a[0])].concat(a.slice(1)), { cwd: D, env: Object.assign({}, base, env, { GITHUB_OUTPUT: go }) }); let t = ''; p.stdout.on('data', x => { t += x; if (ferma && t.includes(ferma)) p.kill('SIGKILL'); }); p.stderr.on('data', x => { t += x; });
     p.on('close', (c, sig) => { log.push(t); const n = needs[job] = needs[job] || { result: 'success', outputs: {} }; fs.readFileSync(go, 'utf8').split('\n').filter(Boolean).forEach(l => { const i = l.indexOf('='); n.outputs[l.slice(0, i)] = l.slice(i + 1); }); if (c !== 0) n.result = sig || ferma ? 'cancelled' : 'failure'; ok(c === 0); });
   });
-  const kt = { KAGGLE_API_TOKEN: o.senzaToken ? '' : TOKEN }, ck = { CHIAVE: K.privateKey }, gt = { GH_TOKEN: GH };
-  if (await passo('prepara', ['dati.js'], {}) && (d.solo_pulizia || await passo('prepara', ['doppio.js'], Object.assign({ ID_LANCIO: d.id }, gt))) && await passo('prepara', ['ponte.js', 'quota'], kt) && !d.solo_pulizia) {
-    if (await passo('lancia', ['ingresso.js', path.join(D, 'i'), path.join(D, 'niente.wav')], ck) && await passo('lancia', ['ponte.js', 'spedisci', path.join(D, 'i')], Object.assign({}, kt, ck), o.ferma)) {
+  const kt = { KAGGLE_API_TOKEN: o.senzaToken ? '' : TOKEN }, ck = { CHIAVE: K.privateKey }, gt = { GH_TOKEN: GH }, P = needs, uscite = j => (P[j] || { outputs: {} }).outputs;
+  const cl = { COLAB_TOKEN: 'RINNOVO-FINTO-SEGRETO', HOME: D, FINTO_STATO: C, COLAB_FINTO: path.join(qui, 'finto', 'colab.js'), AVATAR_TEMPO: '0.01', NODE_OPTIONS: base.NODE_OPTIONS + ' --require ' + JSON.stringify(path.join(qui, 'finto', 'colab-rete.js').replace(/\\/g, '/')) };
+  const consegna = async () => { const s = path.join(D, 's'); fs.mkdirSync(s); if (!scelta) fs.copyFileSync(path.join(D, 'v', 'v1.mp4'), path.join(s, 'avatar.mp4')); fs.writeFileSync(path.join(s, 'scelta.json'), JSON.stringify(scelta || { scelta: 'v1', misure: { somiglianza: 0.9 }, motivi: [] })); await passo('ritira', ['consegna.js', s], ck); };
+  const colab = async nuovoIngresso => {   // il lavoro ritira quando calcola Colab
+    if (nuovoIngresso) await passo('ritira', ['ingresso.js', path.join(D, 'i'), path.join(D, 'niente.wav')], ck); S.kaggleAllora = [Object.keys(S.ke).length, Object.keys(S.ds).length];
+    const bene = await passo('ritira', ['colab-prova.js', 'clip', path.join(D, 'i'), path.join(D, 'v')], Object.assign({}, cl, ck), o.fermaColab); uscite('ritira').colab = bene ? 'success' : 'failure'; const r = needs.ritira.result;
+    await passo('ritira', ['colab-prova.js', 'ferma'], cl); needs.ritira.result = r; if (bene) await consegna();
+  };
+  if (await passo('prepara', ['dati.js'], {}) && (d.solo_pulizia || await passo('prepara', ['doppio.js'], Object.assign({ ID_LANCIO: d.id }, gt))) && await passo('prepara', ['ponte.js', 'quota'], Object.assign({ AVATAR_DOVE: o.dove || '', COLAB_C_E: o.colab ? 'true' : 'false' }, kt)) && !d.solo_pulizia) {
+    if (uscite('prepara').dove === 'colab') await colab(true); else
+    if (await passo('lancia', ['ingresso.js', path.join(D, 'i'), path.join(D, 'niente.wav')], ck) && await passo('lancia', ['ponte.js', 'spedisci', path.join(D, 'i')], Object.assign({ DOVE: uscite('prepara').dove }, kt, ck), o.ferma)) {
+      if (uscite('lancia').passa === 'true') await colab(); else {
       await passo('chiave', ['chiave.js', 'metti'], Object.assign({ BUSTA: needs.lancia.outputs.busta }, gt)); await passo('chiave', ['chiave.js', 'togli'], gt);
       if (o.nessunaLettura) S.sess.fine = true, S.sess.log += '[ 1500s] FINE: la chiave non è arrivata\n';
       if (await passo('ritira', ['ponte.js', 'ritira', path.join(D, 'v')], Object.assign({}, kt, ck))) {
-        const s = path.join(D, 's'); fs.mkdirSync(s); if (!scelta) fs.copyFileSync(path.join(D, 'v', 'v1.mp4'), path.join(s, 'avatar.mp4')); fs.writeFileSync(path.join(s, 'scelta.json'), JSON.stringify(scelta || { scelta: 'v1', misure: { somiglianza: 0.9 }, motivi: [] })); await passo('ritira', ['consegna.js', s], ck);
+        await consegna();
+      }
       }
     }
   }
   if (d.solo_pulizia) await passo('chiave', ['chiave.js', 'togli'], gt);
   await passo('pulisci', ['ponte.js', 'pulisci'], kt); const f = needs.pulisci.outputs; delete needs.pulisci; const e = esito(needs, '123456', f), tutto = log.join('\n') + JSON.stringify(e);
   if (S.guasto) throw S.guasto;
-  for (const x of [TOKEN, GH, UP, 'c'.repeat(64), 'SEGNO_DEL_TESTO', 'PRIVATE KEY'].concat(S.sess && S.sess.chiave ? [S.sess.chiave] : [])) assert.ok(!tutto.replace(/::add-mask::\S+/g, '').includes(x), 'segreto nel log: ' + x.slice(0, 8));
-  assert.ok(ESITI[e.codice] && e.motivo && !/undefined|\bnull\b/.test(e.motivo)); return { e, S, D, tutto };
+  for (const x of [TOKEN, GH, UP, 'c'.repeat(64), 'SEGNO_DEL_TESTO', 'PRIVATE KEY', 'FINTO-SEGRETO', 'CERTIFICATE'].concat(mondo().chiave || []).concat(S.sess && S.sess.chiave ? [S.sess.chiave] : [])) assert.ok(!tutto.replace(/::add-mask::\S+/g, '').includes(x), 'segreto nel log: ' + x.slice(0, 8));
+  assert.ok(ESITI[e.codice] && e.motivo && !/undefined|\bnull\b/.test(e.motivo)); return { e, S, D, tutto, C: mondo() };
 }
 const vuoto = x => assert.deepStrictEqual([Object.keys(x.S.ds).length, Object.keys(x.S.ke).length, x.S.rel.length, x.S.tag.length, x.e.pulito], [0, 0, 0, 0, true], 'resti');
 const prove = [
@@ -134,12 +144,25 @@ const prove = [
     const g = (cart, n, cv) => { const o = path.join(d, 'o'); fs.writeFileSync(o, ''); const r = spawnSync('bash', ['voce-del-video.sh', cart, String(n), path.join(d, 'v.wav').replace(/\\/g, '/')], { cwd: qui, encoding: 'utf8', env: Object.assign({}, process.env, { CV: cv, GITHUB_OUTPUT: o.replace(/\\/g, '/') }) }); return [r.status, fs.readFileSync(o, 'utf8')]; }, E = path.join(d, 'e').replace(/\\/g, '/');
     assert.strictEqual(g(E, 3, 'chiave-finta')[0], 0); assert.ok(fs.readFileSync(path.join(d, 'v.wav')).equals(fs.readFileSync(path.join(W, 'voce.wav')))); assert.ok(/frase 4 non/.test(g(E, 4, 'chiave-finta')[1])); assert.ok(/non si apre/.test(g(E, 3, 'altra')[1])); assert.ok(/non è più disponibile/.test(g(d + '/niente', 3, 'x')[1]));
   }],
+  ['Colab subito: due versioni in fila, Kaggle non si tocca, ore a zero, macchina spenta', async () => {
+    const x = await lancio({ dove: 'colab', colab: {}, usate: 29 }); assert.deepStrictEqual([x.e.codice, x.e.dove, x.e.ore, x.e.rinnovo_ore, x.C.mac.length, x.C.cfg.semi, x.C.cfg.in_fila], ['ok', 'colab', 0, '2027-01-02', 0, [511, 522], 8400], x.tutto); vuoto(x); assert.ok(!x.S.chiamate.some(c => /create|push/.test(c)) && !x.C.gettoneVisto && !x.S.pubblicato);
+    assert.deepStrictEqual(x.C.dentro, ['foto.png', 'testo.txt', 'voce.wav']); assert.ok(/versioni ritirate: 2/.test(x.tutto) && !fs.existsSync(path.join(x.D, '.config', 'colab-cli'))); assert.ok(PE.decifra(x.S.drive, 'AV1', K.privateKey).includes('ftyp'));
+  }],
+  ['Kaggle in coda oltre 120 minuti, lavoro rifiutato o ore finite: prima si toglie, poi Colab', async () => { for (const s of [{ inCoda: 1e9, tempo: 0.0005 }, { rifiuta: true }, { usate: 29 }]) { const x = await lancio(Object.assign({ colab: {} }, s)); assert.deepStrictEqual([x.e.codice, x.e.dove, x.e.ore, x.S.kaggleAllora, x.C.mac], ['ok', 'colab', 0, [0, 0], []], x.tutto); assert.strictEqual(x.C.chiamate.filter(c => /^new/.test(c)).length, 1); assert.ok(!x.S.sess); vuoto(x); } const { fineCoda } = require('./ponte.js'), L = require('./limiti.json'); assert.strictEqual(Math.round((fineCoda([Date.now() + 36e6], L.codaRiservaMinuti) - Date.now()) / 60000), 120); }],
+  ['Kaggle non tolto con certezza: Colab non parte', async () => { for (const s of [{ inCoda: 1e9 }, { dove: 'colab', ke: { 'avatar-lavoro-99-1': {} } }]) { const x = await lancio(Object.assign({ colab: {}, nonSiToglie: true }, s)); assert.deepStrictEqual([x.e.codice, x.e.pulito, x.C.chiamate.length], ['kaggle', !!s.dove, 0], x.tutto); assert.ok(/Colab non parte/.test(x.e.motivo)); } }],
+  ['Kaggle che va: Colab non si tocca', async () => { const x = await lancio({ colab: {} }); assert.deepStrictEqual([x.e.codice, x.e.dove, x.e.ore, x.C.chiamate.length], ['ok', 'kaggle', 0.25, 0]); vuoto(x); }],
+  ['Colab che nega, RAM poca o finita, unità di calcolo, altra macchina accesa: motivo chiaro nei primi 120 caratteri, un tentativo solo', async () => {
+    for (const [c, k, re, n] of [[{ negata: true }, 'colab', /^Colab ha negato la scheda/, 1], [{ macchina: { ram: 8 } }, 'colab', /^RAM insufficiente su Colab/, 1], [{ cade: true, ramLibera: 0.2 }, 'calcolo', /^RAM insufficiente su Colab/, 1], [{ calcoloKo: true }, 'calcolo', /^RAM insufficiente su Colab/, 1], [{ unita: 5 }, 'colab', /saldo di unità di calcolo/, 0], [{ mac: [{ nome: '?', id: 'sua', scheda: 'T4' }] }, 'colab', /già una macchina/, 0]]) { const x = await lancio({ dove: 'colab', colab: c }); assert.deepStrictEqual([x.e.codice, x.e.riprova, x.e.ore, x.S.drive, x.e.pulito, x.C.chiamate.filter(q => /^new/.test(q)).length], [k, 'domani', 0, null, true, n], x.tutto); assert.ok(re.test(x.e.motivo.slice(0, 120)), x.e.motivo); assert.strictEqual(x.C.mac.length, (c.mac || []).length); }
+  }],
+  ['Colab chiude dopo la prima versione: quella basta', async () => { const x = await lancio({ dove: 'colab', colab: { cadeDopo: true } }); assert.deepStrictEqual([x.e.codice, x.C.mac.length], ['ok', 0], x.tutto); assert.ok(/versioni ritirate: 1/.test(x.tutto)); }],
+  ['Colab annullato a metà, o macchina che non si spegne: l esito lo dice', async () => { const x = await lancio({ dove: 'colab', colab: { lento: true }, fermaColab: 'chiave consegnata' }); assert.deepStrictEqual([x.e.codice, x.e.dove, x.e.ore, x.e.pulito, x.C.mac.length], ['annullato', 'colab', 0, true, 0], x.tutto); const y = await lancio({ dove: 'colab', colab: { nonSiSpegne: true } }); assert.deepStrictEqual([y.e.codice, y.e.pulito], ['ok', false]); }],
+  ['dove si calcola: senza segreto solo Kaggle, valori sbagliati fermati', async () => { const { dove } = require('./ponte.js'); assert.deepStrictEqual([dove('', false), dove('kaggle-poi-colab', false), dove('', true), dove('kaggle', true), dove('colab', true)], ['kaggle', 'kaggle', 'misto', 'kaggle', 'colab']); for (const v of ['colab', 'altro']) { const x = await lancio({ dove: v }); assert.deepStrictEqual([x.e.codice, x.e.dove], ['configurazione', '']); assert.ok(/AVATAR_DOVE/.test(x.e.motivo)); } }],
   ['workflow: il lavoro che scrive nel repository non ha segreti, i segreti non stanno negli altri passi, gli artefatti hanno solo l esito', () => {
     const y = fs.readFileSync(path.join(qui, '..', '.github', 'workflows', 'avatar.yml'), 'utf8').replace(/\r/g, ''), J = {}; y.split('\njobs:\n')[1].split(/\n(?=  [a-z]+:\n)/).forEach(b => { J[/^\s*([a-z]+):/.exec(b)[1]] = b; });
     assert.deepStrictEqual(Object.keys(J).filter(k => /contents: write/.test(J[k])), ['chiave']); assert.ok(!/secrets\.|pip |environment:/.test(J.chiave)); assert.ok(/always\(\) && github\.event_name == 'workflow_dispatch'/.test(J.pulisci) && /if: always\(\)\n\s+env:[^]*chiave\.js togli/.test(J.chiave));
     const p = y.split(/\n      - /).filter(q => /secrets\./.test(q)); assert.ok(p.length >= 9 && p.every(q => !/pip |modelli\.sh|misura\.py|upload-artifact/.test(q))); assert.ok(p.filter(q => /KAGGLE_TOKEN/.test(q)).every(q => /ponte\.js/.test(q)));
     const pr = f => fs.readFileSync(path.join(qui, f), 'utf8'); assert.ok([...pr('librerie-misura.sh').split('\n'), ...y.split('\n')].filter(q => /pip install/.test(q)).every(q => /--require-hashes/.test(q) && /--no-deps/.test(q))); for (const f of ['dipendenze-misura.txt', 'dipendenze-kaggle.txt']) assert.ok(pr(f).replace(/\r/g, '').replace(/^#.*\n/gm, '').trim().split(/\n(?! )/).every(q => /^[\w.-]+==[\w.]+ \\\n(\s+--hash=sha256:[0-9a-f]{64}( \\\n)?)+$/.test(q)), f);
-    assert.deepStrictEqual(y.split('upload-artifact@').slice(1).map(q => /path: (\S+)/.exec(q)[1]), ['esito', 'esito/esito.json']); assert.ok(!/secrets\./.test(J.collaudo) && (y.match(/checkout@/g) || []).length === (y.match(/persist-credentials: false/g) || []).length);
+    assert.deepStrictEqual(y.split('upload-artifact@').slice(1).map(q => /path: (\S+)/.exec(q)[1]), ['esito', 'esito/esito.json']); assert.ok(/id: spegni\n\s+if: always\(\) && steps\.colab\.outcome != 'skipped'/.test(J.ritira) && J.ritira.indexOf('id: spegni') < J.ritira.indexOf('misura.py /tmp') && !/COLAB_TOKEN \}\}/.test(J.lancia)); assert.ok(!/secrets\./.test(J.collaudo) && (y.match(/checkout@/g) || []).length === (y.match(/persist-credentials: false/g) || []).length);
   }]
 ];
 srv.listen(0, '127.0.0.1', async () => {

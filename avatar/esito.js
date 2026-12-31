@@ -14,8 +14,12 @@ function esito(needs, lancio, fine) {
   const num = v => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v)), dal = num(o('lancia').partita), al = num(o('ritira').finita) || num(fine.fermata);
   // ore della sessione: il suo log, o l'orologio se manca. 0 se non è mai partita, null se un annullamento non lo fa sapere
   const s = num(o('ritira').sessione_s) || (dal && al ? (al - dal) / 1000 : r('lancia') === 'cancelled' ? null : 0);
+  // dove si è calcolato; le ore di Colab non contano fra quelle di Kaggle. Pulito vuol dire anche macchina di Colab spenta, se può essere stata chiesta
+  const colab = o('lancia').passa === 'true' || (o('prepara').dove === 'colab' && r('prepara') === 'success'), dove = colab ? 'colab' : o('lancia').partita || o('lancia').busta ? 'kaggle' : '';
+  const spenta = !colab || !r('ritira') || r('ritira') === 'skipped' || o('ritira').colab === 'skipped' || o('ritira').spenta === 'true';
+  if (colab && o('lancia').passa === 'true' && passo === 'ritira') motivo = (motivo || ESITI[codice].motivo) + ' Prima Kaggle non aveva fatto partire il lavoro.';
   let misure = null; try { misure = JSON.parse(o('ritira').misure || 'null'); } catch (e) { /* resta null */ }
-  return Object.assign(x, { esito: codice === 'ok' ? 'ok' : 'ko', codice, motivo: (motivo || ESITI[codice].motivo).slice(0, 300), riprova: ESITI[codice].riprova, passo, clip: o('prepara').clip || '', ore: s === null ? null : Math.max(0, Math.round(s / 36) / 100), rinnovo_ore: o('prepara').rinnovo || '', misure, pulito: fine.pulito === 'true' });
+  return Object.assign(x, { esito: codice === 'ok' ? 'ok' : 'ko', codice, motivo: (motivo || ESITI[codice].motivo).slice(0, 300), riprova: ESITI[codice].riprova, passo, clip: o('prepara').clip || '', ore: s === null ? null : Math.max(0, Math.round(s / 36) / 100), rinnovo_ore: o('prepara').rinnovo || '', misure, pulito: fine.pulito === 'true' && spenta, dove });
 }
 module.exports = { esito };
 if (require.main === module) { const d = process.argv[2]; fs.mkdirSync(d, { recursive: true }); const x = esito(JSON.parse(process.env.RISULTATI), process.env.GITHUB_RUN_ID || '', { pulito: process.env.PULITO, fermata: process.env.FERMATA }); fs.writeFileSync(path.join(d, 'esito.json'), JSON.stringify(x));

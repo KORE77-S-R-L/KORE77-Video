@@ -119,16 +119,25 @@ esito='errore imprevisto'
 try:
     installa(); chiave(); apri(); scarica();   # i programmi di terzi si installano prima che esistano certificato e chiave: volto e voce sono ancora chiusi
     testo=open(L+'/in/testo.txt',encoding='utf8').read().strip(); blocco=threading.Lock(); male=[]
-    def giro(s,seme):
+    def giro(s,seme,scheda=None):
+        q=s if scheda is None else scheda   # di serie una scheda per versione
         try:
-            nome='v%d'%(s+1); accendi(s); esegui(grafo('voce.wav',testo,CFG['fotogrammi'],seme,nome),nome,s)
+            nome='v%d'%(s+1); q in SRV or accendi(q); esegui(grafo('voce.wav',testo,CFG['fotogrammi'],seme,nome),nome,q)
             with blocco:
                 r(f'ffmpeg -v error -y -framerate {CFG["fps"]} -i {L}/out/{nome}_%05d_.png -i {L}/in/voce.wav -map 0:v -map 1:a -c:v libx264 -crf 10 -preset slow -pix_fmt yuv420p -c:a aac -b:a 192k -shortest {L}/fin/{nome}.mp4'); chiudi()
         except Exception as e: male.append(1); dico('scheda',s,'ferma:',e if isinstance(e,Fermo) else type(e).__name__)
-    tt=[threading.Thread(target=giro,args=x) for x in enumerate(CFG['semi'])]
-    for x in tt: x.start(); time.sleep(40)   # sfalsate: i modelli passano dalla memoria uno alla volta
-    for x in tt: x.join()
-    esito='riuscito, %d versioni'%(len(tt)-len(male)) if len(male)<len(tt) else 'nessuna versione riuscita'
+    entro=CFG.get('in_fila')   # con una scheda sola: secondi entro cui finire. Le versioni vanno una dopo l'altra, e la seconda parte solo se ci sta
+    if entro:
+        fatte=durata=0
+        for s,x in enumerate(CFG['semi']):
+            t=time.time()
+            if s and (male or t-T0+durata*1.1>entro): dico('altra versione saltata: non sta nel tempo o la prima non è riuscita'); break
+            giro(s,x,0); fatte+=1; durata=time.time()-t
+    else:
+        tt=[threading.Thread(target=giro,args=x) for x in enumerate(CFG['semi'])]; fatte=len(tt)
+        for x in tt: x.start(); time.sleep(40)   # sfalsate: i modelli passano dalla memoria uno alla volta
+        for x in tt: x.join()
+    esito='riuscito, %d versioni'%(fatte-len(male)) if len(male)<fatte else 'nessuna versione riuscita'
 except Fermo as e: esito=str(e)
 except Exception as e: esito='errore imprevisto, '+type(e).__name__
 finally:

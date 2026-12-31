@@ -70,13 +70,26 @@ Un file addestrato a parte rende la voce del nuovo metodo più naturale nel ritm
 
 ### Avatar
 
-Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sintetica. Va solo nel cerchio dei video lunghi. La crea `avatar.yml`, il calcolo lo fa una sessione gratuita di Kaggle.
+Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sintetica. Va solo nel cerchio dei video lunghi. La crea `avatar.yml`, il calcolo lo fa una sessione gratuita di Kaggle o di Google Colab.
 
 **Giro.**
 
 1. K-Hub lancia `video-lungo.yml` con `solo_voce: true`: le frasi finite restano, cifrate, nell'artefatto `frasi-pronte` (7 giorni).
 2. K-Hub lancia `avatar.yml` con quel run, il numero della frase e un fotogramma. Ne nascono due versioni: i controlli scelgono la migliore o le bocciano, e la clip va nel Drive privato, cifrata.
 3. K-Hub rilancia `video-lungo.yml` con `frasi_da` e `avatar`. Se una clip non arriva o non va bene, il video esce con la sola voce.
+
+**Dove si calcola.** Lo decide la variabile `AVATAR_DOVE` dell'ambiente GitHub `avatar`. K-Hub non cambia: riceve lo stesso esito, con in più il campo `dove`.
+
+| `AVATAR_DOVE` | Che cosa succede |
+| --- | --- |
+| `kaggle-poi-colab`, o vuota | Kaggle. Se rifiuta il lavoro, ha finito le ore o la coda supera 120 minuti, si passa a Colab |
+| `colab` | Subito Colab |
+| `kaggle` | Solo Kaggle, in coda fino a 5 ore. Vale anche quando manca `COLAB_TOKEN` |
+
+- Prima di passare a Colab il lavoro si toglie da Kaggle e si verifica. Se non è certo, Colab non parte: mai due calcoli della stessa clip.
+- Colab dà una T4 sola: le due versioni vanno una dopo l'altra, in 150 minuti al massimo. La seconda parte solo se ci sta, e la prima è già al sicuro.
+- Un tentativo solo. Se Colab nega la scheda, la RAM non basta, c'è un saldo di unità di calcolo o un'altra macchina accesa, il lancio finisce con il motivo.
+- La macchina si spegne sempre alla fine e si verifica. Se non è certo, `pulito` è `false`; `solo_pulizia` guarda solo Kaggle.
 
 **Lancio di `avatar.yml`.** Un solo input `dati`, in JSON. L'elenco completo dei campi è in cima al workflow.
 
@@ -89,7 +102,7 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 | `solo_pulizia` | Da solo: toglie i resti di tutti i lanci, senza guardare le ore |
 | `seme`, `tetto_ore` | Facoltativi: numero di partenza e ore massime a settimana (12) |
 
-**Risposta.** Artefatto `avatar-<id>` con `esito.json`, di regola anche dopo un errore o un annullamento, e `foglietto.json` se la clip è stata consegnata. `ore` è la durata della sessione.
+**Risposta.** Artefatto `avatar-<id>` con `esito.json`, di regola anche dopo un errore o un annullamento, e `foglietto.json` se la clip è stata consegnata. `ore` è la durata della sessione su Kaggle, 0 se ha calcolato Colab.
 
 **Se l'artefatto manca** a run finito (annullato in coda o due volte, macchina persa): K-Hub lo tratta come `annullato`, lancia `{ "solo_pulizia": true }`, aspetta il suo `ok` e solo allora può rilanciare, con una consegna nuova. Il video esce con la sola voce.
 
@@ -101,7 +114,7 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 | `quota` | Ore della settimana finite | dalla data `rinnovo_ore` |
 | `ingresso`, `consegna` | File non arrivati | subito |
 | `bocciata` | Nessuna versione passa i controlli | subito, con un altro `seme` e un altro `id` |
-| `coda`, `chiave`, `calcolo`, `kaggle`, `annullato`, `errore` | Kaggle, rete o imprevisti | domani |
+| `coda`, `chiave`, `calcolo`, `kaggle`, `colab`, `annullato`, `errore` | Kaggle, Colab, rete o imprevisti | domani |
 
 **Nel video.** `video-lungo.yml` accetta `avatar: { etichetta_ai: true, clip: [{ frase, id }] }`, con i file nella busta della consegna. Regole in `avatar/nel-video.js` e `avatar/limiti.json`:
 
@@ -119,11 +132,12 @@ L'esito del video ha `avatar: { messi, motivi, etichetta_ai }`.
 - La chiave si chiude con un certificato che nasce nella memoria della sessione. Passa per una release temporanea di questo repository, tolta appena letta e comunque entro 15 minuti.
 - Il certificato si legge solo dal log del nostro kernel, con l'accesso al conto e con la sigla di quel lancio. Chi scarica la release trova una busta che non può aprire.
 - Il lavoro che scrive nel repository non ha segreti e non usa programmi di terzi.
-- Durante il calcolo volto e voce sono in chiaro nella macchina di Kaggle. Non si può evitare.
+- Su Colab vale la stessa cifratura, senza release: la chiave, chiusa per il certificato della sessione, si carica nella macchina. Nel log vanno solo frasi nostre.
+- Durante il calcolo volto e voce sono in chiaro nella macchina di Kaggle o di Colab. Non si può evitare.
 
-**Prova di Google Colab.** `prova-colab.yml`, solo a mano, misura se una T4 gratuita di Colab può fare da riserva a Kaggle. Usa la stessa sessione, una versione sola, su un volto disegnato e una voce di sintesi. Un tentativo solo: se Colab nega la scheda, o ci sono unità a pagamento o un'altra macchina accesa, si ferma. Per ora K-Hub e `avatar.yml` non la usano. Senza il segreto `COLAB_TOKEN` resta spenta; lo crea `node avatar/colab-accesso.js <indirizzo google>`, che chiede a Google solo email e Colab e si ferma se i permessi sono di più.
+**Prova di Google Colab.** `prova-colab.yml`, solo a mano, misura memoria e tempi di una T4 gratuita di Colab. Usa la stessa sessione, una versione sola, su un volto disegnato e una voce di sintesi. Un tentativo solo: se Colab nega la scheda, o ci sono unità a pagamento o un'altra macchina accesa, si ferma. Senza il segreto `COLAB_TOKEN` resta spenta; lo crea `node avatar/colab-accesso.js <indirizzo google>`, che chiede a Google solo email e Colab e si ferma se i permessi sono di più.
 
-**Segreti.** Ambiente GitHub `avatar`, limitato a `main`: `KAGGLE_TOKEN` e, per la sola prova di Colab, `COLAB_TOKEN`.
+**Segreti.** Ambiente GitHub `avatar`, limitato a `main`: `KAGGLE_TOKEN` e `COLAB_TOKEN`.
 
 ### Scatti nella voce dei video lunghi
 
@@ -168,7 +182,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 | --- | --- |
 | `video.yml` | Reel, storia, varianti e video del sito |
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
-| `avatar.yml` | Una frase con il volto, calcolata su Kaggle. Su push e PR solo le prove |
+| `avatar.yml` | Una frase con il volto, calcolata su Kaggle o su Colab. Su push e PR solo le prove |
 | `prova-colab.yml` | A mano: misura se Google Colab gratuito può fare da riserva a Kaggle |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
 | `taratura.yml` | Affina la pronuncia delle parole difficili, con la stessa voce che poi le dice nei video (il metodo nuovo se i dati hanno `metodo: 5`) |

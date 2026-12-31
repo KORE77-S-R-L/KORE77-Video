@@ -1,7 +1,13 @@
 name: Avatar (una frase con il volto)
 
 # Una clip di 1-9 secondi: un volto che dice una frase con la voce sintetica, per il cerchio dei video lunghi. K-Hub decide, qui si prepara, si
-# spedisce e si controlla, il calcolo lo fa una sessione gratuita di Kaggle. Niente viene pubblicato da qui. Spiegazione completa: README, Avatar.
+# spedisce e si controlla, il calcolo lo fa una sessione gratuita di Kaggle o di Google Colab. Niente viene pubblicato da qui. Spiegazione completa: README, Avatar.
+#
+# DOVE SI CALCOLA: variabile AVATAR_DOVE dell ambiente avatar, K-Hub non deve saperlo
+#   kaggle-poi-colab  valore normale, anche se la variabile manca: Kaggle e, se rifiuta il lavoro, non ha più ore o la coda supera 120 minuti, Colab.
+#                     Prima il lavoro si toglie da Kaggle e si verifica: mai due calcoli della stessa clip
+#   colab             subito Colab
+#   kaggle            solo Kaggle, in coda fino a 5 ore. È così anche quando manca il segreto COLAB_TOKEN
 #
 # CONTRATTO CON K-HUB
 # Lancio: workflow_dispatch con un solo input "dati", JSON:
@@ -20,10 +26,11 @@ name: Avatar (una frase con il volto)
 #   { "solo_pulizia": true } da solo: non guarda le ore, toglie da Kaggle i resti di tutti i lanci e da qui le release della chiave, e finisce. Artefatto
 #              avatar-pulizia: ok solo se non resta niente
 # Risposta: artefatto avatar-<id> (1 giorno), di regola c è anche dopo un errore o un annullamento:
-#   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova, passo, clip, ore, rinnovo_ore, misure, pulito }
+#   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova, passo, clip, ore, rinnovo_ore, misure, pulito, dove }
 #   foglietto.json  solo con ok: { v, lancio, esito, file: { "avatar.ke1": { byte, sha256 } } }, come per gli altri video
-#   codice: ok, dati, doppio, configurazione, ingresso, quota, privato, kaggle, coda, chiave, calcolo, bocciata, consegna, annullato, errore
-#   ore      ore della sessione di questa clip, dal suo log; 0 se non è partita, null se non si sa
+#   codice: ok, dati, doppio, configurazione, ingresso, quota, privato, kaggle, coda, chiave, calcolo, colab, bocciata, consegna, annullato, errore
+#   ore      ore di Kaggle di questa clip, dal log della sessione; 0 se non è partita o se il calcolo è su Colab, null se non si sa
+#   dove     facoltativo: kaggle, colab, o vuoto se non è partito niente
 #   riprova: mai, subito, domani, rinnovo (dalla data rinnovo_ore). motivo è una frase da mostrare così com è
 # Con dati illeggibili l artefatto si chiama avatar-senza-id.
 # L ARTEFATTO PUÒ MANCARE: run annullato in coda o due volte di fila, macchina di GitHub persa, guasto di GitHub. Un run dura al massimo 11 ore. Quando è
@@ -34,7 +41,7 @@ name: Avatar (una frase con il volto)
 # Uno alla volta: un secondo lancio aspetta, un terzo
 # annulla quello che aspetta, e il guardiano toglie chi aspetta da più di 60 minuti. K-Hub ne lanci uno solo e guardi l esito prima del prossimo.
 #
-# SEGRETI: KAGGLE_TOKEN nell ambiente avatar, limitato a main. CONSEGNA_CHIAVE e VOCE_CHIAVE ci sono già.
+# SEGRETI: KAGGLE_TOKEN e COLAB_TOKEN nell ambiente avatar, limitato a main. CONSEGNA_CHIAVE e VOCE_CHIAVE ci sono già.
 on:
   workflow_dispatch:
     inputs:
@@ -85,7 +92,7 @@ jobs:
           bash avatar/librerie-misura.sh
           /tmp/mis/bin/python avatar/misura.py --librerie /tmp/modelli
       - name: La riga di comando di Colab si installa con le impronte
-        continue-on-error: true   # serve solo alla prova di Colab: non deve fermare i controlli di Kaggle
+        continue-on-error: true   # Colab è la riserva: non deve fermare i controlli di Kaggle
         timeout-minutes: 5
         run: |
           python3.12 -m venv /tmp/colab && /tmp/colab/bin/pip install -q --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r avatar/dipendenze-colab.txt
@@ -106,6 +113,7 @@ jobs:
       frase: ${{ steps.dati.outputs.frase }}
       pulizia: ${{ steps.dati.outputs.pulizia }}
       rinnovo: ${{ steps.quota.outputs.rinnovo }}
+      dove: ${{ steps.quota.outputs.dove }}
       codice: ${{ steps.dati.outputs.codice || steps.doppio.outputs.codice || steps.busta.outputs.codice || steps.quota.outputs.codice }}
       motivo: ${{ steps.dati.outputs.motivo || steps.doppio.outputs.motivo || steps.busta.outputs.motivo || steps.quota.outputs.motivo }}
     steps:
@@ -135,15 +143,17 @@ jobs:
           python-version: '3.11'
       - name: Riga di comando di Kaggle
         run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt
-      - name: Ore rimaste e resti di lanci vecchi
+      - name: Dove si calcola, ore rimaste e resti di lanci vecchi
         id: quota
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
+          AVATAR_DOVE: ${{ vars.AVATAR_DOVE }}
+          COLAB_C_E: ${{ secrets.COLAB_TOKEN != '' }}   # solo true o false
         run: node avatar/ponte.js quota
 
   lancia:
     needs: prepara
-    if: needs.prepara.outputs.pulizia != 'true'
+    if: needs.prepara.outputs.pulizia != 'true' && needs.prepara.outputs.dove != 'colab'
     runs-on: ubuntu-24.04
     timeout-minutes: 350   # coda di Kaggle fino a 5 ore (avatar/limiti.json); il guardiano legge questo numero
     environment: avatar
@@ -153,6 +163,7 @@ jobs:
     outputs:
       busta: ${{ steps.spedisci.outputs.busta }}
       partita: ${{ steps.spedisci.outputs.partita }}
+      passa: ${{ steps.spedisci.outputs.passa }}
       codice: ${{ steps.voce.outputs.codice || steps.ingresso.outputs.codice || steps.spedisci.outputs.codice }}
       motivo: ${{ steps.voce.outputs.motivo || steps.ingresso.outputs.motivo || steps.spedisci.outputs.motivo }}
     steps:
@@ -196,6 +207,7 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}   # serve solo la sua metà pubblica
+          DOVE: ${{ needs.prepara.outputs.dove }}
         run: node avatar/ponte.js spedisci /tmp/ingresso
       - name: Via voce e volto
         if: always()
@@ -230,20 +242,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node avatar/chiave.js togli
 
+  # con Kaggle ritira quello che ha calcolato; con Colab fa anche il calcolo, perché la sessione vive finché resta aperta la riga di comando
   ritira:
     needs: [prepara, lancia]   # non aspetta la rimozione della chiave
-    if: ${{ !cancelled() && needs.lancia.outputs.busta != '' }}
+    if: ${{ !cancelled() && needs.prepara.result == 'success' && (needs.lancia.outputs.busta != '' || needs.lancia.outputs.passa == 'true' || needs.prepara.outputs.dove == 'colab') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 230
+    timeout-minutes: 250
     environment: avatar
     outputs:
       consegnata: ${{ steps.consegna.outputs.consegnata }}
       sessione_s: ${{ steps.ritira.outputs.sessione_s }}
       finita: ${{ steps.ritira.outputs.finita }}
+      colab: ${{ steps.colab.outcome }}
+      spenta: ${{ steps.spegni.outputs.spenta }}
       misure: ${{ steps.consegna.outputs.misure }}
       foglietto: ${{ steps.consegna.outputs.foglietto }}
-      codice: ${{ steps.ingresso.outputs.codice || steps.ritira.outputs.codice || steps.consegna.outputs.codice }}
-      motivo: ${{ steps.ingresso.outputs.motivo || steps.ritira.outputs.motivo || steps.consegna.outputs.motivo }}
+      codice: ${{ steps.ingresso.outputs.codice || steps.ritira.outputs.codice || steps.colab.outputs.codice || steps.consegna.outputs.codice }}
+      motivo: ${{ steps.ingresso.outputs.motivo || steps.ritira.outputs.motivo || steps.colab.outputs.motivo || steps.consegna.outputs.motivo }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -281,13 +296,39 @@ jobs:
       - name: Librerie e modelli della misura (senza segreti)
         run: bash avatar/librerie-misura.sh
       - name: Riga di comando di Kaggle
+        if: needs.lancia.outputs.busta != ''
         run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt
       - name: Aspetta e ritira
         id: ritira
+        if: needs.lancia.outputs.busta != ''
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_TOKEN }}
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: node avatar/ponte.js ritira /tmp/versioni
+      - name: Riga di comando di Colab
+        if: needs.lancia.outputs.busta == ''
+        timeout-minutes: 5
+        run: |
+          python3.12 -m venv /tmp/colab
+          /tmp/colab/bin/pip install -q --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r avatar/dipendenze-colab.txt
+          sudo ln -s /tmp/colab/bin/colab /usr/local/bin/colab   # solo il comando, non il suo python
+      - name: Calcola su una T4 gratuita di Colab
+        id: colab
+        if: needs.lancia.outputs.busta == ''
+        timeout-minutes: 185
+        env:
+          COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node avatar/colab-prova.js clip /tmp/ingresso /tmp/versioni
+      # subito dopo il calcolo e prima di ogni altra cosa: via la macchina e il gettone, anche dopo un errore o un annullamento
+      - name: Spegni Colab e verifica
+        id: spegni
+        if: always() && steps.colab.outcome != 'skipped'
+        continue-on-error: true   # una clip buona parte lo stesso, con pulito: false
+        timeout-minutes: 5
+        env:
+          COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
+        run: node avatar/colab-prova.js ferma
       # le librerie di terzi vedono il volto: nessun segreto e nessuna rete
       - name: Controlla e scegli
         timeout-minutes: 25

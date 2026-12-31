@@ -12,11 +12,12 @@ const ESITI = {
   coda: { riprova: 'domani', motivo: 'La coda di Kaggle è troppo lunga.' },
   chiave: { riprova: 'domani', motivo: 'La sessione non ha ricevuto la chiave.' },
   calcolo: { riprova: 'domani', motivo: 'Il calcolo su Kaggle non è riuscito o ha superato il tempo.' },
+  colab: { riprova: 'domani', motivo: 'Colab non ha fatto il calcolo.' },
   bocciata: { riprova: 'subito', motivo: 'Nessuna versione supera i controlli.' },
   consegna: { riprova: 'subito', motivo: 'La clip è buona ma non è arrivata nel Drive privato.' },
   annullato: { riprova: 'domani', motivo: 'Il lancio è stato annullato.' },
   errore: { riprova: 'domani', motivo: 'Errore imprevisto.' }
 };
-/** Errore atteso: codice della tabella e, se serve, un dettaglio senza dati riservati. */
-class Fermo extends Error { constructor(codice, dettaglio) { super(ESITI[codice].motivo + (dettaglio ? ' ' + dettaglio : '')); this.codice = codice; } }
+/** Errore atteso: codice della tabella e, se serve, un dettaglio senza dati riservati. Con solo vale il dettaglio e basta. */
+class Fermo extends Error { constructor(codice, dettaglio, solo) { super(solo ? dettaglio : ESITI[codice].motivo + (dettaglio ? ' ' + dettaglio : '')); this.codice = codice; } }
 module.exports = { ESITI, Fermo };
