@@ -16,7 +16,8 @@ name: Avatar (una frase con il volto)
 #   consegna   busta cifrata come per i video (video/consegna.js): { v: 1, lancio, blocchi } con dentro { l, u, e }
 #                u: { "avatar.ke1": upload_id }                                    dove va la clip nel Drive privato
 #                e: [ { id: "aspetto", file, gettone, scadenza, sha256 },          file KE1 con id "aspetto": tar di foto.png (512x512), testo.txt
-#                                                                                  (descrizione per il calcolo) e riferimenti.json (impronte del volto)
+#                                                                                  (descrizione per il calcolo) e riferimenti.json (impronte del volto e
+#                                                                                  pesi delle labbra)
 #                     { id: "voce", ... } ]                                        file KE1 con id "voce", solo se manca il campo voce
 #   voce       { run, frase }: frase (da 1) di un run di video-lungo.yml lanciato con tieni_frasi o solo_voce. In alternativa a e.voce
 #   seme       facoltativo, intero: le due versioni usano seme e seme + 11. Per un rifacimento va cambiato
@@ -27,7 +28,8 @@ name: Avatar (una frase con il volto)
 #              avatar-pulizia: ok solo se non resta niente
 # Risposta: artefatto avatar-<id> (1 giorno), di regola c è anche dopo un errore o un annullamento:
 #   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova, passo, clip, ore, rinnovo_ore, misure, pulito, dove }
-#   foglietto.json  solo con ok: { v, lancio, esito, file: { "avatar.ke1": { byte, sha256 } } }, come per gli altri video
+#   foglietto.json  con ok, e con bocciata se c è una clip da guardare: { v, lancio, esito, file: { "avatar.ke1": { byte, sha256 } } }, come per gli altri video
+#              con bocciata avatar.ke1 è la versione meno lontana e si apre solo come <clip>-KO (clip accorciata a 17 caratteri): da guardare, mai in un video
 #   codice: ok, dati, doppio, configurazione, ingresso, quota, privato, kaggle, coda, chiave, calcolo, colab, bocciata, consegna, annullato, errore
 #   ore      ore di Kaggle di questa clip, dal log della sessione; 0 se non è partita o se il calcolo è su Colab, null se non si sa
 #   dove     facoltativo: kaggle, colab, o vuoto se non è partito niente

@@ -20,7 +20,8 @@ function apriAspetto(tar, dir) {
   }
   if (voluti.some(x => !dentro[x] || !dentro[x].length)) throw new Fermo('ingresso', 'Nel pacchetto dell\'aspetto manca un file.');
   if (dentro['foto.png'].readUInt32BE(16) !== LIMITI.lato || dentro['foto.png'].readUInt32BE(20) !== LIMITI.lato) throw new Fermo('ingresso', `Il fotogramma deve essere ${LIMITI.lato}x${LIMITI.lato}.`);
-  if (!Array.isArray(JSON.parse(dentro['riferimenti.json']).volti)) throw new Fermo('ingresso', 'Mancano le impronte del volto.');
+  const rif = JSON.parse(dentro['riferimenti.json']), la = rif.labbra || {}; if (!Array.isArray(rif.volti)) throw new Fermo('ingresso', 'Mancano le impronte del volto.');
+  if (la.v !== 1 || !Array.isArray(la.pesi) || la.pesi.length !== 100) throw new Fermo('ingresso', 'Nell\'aspetto manca il confronto fra labbra e voce: si aggiunge con avatar/pacchetto.py.');   // prima del calcolo, non dopo
   voluti.forEach(x => fs.writeFileSync(path.join(dir, x), dentro[x]));
 }
 function voce(da, dir) {

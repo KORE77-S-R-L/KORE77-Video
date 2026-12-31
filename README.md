@@ -111,7 +111,7 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 | `solo_pulizia` | Da solo: toglie i resti di tutti i lanci, senza guardare le ore |
 | `seme`, `tetto_ore` | Facoltativi: numero di partenza e ore massime a settimana (12) |
 
-**Risposta.** Artefatto `avatar-<id>` con `esito.json`, di regola anche dopo un errore o un annullamento, e `foglietto.json` se la clip è stata consegnata. `ore` è la durata della sessione su Kaggle, 0 se ha calcolato Colab.
+**Risposta.** Artefatto `avatar-<id>` con `esito.json`, di regola anche dopo un errore o un annullamento, e `foglietto.json` se la clip è stata consegnata. Con `bocciata` arriva lo stesso, cifrata, la versione meno lontana: si apre solo con l'id `<clip>-KO`, serve per guardarla e un montaggio non la prende come clip buona. `ore` è la durata della sessione su Kaggle, 0 se ha calcolato Colab.
 
 **Se l'artefatto manca** a run finito (annullato in coda o due volte, macchina persa): K-Hub lo tratta come `annullato`, lancia `{ "solo_pulizia": true }`, aspetta il suo `ok` e solo allora può rilanciare, con una consegna nuova. Il video esce con la sola voce.
 
@@ -134,6 +134,12 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 - mai al posto di una ripresa vera. Il divieto di mostrare una ripresa vera sulla voce ricreata resta in `lungo/veri.js`.
 
 L'esito del video ha `avatar: { messi, motivi, etichetta_ai }`.
+
+**Controlli.** `avatar/misura.py` con i limiti di `avatar/soglie.json`:
+
+- Labbra (`avatar/labbra.py`): dalla voce si prevede la bocca e si cerca il ritardo in cui le due si somigliano. Se nessun ritardo spicca la clip è bocciata, e l'immagine non si sposta mai su una misura incerta.
+- Il confronto si impara da riprese vere (`python avatar/labbra.py impara`) e sta solo nell'aspetto cifrato. Senza, il lancio si ferma prima del calcolo con `ingresso`; si aggiunge con `python avatar/pacchetto.py aggiungi`.
+- Sorriso e sopracciglia si misurano come media su 0,6 secondi, non sul singolo fotogramma. Restano anche i picchi, solo per confronto.
 
 **Riservatezza.**
 
@@ -178,7 +184,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 
 **`avatar/`: una frase con il volto**
 
-- `ponte.js` (Kaggle), `sessione.py` (il calcolo), `chiave.js` (passaggio della chiave), `ingresso.js` e `consegna.js` (file cifrati), `misura.py` e `soglie.json` (controlli), `pacchetti.json` (programmi della sessione a impronta fissa, rifatto da `pacchetti.py`), `nel-video.js` (montaggio), `esiti.js` (codici per K-Hub).
+- `ponte.js` (Kaggle), `sessione.py` (il calcolo), `chiave.js` (passaggio della chiave), `ingresso.js` e `consegna.js` (file cifrati), `misura.py`, `labbra.py` e `soglie.json` (controlli), `pacchetti.json` (programmi della sessione a impronta fissa, rifatto da `pacchetti.py`), `nel-video.js` (montaggio), `esiti.js` (codici per K-Hub).
 - `colab-accesso.js` (accesso ristretto, dal PC), `colab-gettone.js` (controllo dei permessi), `colab-prova.js`, `colab-misura.py` e `colab-lavoro.py` (prova di Google Colab).
 - Prove: `prova.js` e `prova-montaggio.js`, con volto, rete e Kaggle finti (`finto/`).
 
