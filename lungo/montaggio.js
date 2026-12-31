@@ -131,7 +131,7 @@ function main() {
   // gsap prima della miniatura (23/12 notte, run 51437200311): anche la copertina usa la timeline, senza il render restava bloccato
   fs.copyFileSync(process.env.GSAP || require.resolve('gsap/dist/gsap.min.js'), path.join(assets, 'gsap.min.js'));
   if (!(fs.statSync(path.join(assets, 'gsap.min.js')).size > 10000)) throw new Error('gsap.min.js mancante o vuoto in assets');
-  if (modo === 'miniatura') { W = 1280; H = 720; return miniatura(cop, dir, media); }
+  if (modo === 'miniatura') { W = 1280; H = 720; return miniatura(cop, dir, media, qui); }
   const T = JSON.parse(fs.readFileSync(tempiF, 'utf8'));
   const nFrasi = [].concat(...cop.scene.map(s => s.frasi || [])).length;
   if (T.frasi.length !== nFrasi || T.scene.length !== cop.scene.length) { console.error(`tempi.json non corrisponde al copione (${T.frasi.length}/${nFrasi} frasi, ${T.scene.length}/${cop.scene.length} scene)`); process.exit(3); }
@@ -317,7 +317,7 @@ function main() {
   if (!conMostra && !nuove) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
   if (!conMostra && !nuove) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:97;">`);
 
-  ve.ok.concat(av).forEach(x => VE.disegna(x, { C, H, esc, corpo, el, tl, assets, sopra: x.f.start + x.d <= (fineMostra[x.scena - 1] || 0) + 0.01 })); mo.ripieghi.push(...ve.ripieghi);
+  ve.ok.concat(av).forEach(x => VE.disegna(x, { C, H, esc, corpo, el, tl, assets, sopra: x.f.start + x.d <= (fineMostra[x.scena - 1] || 0) + 0.01 || sm.ok.some(y => y.a <= x.f.start + 0.05 && y.b >= x.f.start + x.d - 0.05) })); mo.ripieghi.push(...ve.ripieghi);
   if (ve.ok.length) console.log('riprese di Dino: ' + ve.ok.map(x => `${x.e.id} alla frase ${x.n}`).join(', '));
   if (av.length) console.log('avatar: ' + av.map(x => `${x.e.id} alla frase ${x.n}`).join(', '));
   if (conMostra || mo.ripieghi.length) {
@@ -367,7 +367,7 @@ tl.seek(0);
 }
 
 /** Miniatura 1280x720: titolo grande, sottotitolo in oro, i valori della prima scena "valori" (se c e) o la prima foto, marchio. */
-function miniatura(cop, dir, media) {
+function miniatura(cop, dir, media, qui) {
   const rf = path.join(qui, 'regia.json'), rg = !cop.confronto && fs.existsSync(rf) ? JSON.parse(fs.readFileSync(rf, 'utf8')) : {}, cf = require('./schermi.js').confronto(rg);   // schermate (31/12): i prezzi del primo confronto e la domanda della regia
   if (cf && (cop.miniatura || (typeof rg.miniatura === 'string' && rg.miniatura && rg.miniatura.length <= 24))) cop = Object.assign({}, cop, { confronto: cf, miniatura: cop.miniatura || rg.miniatura });
   const nuova = MO.miniatura(cop);   // con le immagini della libreria: il capo, i suoi prezzi e poche parole

@@ -21,13 +21,13 @@ function colloca(regia, cop, T, pezzi) {
   const l = regia && regia.schermi; if (l == null) return { ok, ko };
   if (!Array.isArray(l) || l.length > MAX) return { ok, ko: ['schermate non valide'] };
   const nomi = new Set(), quando = q => MO.istante(q, testi, T.frasi);
-  l.forEach((x, k) => {
+  const una = (x, k) => {
     const n = `schermata ${(x && x.n) || k + 1}`, no = m => { ko.push(`${n}: ${m}`); };
     if (!x || !/^S[1-9][0-9]?$/.test(String(x.n)) || nomi.has(x.n) || !x.scena) return no('nome non valido o senza scena'); nomi.add(x.n);
     if (x.titolo != null && (typeof x.titolo !== 'string' || !x.titolo || x.titolo.length > TITOLO)) return no('titolo non valido');
     let q; try { q = M.controllaScena(Object.assign({ larga: true }, x.scena)); } catch (e) { q = ['dati non validi']; } if (q.length) return no(`${x.scena.tipo}: ${q.slice(0, 3).join('; ')}`);
     if (!Array.isArray(x.da) || !Array.isArray(x.fino) || !Array.isArray(x.tempi)) return no('senza tempi');
-    let a = quando(x.da); const u = x.fino[0], fu = fr[u - 1]; if (a == null || !fu) return no('frase non trovata');
+    let a = quando(x.da); const u = x.fino[0], fu = Number.isInteger(u) ? fr[u - 1] : null; if (a == null || !fu) return no('frase non trovata');
     const i = fr[x.da[0] - 1].i; if (fu.i !== i || u < x.da[0]) return no('a cavallo di due capitoli');
     if (x.da[1] == null && (x.da[0] === 1 || fr[x.da[0] - 2].i !== i)) a = x.da[0] === 1 ? 0 : T.scene[i].start;
     let b = x.fino[1] != null ? quando(x.fino) : u < fr.length && fr[u].i === i ? T.frasi[u].start : i < T.scene.length - 1 ? T.scene[i + 1].start : T.frasi[u - 1].start + T.frasi[u - 1].dur;
@@ -42,7 +42,8 @@ function colloca(regia, cop, T, pezzi) {
     // le ultime cose si vedono almeno LETTURA secondi: se la voce le dice in fondo entrano un attimo prima
     v = v.map((t, j) => r2(Math.max(a + 0.15, Math.min(t, b - LETTURA - (v.length - 1 - j) * PASSO)))); if (v.length && b - a < LETTURA + v.length * PASSO) return no('troppo breve per ' + v.length + ' cose');
     ok.push(Object.assign({}, x, { a: r2(a), b: r2(b), v, i }));
-  });
+  };
+  l.forEach((x, k) => { try { una(x, k); } catch (e) { ko.push(`schermata ${k + 1}: dati non validi`); } });   // una schermata sbagliata non ferma mai il video
   ok.sort((p, q) => p.a - q.a); return { ok, ko };
 }
 
@@ -57,7 +58,8 @@ function disegna(o) {
     // la camera si avvicina piano per tutta la schermata, come nelle schede: mai un immagine ferma
     tl.push(`tl.fromTo('#${id}-z', { scale: 1 }, { scale: ${r2(1 + Math.min(0.06, D * 0.007))}, duration: ${D}, ease: 'none' }, ${x.a});`);
     const dino = veri.some(y => y[0] < x.b - 0.01 && y[1] > x.a + 0.01), s = dino ? `transform:scale(${o.stringi});transform-origin:${BOX.x}px ${BOX.y}px;` : '';
-    el.push(`<div id="${id}" class="clip sc" data-start="${x.a}" data-duration="${D}" data-track-index="${20 + (k % 2)}" style="z-index:${600 + k};"><div class="fill" style="background:${C.fondo};"></div><div style="position:absolute;left:0;top:0;width:1920px;height:1080px;${s}"><div id="${id}-z" style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:960px 540px;">${tit}${h}</div></div></div>`);
+    // 60: sopra le schede (2 + scena), sotto il cerchio di Dino (98-100, lungo/veri.js)
+    el.push(`<div id="${id}" class="clip sc" data-start="${x.a}" data-duration="${D}" data-track-index="${20 + (k % 2)}" style="z-index:${60 + k};"><div class="fill" style="background:${C.fondo};"></div><div style="position:absolute;left:0;top:0;width:1920px;height:1080px;${s}"><div id="${id}-z" style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:960px 540px;">${tit}${h}</div></div></div>`);
     return { n: x.n, scena: x.i + 1, tipo: x.scena.tipo, da: x.a, a: x.b };
   });
 }
@@ -77,6 +79,7 @@ function prova() {
   q = colloca(R(S(1)), cop, T, [{ f0: 150, f1: 300 }]); as.strictEqual(q.ok[0].b, 5, 'si ferma dove comincia la ripresa');
   const M4 = S(3, { da: [4], fino: [4], tempi: [], scena: { tipo: 'messaggi', nome: 'Ufficio', messaggi: [['noi', 'a'], ['loro', 'b'], ['noi', 'c']], esito: 'd' } }); q = colloca(R(M4), cop, T, []); as.deepStrictEqual(q.ko, []); as.strictEqual(q.ok[0].b, 22.2);
   const el = [], tl = []; disegna({ ok: colloca(R(S(1), M4), cop, T, []).ok, tema: 'avorio', el, tl, stringi: 0.83, veri: [[18, 20]] }); as.strictEqual(el.length, 2); as.ok(!/scale\(0.83\)/.test(el[0]) && /scale\(0.83\)/.test(el[1])); as.ok(tl.some(x => /sch1-z/.test(x)));
+  as.ok(/z-index:60/.test(el[0]), 'sotto il cerchio'); [[true], ['1'], [null], []].forEach(f => as.strictEqual(colloca(R(S(1, { fino: f })), cop, T, []).ok.length, 0)); [null, 3, 'x', []].forEach(x => as.strictEqual(colloca(R(x), cop, T, []).ok.length, 0));
   as.strictEqual(colloca({ v: 1 }, cop, T, []).ok.length, 0); as.strictEqual(confronto(R(S(1))).length, 2); as.strictEqual(confronto({}), null);
   console.log('schermate: prove ok');
 }

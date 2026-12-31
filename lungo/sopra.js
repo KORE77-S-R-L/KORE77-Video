@@ -49,8 +49,10 @@ function monta(schedaF, cop, T, regia, dir, out) {
   let ko = controlla(regia, cop); if (ko.length) return { ko };
   const c = colloca(regia, cop, T); if (c.ko.length) return { ko: c.ko };
   const P = c.pezzi, base = B.leggi(schedaF);
-  const mosse = B.assesta(P, base, Math.round(MIN_SCHEDA * FPS), T.scene.slice(1).map(x => Math.round(x.start * FPS))); if (mosse.length) console.log('bordi spostati dove la scheda e ferma (fotogrammi): ' + mosse.join(', '));
-  const r = regole(P, T, regia.regole, require('./schermi.js').colloca(regia, cop, T, P).ok); ko = r.ko; if (ko.length) return { ko, pezzi: P };
+  // le schermate stanno gia nella pagina, con i bordi di prima: dove una tocca una ripresa e taglio netto e il bordo non si sposta (se no si vedeva la scheda per un attimo)
+  const S = require('./schermi.js').colloca(regia, cop, T, P).ok;
+  const mosse = B.assesta(P, base, Math.round(MIN_SCHEDA * FPS), T.scene.slice(1).map(x => Math.round(x.start * FPS)).concat(...S.map(x => [Math.round(x.a * FPS), Math.round(x.b * FPS)]))); if (mosse.length) console.log('bordi spostati dove la scheda e ferma (fotogrammi): ' + mosse.join(', '));
+  const r = regole(P, T, regia.regole, S); ko = r.ko; if (ko.length) return { ko, pezzi: P };
   for (const p of P) {
     p.file = path.resolve(dir, p.n + '.mp4'); const n = p.f1 - p.f0;
     try { const s = sonda(p.file); if (s.w < 1920 || s.h < 1080) ko.push(`${p.n} piccola, ${s.w}x${s.h}`); if (s.d * FPS < n - 1) ko.push(`${p.n} corta: servono ${(n / FPS).toFixed(1)} s, ne ha ${s.d.toFixed(1)}`); p.gamma = gamma(misura(p.file, 0, Math.min(s.d, n / FPS)).luce, p.tipo); if (p.tipo !== '3d') try { p.tinta = tinta(quadretti(p.file, n / FPS)); } catch (e) { p.tinta = [0, 0]; } } catch (e) { ko.push(`${p.n}: ${e.message}`); }

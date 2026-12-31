@@ -57,7 +57,7 @@ function controlla(regia, cop) {
   const tre = regia.pezzi.filter(p => p && p.tipo === '3d').length; if (tre > MAX_3D) ko.push(`regia: ${tre} scene 3D, al massimo ${MAX_3D}`);
   // in ordine di voce, anche se i dati arrivano mescolati
   const dove = p => { const [f, w] = Array.isArray(p.da) ? p.da : []; return (f || 0) + (w != null && fr[f - 1] ? istante(fr[f - 1], { start: 0, dur: 1 }, w) || 0 : 0); };
-  diFila(regia.pezzi.filter(Boolean).sort((a, b) => dove(a) - dove(b)), (a, b) => (Array.isArray(regia.schermi) ? regia.schermi : []).some(x => x && Array.isArray(x.da) && Array.isArray(x.fino) && x.da[0] > a.fino[0] && x.fino[0] < b.da[0])).forEach(n => ko.push(`regia, pezzo ${n}: due scene 3D di fila`));
+  diFila(regia.pezzi.filter(Boolean).sort((a, b) => dove(a) - dove(b)), (a, b) => (Array.isArray(regia.schermi) ? regia.schermi : []).some(x => x && Array.isArray(x.da) && Array.isArray(x.fino) && Array.isArray(a.fino) && Array.isArray(b.da) && x.da[0] > a.fino[0] && x.fino[0] < b.da[0])).forEach(n => ko.push(`regia, pezzo ${n}: due scene 3D di fila`));
   return ko;
 }
 
@@ -129,6 +129,7 @@ function regole(P, T, q, schermi) {   // schermi: schermate gia ai tempi veri (l
   if (!(conta >= g.quota)) ko.push(`riprese per il ${Math.floor(quota * 100)}% del video, almeno ${Math.round(g.quota * 100)}%`);
   let da = 0; for (const p of L.concat([{ f0: fine * FPS, f1: Infinity }])) { const d = p.f0 / FPS - da; if (d > g.scheda + 0.05) ko.push(`scheda di ${d.toFixed(1)} s da ${da.toFixed(1)} s, al massimo ${g.scheda}`); da = Math.max(da, p.f1 / FPS); }
   const ids = P.filter(p => p.tipo === 'ripresa').map(p => p.id), diverse = new Set(ids).size;
+  if (S.length < 6) g.riprese = Math.max(g.riprese, REGOLE.riprese);   // 3 riprese bastano solo se le schermate ci sono davvero
   if (diverse < g.riprese) ko.push(`${diverse} riprese diverse, almeno ${g.riprese}`);
   if (diverse < ids.length) ko.push('una ripresa ripetuta');
   const tre = P.filter(p => p.tipo === '3d').map(p => p.id);

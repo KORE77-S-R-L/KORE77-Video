@@ -126,9 +126,12 @@ function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
     for (let j = k - 1; j >= 0; j--) for (let q = m - 1; q >= 0; q--) { const qui = (v[j][q][0] || -0.01) + Math.max(B[j + 1][q] - (j < k - 1 ? 0.7 : 0), q < m - 1 ? B[j + 1][q + 1] : -Infinity), poi = q < m - 1 ? B[j][q + 1] : -Infinity; if (qui >= poi) { B[j][q] = qui; da[j][q] = q; } else { B[j][q] = poi; da[j][q] = da[j][q + 1]; } }
     let t = [], q = 0; for (let j = 0; j < k; j++) { q = da[j][q]; const [p, w] = v[j][q]; t.push(p >= 0.4 ? F[q].start + F[q].dur * (w / fr[q].length) : null); if (q < m - 1 && j < k - 1 && B[j + 1][q + 1] >= B[j + 1][q] - 0.7) q++; }   // due voci nella stessa frase solo se si parla davvero di tutte e due
     for (let j = 0; j < k; j++) if (t[j] != null && j && t.slice(0, j).some(x => x != null && x > t[j] - 0.8)) t[j] = null;
-    const prima = F[0].start + F[0].dur * (m > k ? 0.9 : 0.1), ultimo = Math.max(prima, c.fineVoce - 1.6);
-    for (let j = 0; j < k; j++) if (t[j] == null) { let z = j; while (z < k && t[z] == null) z++; const x0 = j ? t[j - 1] : Math.min(prima, z < k ? t[z] - 0.8 : prima) , x1 = z < k ? t[z] : ultimo, n = z - j; for (let y = j; y < z; y++) t[y] = j ? x0 + ((x1 - x0) * (y - j + 1)) / (n + (z < k ? 1 : 0)) : x0 + ((x1 - x0) * (y - j)) / Math.max(1, z < k ? n : n - 1); }
-    return t.map((x, j) => r2(Math.max(a + 0.35 + j * 0.3, Math.min(x, fine - fermo - (k - 1 - j) * 0.3))));
+    const prima = F[0].start + F[0].dur * (m > k ? 0.9 : 0.1), ultimo = Math.max(prima, c.fineVoce - 1.6);   // le voci mai nominate
+    for (let j = 0; j < k; j++) if (t[j] == null) { let z = j; while (z < k && t[z] == null) z++; const x0 = j ? t[j - 1] : Math.min(prima, z < k ? t[z] - 0.8 : prima) , x1 = z < k ? t[z] : Math.max(x0, ultimo), n = z - j; for (let y = j; y < z; y++) t[y] = j ? x0 + ((x1 - x0) * (y - j + 1)) / (n + (z < k ? 1 : 0)) : x0 + ((x1 - x0) * (y - j)) / Math.max(1, z < k ? n : n - 1); }
+    // sempre in ordine e dentro la scena, anche quando e corta
+    const lo = a + 0.35, hi = Math.max(lo, fine - fermo), g = k > 1 ? Math.min(0.3, (hi - lo) / (k - 1)) : 0;
+    t = t.map(x => Math.max(lo, Math.min(x, hi))); for (let j = 1; j < k; j++) t[j] = Math.max(t[j], t[j - 1] + g); for (let j = k - 1; j >= 0; j--) t[j] = Math.min(t[j], hi - (k - 1 - j) * g);
+    return t.map(r2);
   };
   c.momenti = (nomi) => {
     const k = nomi.length, fr = s.frasi || [], fermo = 1.6;   // era 1,1: l ultima voce non faceva in tempo a scriversi
@@ -392,6 +395,8 @@ function prova() {
     const c = contesto('k1', 1, { frasi: fr }, { start: 9, dur: 32 }, F, 41, [], {}), t = c.inFila([['Campagne', 'prezzo pieno dopo mezza giornata'], ['Fine stagione', 'sconti rimasti'], ['Dati', 'estrazioni diverse']]);
     assert.ok(t[0] >= 16 && t[0] < 21 && t[1] >= 22 && t[1] < 27 && t[2] >= 28 && t[2] < 33, t.join());
     const u = c.inFila(['Campagne prezzo pieno', 'Qualcosa mai detto', 'Dati estrazioni diverse']); assert.ok(u[0] >= 16 && u[0] < 21 && u[2] >= 28 && u[1] > u[0] + 1 && u[1] < u[2] - 1, u.join());
+    for (let n = 0; n < 3000; n++) { const R = q => (Math.abs(Math.sin(n * 12.9898 + q * 78.233)) * 43758.5453) % 1, m = 1 + Math.floor(R(1) * 5), k = 1 + Math.floor(R(2) * 7), P = ['prezzo', 'canale', 'regola', 'sconto', 'dati', 'cliente']; let x = 5; const G = Array.from({ length: m }, (_, j) => { const d = 0.8 + R(3 + j) * 5, f = { start: x, dur: d }; x += d + 0.2; return f; }), f = G.map((_, j) => 'La frase dice ' + P[Math.floor(R(20 + j) * 6)] + ' e ' + P[Math.floor(R(30 + j) * 6)] + '.');
+      const z = contesto('k1', 1, { frasi: f }, { start: 4.8, dur: x - 4 }, G, x + 0.6, [], {}).inFila(Array.from({ length: k }, (_, j) => P[Math.floor(R(40 + j) * 6)])); assert.ok(z.length === k && z.every((y, j) => Number.isFinite(y) && y >= 5.1 && y <= Math.max(5.16, x + 0.6 - 1.59) && (!j || y >= z[j - 1])), n + ': ' + z.join()); }
     const w = c.inFila(['zzz', 'yyy', 'xxx']); assert.ok(w[0] < w[1] && w[1] < w[2] && w[2] <= 41 - 1.6, w.join());
   });
   ok('una voce coperta da una ripresa si accende quando torna a vedersi', () => { const F = [{ start: 10, dur: 5 }, { start: 16, dur: 5 }], c = contesto('k1', 1, { frasi: ['Il sito costa meno', 'Vince il sito, non il listino'] }, { start: 10 }, F, 24, [], es, [[10, 15.5]]); assert(c.momenti(['Sito', 'Listino'])[0] > 16); });

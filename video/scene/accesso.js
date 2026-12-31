@@ -43,6 +43,6 @@ module.exports = {
     });
     const bene = s.torna || s.voci.every(v => v[1] === s.nostro);   // tutto gia in mano propria: la conclusione e buona, non rossa
     box('z', b.x, b.y + b.h - piede + 14, b.w, piede - 14, 'mo mo-l', `display:flex;align-items:center;border-top:6px solid ${bene ? C.ok : C.ko};color:${bene ? C.ok : C.ko};font-size:${riga(s.esito, b.w - 20, 48, 0.62)}px;`, esc(s.esito));
-    tw('z', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, Math.min(D - 1.6, (0.95 + n * 0.42) * k)); ev(s.torna ? 'conferma' : 'errore', 'z');
+    tw('z', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, Math.min(D - 1.6, (0.95 + n * 0.42) * k)); ev(bene ? 'conferma' : 'errore', 'z');
   }
 };
