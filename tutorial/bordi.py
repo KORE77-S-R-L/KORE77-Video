@@ -7,6 +7,7 @@ fuori da quei pochi ms i campioni restano quelli di prima.
 import sys, os, glob
 import numpy as np
 BORDO, INTORNO, GIUNTA = 0.040, 0.006, 0.0004   # dove TAGLIO lascia il salto; quanto si guarda attorno; tolleranza sulla giunta (prese vere: 39,96-40,04 ms)
+LIVELLA = 5.0                                   # dB: il guadagno massimo di audio.livella (LIVELLA_MAX)
 EMERGE = 6.0                                    # dB sopra i 20 ms vicini: sotto, il salto e coperto dalla voce e non si tocca
 CODA, TESTA_PRIMA, TESTA_DOPO = 0.005, 0.003, 0.002   # dissolvenze: in testa 2 ms sulla voce, per non toccare l attacco
 
@@ -55,9 +56,10 @@ def sporco(m, giu=0.0):
 
 
 def misura(f, giu=0.0):
-    """scatti_presa piu il salto di campione all attacco (31/12), gia in dB oltre la sua soglia"""
+    """scatti_presa piu il salto di campione all attacco (31/12), gia in dB oltre la sua soglia. La soglia del solo salto scende
+    sempre di almeno LIVELLA: audio.livella puo alzare la frase dopo la scelta della presa. Le 5 volte sul suono vicino restano"""
     import controllo_mix as CM
-    return dict(CM.scatti_presa(f), salto=CM.salto_presa(f, giu))
+    return dict(CM.scatti_presa(f), salto=CM.salto_presa(f, max(giu, LIVELLA)))
 
 
 def pulita(f, giu=0.0):
@@ -99,6 +101,12 @@ def prova():
         q_ = np.clip(y * 1.0, -0.99, 0.99); k_ = salto(q_, sr, True); q_[k_] += 10 ** (-(42 - gu) / 20); sf.write(f'{d}/c.wav', q_, sr, subtype='PCM_16')
         import controllo_mix as CM
         if sporco(misura(f'{d}/c.wav')) > 1: break
+    # 31/12: salto da circa 0,18 all attacco, sotto la soglia del mix ma non dopo i 5 dB di livella: la scelta della presa lo vede; un fruscio con lo stesso salto no
+    import audio; assert LIVELLA == audio.LIVELLA_MAX
+    r_ = np.random.default_rng(3); fr = r_.uniform(-1, 1, sr) * 0.16 * np.clip((np.arange(sr) - 960) / 360, 0, 1) + r_.uniform(-1, 1, sr) * 0.0005; cl = fr * 0.1; cl[960:1100] += 0.36 * np.exp(-np.arange(140) / 50); v_ = []
+    for q_ in (fr, cl): sf.write(f'{d}/s.wav', q_, sr, subtype='PCM_16'); v_.append((CM.salto_campione(CM.campioni(f'{d}/s.wav', 48000), 0, 0.06)[0], CM.salto_presa(f'{d}/s.wav')[0], misura(f'{d}/s.wav')['salto'][0]))
+    print('prova dei bordi: salto, oltre la soglia del mix, oltre quella della presa:', 'fruscio', np.round(v_[0], 2), 'clic', np.round(v_[1], 2), flush=True)
+    assert all(0.1406 < v[0] < 0.25 and v[1] == 0 for v in v_) and v_[0][2] == 0 and v_[1][2] > 0, v_
     n0 = os.path.getsize(f'{d}/c.wav'); s, alto, riga, c = pulita(f'{d}/c.wav'); print('prova dei bordi:', riga, flush=True); assert s == 0 and c and os.path.getsize(f'{d}/c.wav') == n0, (s, alto, riga)
     b0 = open(f'{d}/c.wav', 'rb').read(); assert pulita(f'{d}/c.wav')[2:] == (None, False) and open(f'{d}/c.wav', 'rb').read() == b0
     q_ = np.array(sf.read(f'{d}/c.wav')[0]); q_[len(q_) // 2:len(q_) // 2 + 2] = 0.9; q_[len(q_) // 2 - 400:len(q_) // 2] = q_[len(q_) // 2 + 2:len(q_) // 2 + 402] = 0   # click a meta: non e un bordo, non si tocca e resta sporca

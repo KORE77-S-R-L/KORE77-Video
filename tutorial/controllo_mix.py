@@ -38,6 +38,9 @@ ATTACCO_SILENZIO_DB, ATTACCO_SCATTO, ATTACCO_SALTO, ATTACCO_SALTO_ONDA = -45.0, 
 # 31/12 (video lungo 52947471774 fermo su due S forti, 0,27 e 0,33): un salto e un clic solo se esce dal suono attorno, vedi isolamento()
 # (prese vere: S forti portate a 0,27-0,33, passano 92 su 100; un colpo di 5 volte aggiunge a 5 ms di fruscio circa 1 dB, il limite dell orecchio)
 SALTO_ISOLATO = 5.0
+# tetto assoluto (31/12, revisione): da qui in su e sempre un difetto, anche coperto dal suono. Non 0,50: le S pulite della voce ricreata
+# arrivano a 0,73 (5 su 55 sopra 0,50 dopo una pausa, al livello del mix)
+SALTO_TETTO = 0.75
 CUCITURA_DB, BUCO_DB, BUCO_S = 3.0, 10.0, 0.15
 
 
@@ -145,7 +148,9 @@ def salto_presa(f, giu=0.0):
     p = 'atrim=0:0.2,asetpts=PTS-STARTPTS,adelay=200:all=1,apad=pad_dur=0.1,'; so = ATTACCO_SALTO * 10 ** (-giu / 20); sl, _ = salto_campione(campioni(f, 48000, p), 0.19, 0.26)
     if sl < so: return 0.0, 0.0
     iso, t = isolamento(campioni(f, 24000, p), 0.19, 0.26, so / 2)
-    return (max(0.1, 20 * math.log10(sl / so)), t - 0.2) if iso >= SALTO_ISOLATO else (0.0, 0.0)
+    if iso >= SALTO_ISOLATO: return max(0.1, 20 * math.log10(sl / so)), t - 0.2
+    # il tetto non scende con giu: una S pulita e forte sarebbe rifatta per niente; se livella la porta oltre, la ferma il mix e si ripara
+    return (max(0.1, 20 * math.log10(sl / SALTO_TETTO)), t - 0.2) if sl >= SALTO_TETTO else (0.0, 0.0)
 
 
 def mmss(t): return f'{int(t // 60)}:{t % 60:05.2f}'
@@ -230,8 +235,8 @@ def main(d):
             # 31/12: fermo solo se il salto esce dal suono attorno; in una frase nota va in rotte come gli altri scatti, e si ripara
             if B is None: B = campioni(os.path.join(d, 'voce-sola.wav'), 24000)
             iso, t = isolamento(B, a, b, ATTACCO_SALTO / 2)
-            if iso < SALTO_ISOLATO: print(f'voce: salto di campione {sl:.2f} all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: suono della voce, {iso:.1f} volte i 5 ms vicini (clic da {SALTO_ISOLATO:.0f})', flush=True)
-            else: rotte.append(frase(T, a + 0.02)); difetti.append(f'salto di campione all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: {sl:.2f} del fondo scala (soglia {ATTACCO_SALTO}), {iso:.1f} volte i 5 ms vicini a {mmss(t)} (soglia {SALTO_ISOLATO:.0f})')
+            if iso < SALTO_ISOLATO and sl < SALTO_TETTO: print(f'voce: salto di campione {sl:.2f} all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: suono della voce, {iso:.1f} volte i 5 ms vicini (clic da {SALTO_ISOLATO:.0f})', flush=True)
+            else: rotte.append(frase(T, a + 0.02)); difetti.append(f'salto di campione all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: {sl:.2f} del fondo scala (soglia {ATTACCO_SALTO}), {iso:.1f} volte i 5 ms vicini a {mmss(t)} (soglia {SALTO_ISOLATO:.0f}, o salto da {SALTO_TETTO})')
     print(f'voce: attacchi dopo un silenzio {len(bordi)} su {len(frasi_t)}, controllo leggero: scatto piu forte {att_sc:.1f} dB (soglia {ATTACCO_SCATTO:.0f}), salto di campione {att_sl:.2f} (soglia {ATTACCO_SALTO})', flush=True)
     pv, mxv = scatti_voce(os.path.join(d, 'voce-sola.wav'))
     pv = [(t, e) for t, e in pv if not fuori(t)]
@@ -366,6 +371,9 @@ def prova():
                     sl, r = misura(y); ok = r[0] > 0 and abs(r[1] - k / 24000) < 0.005
                     if not ok: print(f'prova del salto: {nome}, {tipo} da {A} {dove}: salto {sl:.2f}, NON PRESO {r}', flush=True)
                     assert ok or (dove == 'nel suono' and (A < 0.6 or tipo == 'campione vecchio del taglio')), (nome, dove, tipo, A)   # coperto dal suono; quello del taglio nasce nel quieto
+    for s, fermo in ((0.65, False), (0.85, True)):   # fruscio pulito sotto e sopra SALTO_TETTO: decide solo il salto
+        x = porta(risuona([g.gauss(0, 1) for _ in range(n)], 8000, 0.9), s); sl, r = misura(x); iso, _ = isolamento(campioni(f, 24000), 0.0, 0.06, 0.125)
+        print(f'prova del salto: fruscio pulito, salto {sl:.2f}, {iso:.1f} volte i vicini, {"fermato dal tetto" if r[0] else "passa"}', flush=True); assert iso < SALTO_ISOLATO and (r[0] > 0) == fermo == (sl >= SALTO_TETTO), (sl, iso, r)
     print('prova del salto di campione: ok', flush=True)
 
 
