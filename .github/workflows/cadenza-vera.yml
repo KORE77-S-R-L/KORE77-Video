@@ -36,6 +36,6 @@ jobs:
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y espeak-ng ffmpeg > /dev/null
           node cadenza/prova-vera.js base /tmp/colab.txt
-          pip install -q --no-deps --only-binary=:all: --extra-index-url https://download.pytorch.org/whl/cpu -r /tmp/colab.txt
+          pip install -q --no-deps --only-binary=:all: --extra-index-url https://download.pytorch.org/whl/cpu -r /tmp/colab.txt; pip check || true   # quello che manca qui lo aggiunge la sessione
       - name: Prova
         run: node cadenza/prova-vera.js ${{ matrix.parte }}

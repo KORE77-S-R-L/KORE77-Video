@@ -13,7 +13,7 @@ const A = require('./addestra.js'), P = require('../avatar/ponte.js'), LIMITI = 
 const W = path.join(os.tmpdir(), 'prova-vera'), KH = W + '/kh', PY = process.env.PYTHON || 'python', fai = (c, ...a) => { const r = spawnSync(c, a, { encoding: 'utf8', maxBuffer: 1 << 28 }); assert.strictEqual(r.status, 0, c + ': ' + (r.stderr || r.error)); return r.stdout; };
 const WHIS = "('openai/whisper-large-v3','06f233fe06e710322aca913c1bc4249a0d71fce1')", PICCOLO = "('openai/whisper-tiny','169d4a4341b33bc18d8881c4b69c2e104e1cc0af')";
 // l'elenco pubblico di Google di quello che c'è sulla macchina con la scheda, a una data fissa
-const COLAB = 'https://raw.githubusercontent.com/googlecolab/backend-info/04889d6f9d4c31b82fac63c95fb4133bd2f2c3f3/pip-freeze.gpu.txt', ALTRI = ['torch', 'torchaudio', 'numpy', 'setuptools', 'wheel', 'sympy', 'networkx', 'jinja2', 'mpmath', 'markupsafe'];
+const COLAB = 'https://raw.githubusercontent.com/googlecolab/backend-info/04889d6f9d4c31b82fac63c95fb4133bd2f2c3f3/pip-freeze.gpu.txt', ALTRI = ['torch', 'torchaudio', 'numpy', 'setuptools', 'wheel', 'sympy', 'networkx', 'jinja2', 'mpmath', 'markupsafe', 'audioread', 'standard-aifc', 'standard-sunau', 'standard-chunk', 'audioop-lts'];
 
 async function base(f) {
   const r = await fetch(COLAB); assert.ok(r.ok); const nome = x => x.toLowerCase().replace(/[-_.]+/g, '-'), miei = new Set(Object.keys(JSON.parse(testo('pacchetti.json')).pacchetti).concat(ALTRI));
