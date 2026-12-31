@@ -89,16 +89,20 @@ const barra = (alta) => `<div class="k-b" style="height:${alta}px;">${[0, 1, 2].
 const CURSORE = id => `<svg id="${id}" class="ab" width="134" height="134" viewBox="0 0 24 24" style="left:-28px;top:-17px;z-index:40;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));"><path d="M5 3 L5 19 L9 15 L12 22 L15 20.5 L11.5 14 L18 14 Z" fill="#fff" stroke="#141C2B" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
 
 /** Contesto di una scena: tempi della voce e animazioni come righe della linea del tempo. */
+const SFONDO = /^#\w+-(z|l\d+)$/;   // camera e tratteggi: movimento continuo, fino al taglio
+const FERMA = 0.5;   // scene-finite.js guarda a 0,35 dalla fine: li la scheda e finita
 function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
   const a = sc.start, J = JSON.stringify;
   const c = { id, i, s, F, a, fine, D: fine - a, cop, h: [], sopra: [] };
-  c.da = (sel, x, y, t) => tl.push(`tl.fromTo(${J(sel)}, ${J(x)}, ${J(y)}, ${r2(t)});`);
-  c.to = (sel, y, t) => tl.push(`tl.to(${J(sel)}, ${J(y)}, ${r2(t)});`);
+  // tutto fermo a FERMA secondi dal cambio scena (31/12): quello che comincia prima finisce prima, anche se l ultima voce arriva tardi. Le uscite, che cominciano dopo, e la chiusura restano com erano
+  const stop = s.tipo === 'finale' ? Infinity : fine - FERMA, entro = (y, t, sel) => (!y.repeat && !SFONDO.test(sel) && y.duration && t < stop - 0.1 && t + y.duration > stop ? Object.assign({}, y, { duration: r2(stop - t) }) : y);
+  c.da = (sel, x, y, t) => tl.push(`tl.fromTo(${J(sel)}, ${J(x)}, ${J(entro(y, t, sel))}, ${r2(t)});`);
+  c.to = (sel, y, t) => tl.push(`tl.to(${J(sel)}, ${J(entro(y, t, sel))}, ${r2(t)});`);
   c.set = (sel, y, t) => tl.push(`tl.set(${J(sel)}, ${J(y)}, ${r2(t)});`);
   c.sorge = (sel, t, y) => c.da(sel, { opacity: 0, y: y || 60 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power4.out' }, t);
   c.scocca = (sel, t) => c.da(sel, { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, t);
   c.traccia = (sel, t, d) => c.da(sel, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: d || 0.35, ease: 'power1.in' }, t);
-  c.gira = (sel, t) => tl.push(`tl.to(${J(sel)}, { y: function (n, e) { return -Number(e.getAttribute('data-n')) + 'em'; }, duration: 1.3, ease: 'power3.out', stagger: 0.07 }, ${r2(t)});`);
+  c.gira = (sel, t) => tl.push(`tl.to(${J(sel)}, { y: function (n, e) { return -Number(e.getAttribute('data-n')) + 'em'; }, duration: ${r2(Math.max(0.4, Math.min(1.3, stop - t - 0.35)))}, ease: 'power3.out', stagger: 0.07 }, ${r2(t)});`);
   /** Luce che corre su un dato non ancora arrivato, da t a u: finche si aspetta. */
   c.attesa = (sel, t, u) => { const n = Math.floor((u - t) / 1.1); if (n > 0) c.da(sel, { xPercent: -110 }, { xPercent: 180, duration: 1.1, ease: 'none', repeat: n - 1 }, t); };
   /** Cursore: arriva da sotto, un tratto curvo per ogni tappa [t, x, y], preme quando arriva, esce. */
@@ -110,7 +114,7 @@ function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
   };
   /** Momento in cui la voce nomina ogni voce (prima volta); se ne manca una, si distribuiscono sulle frasi dopo la prima come nel disegno di sempre. */
   c.momenti = (nomi) => {
-    const k = nomi.length, fr = s.frasi || [], fermo = 1.1;
+    const k = nomi.length, fr = s.frasi || [], fermo = 1.6;   // era 1,1: l ultima voce non faceva in tempo a scriversi
     const trova = n => { const p = nudo(n).split(/[^a-z0-9]+/).filter(x => x.length > 2).sort((x, y) => y.length - x.length)[0]; if (!p) return null; const rad = p.length > 5 ? p.slice(0, p.length - 1) : p; const l = []; for (let q = 0; q < fr.length; q++) { const m = nudo(fr[q]).search(new RegExp('(^|[^a-z0-9])' + rad)); if (m >= 0) l.push(F[q].start + F[q].dur * (m / fr[q].length)); } const vista = l.find(x => !(coperti || []).some(z => x > z[0] - 0.8 && x < z[1])); return vista == null ? (l.length ? l[0] : null) : vista; };
     let t = nomi.map(trova);
     if (t.some(x => x == null) || new Set(t.map(x => r2(x))).size < k) t = nomi.map((_, j) => { if (!F.length) return a + 0.4 + j * 0.4; const da = F.length > k ? 1 : 0, pos = da + (j * (F.length - da)) / k, f = F[Math.floor(pos)]; return f.start + f.dur * (0.1 + 0.8 * (pos - Math.floor(pos))); });
@@ -278,7 +282,7 @@ const SCHEDE = {
     T.forEach(({ j, t: x, u }, n) => {
       const q = `#${id}-v${j}`; c.attesa(`.${id}-v${j}u`, a + 0.1, x); c.to(q + 's', { opacity: 0, duration: 0.12 }, x); c.da(q + 't', { x: 230, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, x);
       c.to(q + 'n', { backgroundColor: K.oro, duration: 0.2 }, x); c.to(q + 'b', { scaleX: 1, duration: Math.max(0.6, u - x - 0.5), ease: 'none' }, x);
-      c.to(q + 'c', { strokeDashoffset: 0, duration: 0.35, ease: 'power1.in' }, n < T.length - 1 ? u - 0.45 : Math.min(u - 0.45, Math.max(x + 0.6, u - 1.4)));   // l ultima si vede intera per un secondo: a u - 0,45 la scena cambiava a meta disegno (31/12)
+      c.to(q + 'c', { strokeDashoffset: 0, duration: 0.35, ease: 'power1.in' }, n < T.length - 1 ? u - 0.45 : Math.min(u - 0.9, Math.max(x + 0.6, u - 1.4)));   // l ultima si vede intera per un secondo: a u - 0,45 la scena cambiava a meta disegno (31/12)
       if (n < T.length - 1) c.to(q + 'b', { opacity: 0.35, duration: 0.3 }, u);
     });
   },
@@ -369,6 +373,8 @@ function prova() {
   ok('sotto una ripresa la scena finisce ferma', () => { const s = es.scene[0], F = s.frasi.map((_, j) => ({ start: 10 + j * 5, dur: 4.5 })), g = coperti => { const tl = []; scena({ s, i: 1, sc: { start: 10 }, F, fine: 32, cop: es, tl, coperti }); return tl.some(x => x.includes('"#k1-k"') && x.includes('-230')); }; assert(g([]) && !g([[32, 36]]) && !g([[28, 33]])); });
   ok('chiusura: titolo ed elenco dei capitoli stanno nella pagina', () => { ['Breve', 'Shopify Plus e gestionale: prezzi multimercato in un solo punto', 'Un titolo molto lungo che parla di integrazione tra il gestionale, il negozio online e la logistica di magazzino'].forEach(x => [0, 1, 2, 3].forEach(n => { const t = titoloChiusura(x, n), fondo = 190 + t.righe.length * t.px * 1.1 + (n ? (n - 1) * 84 + 60 : 0); assert(fondo <= 692 - 40, x + ' ' + n + ' ' + fondo); assert(t.righe.join(' ') === x); })); assert(titoloChiusura('Breve', 3).px === 104); });
   ok('elenco: l ultima spunta e finita un secondo prima che la scena cambi, le altre quando cambia il punto', () => { const r = una({ tipo: 'elenco', titolo: 'I segnali', frasi: ['a b c', 'd e f'], voci: [['Uno', ''], ['Due', '']] }), t = j => Number(r.tl.find(x => x.includes('v' + j + 'c') && x.includes('strokeDashoffset')).match(/, ([\d.]+)\);$/)[1]); assert(22 - (t(1) + 0.35) >= 1 && t(0) < t(1), t(0) + ' ' + t(1)); });
+  ok('a fine scena ogni scheda e ferma, anche se la voce arriva all ultima voce troppo tardi', () => es.scene.filter(s => s.tipo !== 'finale').forEach(s => [0, 1].forEach(tardi => { const n = Math.max(1, (s.frasi || []).length), fine = 12 + n * 5, F = tardi ? (s.frasi || []).map((_, j) => ({ start: j === n - 1 ? fine - 0.9 : 10 + j * 0.5, dur: 0.4 })) : undefined, r = una(s, F, fine); assert(!r.ko, s.tipo + ' ' + r.ko);
+    r.tl.forEach(x => { const t = Number(x.match(/, (-?[\d.]+)\);$/)[1]), d = [...x.matchAll(/duration"?: ?([\d.]+)/g)].pop(), g = Number((x.match(/stagger: ([\d.]+)/) || [])[1] || 0) * 4; if (/"repeat"/.test(x) || SFONDO.test((x.match(/\("([^"]+)"/) || [])[1]) || !d || t >= fine - 0.6) return; assert(t + Number(d[1]) + g <= fine - 0.35, s.tipo + ' ' + tardi + ' ' + x); }); })));
   ok('gli errori hanno la croce, non la spunta', () => { const v = { tipo: 'elenco', frasi: ['a b c'], voci: [['Uno', ''], ['Due', '']] }; assert(una(Object.assign({ titolo: 'Tre errori comuni' }, v)).html.includes('M6 6L18 18')); assert(!una(Object.assign({ titolo: 'Tre domande' }, v)).html.includes('M6 6L18 18')); });
   ok('icone: calzanti, e scheda se nessuna parola calza', () => { assert.strictEqual(iconaDi('Marketplace'), 'negozio'); assert.strictEqual(iconaDi('Gestionale'), 'archivio'); assert.strictEqual(iconaDi('Zzz'), 'scheda'); });
   ok('niente oscillazioni infinite', () => es.scene.forEach(s => assert(!/yoyo|repeat":-1/.test(una(s).tl.join('')))));
