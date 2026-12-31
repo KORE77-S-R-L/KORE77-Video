@@ -4,7 +4,7 @@ import subprocess as sp,os,time,shutil,glob,sys,json,math,urllib.request as U,ba
 CFG=json.loads(r'''__CFG__''')
 PUBBLICA='''__PUBBLICA__'''
 PAC=json.loads(r'''__PACCHETTI__''')   # avatar/pacchetti.json: versioni e impronte fisse, indirette comprese
-T0=time.time(); L='/tmp/lavoro'; M='/tmp/ComfyUI/models'; K='/dev/shm/k'; O='/kaggle/working'
+T0=time.time(); L='/tmp/lavoro'; M='/tmp/ComfyUI/models'; K='/dev/shm/k'; B=CFG.get('cartella','/kaggle'); O=B+'/working'   # su Kaggle cartella e opzioni non ci sono: valgono i valori di serie
 def dico(*a): print('[%5ds]'%(time.time()-T0),*a,flush=True)
 class Fermo(Exception): pass
 def r(c,**k):
@@ -55,7 +55,7 @@ SRV={}
 def api(p,d=None,s=0): return json.loads(U.urlopen(U.Request(f'http://127.0.0.1:{8188+s}'+p,data=json.dumps(d).encode() if d else None,headers={'Content-Type':'application/json'}),timeout=60).read())
 def accendi(s):
     e=dict(os.environ,CUDA_VISIBLE_DEVICES=str(s),HF_HUB_OFFLINE='1',PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True')
-    SRV[s]=sp.Popen([sys.executable,'main.py','--listen','127.0.0.1','--port',str(8188+s),'--database-url',f'sqlite:////tmp/db{s}.sqlite','--input-directory',L+'/in','--output-directory',L+'/out','--temp-directory',L+f'/t{s}','--disable-api-nodes','--disable-metadata','--preview-method','none'],cwd='/tmp/ComfyUI',stdout=open(f'/tmp/comfy{s}.log','w'),stderr=sp.STDOUT,env=e)
+    SRV[s]=sp.Popen([sys.executable,'main.py','--listen','127.0.0.1','--port',str(8188+s),'--database-url',f'sqlite:////tmp/db{s}.sqlite','--input-directory',L+'/in','--output-directory',L+'/out','--temp-directory',L+f'/t{s}','--disable-api-nodes','--disable-metadata','--preview-method','none']+CFG.get('opzioni',[]),cwd='/tmp/ComfyUI',stdout=open(f'/tmp/comfy{s}.log','w'),stderr=sp.STDOUT,env=e)
     for _ in range(150):
         if SRV[s].poll() is not None: break
         try: api('/system_stats',s=s); dico('scheda',s,'pronta'); return
@@ -107,7 +107,7 @@ def chiave():
         time.sleep(CFG.get('passo_chiave',10))
     raise Fermo('la chiave non è arrivata')
 def apri():
-    e=(glob.glob('/kaggle/input/**/ingresso.enc',recursive=True) or [None])[0]
+    e=(glob.glob(B+'/input/**/ingresso.enc',recursive=True) or [None])[0]
     if not e or hashlib.sha256(open(e,'rb').read()).hexdigest()!=CFG['impronta']: raise Fermo('ingresso assente o diverso dal previsto')
     os.makedirs(L+'/in',exist_ok=True); os.makedirs(L+'/fin',exist_ok=True); r(f'set -o pipefail; openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:{K}/i -in {e} | tar -xf - -C {L}/in',executable='/bin/bash'); os.remove(K+'/i'); dico('ingresso aperto')
 def chiudi():

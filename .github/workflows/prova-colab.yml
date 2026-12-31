@@ -1,0 +1,64 @@
+name: Prova di Google Colab
+
+# Prova a mano della riserva di Kaggle: una T4 gratuita di Colab fa girare la stessa sessione degli avatar su un volto disegnato e una voce di sintesi.
+# Niente di Dino, niente K-Hub, niente si pubblica. Senza il segreto COLAB_TOKEN nell'ambiente avatar resta spenta (node avatar/colab-accesso.js).
+# Se Colab nega la scheda o chiude, finisce lì: nessun altro tentativo. Risposta: esito.json nel riepilogo e nell'artefatto colab-prova-<run>.
+on:
+  workflow_dispatch:
+    inputs:
+      fotogrammi:
+        description: '81 = un pezzo (circa 3 secondi), 297 = quattro pezzi, come una frase vera'
+        type: choice
+        options: ['81', '297']
+        default: '81'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prova-colab
+  cancel-in-progress: false
+
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200   # il tetto vero è in avatar/limiti.json
+    environment: avatar
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Permessi del gettone
+        id: gettone
+        timeout-minutes: 5
+        env:
+          COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
+        run: node avatar/colab-prova.js controlla
+      - name: Riga di comando di Colab e voce di sintesi
+        if: steps.gettone.outputs.acceso == 'true'
+        timeout-minutes: 10
+        run: |
+          python3.12 -m venv /tmp/colab
+          /tmp/colab/bin/pip install -q --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r avatar/dipendenze-colab.txt
+          echo /tmp/colab/bin >> "$GITHUB_PATH"
+          sudo apt-get -qq update && sudo apt-get -qq install -y espeak-ng > /dev/null
+          espeak-ng -v it -s 150 -w /tmp/voce-prova.wav "Questa è una prova tecnica con una voce di sintesi. Serve a misurare memoria e tempi, e nessuno la vedrà mai fuori da qui."
+      - name: Prova su una T4 gratuita
+        if: steps.gettone.outputs.acceso == 'true'
+        env:
+          COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
+          FOTOGRAMMI: ${{ inputs.fotogrammi }}
+        run: node avatar/colab-prova.js prova /tmp/voce-prova.wav /tmp/esito
+      - name: Spegni e verifica, anche dopo un errore o un annullamento
+        if: always()
+        timeout-minutes: 10
+        env:
+          COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
+        run: node avatar/colab-prova.js ferma
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && steps.gettone.outputs.acceso == 'true'
+        with:
+          name: colab-prova-${{ github.run_id }}
+          path: /tmp/esito
+          retention-days: 7
+          if-no-files-found: ignore

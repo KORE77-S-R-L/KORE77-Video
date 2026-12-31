@@ -1,0 +1,122 @@
+/**
+ * Prova di Google Colab gratuito come riserva di Kaggle, con un volto disegnato e una voce di sintesi: niente di Dino. Una T4 sola, un tentativo solo.
+ *   node avatar/colab-prova.js controlla                      permessi del gettone; senza segreto tutto resta spento
+ *   node avatar/colab-prova.js prova <voce.wav> <cartella>    accende, misura, calcola con sessione.py, ritira
+ *   node avatar/colab-prova.js ferma                          spegne la macchina di questo lancio e verifica
+ * COLAB_TOKEN sta solo nell'ambiente dei passi. Le risposte della riga di comando possono contenere gettoni: nel log va solo quello che passa da pulito().
+ */
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), zlib = require('zlib'), { spawnSync, spawn } = require('child_process');
+const G = require('./colab-gettone.js'), { Stop } = G, P = require('./ponte.js'), { out } = require('./uscita.js'), LIMITI = require('./limiti.json'), L = LIMITI.colab;
+const NOME = 'avatar-prova-' + (process.env.GITHUB_RUN_ID || '0') + '-' + (process.env.GITHUB_RUN_ATTEMPT || '1'), KH = 'content/kh';
+const CASA = process.env.HOME || os.homedir(), CONF = path.join(CASA, '.config', 'colab-cli'), PRIMA = path.join(CONF, 'prima.json');
+const CLI = process.env.COLAB_FINTO ? [process.execPath, process.env.COLAB_FINTO] : ['colab'], T = Number(process.env.AVATAR_TEMPO || 1), MIN = 60000 * T;
+// il gettone non passa ai programmi di Colab dall'ambiente; fail: su GitHub non c'è un portachiavi. Nessun nuovo tentativo se la scheda è negata
+const AMB = Object.assign({}, process.env, { PYTHON_KEYRING_BACKEND: 'keyring.backends.fail.Keyring', COLAB_CLI_ASSIGN_RETRIES: '0', COLAB_CLI_REQUEST_TIMEOUT: '300', PYTHONIOENCODING: 'utf8', NO_COLOR: '1' }); delete AMB.COLAB_TOKEN;
+const pulito = t => String(t).replace(/https?:\/\/\S+/g, '<indirizzo>').replace(/[A-Za-z0-9_\-./+=]{36,}/g, '<...>').replace(/^::/gm, ': :');
+const coda = t => pulito(t).split('\n').map(x => x.trim()).filter(x => x && !/keyring/i.test(x)).slice(-4).join(' | ').slice(0, 500);
+function colab(a, s) { const r = spawnSync(CLI[0], CLI.slice(1).concat(a), { encoding: 'utf8', timeout: (s || 120) * 1000, maxBuffer: 1 << 26, env: AMB, input: '' }); return { ok: r.status === 0, t: r.stdout || '', tutto: (r.stdout || '') + '\n' + (r.stderr || '') }; }
+/** Macchine accese sull'account; null se non si leggono. */
+function accese() {
+  const r = colab(['sessions']); if (!r.ok) return null;
+  const v = [...r.t.matchAll(/^\[([^\]]+)\] (\S+) \| Hardware: (\S+) \| Shape: (\S+)/gm)].map(m => ({ nome: m[1], id: m[2], scheda: m[3], taglia: m[4] }));
+  return v.length || /No active sessions found on server/.test(r.t) ? v : null;
+}
+/** Quella di questo lancio: per nome, o la sola T4 comparsa dopo la partenza se la risposta si è persa. Le altre macchine dell'account non si toccano. */
+function mia(ora) { const n = ora.filter(x => x.nome === NOME); if (n.length) return n; let p; try { p = JSON.parse(fs.readFileSync(PRIMA, 'utf8')); } catch (e) { return []; } return ora.filter(x => x.nome === '?' && x.scheda === 'T4' && !p.includes(x.id)); }
+async function entra() {
+  const g = (process.env.COLAB_TOKEN || '').trim(), p = await G.programma(), j = await G.rinnova(p, g); console.log('::add-mask::' + j.access_token); await G.risponde(j.access_token);
+  fs.mkdirSync(CONF, { recursive: true }); fs.writeFileSync(path.join(CONF, 'token.json'), JSON.stringify({ refresh_token: g, token_uri: 'https://oauth2.googleapis.com/token', client_id: p.client_id, client_secret: p.client_secret, scopes: G.SCOPI }), { mode: 0o600 });
+  fs.writeFileSync(path.join(CONF, 'settings.json'), JSON.stringify({ enable_update_check: false }));
+}
+function gratis() {
+  const r = colab(['usage']), n = k => { const m = new RegExp(k + ': ([\\d.]+)').exec(r.t); return m ? Number(m[1]) : NaN; }, s = n('Current balance'), c = n('Usage rate');
+  if (!r.ok || !(s >= 0) || !(c >= 0)) throw new Stop('conto', 'Non si legge se l\'uso è gratuito: ci si ferma.');
+  if (s > 0 || c > 0) throw new Stop('conto', 'Sull\'account ci sono unità a pagamento: la prova usa solo il piano gratuito.');
+}
+/** Volto disegnato, 512x512: ovale, capelli, occhi, naso e bocca. Non somiglia a nessuno. */
+function volto(n) {
+  const px = Buffer.alloc(n * (n * 3 + 1)), e = (x, y, cx, cy, a, b) => ((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 < 1;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = i / n, y = j / n; let c = [196 - 40 * y, 206 - 40 * y, 214 - 30 * y];
+    if (e(x, y, .5, 1.05, .42, .3)) c = [44, 62, 92]; if (e(x, y, .5, .72, .09, .14)) c = [206, 160, 134]; if (e(x, y, .5, .4, .225, .29)) c = [70, 48, 36];
+    if (e(x, y, .5, .47, .185, .25)) { const l = 1 - .25 * Math.abs(x - .45) / .185; c = [232 * l, 188 * l, 162 * l]; }
+    for (const s of [-1, 1]) { const o = .5 + s * .075; if (e(x, y, o, .385, .038, .008)) c = [70, 48, 36]; if (e(x, y, o, .43, .032, .016)) c = [246, 246, 244]; if (e(x, y, o, .43, .014, .015)) c = [52, 74, 60]; }
+    if (e(x, y, .5, .535, .022, .01)) c = [196, 146, 122]; if (e(x, y, .5, .605, .055, .016)) c = [178, 92, 88]; if (e(x, y, .5, .605, .045, .003)) c = [96, 40, 40];
+    const q = j * (n * 3 + 1) + 1 + i * 3; c.forEach((v, k) => { px[q + k] = Math.max(0, Math.min(255, v)); });
+  }
+  const crc = b => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; };
+  const pezzo = (t, d) => { const o = Buffer.alloc(12 + d.length); o.writeUInt32BE(d.length, 0); o.write(t, 4, 'latin1'); d.copy(o, 8); o.writeUInt32BE(crc(o.subarray(4, 8 + d.length)), 8 + d.length); return o; };
+  const h = Buffer.alloc(13); h.writeUInt32BE(n, 0); h.writeUInt32BE(n, 4); h[8] = 8; h[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pezzo('IHDR', h), pezzo('IDAT', zlib.deflateSync(px)), pezzo('IEND', Buffer.alloc(0))]);
+}
+/** Stessa ricetta di Kaggle, una versione sola; cambiano solo cartella, passaggio della chiave e parametri per la poca memoria. */
+const ricetta = (sigla, impronta, fotogrammi) => ({ sigla, canale: 'file:///' + KH + '/chiave', impronta, fotogrammi, fps: LIMITI.fps, lato: LIMITI.lato, semi: [77], parla: { shift: 8, passi: 6, voce: 1.3 }, cartella: '/' + KH, opzioni: L.opzioni });
+function basta(m) {
+  const no = []; if (m.schede !== 1 || !/T4/.test(m.scheda)) no.push('scheda ' + (pulito(m.scheda) || 'assente')); else if (!(m.memoria >= L.memoria)) no.push(`memoria della scheda ${m.memoria} MB su ${L.memoria}`);
+  if (!(m.ram >= L.ram)) no.push(`RAM ${m.ram} GB su ${L.ram}`); if (!(m.disco >= L.disco)) no.push(`disco ${m.disco} GB su ${L.disco}`);
+  if (no.length) throw new Stop('macchina', 'La macchina non basta: ' + no.join(', ') + '.');
+}
+const carica = (da, a) => { if (!colab(['upload', '-s', NOME, da, KH + '/' + a], 300).ok) throw new Stop('colab', 'Un file non si carica.'); };
+/** Segue la sessione riga per riga e, al certificato giusto, consegna la chiave chiusa. */
+function calcola(W, k, sigla, tetto, E) {
+  return new Promise((bene, male) => {
+    const c = spawn(CLI[0], CLI.slice(1).concat(['exec', '-s', NOME, '-f', path.join(__dirname, 'colab-lavoro.py'), '--timeout', '0']), { env: AMB, stdio: ['ignore', 'pipe', 'pipe'] });
+    let resto = '', err = '', fine = '', data = false, nostra = false, guasto = null; const ferma = e => { guasto = guasto || e; c.kill('SIGKILL'); }, orologio = setTimeout(() => ferma(new Stop('tempo', `Oltre ${tetto} minuti: fermato.`)), tetto * MIN);
+    const riga = r => {
+      if (r.includes('sigla ' + sigla)) nostra = true; const m = /CERT (-----BEGIN CERTIFICATE-----\|(?:[A-Za-z0-9+/=]+\|)+-----END CERTIFICATE-----)\|/.exec(r);
+      if (m) { if (nostra && !data) { data = true; try { const f = path.join(W, 'chiave'); fs.writeFileSync(f, P.chiusa(k, m[1].replace(/\|/g, '\n') + '\n')); carica(f, 'chiave'); console.log('certificato riconosciuto, chiave consegnata'); } catch (e) { ferma(e); } } return; }
+      const q = /^\[picchi\] (\{.*\})/.exec(r); if (q) { try { E.picchi = JSON.parse(q[1]); } catch (e) { /* riga a metà */ } return; }
+      if (/^\[ *\d+s\]|^\[prova\]|^\[calcolo\]/.test(r)) { console.log(pulito(r)); const t = /^\[ *(\d+)s\] (.*)/.exec(r); if (t) { E.secondi = Number(t[1]); const v = /versione v1 fatta in (\d+) s/.exec(t[2]); if (v) E.calcolo_s = Number(v[1]); const f = /FINE: (.+)/.exec(t[2]); if (f) fine = f[1].trim(); } }
+    };
+    c.stdout.setEncoding('utf8').on('data', d => { resto += d; let i; while ((i = resto.indexOf('\n')) >= 0) { riga(resto.slice(0, i).replace(/\r$/, '')); resto = resto.slice(i + 1); } });
+    c.stderr.setEncoding('utf8').on('data', d => { err = (err + d).slice(-4000); }); c.on('error', () => ferma(new Stop('colab', 'La riga di comando di Colab non parte.')));
+    c.on('close', () => { clearTimeout(orologio); if (resto) riga(resto); if (guasto) male(guasto); else if (/^riuscito/.test(fine)) bene(); else if (fine) male(new Stop('calcolo', 'La sessione dice: ' + pulito(fine) + '.')); else male(new Stop('perso', 'Colab ha chiuso prima della fine, spesso per la memoria: ' + (coda(err) || 'nessun dettaglio') + '.')); });
+  });
+}
+function apri(W, dir, privata) {
+  for (const f of ['uscita.enc', 'uscita.key']) if (!colab(['download', '-s', NOME, KH + '/working/' + f, path.join(W, f)], 600).ok) throw new Stop('ritiro', 'Il risultato non si scarica.');
+  try {
+    const c = crypto.privateDecrypt({ key: privata, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, fs.readFileSync(path.join(W, 'uscita.key'))), f = path.join(W, 'k'); fs.writeFileSync(f, c, { mode: 0o600 });
+    const t = spawnSync('openssl', ['enc', '-d', '-aes-256-cbc', '-pbkdf2', '-md', 'sha256', '-pass', 'file:' + f], { input: fs.readFileSync(path.join(W, 'uscita.enc')), maxBuffer: 1 << 28 }); fs.mkdirSync(dir, { recursive: true });
+    if (t.status !== 0 || spawnSync('tar', ['-xf', '-', '--no-same-owner'], { cwd: dir, input: t.stdout }).status !== 0 || !fs.existsSync(path.join(dir, 'v1.mp4'))) throw new Error();
+  } catch (e) { throw new Stop('ritiro', 'Il risultato non si apre.'); }
+}
+async function prova(voce, dir, E) {
+  const fot = Number(process.env.FOTOGRAMMI || 81), tetto = L.minuti[fot]; if (!tetto) throw new Stop('uso', 'Fotogrammi non previsti.'); E.fotogrammi = fot;
+  await entra(); gratis(); const prima = accese(); if (!prima) throw new Stop('colab', 'Le macchine accese non si leggono: non si parte.');
+  if (prima.length) throw new Stop('occupato', 'Sull\'account c\'è già una macchina Colab accesa: non si tocca e non si parte.');
+  fs.writeFileSync(PRIMA, JSON.stringify(prima.map(x => x.id)));
+  const t0 = Date.now(), n = colab(['new', '-s', NOME, '--gpu', 'T4'], 400); if (!n.ok) throw new Stop('negata', 'Colab non ha dato la T4: ' + coda(n.tutto) + '. Nessun altro tentativo.');
+  E.attesa_s = Math.round((Date.now() - t0) / 1000); const m = (accese() || []).find(x => x.nome === NOME); if (!m || m.scheda !== 'T4' || m.taglia !== 'Standard') throw new Stop('macchina', 'La macchina non è una T4 normale.');
+  gratis(); console.log('T4 gratuita accesa');
+  const r = colab(['exec', '-s', NOME, '-f', path.join(__dirname, 'colab-misura.py'), '--timeout', '300'], 600), j = /^\[prova\] (\{.*\})/m.exec(r.t); if (!r.ok || !j) throw new Stop('colab', 'La macchina non risponde: ' + coda(r.tutto) + '.');
+  E.macchina = JSON.parse(j[1]); console.log('macchina: ' + pulito(j[1])); basta(E.macchina);
+  const W = fs.mkdtempSync(path.join(os.tmpdir(), 'colab-')), I = path.join(W, 'i'); fs.mkdirSync(I);
+  try {
+    fs.writeFileSync(path.join(I, 'foto.png'), volto(LIMITI.lato)); fs.writeFileSync(path.join(I, 'testo.txt'), 'An illustrated person looks at the camera and talks calmly, plain light background, still camera.'); fs.copyFileSync(voce, path.join(I, 'voce.wav'));
+    const k = Buffer.from(crypto.randomBytes(32).toString('hex')), dati = P.impacchetta(I, ['foto.png', 'testo.txt', 'voce.wav'], k), sigla = crypto.randomBytes(8).toString('hex'), c = crypto.generateKeyPairSync('rsa', { modulusLength: 3072, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+    fs.writeFileSync(path.join(W, 'e'), dati); fs.writeFileSync(path.join(W, 'l'), P.sessione(ricetta(sigla, crypto.createHash('sha256').update(dati).digest('hex'), fot), c.publicKey));
+    carica(path.join(W, 'e'), 'input/ingresso.enc'); carica(path.join(W, 'l'), 'lavoro.py'); console.log('ingresso cifrato e sessione caricati');
+    await calcola(W, k, sigla, tetto, E); apri(W, dir, c.privateKey); console.log('clip di prova ritirata');
+  } finally { fs.rmSync(W, { recursive: true, force: true }); }
+}
+async function ferma() {
+  if (!fs.existsSync(path.join(CONF, 'token.json'))) { console.log('niente da spegnere: non si è mai entrati'); return; }
+  let r = null; const dormi = s => new Promise(q => setTimeout(q, s * 1000 * T));
+  for (let i = 0; i < 4; i++) { const o = accese(); if (o) { r = mia(o); if (!r.length) break; for (const x of r) colab(['stop', '-s', x.nome === NOME ? NOME : x.id]); } await dormi(10); }
+  if (r && r.length) { const o = accese(); r = o && mia(o); }
+  fs.rmSync(CONF, { recursive: true, force: true }); const b = !!r && !r.length; out({ spenta: b }); console.log(b ? 'su Colab non resta niente di questo lancio' : 'ATTENZIONE: non è certo che la macchina sia spenta, guardare colab.research.google.com > Gestisci sessioni'); if (!b) process.exitCode = 1;
+}
+module.exports = { ricetta, volto, basta, pulito };
+if (require.main === module) (async () => {
+  const [c, a, b] = process.argv.slice(2), E = { esito: 'ko', codice: 'errore', motivo: '' }, dire = e => e instanceof Stop ? e : new Stop(e && e.codice || 'errore', 'Errore non previsto (' + (e && e.name) + ').');
+  try {
+    if (c === 'ferma') return await ferma();
+    if (!process.env.COLAB_TOKEN) { out({ acceso: false }); console.log('SPENTO: manca il segreto COLAB_TOKEN nell\'ambiente avatar'); return; }
+    if (c === 'controlla') { await entra(); fs.rmSync(CONF, { recursive: true, force: true }); out({ acceso: true }); console.log('permessi giusti, Colab risponde'); return; }
+    if (c !== 'prova') throw new Stop('uso', 'Comando non previsto.');
+    try { await prova(a, b, E); E.esito = 'ok'; E.codice = 'ok'; } finally { fs.mkdirSync(b, { recursive: true }); }
+  } catch (e) { const x = dire(e); E.codice = x.codice; E.motivo = x.message; console.log('FERMO: ' + x.message); process.exitCode = 1; }
+  if (c === 'prova') { const j = JSON.stringify(E, null, 1); fs.writeFileSync(path.join(b, 'esito.json'), j + '\n'); console.log(j); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```json\n' + j + '\n```\n'); }
+})();

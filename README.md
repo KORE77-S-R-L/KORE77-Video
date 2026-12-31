@@ -121,7 +121,9 @@ L'esito del video ha `avatar: { messi, motivi, etichetta_ai }`.
 - Il lavoro che scrive nel repository non ha segreti e non usa programmi di terzi.
 - Durante il calcolo volto e voce sono in chiaro nella macchina di Kaggle. Non si può evitare.
 
-**Segreti.** Ambiente GitHub `avatar`, limitato a `main`, con il solo `KAGGLE_TOKEN`.
+**Prova di Google Colab.** `prova-colab.yml`, solo a mano, misura se una T4 gratuita di Colab può fare da riserva a Kaggle. Usa la stessa sessione, una versione sola, su un volto disegnato e una voce di sintesi. Un tentativo solo: se Colab nega la scheda, o ci sono unità a pagamento o un'altra macchina accesa, si ferma. Per ora K-Hub e `avatar.yml` non la usano. Senza il segreto `COLAB_TOKEN` resta spenta; lo crea `node avatar/colab-accesso.js <indirizzo google>`, che chiede a Google solo email e Colab e si ferma se i permessi sono di più.
+
+**Segreti.** Ambiente GitHub `avatar`, limitato a `main`: `KAGGLE_TOKEN` e, per la sola prova di Colab, `COLAB_TOKEN`.
 
 ### Scatti nella voce dei video lunghi
 
@@ -153,6 +155,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 **`avatar/`: una frase con il volto**
 
 - `ponte.js` (Kaggle), `sessione.py` (il calcolo), `chiave.js` (passaggio della chiave), `ingresso.js` e `consegna.js` (file cifrati), `misura.py` e `soglie.json` (controlli), `pacchetti.json` (programmi della sessione a impronta fissa, rifatto da `pacchetti.py`), `nel-video.js` (montaggio), `esiti.js` (codici per K-Hub).
+- `colab-accesso.js` (accesso ristretto, dal PC), `colab-gettone.js` (controllo dei permessi), `colab-prova.js`, `colab-misura.py` e `colab-lavoro.py` (prova di Google Colab).
 - Prove: `prova.js` e `prova-montaggio.js`, con volto, rete e Kaggle finti (`finto/`).
 
 **`tutorial/`: audio dei video lunghi**
@@ -166,6 +169,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 | `video.yml` | Reel, storia, varianti e video del sito |
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
 | `avatar.yml` | Una frase con il volto, calcolata su Kaggle. Su push e PR solo le prove |
+| `prova-colab.yml` | A mano: misura se Google Colab gratuito può fare da riserva a Kaggle |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
 | `taratura.yml` | Affina la pronuncia delle parole difficili, con la stessa voce che poi le dice nei video (il metodo nuovo se i dati hanno `metodo: 5`) |
 | `consegna-prova.yml` | Collauda la consegna privata con file finti |
@@ -211,6 +215,7 @@ node lungo/prova-voce5.js
 node video/adattamento.js --prova
 python video/cadenza.py --prova
 node avatar/prova.js             # alcuni minuti
+node avatar/prova-colab.js
 ```
 
 Le prove che disegnano o montano davvero chiedono anche:

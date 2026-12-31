@@ -42,9 +42,9 @@ on:
         description: 'Dati di K-Hub in JSON (contratto in cima al file)'
         required: true
   push:
-    paths: ['avatar/**', '.github/workflows/avatar.yml', 'video/consegna.js', 'lungo/prendi-estratti.js']
+    paths: ['avatar/**', '.github/workflows/avatar.yml', '.github/workflows/prova-colab.yml', 'video/consegna.js', 'lungo/prendi-estratti.js']
   pull_request:
-    paths: ['avatar/**', '.github/workflows/avatar.yml', 'video/consegna.js', 'lungo/prendi-estratti.js']
+    paths: ['avatar/**', '.github/workflows/avatar.yml', '.github/workflows/prova-colab.yml', 'video/consegna.js', 'lungo/prendi-estratti.js']
 
 permissions:
   contents: read
@@ -77,8 +77,13 @@ jobs:
           python avatar/misura.py --prova
           python avatar/pacchetti.py --prova
           node avatar/prova.js   # prova-montaggio.js gira in video-lungo.yml, che ha GSAP
+          node avatar/prova-colab.js
       - name: La riga di comando di Kaggle si installa con le impronte
         run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt && KAGGLE_API_TOKEN=finto kaggle --version
+      - name: La riga di comando di Colab si installa con le impronte
+        run: |
+          python3.12 -m venv /tmp/colab && /tmp/colab/bin/pip install -q --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r avatar/dipendenze-colab.txt
+          /tmp/colab/bin/colab version
       - name: Librerie e modelli veri della misura
         run: |
           bash avatar/librerie-misura.sh

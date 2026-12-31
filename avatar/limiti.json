@@ -10,5 +10,6 @@
  "codaMinuti": 300,
  "codaMinimaMinuti": 30,
  "margineGettoniMinuti": 45,
- "avvioMinuti": 15
+ "avvioMinuti": 15,
+ "colab": { "ram": 11.5, "memoria": 15000, "disco": 40, "minuti": { "81": 75, "297": 150 }, "opzioni": ["--cache-none", "--disable-pinned-memory", "--fast-disk"] }
 }
