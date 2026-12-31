@@ -41,7 +41,7 @@ function colloca(regia, cop, T, pezzi) {
     if (b - a < MIN) return no(`dura ${r2(Math.max(0, b - a))} s`);
     // le ultime cose si vedono almeno LETTURA secondi: se la voce le dice in fondo entrano un attimo prima
     v = v.map((t, j) => r2(Math.max(a + 0.15, Math.min(t, b - LETTURA - (v.length - 1 - j) * PASSO)))); if (v.length && b - a < LETTURA + v.length * PASSO) return no('troppo breve per ' + v.length + ' cose');
-    ok.push(Object.assign({}, x, { a: r2(a), b: r2(b), v, i }));
+    ok.push(Object.assign({}, x, { a: Math.floor(a * 100 + 1e-6) / 100, b: r2(b), v, i }));
   };
   l.forEach((x, k) => { try { una(x, k); } catch (e) { ko.push(`schermata ${k + 1}: dati non validi`); } });   // una schermata sbagliata non ferma mai il video
   ok.sort((p, q) => p.a - q.a); return { ok, ko };
@@ -77,6 +77,7 @@ function prova() {
   no(S(1, { n: 'X' }), /nome/); no(S(1, { fino: [3] }), /capitoli/); no(S(1, { tempi: [[1, 'marte']] }), /non si trova/); no(S(1, { tempi: [[1, 'posta'], [1, 'sito']] }), /ordine/); no(S(1, { scena: { tipo: 'boh' } }), /boh/); no(S(1, { scena: { tipo: 'confronto' } }), /confronto/); no(S(1), /dura/, [{ f0: 0, f1: 150 }]);
   q = colloca(R(S(1), S(2)), cop, T, []); as.strictEqual(q.ok.length, 1); as.ok(/sovrappone/.test(q.ko[0]));
   q = colloca(R(S(1)), cop, T, [{ f0: 150, f1: 300 }]); as.strictEqual(q.ok[0].b, 5, 'si ferma dove comincia la ripresa');
+  [60, 61, 62].forEach(f => { const y = colloca(R(S(1, { tempi: [] , scena: { tipo: 'messaggi', nome: 'Ufficio', messaggi: [['noi', 'a'], ['loro', 'b'], ['noi', 'c']], esito: 'd' } })), cop, T, [{ f0: 0, f1: f }]); as.ok(y.ok[0].a <= f / 30 && y.ok[0].a > (f - 1) / 30, 'mai un fotogramma di scheda dopo la ripresa'); });
   const M4 = S(3, { da: [4], fino: [4], tempi: [], scena: { tipo: 'messaggi', nome: 'Ufficio', messaggi: [['noi', 'a'], ['loro', 'b'], ['noi', 'c']], esito: 'd' } }); q = colloca(R(M4), cop, T, []); as.deepStrictEqual(q.ko, []); as.strictEqual(q.ok[0].b, 22.2);
   const el = [], tl = []; disegna({ ok: colloca(R(S(1), M4), cop, T, []).ok, tema: 'avorio', el, tl, stringi: 0.83, veri: [[18, 20]] }); as.strictEqual(el.length, 2); as.ok(!/scale\(0.83\)/.test(el[0]) && /scale\(0.83\)/.test(el[1])); as.ok(tl.some(x => /sch1-z/.test(x)));
   as.ok(/z-index:60/.test(el[0]), 'sotto il cerchio'); [[true], ['1'], [null], []].forEach(f => as.strictEqual(colloca(R(S(1, { fino: f })), cop, T, []).ok.length, 0)); [null, 3, 'x', []].forEach(x => as.strictEqual(colloca(R(x), cop, T, []).ok.length, 0));
