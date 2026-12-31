@@ -29,11 +29,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # al push: solo il copione di esempio attraverso prepara e montaggio (nessuna voce, nessun artefatto)
-  esempio:
+  # al push: solo il copione di esempio attraverso prepara e montaggio (nessuna voce, nessun artefatto). 31/12: parti insieme invece che in fila,
+  # da 21 minuti a circa 6; ogni parte si prepara da sola quello che le serve. Una prova nuova va nella parte più corta
+  collaudo:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false   # si vedono tutti i difetti, non solo il primo
+      matrix:
+        parte: [mix1, mix2, voce, scatti, montaggio, regia]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # collaudo del controllo del mix con toni sintetici (24/12, audit: il controllo su main con il suo test, a PC spento si vede qui)
@@ -44,15 +49,26 @@ jobs:
       - name: ffmpeg
         timeout-minutes: 13
         run: bash video/ffmpeg.sh prepara && bash video/ffmpeg.sh installa
-      - name: Collaudo del controllo del mix (pulito passa, buco, cucitura, rumore, scatto, attacco e salto si fermano)
+      - name: Collaudo del controllo del mix, prima metà (pulito passa, buco, cucitura e gradino si fermano)
+        if: matrix.parte == 'mix1'
         timeout-minutes: 10
-        run: bash tutorial/prova_controllo.sh lungo/esempio.json && bash tutorial/codifica.sh --prova
+        run: bash tutorial/prova_controllo.sh lungo/esempio.json 1
+      - name: Collaudo del controllo del mix, seconda metà (rumore, scatto, attacco e salto si fermano) e codifica
+        if: matrix.parte == 'mix2'
+        timeout-minutes: 10
+        run: bash tutorial/prova_controllo.sh lungo/esempio.json 2 && bash tutorial/codifica.sh --prova
+      - name: Frasi e musica finte, le stesse che lascia il controllo del mix
+        if: matrix.parte == 'voce'
+        timeout-minutes: 5
+        run: bash tutorial/prova_controllo.sh lungo/esempio.json materiale
       # job della voce con modelli finti e nomi non definiti (24/12, audit: NameError di CM in produzione, run 51505670945; la prova
       # cade con il codice di 088a439, provato nel run 51508660104)
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        if: ${{ !startsWith(matrix.parte, 'mix') }}
         with:
           python-version: '3.11'
       - name: Collaudo del job della voce e nomi non definiti
+        if: matrix.parte == 'voce'
         timeout-minutes: 10
         run: |
           pip install -q --no-cache-dir numpy librosa soundfile pyflakes==3.2.0
@@ -94,7 +110,6 @@ jobs:
           # scatti nati nel mix o nella codifica (24/12, Orchestratore): click in una frase e su una giuntura colti, mix vero dell esempio senza falsi allarmi
           python tutorial/scatti_mix.py --prova
           /tmp/va/bin/python tutorial/bordi.py --prova   # 26/12: nell ambiente del job audio, dove si misurano i bordi delle prese
-          PATH=/tmp/va/bin:$PATH node lungo/prova-scatti.js   # 30/12: il passo audio vero con chiavi e prese finte, scatti riparati nello stesso run
           # gradini della musica (24/12, audit): le frasi dell esempio con 4 e 10 dB in piu, musica piu bassa di tanto sotto di loro e volume uguale
           python tutorial/audio.py --prova; python tutorial/sotto_musica.py --prova; python tutorial/sotto_musica.py --prova-sopra
           N=$(python3 -c "import json; print(len(json.load(open('/tmp/pc/mix2/tempi.json'))['frasi']) // 2)")
@@ -119,10 +134,23 @@ jobs:
           if ! grep -q '^DIFETTO: rumore nel silenzio' /tmp/sx5.log; then echo 'silenzio dell esempio: click a -40 dBFS non preso, il rilascio si ferma'; exit 1; fi
           echo 'prova del silenzio sul mix dell esempio: tratto misurato senza KO, click a -40 dBFS preso'
           if grep -E 'undefined name|referenced before assignment|invalid syntax|unexpected indent' /tmp/pf.log; then echo 'nomi non definiti o sintassi: il rilascio si ferma'; exit 1; fi
+      - name: Scatti nel passo audio vero
+        if: matrix.parte == 'scatti'
+        timeout-minutes: 10
+        run: |
+          python -m venv /tmp/va; /tmp/va/bin/pip install -q --no-cache-dir -r tutorial/dipendenze-audio.txt
+          PATH=/tmp/va/bin:$PATH node lungo/prova-scatti.js   # 30/12: il passo audio vero con chiavi e prese finte, scatti riparati nello stesso run
+      - name: Librerie del collaudo della voce
+        if: matrix.parte == 'montaggio' || matrix.parte == 'regia'
+        timeout-minutes: 5
+        run: pip install -q --no-cache-dir numpy librosa soundfile pyflakes==3.2.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: matrix.parte == 'montaggio' || matrix.parte == 'regia'
         with:
           node-version: 22
       - name: Collaudo della consegna cifrata (file finto, nessuna voce)
+        if: matrix.parte == 'montaggio'
+        timeout-minutes: 5
         run: |
           # 26/12 (audit): su main la chiave pubblica non deve arrivare, K-Hub non troverebbe piu il video (cerca le parti in chiaro)
           if [ "$GITHUB_REF" = refs/heads/main ] && [ -e lungo/consegna.pub ]; then echo "FERMO: lungo/consegna.pub e su main, con quel file K-Hub non trova il video. Toglierlo e ripetere."; exit 1; fi
@@ -135,7 +163,17 @@ jobs:
           name: prova-consegna
           path: prova-consegna
           retention-days: 1
+      - name: Cancelli, schede e regia
+        if: matrix.parte == 'regia'
+        timeout-minutes: 15
+        run: |
+          node lungo/prova-cancelli.js   # 28/12: un video buono passa, tre sbagliati di proposito si fermano con un motivo leggibile, con i comandi veri di questo file
+          node lungo/coverr.js --prova   # clip di Coverr: solo storage.coverr.co e cdn.coverr.co, indirizzi firmati mai in chiaro
+          node lungo/pezzi.js --prova; node lungo/schermi.js --prova; node lungo/bordi.js --prova; node lungo/schede.js --prova; node lungo/provini.js --prova; node lungo/sopra.js --prova   # riprese vere sopra le schede: ogni regola con un caso sbagliato (28/12)
+          node lungo/prova-regia.js   # i passi veri della regia in questo file, e il video senza regia che resta com era (28/12)
       - name: Prepara e montaggio dell esempio
+        if: matrix.parte == 'montaggio'
+        timeout-minutes: 15
         run: |
           node --check lungo/palco.js; node lungo/palco.js prova
           node --check lungo/prepara.js; node --check lungo/montaggio.js; node --check lungo/mostra.js; node --check lungo/controllo.js
@@ -186,17 +224,27 @@ jobs:
           GSAP=/tmp/hf/node_modules/gsap/dist/gsap.min.js node avatar/prova-montaggio.js   # clip dell avatar: limiti suoi, etichetta AI, mai al posto di una ripresa vera (30/12)
           node lungo/controllo-finito.js --prova   # tracce, durata, salti e buchi del file finito (27/12)
           node lungo/scene-finite.js --prova
-          node lungo/prova-cancelli.js   # 28/12: un video buono passa, tre sbagliati di proposito si fermano con un motivo leggibile, con i comandi veri di questo file
           NODE_PATH=/tmp/hf/node_modules node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
-          node lungo/coverr.js --prova   # clip di Coverr: solo storage.coverr.co e cdn.coverr.co, indirizzi firmati mai in chiaro
-          node lungo/pezzi.js --prova; node lungo/schermi.js --prova; node lungo/bordi.js --prova; node lungo/schede.js --prova; node lungo/provini.js --prova; node lungo/sopra.js --prova   # riprese vere sopra le schede: ogni regola con un caso sbagliato (28/12)
-          node lungo/prova-regia.js   # i passi veri della regia in questo file, e il video senza regia che resta com era (28/12)
           node lungo/scritta.js --prova   # scritta della voce clonata: dalla prima frase clonata, mai su Dino, rosso se nel video non si vede (27/12)
           node -e "const p=require('./lungo/prepara.js').prepara,c=require('./lungo/esempio.json'),d=s=>p(Object.assign({id:'esempio-collaudo',copione:c},s===undefined?{}:{scritta_ai:s}));if(d().copione.scritta_ai!==undefined||d('').copione.scritta_ai!==undefined||d('Voce generata con AI').copione.scritta_ai!=='Voce generata con AI'||!d('<b>').ko)process.exit(1)"
           node -e "const l=require('./lungo/limiti.json');if(!(l.mediaMaxByte>1e6&&l.altezzaMin>=720&&l.salta>=0))process.exit(1)"   # letto dal passo dei media e da K-Hub
           test -s /tmp/mini/assets/gsap.min.js   # la miniatura usa gsap: senza, il render resta bloccato (23/12 notte)
           ls /tmp/prog/index.html /tmp/prog/capitoli.json /tmp/prog/sottotitoli.srt /tmp/mini/index.html
+
+  # il nome conta: .github/scripts/verde-prima-di-unire.sh unisce una PR solo con "esempio" riuscito
+  esempio:
+    needs: collaudo
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Tutte le parti del collaudo riuscite
+        env:
+          ESITO: ${{ needs.collaudo.result }}
+        run: |
+          echo "collaudo: $ESITO"
+          test "$ESITO" = success
 
   # 28/12: provini delle riprese (K-Hub - YouTube Regia.gs): scarica le candidate, 6 fotogrammi del solo tratto da usare, e li manda nel Drive
   # privato. Nessuna voce e nessun montaggio; su GitHub resta il foglietto. Gli altri lavori non partono

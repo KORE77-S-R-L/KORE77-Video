@@ -1,9 +1,13 @@
 #!/bin/bash
 # Collaudo del controllo del mix (23/12), senza voce vera e senza musica vera: frasi sintetiche (toni), brano sintetico in loop.
 # Il mix pulito deve passare; tre negativi devono fermarsi: rumore dopo una frase, scatto, salto nella musica.
-#   bash tutorial/prova_controllo.sh [copione]   (su main: lungo/esempio.json, 24/12)
+#   bash tutorial/prova_controllo.sh [copione] [tutto | 1 | 2 | materiale]   (su main: lungo/esempio.json, 24/12)
+# 31/12: 1 e 2 sono le due metà delle prove, per farle girare insieme; materiale prepara solo le frasi e il brano che restano alla fine e che
+# servono alle prove della voce: la seconda metà controlla che siano proprio quelli (PROVA stato)
 set -uo pipefail
-C=${1:-tutorial/copione.json}
+C=${1:-tutorial/copione.json}; PARTE=${2:-tutto}
+case $PARTE in tutto|1|2|materiale) ;; *) echo "parte non prevista: $PARTE"; exit 2;; esac
+fa() { [ $PARTE = tutto ] || [ $PARTE = "$1" ]; }
 W=/tmp/pc; rm -rf $W; mkdir -p $W/frasi $W/musica
 M=$(python3 -c "import json; print(json.load(open('$C', encoding='utf-8'))['musica'][0])")   # il brano del copione, qualunque sia
 N=$(python3 -c "import json; c=json.load(open('$C', encoding='utf-8')); print(sum(len(s.get('frasi', [])) for s in c['scene']))")
@@ -14,15 +18,16 @@ for i in $(seq 0 $((N - 1))); do frase $W/frasi/f-$i.wav $i; done
 brano() { ffmpeg -v error -y -f lavfi -i "sine=f=110:d=70" -f lavfi -i "sine=f=165:d=70" -f lavfi -i "sine=f=220:d=70" \
     -f lavfi -i "anoisesrc=c=white:d=70:a=0.5:seed=${SEME:-7},highpass=f=5000,volume='0.6*lt(mod(t,0.5556),0.04)':eval=frame" \
     -filter_complex "amix=inputs=4:normalize=0,volume='$2*0.5':eval=frame" -ac 2 -ar 48000 -b:a 192k "$1"; }
+echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
+if [ $PARTE = materiale ]; then brano $W/musica/$M.mp3 "if(gt(t,30),1.6,0.5)" || exit 1; echo "materiale: $N frasi e il brano"; exit 0; fi
 brano $W/musica/$M.mp3 0.5
 # 24/12 (audit, collaudo 51661883467 rosso e 51638995303 verde sullo stesso codice: scatto del mix a 30,1 e 29,3 dB in punti diversi):
 # il rumore dei colpi era senza seme, quindi un brano diverso a ogni giro. Seme fisso, e lo stesso brano rifatto deve tornare identico
 brano $W/b2.mp3 0.5
 cmp -s <(ffmpeg -v error -i $W/musica/$M.mp3 -f s16le -) <(ffmpeg -v error -i $W/b2.mp3 -f s16le -) || { echo "PROVA brano: due giri uguali danno brani diversi"; exit 1; }
 rm -f $W/b2.mp3; echo "PROVA brano: due giri uguali, stesso brano"
-echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
-python3 tutorial/controllo_mix.py --prova || esito=1   # salto di campione all attacco: una S forte passa, un clic vero no (31/12)
+if fa 1; then python3 tutorial/controllo_mix.py --prova || esito=1; fi   # salto di campione all attacco: una S forte passa, un clic vero no (31/12)
 prova() {   # nome, atteso (0 passa, 1 si ferma), origine attesa del salto massimo della musica (facoltativa: brano, cucitura, rampa)
   # 25/12 (audit): audio.py livella le frasi nel posto (rumore: frase 12 +5 dB, poi frase 11 +3,5 nelle prove dopo). Lavora su una copia,
   # cosi ogni prova parte dalle frasi sintetiche e i passi dopo questo script le trovano come sono state fatte
@@ -73,6 +78,7 @@ w = wave.open(d + '/letto.wav', 'wb'); w.setparams(p); w.writeframes(a.tobytes()
 print(f'  guasto {tipo}: ' + (f'silenzio a {c + 0.5:.2f}-{c + 0.8:.2f} s' if tipo == 'buco' else f'gradino a {c - 20:.2f}-{c - 15:.2f} s' if tipo == 'gradino' else 'nostro gradino di 10 dB finito a 27,80 s, 200 ms prima di quello del brano' if tipo == 'vicino' else 'nostro gradino di 5,3 dB a 27,48 s, 0,92 s prima di quello del brano' if tipo == 'tolleranza' else 'brano.wav tolto' if tipo == 'senza_brano' else f'click a {c + 1.2:.2f} s'))
 PY
 }
+if fa 1; then   # prima metà
 prova pulito 0
 # musica piu bassa sotto una frase (24/12, Orchestratore): circa GIU_DB sotto la frase 3, e ancora udibile (sopra -50 dBFS)
 cp $W/mix/musica.wav $W/mu0.wav
@@ -95,6 +101,8 @@ GUASTA=click prova cucitura 1 cucitura
 # salto nel letto che il brano da solo non ha (25/12, audit): resta difetto
 GUASTA=gradino prova gradino 1
 grep -q '^DIFETTO: salto nella musica' $W/c.log && echo "PROVA gradino: salto non nel brano fermato" || { echo "PROVA gradino: SBAGLIATA (nessun DIFETTO salto nella musica)"; esito=1; }
+fi
+fa 2 || exit $esito   # da qui la seconda metà
 cp $W/frasi/f-10.wav $W/f10.wav
 ffmpeg -v error -y -i $W/f10.wav -f lavfi -i "anoisesrc=c=white:d=1:a=0.25" -filter_complex "[1]aresample=24000[n];[0][n]concat=n=2:v=0:a=1" -ac 1 $W/frasi/f-10.wav
 prova rumore 1
