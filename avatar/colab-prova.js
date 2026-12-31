@@ -68,7 +68,7 @@ function basta(m) {
 const carica = (da, a) => { if (!colab(['upload', '-s', NOME, da, KH + '/' + a], 300).ok) throw new Stop('colab', 'Un file non si carica.'); };
 /** Righe della sessione che possono stare nel log, che è pubblico, quando volto e voce sono veri: solo frasi nostre, mai errori dei programmi. */
 const SICURE = /^\[ *\d+s\] (programmi pronti|certificato di questa sessione|chiave ricevuta|aspetto la chiave|ingresso aperto|modello pronto|scheda \d|versione v\d|altra versione saltata|uscita cifrata|FINE:)/;
-/** Segue la sessione riga per riga e, al certificato giusto, consegna la chiave chiusa. Con salva (clip vera) mette al sicuro ogni versione appena è pronta. */
+/** Segue la sessione riga per riga e, al certificato giusto, consegna la chiave chiusa. Con salva (dati veri) mette al sicuro ogni uscita appena è pronta; E.sicure: altre righe ammesse nel log. */
 function calcola(W, k, sigla, tetto, E, salva) {
   return new Promise((bene, male) => {
     const c = spawn(CLI[0], CLI.slice(1).concat(['exec', '-s', NOME, '-f', path.join(__dirname, 'colab-lavoro.py'), '--timeout', '0']), { env: AMB, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -78,7 +78,7 @@ function calcola(W, k, sigla, tetto, E, salva) {
       if (m) { if (nostra && !data) { data = true; try { const f = path.join(W, 'chiave'); fs.writeFileSync(f, P.chiusa(k, m[1].replace(/\|/g, '\n') + '\n')); carica(f, 'chiave'); console.log('certificato riconosciuto, chiave consegnata'); } catch (e) { ferma(e); } } return; }
       const q = /^\[picchi\] (\{.*\})/.exec(r); if (q) { try { E.picchi = JSON.parse(q[1]); } catch (e) { /* riga a metà */ } return; }
       if (salva && /^\[calcolo\]/.test(r)) { if (/out ?of ?memory|\bKilled\b/i.test(r)) E.memoria = true; return; }
-      if (salva ? SICURE.test(r) : /^\[ *\d+s\]|^\[prova\]|^\[calcolo\]/.test(r)) { console.log(pulito(r)); if (salva && /\] uscita cifrata/.test(r)) salva(); const t = /^\[ *(\d+)s\] (.*)/.exec(r); if (t) { E.secondi = Number(t[1]); const v = /versione v1 fatta in (\d+) s/.exec(t[2]); if (v) E.calcolo_s = Number(v[1]); const f = /FINE: (.+)/.exec(t[2]); if (f) fine = f[1].trim(); } }
+      if (salva ? (E.sicure || SICURE).test(r) : /^\[ *\d+s\]|^\[prova\]|^\[calcolo\]/.test(r)) { console.log(pulito(r)); if (salva && /\] uscita cifrata/.test(r)) salva(r); const t = /^\[ *(\d+)s\] (.*)/.exec(r); if (t) { E.secondi = Number(t[1]); const v = /versione v1 fatta in (\d+) s/.exec(t[2]); if (v) E.calcolo_s = Number(v[1]); const f = /FINE: (.+)/.exec(t[2]); if (f) fine = f[1].trim(); } }
     };
     c.stdout.setEncoding('utf8').on('data', d => { resto += d; let i; while ((i = resto.indexOf('\n')) >= 0) { riga(resto.slice(0, i).replace(/\r$/, '')); resto = resto.slice(i + 1); } });
     c.stderr.setEncoding('utf8').on('data', d => { err = (err + d).slice(-4000); }); c.on('error', () => ferma(new Stop('colab', 'La riga di comando di Colab non parte.')));
@@ -170,7 +170,7 @@ async function ferma() {
   for (let i = 0; i < 8 && passati() < 200 && vuote < 2; i++) { if (i) await dormi(5); const o = accese(25); if (!o) { vuote = 0; continue; } if (o.some(x => x.id === id)) { vuote = 0; colab(['stop', '-s', id], 40); } else vuote++; }
   fine(vuote >= 2, vuote >= 2 ? 'su Colab non resta niente di questo lancio' : 'non è certo che la macchina di questo lancio sia spenta.');
 }
-module.exports = { perKhub, SICURE, ricetta, volto, basta, pulito };
+module.exports = { perKhub, SICURE, ricetta, volto, basta, pulito, accendi, calcola, carica, colab, NOME, KH };
 if (require.main === module) (async () => {
   const [c, a, b] = process.argv.slice(2), E = { esito: 'ko', codice: 'errore', motivo: '' }, dire = e => e instanceof Stop ? e : new Stop(e && e.codice || 'errore', 'Errore non previsto (' + (e && e.name) + ').');
   try {

@@ -1,0 +1,134 @@
+name: Cadenza della voce (addestramento)
+
+# L'addestramento della cadenza, poche volte in tutto: una sessione gratuita di Google Colab con una T4, seguita da qui. Nessun computer acceso a casa.
+# Repository pubblico: i dati arrivano dal Drive privato di K-Hub già cifrati e ci tornano cifrati, qui e nel log non passa niente in chiaro.
+# A ogni giro e dopo ogni voce provata il lavoro fatto viene portato via dalla macchina. Se Colab chiude, il lancio dopo riparte da lì.
+#
+# CONTRATTO CON K-HUB
+# Lancio: workflow_dispatch con un solo input "dati", JSON:
+#   id         minuscole, cifre e trattini, 3-50; uno per lancio
+#   consegna   busta cifrata come per i video (video/consegna.js) con dentro { l, u, e }
+#                e: { id: "dati-1" } ... { id: "dati-N" }                 parti preparate con cadenza/parti.js
+#                   { id: "stato-1" } ... { id: "stato-N" }               solo per riprendere: le parti dell'ultimo lancio, tutte
+#                u: "stato-1.ke1" ... "stato-4.ke1"                       lavoro a metà
+#                   "cadenza-1.ke1" ... "cadenza-4.ke1"                   finito: parti pronte per reel e video lunghi (video/adattamento.js)
+#                   "ascolto.cms", "lora.cms"                             finito: frasi da ascoltare con le misure, e file intero, chiusi con uscita.pem
+#                Si apre un indirizzo per ogni nome: se ne usano solo alcuni, gli altri vanno annullati
+#   I gettoni di e devono valere almeno un'ora: i dati si ritirano subito
+# Risposta: artefatto cadenza-<id> (1 giorno):
+#   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova: "mai" | "domani", salvo, fatto, spenta }
+#                   codice: ok, avanti (a metà, si riprende), dati, configurazione, ingresso, colab, calcolo, consegna, annullato, errore
+#                   salvo: nel Drive c'è un lavoro nuovo, anche con esito ko. fatto: { fase, giri, voci } e, alla fine, { passa, forza, ss }
+#   foglietto.json  se è arrivato qualcosa nel Drive, come per gli altri video
+# L'artefatto può mancare: lancio annullato in coda o macchina di GitHub persa. Allora vale annullato e lo stato di prima resta buono.
+# Stesso gruppo dei lanci dell'avatar: mai due T4 insieme. K-Hub lancia solo se nessuna clip è in corso o in attesa.
+on:
+  workflow_dispatch:
+    inputs:
+      dati:
+        description: 'Dati di K-Hub in JSON (contratto in cima al file)'
+        required: true
+  push:
+    paths: ['cadenza/**', '.github/workflows/cadenza.yml', 'avatar/colab-prova.js', 'avatar/colab-lavoro.py', 'video/consegna.js', 'video/adattamento.js', 'lungo/prendi-estratti.js']
+  pull_request:
+    paths: ['cadenza/**', '.github/workflows/cadenza.yml', 'avatar/colab-prova.js', 'avatar/colab-lavoro.py', 'video/consegna.js', 'video/adattamento.js', 'lungo/prendi-estratti.js']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'avatar-lancio' || format('cadenza-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  collaudo:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Prove con Drive, rete e Colab finti
+        run: pip install -q numpy==2.3.5 && node cadenza/prova.js
+      - name: I pacchetti fissi si trovano ancora, senza installarli
+        run: |
+          python - <<'EOF'
+          import json
+          p = json.load(open('cadenza/pacchetti.json', encoding='utf8'))['pacchetti']
+          open('/tmp/req.txt', 'w').write(''.join('%s==%s %s\n' % (k, x['v'], ' '.join('--hash=sha256:' + h for h in x['h'])) for k, x in p.items()))
+          EOF
+          pip install -q --dry-run --no-deps --require-hashes --only-binary=:all: -r /tmp/req.txt
+
+  addestra:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 320   # il tetto del calcolo è in cadenza/limiti.json; il guardiano legge questo numero
+    environment: avatar
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Dati cifrati dal Drive privato
+        id: ingresso
+        timeout-minutes: 25
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: mkdir -m 700 /tmp/cad && node cadenza/addestra.js ingresso /tmp/cad
+      - name: Riga di comando di Colab
+        timeout-minutes: 5
+        run: |
+          python3.12 -m venv /tmp/colab
+          /tmp/colab/bin/pip install -q --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r avatar/dipendenze-colab.txt
+          sudo ln -s /tmp/colab/bin/colab /usr/local/bin/colab   # solo il comando, non il suo python
+      - name: Addestra su una T4 gratuita di Colab
+        id: calcola
+        timeout-minutes: 260
+        env:
+          COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}   # serve solo la sua metà pubblica
+        run: node cadenza/addestra.js calcola /tmp/cad
+      # subito dopo il calcolo e prima di ogni altra cosa, anche dopo un errore o un annullamento
+      - name: Spegni Colab e verifica
+        id: spegni
+        if: always() && steps.calcola.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
+        run: node avatar/colab-prova.js ferma
+      # il lavoro fatto non si perde: questi passi girano sempre
+      - name: Prepara la consegna
+        id: prepara
+        if: always() && steps.calcola.outcome != 'skipped'
+        timeout-minutes: 5
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node cadenza/addestra.js consegna /tmp/cad /tmp/fuori
+      - name: Consegna nel Drive privato
+        id: invia
+        if: always() && steps.prepara.outputs.qualcosa == 'true'
+        timeout-minutes: 15
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+        run: node video/consegna.js invia /tmp/fuori
+      - name: Esito per K-Hub
+        if: always()
+        env:
+          PASSI: ${{ toJSON(steps) }}
+        run: |
+          node cadenza/addestra.js esito /tmp/esito
+          cp /tmp/fuori/foglietto.json /tmp/esito/ 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: cadenza-${{ steps.ingresso.outputs.id || 'senza-id' }}
+          path: /tmp/esito
+          retention-days: 1
+          if-no-files-found: error
+      - name: Via tutto
+        if: always()
+        run: rm -rf /tmp/cad /tmp/fuori

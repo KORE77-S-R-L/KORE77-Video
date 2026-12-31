@@ -16,7 +16,12 @@ else if (c === 'new') {
 else if (c === 'upload') { const f = rem(a[a.length - 1]); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(a[a.length - 2], f); }
 else if (c === 'download') { const f = rem(a[a.length - 2]); if (!fs.existsSync(f)) muori('404'); fs.copyFileSync(f, a[a.length - 1]); }
 else if (c === 'exec' && /misura/.test(dopo('-f'))) dillo('[prova] ' + JSON.stringify(Object.assign({ ram: 12.67, libera: 11.4, schede: 1, scheda: 'Tesla T4', memoria: 15360, disco: 70, shm: 5.8, processori: 2, python: '3.12.12' }, S.macchina)));
-else if (c === 'exec') {
+else if (c === 'exec' && process.env.FINTO_CADENZA) {   // addestramento: gira la sessione vera, con modelli e scheda finti (cadenza/finto/sessione.py)
+  const l = fs.readFileSync(rem('content/kh/lavoro.py'), 'utf8'), u = D.replace(/\\/g, '/'), q = x => JSON.stringify(x), finto = fs.readFileSync(path.join(__dirname, '..', '..', 'cadenza', 'finto', 'sessione.py'), 'utf8').replace(/\r/g, '');
+  const s = l.replace(/\/content\/kh/g, u + '/kh').replace('file://' + u, 'file:///' + u.replace(/^\//, '')).replace("BASH='/bin/bash'; L='/tmp/lavoro'; K='/dev/shm/k'; P='/tmp/pesi'", `BASH=${q(process.env.BASH_PROVA || '/bin/bash')}; L=${q(u + '/L')}; K=${q(u + '/K')}; P=${q(u + '/P')}`).replace('# ===== lavoro\n', () => finto);
+  fs.writeFileSync(rem('content/kh/lavoro.py'), s); const r = spawnSync(process.env.PYTHON || 'python', ['-u', rem('content/kh/lavoro.py')], { stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8', env: Object.assign({}, process.env, { PYTHONUTF8: '1' }) }); fs.writeFileSync(path.join(D, 'errori.txt'), r.stderr || '');
+  if (r.status !== 0) muori('RuntimeError: Kernel restarting before the code finished.');
+} else if (c === 'exec') {
   const l = fs.readFileSync(rem('content/kh/lavoro.py'), 'utf8'), cfg = JSON.parse(/r'''(\{.*\})'''/.exec(l)[1]), P = f => path.join(D, f); S.cfg = cfg; salva(); dillo('[    1s] programmi pronti, 3 pacchetti a versione fissa');
   ssl(['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', P('p.pem'), '-out', P('c.pem'), '-days', '2', '-subj', '/CN=lavoro']); const cert = fs.readFileSync(P('c.pem'), 'utf8').replace(/\r/g, '').replace(/\n/g, '|');
   dillo('[    2s] certificato di questa sessione, sigla ' + (S.siglaFalsa || cfg.sigla)); dillo('[    2s] CERT ' + cert);

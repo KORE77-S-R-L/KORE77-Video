@@ -59,10 +59,8 @@ def prova():
     assert m(b, lambda n: b['pacchetti'][n]['v']) == '', 'macchina gia a posto: niente da installare'
     v = lambda n: '4.0.0' if n == 'transformers' else b['pacchetti'][n]['v']; assert nomi(m(b, v)) == ['transformers'], 'versione vecchia: solo quella'
     print('pacchetti.py: prova ok,', len(b['pacchetti']), 'pacchetti')
-if __name__ == '__main__' and sys.argv[1:] == ['--prova']: prova()
-elif __name__ == '__main__':
-    s = open(os.path.join(QUI, 'sessione.py'), encoding='utf8').read(); comfy = re.search(r"COMFY='([0-9a-f]{40})'", s)[1]
-    rad = [r.strip() for r in giu(f'https://raw.githubusercontent.com/Comfy-Org/ComfyUI/{comfy}/requirements.txt').decode().splitlines() if r.strip() and not r.startswith('#')] + ['gguf>=0.13.0']; rad = [r for r in rad if C(Q(r).name) not in FERMI]
+def scrivi(rad, file, chiave, valore):
+    """Versioni e impronte di quelle radici e di tutto cio che serve loro (usata anche da cadenza/pacchetti.py)."""
     sc, ex = risolvi(rad); p = {}
     for n in sorted(sc):
         r = []
@@ -72,5 +70,10 @@ elif __name__ == '__main__':
             if not all(si) or 'python' in str(d.marker or ''): r.append(f'{d.name}{d.specifier}; {d.marker}')
             else: r.append(f'{d.name}{d.specifier}')
         p[n] = dict(v=sc[n], r=r, h=sorted(adatti(info(n)['releases'][sc[n]])))
-    with open(os.path.join(QUI, 'pacchetti.json'), 'w', encoding='utf8', newline='\n') as f: f.write('{"comfy": "%s", "radici": %s, "pacchetti": {\n' % (comfy, json.dumps(rad)) + ',\n'.join(f' {json.dumps(n)}: {json.dumps(x)}' for n, x in p.items()) + '\n}}\n')
+    with open(file, 'w', encoding='utf8', newline='\n') as f: f.write('{"%s": "%s", "radici": %s, "pacchetti": {\n' % (chiave, valore, json.dumps(rad)) + ',\n'.join(f' {json.dumps(n)}: {json.dumps(x)}' for n, x in p.items()) + '\n}}\n')
     print(len(p), 'pacchetti:', ' '.join(f'{n}=={x["v"]}' for n, x in p.items()))
+if __name__ == '__main__' and sys.argv[1:] == ['--prova']: prova()
+elif __name__ == '__main__':
+    s = open(os.path.join(QUI, 'sessione.py'), encoding='utf8').read(); comfy = re.search(r"COMFY='([0-9a-f]{40})'", s)[1]
+    rad = [r.strip() for r in giu(f'https://raw.githubusercontent.com/Comfy-Org/ComfyUI/{comfy}/requirements.txt').decode().splitlines() if r.strip() and not r.startswith('#')] + ['gguf>=0.13.0']; rad = [r for r in rad if C(Q(r).name) not in FERMI]
+    scrivi(rad, os.path.join(QUI, 'pacchetti.json'), 'comfy', comfy)

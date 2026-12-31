@@ -68,6 +68,15 @@ Un file addestrato a parte rende la voce del nuovo metodo più naturale nel ritm
 - **Se il sito è fermo.** Il ritiro prova otto volte in circa sei minuti, con attese che crescono e sono diverse in ogni lavoro.
 - **Se non va.** Nomi, forme o impronte diverse, o una parte che manca: la voce si ferma con il motivo. Se manca solo per rifare una frase, restano le prese di prima e il video va avanti. Non parte mai di nascosto quella senza adattamento.
 
+**Come si addestra** (`cadenza.yml`, poche volte in tutto, senza nessun computer acceso a casa):
+
+- **I dati.** Si preparano una volta sul PC con `node cadenza/parti.js prepara <chiave-pubblica.pem> <cartella nuova> <origini>`: controlla che ci sia tutto, divide in parti sotto i 20 MB, le cifra con la sola chiave pubblica e scrive `elenco.json` con le impronte. `controlla <cartella>` le verifica di nuovo. Le parti stanno nel Drive privato di K-Hub, mai qui.
+- **Il calcolo.** Una sessione gratuita di Google Colab con una T4, accesa e spenta con le stesse regole della clip dell'avatar e nello stesso gruppo: mai due insieme. Prima si installa a versioni e impronte fisse (`cadenza/pacchetti.json`), poi si aprono i dati. Cinque giri di addestramento, un confronto fra i punti salvati e un esame con frasi mai viste.
+- **Niente si perde.** A ogni giro e dopo ogni voce provata il lavoro fatto viene cifrato e portato via subito. Se Colab chiude, se la memoria sta per finire o se scade il tempo, torna in Drive lo stato e il lancio dopo riparte da lì. Riprendendo un addestramento a metà riparte da zero solo la memoria dell'ottimizzatore: il risultato è molto simile a quello di un giro unico, non identico.
+- **Che cosa torna.** Le parti `cadenza-N` pronte per i video, il file intero e le frasi da ascoltare, questi ultimi chiusi con un certificato la cui chiave non è né qui né in K-Hub. Quale versione usare lo decide l'ascolto.
+- **Che cosa si vede qui.** Solo il numero di giri e di voci provate: mai testi, misure o messaggi dei programmi.
+- **Kaggle non è collegato.** La sessione non dipende da Colab, ma il passaggio della chiave su Kaggle richiede un lancio diviso in più lavori, come in `avatar.yml`.
+
 ### Avatar
 
 Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sintetica. Va solo nel cerchio dei video lunghi. La crea `avatar.yml`, il calcolo lo fa una sessione gratuita di Kaggle o di Google Colab.
@@ -173,6 +182,11 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 - `colab-accesso.js` (accesso ristretto, dal PC), `colab-gettone.js` (controllo dei permessi), `colab-prova.js`, `colab-misura.py` e `colab-lavoro.py` (prova di Google Colab).
 - Prove: `prova.js` e `prova-montaggio.js`, con volto, rete e Kaggle finti (`finto/`).
 
+**`cadenza/`: addestramento della cadenza**
+
+- `parti.js` (dati cifrati, dal PC), `addestra.js` (il lancio), `sessione.py` (il calcolo), `limiti.json` (tempi, memoria e misure), `pacchetti.py` e `pacchetti.json` (versioni fisse).
+- Prove: `prova.js`, con Drive, rete e Colab finti e la sessione vera senza modelli (`finto/`).
+
 **`tutorial/`: audio dei video lunghi**
 
 - Voce, mix con la musica, riparazione delle frasi venute male e misure sul suono (script Python e shell). Una frase capita male solo con la musica sotto si rilegge altre due volte prima di essere bocciata, con la stessa soglia.
@@ -184,6 +198,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 | `video.yml` | Reel, storia, varianti e video del sito |
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
 | `avatar.yml` | Una frase con il volto, calcolata su Kaggle o su Colab. Su push e PR solo le prove |
+| `cadenza.yml` | Addestra la cadenza della voce su Colab, con ripresa. Su push e PR solo le prove |
 | `prova-colab.yml` | A mano: misura se Google Colab gratuito può fare da riserva a Kaggle |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
 | `taratura.yml` | Affina la pronuncia delle parole difficili, con la stessa voce che poi le dice nei video (il metodo nuovo se i dati hanno `metodo: 5`) |
@@ -231,6 +246,7 @@ node video/adattamento.js --prova
 python video/cadenza.py --prova
 node avatar/prova.js             # alcuni minuti
 node avatar/prova-colab.js
+node cadenza/prova.js            # alcuni minuti, serve numpy
 ```
 
 Le prove che disegnano o montano davvero chiedono anche:
