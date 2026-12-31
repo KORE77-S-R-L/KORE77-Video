@@ -27,7 +27,8 @@ function dati(D) {
   for (const [src, n, voce] of [['alfa', 38, 'it+m3'], ['beta', 4, 'it+m3']]) for (let i = 0; i < n; i++) { const nome = `${src}-${String(i).padStart(2, '0')}`, t = frase(i + (src === 'beta' ? 40 : 0)); R.push({ n: nome, s: dillo(t, voce, 150 + i % 3 * 8, path.join(D, 'pezzi', nome + '.flac')), g: t, t }); }
   dillo(frase(3) + ' ' + frase(4), 'it+m3', 155, path.join(D, 'rif', 'N.wav')); const s = (n, x) => fs.writeFileSync(path.join(D, n), JSON.stringify(x)), corta = 'Ogni mese la casa cambia una cosa.', due = 'Il cliente usa la risposta che desidera.', ss = t => t.replace(/([aeiou])s(?=[aeiou])/g, '$1ss');
   s('rif/trascrizioni.json', R); s('rif/frasi.json', { sviluppo: [], esame: [[corta, ss(corta)], [due, ss(due)]] }); s('fonti.json', { fuori: ['beta'], vere: [['alfa', 2]], centro: ['beta'] });
-  fs.writeFileSync(path.join(D, 'fono/voce5.py'), fs.readFileSync(path.join(__dirname, '../video/voce5.py'))); fs.writeFileSync(path.join(D, 'fono/anass.py'), testo('finto/anass.py'));
+  // come nei dati veri: con numpy 2 l'indice dell'allineamento va riportato a intero
+  fs.writeFileSync(path.join(D, 'fono/voce5.py'), testo('../video/voce5.py').replace('k -= B[t, k]', 'k -= int(B[t, k])')); fs.writeFileSync(path.join(D, 'fono/anass.py'), testo('finto/anass.py'));
   fai('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', W + '/casa.key', '-out', path.join(D, 'uscita.pem'), '-days', '2', '-subj', '/CN=casa');
   fai('tar', '-C', D, '-cf', W + '/dati.tar', 'pezzi', 'rif', 'fono', 'fonti.json', 'uscita.pem'); console.log(`voce di sintesi: ${R.length} pezzi, da ${Math.min(...R.map(q => q.s)).toFixed(1)} a ${Math.max(...R.map(q => q.s)).toFixed(1)} s`);
 }
