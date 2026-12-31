@@ -1,11 +1,12 @@
 /** mercati (31/12): il prezzo base parte dalla fonte, il livello intermedio applica la regola di ogni mercato e i prezzi finali sono diversi, con la regola scritta accanto.
- *  Solo nei video lunghi (16:9): la usa lungo/schermi.js, i reel non la conoscono. Il conto deve tornare: base piu regola = prezzo, al massimo un euro di arrotondamento.
+ *  Solo nei video lunghi (16:9): la usa lungo/schermi.js, i reel non la conoscono. Il conto deve tornare: base piu regola = prezzo, con mezzo euro di arrotondamento se il prezzo e intero e un centesimo se ha i decimali. Stesso controllo in K-Hub (_yscMercati_).
  *  { esempio, fonte, base, centro, mercati: [[nome 12, regola 11, prezzo 7]] 2 o 3, nota (facoltativa) }. tempi: base, regole, prezzi, nota. */
 'use strict';
 const { tempi, esempio } = require('../../video/scene/disegni/tempi.js');
 const { entro, stringhe, vera } = require('../../video/scene/disegni/spazio.js');
-const PIENO = /^(prezzo base|nessuna|listino)$/i;
-const num = s => { const m = String(s).replace(/\s/g, '').match(/^([+-]?)(\d{1,4}(?:[.,]\d{1,2})?)(€|%)$/); return m ? { v: (m[1] === '-' ? -1 : 1) * Number(m[2].replace(',', '.')), segno: m[1], pc: m[3] === '%' } : null; };
+const PIENO = /^prezzo base$/i;
+// 1.250 € e 1250 € sono lo stesso prezzo: il punto e solo delle migliaia, i decimali vogliono la virgola
+const num = s => { const m = String(s).replace(/\s/g, '').match(/^([+-]?)(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)(€|%)$/); return m ? { v: (m[1] === '-' ? -1 : 1) * Number(m[2].replace(/\./g, '').replace(',', '.')), segno: m[1], pc: m[3] === '%', cent: m[2].includes(',') } : null; };
 /** Prezzo che esce dalla regola; null se la regola non e un conto (+ 10 €, - 5%, prezzo base). */
 function conto(base, regola) {
   const b = num(base); if (!b || b.pc || b.segno) return null; if (PIENO.test(String(regola).trim())) return b.v;
@@ -17,8 +18,8 @@ module.exports = {
     esempio(s, ko); if (s.larga !== true) ko.push('mercati solo nei video lunghi');
     t('fonte', 14); t('base', 7); t('centro', 20); if (s.nota != null) t('nota', 40);
     if (!Array.isArray(s.mercati) || s.mercati.length < 2 || s.mercati.length > 3 || !s.mercati.every(v => stringhe(v, [12, 11, 7]))) { ko.push('2 o 3 mercati [nome 12, regola 11, prezzo 7]'); return; }
-    s.mercati.forEach(v => { const c = conto(s.base, v[1]), p = num(v[2]); if (c == null) ko.push(`regola "${v[1]}" non e un conto`); else if (!p || p.pc || Math.abs(p.v - c) > 1) ko.push(`${v[0]}: con la regola il prezzo e ${Math.round(c)} €`); });
-    if (new Set(s.mercati.map(v => v[2])).size < 2) ko.push('i mercati hanno tutti lo stesso prezzo');
+    s.mercati.forEach(v => { const c = conto(s.base, v[1]), p = num(v[2]); if (c == null) ko.push(`regola "${v[1]}" non e un conto`); else if (!p || p.pc || p.segno || Math.abs(p.v - c) > (p.cent ? 0.01 : 0.5) + 1e-6) ko.push(`${v[0]}: con la regola il prezzo e ${String(Math.round(c * 100) / 100).replace('.', ',')} €`); else if (!PIENO.test(String(v[1]).trim()) && Math.abs(p.v - num(s.base).v) < 0.005) ko.push(`${v[0]}: la regola ${v[1]} lascia il prezzo uguale alla base`); });
+    if (new Set(s.mercati.map(v => (num(v[2]) || {}).v)).size < 2) ko.push('i mercati hanno tutti lo stesso prezzo');
   },
   disegna(c, s) {
     const { id, b, C, box, tw, to, esc, r2 } = c, quando = tempi(c, s), n = s.mercati.length, hn = s.nota ? 76 : 0, H = b.h - (hn ? hn + 18 : 0), gap = 18, h = (H - gap * (n - 1)) / n, fw = Math.round(b.w * 0.2), cw = Math.round(b.w * 0.25), mw = Math.round(b.w * 0.42), cx = b.x + fw + Math.round(b.w * 0.04), mx = b.x + b.w - mw, L = mx - cx - cw, ym = b.y + H / 2, hf = 240;

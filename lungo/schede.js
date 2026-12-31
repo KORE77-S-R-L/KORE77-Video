@@ -184,11 +184,12 @@ function allinea(cop, i, s) {
   return { t: adatta(centro, 300, 44, 24, 1, MX), c: adatta(centro, 550, 104, 40, 1, MX), n: adatta(centro, 420, 88, 40, 1, MX), v: insieme(l, 420, 88, 40, 1, MX) };
 }
 
-/** Il titolo a tutto schermo si legge in un colpo (31/12): se e lungo e fatto di due parti resta la tesi, quella dopo i due punti o la virgola. */
+/** Il titolo a tutto schermo si legge in un colpo (31/12): se e lungo e fatto di due parti resta la tesi, quella dopo i due punti. Mai un taglio
+ *  su virgola, punto o domanda, e mai se la seconda parte da sola dipende dalla prima (quando, come, perche...): il senso cambierebbe. */
 function titoloBreve(t) {
   t = String(t || '').trim(); if (t.length <= 44) return t;
-  const m = t.match(/^(.{4,}?)\s*[:,.?]\s+(.{12,})$/); if (!m) return t;
-  const x = m[2].length <= 52 ? m[2] : m[1].length >= 12 ? m[1] : t; return x.charAt(0).toUpperCase() + x.slice(1);
+  const m = t.match(/^(.{4,}?)\s*:\s+(.{12,})$/); if (!m || m[2].length > 52 || /^(quando|come|perch[eé]|cosa|che|chi|dove|quanto|quale|quali|ma|e|o|se|anche|non|senza|con|meglio)(?![a-zà-ù])/i.test(m[2])) return t;
+  const x = m[2]; return x.charAt(0).toUpperCase() + x.slice(1);
 }
 
 const SCHEDE = {
@@ -276,7 +277,8 @@ const SCHEDE = {
       c.set(`#${id}-p${j}`, { opacity: 1 }, x); if (n) c.da(`#${id}-p${j}`, { y: 80 }, { y: 0, duration: 0.4, ease: 'power4.out' }, x);
       righe[j].forEach((_, q) => c.da(`.${id}-l${j}-${q}`, { x: 240, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, x + 0.12 + q * Math.min(0.5, Math.max(0.12, (u - x) / 6), (Math.min(u, fin) - x - 0.9) / 2)));
       const righeV = righe[j].length, via0 = n < T.length - 1 ? T[n + 1].t : c.fine - 1; c.tratti().forEach(([p, z]) => { for (let y = Math.max(x + 1.6, p + 0.2), m = 0; y + 1.5 < Math.min(z, via0); y += 1.7, m++) c.da(`.${id}-lg${j}-${m % righeV}`, { xPercent: 0 }, { xPercent: 612, duration: 1.5, ease: 'none', immediateRender: false }, y); });   // una riga per volta
-      if (n < T.length - 1) { const via = T[n + 1].t; c.set(`#${id}-p${j}`, { opacity: 0 }, via); c.to(`#${id}-a${j}`, { opacity: 0, duration: 0.1 }, via); }   // resta aperta finche non si apre l altra else righe[j].forEach((_, q) => c.deve.push(`.${id}-l${j}-${q}`));
+      if (n < T.length - 1) { const via = T[n + 1].t; c.set(`#${id}-p${j}`, { opacity: 0 }, via); c.to(`#${id}-a${j}`, { opacity: 0, duration: 0.1 }, via); }
+      else righe[j].forEach((_, q) => c.deve.push(`.${id}-l${j}-${q}`));   // resta aperta finche non si apre l altra; quelle dell ultima devono essere intere alla fine
     });
     c.cursore(T.slice(1).map(({ j, t: x }) => [x, MARGINI.x0 + 492, y0 + cor + 20 + j * h + h * 0.62]), null);   // a destra dei nomi, che arrivano a 488: mai sopra una parola (30/12)
   },
@@ -473,6 +475,8 @@ function prova() {
   ok('una voce coperta da una ripresa si accende quando torna a vedersi', () => { const F = [{ start: 10, dur: 5 }, { start: 16, dur: 5 }], c = contesto('k1', 1, { frasi: ['Il sito costa meno', 'Vince il sito, non il listino'] }, { start: 10 }, F, 24, [], es, [[10, 15.5]]); assert(c.momenti(['Sito', 'Listino'])[0] > 16); });
   ok('sotto una ripresa la scena finisce ferma', () => { const s = es.scene[0], F = s.frasi.map((_, j) => ({ start: 10 + j * 5, dur: 4.5 })), g = coperti => { const tl = []; scena({ s, i: 1, sc: { start: 10 }, F, fine: 32, cop: es, tl, coperti }); return tl.some(x => x.includes('"#k1-k"') && x.includes('-230')); }; assert(g([]) && !g([[32, 36]]) && !g([[28, 33]])); });
   ok('titolo a tutto schermo breve: la tesi, mai una frase tagliata', () => { assert.strictEqual(titoloBreve('Shopify Plus e gestionale: prezzi multimercato in un solo punto'), 'Prezzi multimercato in un solo punto'); assert.strictEqual(titoloBreve('Il prezzo giusto'), 'Il prezzo giusto'); const l = 'Un titolo lungo senza nessuna pausa dentro che resta intero come era'; assert.strictEqual(titoloBreve(l), l); });
+  ok('titolo breve: mai un taglio che cambia il senso', () => ['Prezzi, sconti e promozioni per ogni mercato in Europa', 'Magento, addio: quando conviene davvero cambiare piattaforma', 'Quanto costa un ecommerce? Dipende da chi lo segue ogni giorno', 'Shopify Plus: come si gestiscono i prezzi di tanti mercati'].forEach(t => assert.strictEqual(titoloBreve(t), t)));
+  ok('colonne: le righe dell ultima colonna sono controllate alla fine', () => { const i = es.scene.findIndex(x => x.tipo === 'colonne'), s = es.scene[i], F = s.frasi.map((_, j) => ({ start: 10 + j * 6, dur: 5.5 })), tl = [], c = contesto('k1', 1, s, { start: 10 }, F, 10 + s.frasi.length * 6 + 1, tl, es, []); SCHEDE.colonne(c); const u = s.colonne.length - 1, n = s.colonne[u].length - 1; assert.ok(n > 0); assert.deepStrictEqual(c.deve.filter(x => x.startsWith('.k1-l' + u + '-')).length, n, c.deve.join()); assert.deepStrictEqual(incompiuta(c, tl), []); c.to(c.deve[c.deve.length - 1], { opacity: 0.4, duration: 0.1 }, 15 + s.frasi.length * 6 - 5); assert.ok(/non intera alla fine/.test(incompiuta(c, tl).join())); });
   ok('chiusura: nome, invito, indirizzo grande, tutti i capitoli, e resta fino all ultimo fotogramma', () => { const cop = Object.assign({}, es, { scene: ['Uno', 'Due', 'Tre', 'Quattro', 'Cinque'].map(titolo => ({ tipo: 'capitolo', titolo })).concat({ tipo: 'finale', frasi: ['a b'] }) }), tl = [], r = scena({ s: cop.scene[5], i: 5, sc: { start: 10 }, F: [{ start: 10, dur: 4 }], fine: 21.5, cop, tl, ultima: true });
     ['kore77.com', 'hello@kore77.com', 'Scrivici', 'Cinque', 'assets/logo.png', 'canale KORE77'].forEach(x => assert(r.html.includes(x), x)); const via = tl.filter(x => /opacity":0[,}]/.test(x.replace(/^tl.fromTo\([^{]*\{[^}]*\}/, ''))); assert(via.every(x => x.includes('-ca"')), via.join()); });
   ok('voci accanto: mai due volte lo stesso disegno', () => { const l = iconeDi(['K-Orchestrator', 'Gestionale: dati di base', 'Shopify Plus: vetrina', 'Prodotti', 'Prezzi', 'Giacenze', 'Ordini']); assert.strictEqual(new Set(l).size, 7, l.join()); assert(l[0] !== l[1]); });
