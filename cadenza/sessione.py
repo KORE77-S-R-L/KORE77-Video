@@ -81,15 +81,22 @@ def apri():
     for f in pp: h.update(open(f,'rb').read())
     if not pp or h.hexdigest()!=CFG['impronta']: raise Fermo('ingresso assente o diverso dal previsto')
     aperto=True; os.makedirs(IN,exist_ok=True); os.makedirs(FIN,exist_ok=True); os.makedirs(O,exist_ok=True)
-    r(f'cat {B}/input/ingresso-* | openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:{K}/i | tar -xf - -C {L}; tar -xf {L}/dati.tar -C {IN}; rm {L}/dati.tar; if [ -f {L}/stato.tar ]; then tar -xf {L}/stato.tar -C {FIN}; rm {L}/stato.tar; fi')
+    r(f'cat {B}/input/ingresso-* | openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -pass file:{K}/i | tar -xf - -C {L}')
+    da=hashlib.sha256(open(L+'/dati.tar','rb').read()+json.dumps(CFG['lora'],sort_keys=True).encode()).hexdigest()
+    r(f'tar -xf {L}/dati.tar -C {IN}; rm {L}/dati.tar; if [ -f {L}/stato.tar ]; then tar -xf {L}/stato.tar -C {FIN}; rm {L}/stato.tar; fi')
     os.remove(K+'/i'); [os.remove(f) for f in pp]
-    if os.path.exists(FIN+'/stato.json'): ST.update(json.load(open(FIN+'/stato.json')))
-    dico('ingresso aperto'); 
+    dico('ingresso aperto'); S=json.load(open(FIN+'/stato.json')) if os.path.exists(FIN+'/stato.json') else None
+    if S and S.get('da')==da: ST.update(S)
+    elif S: shutil.rmtree(FIN); os.makedirs(FIN); dico('il lavoro di prima è di altri dati, si riparte da zero')   # mai pesi e misure di due materiali insieme
+    ST['da']=da
     if ST['giro'] or ST['fatti']: dico(f"ripresa: giri fatti {ST['giro']}, voci provate {len(ST['fatti'])}")
-ST=dict(v=1,fase='dati',giro=0,per=[],fatti=[],scelta=None); GEN=0
+ST=dict(v=1,fase='dati',giro=0,per=[],fatti=[],scelta=None,presa=0,da=''); GEN=0   # da: impronta di dati e misure dell'addestramento; presa: secondi per una presa
 def chiudi():
     """Tutto il lavoro fatto, cifrato e in pezzi da 16 MB, con un nome nuovo ogni volta: chi scarica non trova mai un file a metà. Restano gli ultimi due."""
-    global GEN; GEN+=1; n=f'{O}/u{GEN}'; json.dump(ST,open(FIN+'/stato.json','w')); open(K+'/u.pem','w').write(PUBBLICA)
+    global GEN
+    try: t=json.dumps(ST,allow_nan=False)
+    except ValueError: raise Fermo('la perdita non è un numero, vale il salvataggio di prima')
+    GEN+=1; n=f'{O}/u{GEN}'; open(FIN+'/stato.json','w').write(t); open(K+'/u.pem','w').write(PUBBLICA)
     r(f'openssl rand -hex 32 > {K}/u; tar -C {FIN} -cf - . | openssl enc -aes-256-cbc -pbkdf2 -md sha256 -pass file:{K}/u | split -b {CFG.get("pezzo",16777216)} -d -a 3 - {n}-; openssl pkeyutl -encrypt -pubin -inkey {K}/u.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in {K}/u -out {K}/u.key')
     pp=[dict(byte=os.path.getsize(f),sha256=hashlib.sha256(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob(n+'-*'))]
     json.dump(dict(chiave=base64.b64encode(open(K+'/u.key','rb').read()).decode(),pezzi=pp),open(n+'.json','w')); os.remove(K+'/u'); dico('uscita cifrata',GEN)
@@ -300,7 +307,7 @@ def finita5(y,testo,ss):
 def regola(q): return (q['err'],sum(s['son']>0 for s in q.get('s',[])),not(4.2<=(q.get('ritmo5') or 9)<=6.4),q.get('tono_esc') is None,-q['timbro'])
 def valuta(nome,frasi,prese,ss,ascolto=False):
     """genera e misura: frasi=[(id,testo,testo_ss,profilo vero o None)]. ascolto: la presa migliore di ogni frase resta da sentire, scelta con la stessa regola"""
-    import numpy as np,soundfile as sf; X=[];Y=[];Q=[]
+    import numpy as np,soundfile as sf; from scipy.signal import resample_poly as rp; X=[];Y=[];Q=[]
     for i,t,s_,v in frasi:
         for p in range(prese):
             w=parla(s_ if ss else t,IN+'/rif/N.wav',1000+p)
@@ -315,7 +322,7 @@ def valuta(nome,frasi,prese,ss,ascolto=False):
         q['vic']=vicino(v,pr) if v else None; q['timbro']=round(float(np.nan_to_num(TIM(x)@CEN)),3); q.update({a:b for a,b in pr.items() if a not in('V','f')})
     if ascolto:
         os.makedirs(FIN+'/esame',exist_ok=True)
-        for i,*_ in frasi: k=min((k for k,q in enumerate(Q) if q['i']==i),key=lambda k:regola(Q[k])); Q[k]['scelta']=True; sf.write(f'{FIN}/esame/{nome}-{i}-{Q[k]["p"]}.flac',Y[k],48000)
+        for i,*_ in frasi: k=min((k for k,q in enumerate(Q) if q['i']==i),key=lambda k:regola(Q[k])); Q[k]['scelta']=True; sf.write(f'{FIN}/esame/{nome}-{i}-{Q[k]["p"]}.flac',rp(Y[k],1,2),24000,subtype='PCM_16')   # la voce nasce a 24 kHz
     return Q
 def riassunto(Q):
     import numpy as np; me=lambda v:(lambda w:round(float(np.mean(w)),3) if w else None)([x for x in v if np.isfinite(x)]); m=lambda k:me([q[k] for q in Q if q.get(k) is not None]); S=[s for q in Q for s in q.get('s',[])]; vi=[q['vic'] for q in Q if q.get('vic')]; mv=lambda k:me([x[k] for x in vi if x[k] is not None])
@@ -324,27 +331,28 @@ def strumenti():
     global ORE,FON,TIM,CEN,FRASI,VERE; import numpy as np
     D=leggi_json(FIN+'/dati.json'); FRASI=leggi_json(IN+'/rif/frasi.json'); ORE=orecchio(); FON=fono(); TIM=impronta_(); VERE=[]
     ce=[f for s in leggi_json(IN+'/fonti.json')['centro'] for f in sorted(glob.glob(f'{IN}/pezzi/{s}-*.flac'))[::3]]; C=np.mean([TIM(carica16(f)) for f in ce],0); CEN=C/np.linalg.norm(C)
+    if not np.isfinite(CEN).all(): raise Fermo('la misura del timbro non è un numero')
     for q in D['vere']: x=pezzo(q['n']); p=profilo(x,q['testo'],FON); VERE.append((q['n'],q['testo'],q['ss'],p)); q['pr']={a:b for a,b in (p or {}).items() if a not in('V','f')}; q['timbro']=round(float(TIM(x)@CEN),3)
     salva_json('vere.json',D['vere'])
 def scegli(R,oggi,voci):
     """La più vicina a lui fra quelle che non perdono parole né timbro rispetto a oggi. Il secondo valore dice se almeno una passa."""
-    o=R[oggi]; V=[k for k in voci if R[k]['parole_sbagliate']<=o['parole_sbagliate']+.015 and (R[k]['timbro'] or 0)>=(o['timbro'] or 0)-.03]
+    o=R[oggi]; V=[k for k in voci if R[k]['come_lui_tono'] is not None and R[k]['parole_sbagliate']<=o['parole_sbagliate']+.015 and (R[k]['timbro'] or 0)>=(o['timbro'] or 0)-.03]
     return (max(V,key=lambda k:(R[k]['come_lui_tono'] or 0)+(R[k]['come_lui_tempi'] or 0)),True) if V else (voci[0],False)
-def giri(che,file,lista,fai):
+def giri(che,file,lista,fai,prese):
     """Una voce alla volta: quelle già fatte in un altro lancio si saltano, dopo ognuna si salva."""
-    T=leggi_json(f'{FIN}/{file}') if os.path.exists(f'{FIN}/{file}') else []; durata=CFG.get('stima_voce',600)
+    T=leggi_json(f'{FIN}/{file}') if os.path.exists(f'{FIN}/{file}') else []; durata=ST['presa']*prese or CFG.get('stima_voce',600)   # prese: quante per voce
     T=[q for q in T if f"{che} {q['c']}" in ST['fatti']]
     for k,(nome,p,f,ss) in enumerate(lista,1):
         if f'{che} {nome}' in ST['fatti']: continue
         tempo(durata*1.2); t=time.time()
         if p: metti(N_,leggi_lora(p))
-        forza(N_,f); T+=fai(nome,ss); salva_json(file,T); ST['fatti'].append(f'{che} {nome}'); durata=time.time()-t; dico(che,k,'di',len(lista)); chiudi()
+        forza(N_,f); T+=fai(nome,ss); salva_json(file,T); ST['fatti'].append(f'{che} {nome}'); durata=time.time()-t; ST['presa']=round(durata/prese,2); dico(che,k,'di',len(lista)); chiudi()
     return {k:riassunto([q for q in T if q['c']==k]) for k in dict.fromkeys(q['c'] for q in T)}
 def confronta():
     if ST['fase']!='confronto': return
     m,ps=punti(ST['passi_giro']); vs=CFG['vere_sviluppo']; sv=[(f'd{i}',a,b,None) for i,(a,b) in enumerate(FRASI['sviluppo'])]+VERE[:vs]
     lista=[('oggi-ss',0,0.,True),('oggi',0,0.,False)]+[(f'p{p}-f{f}'+('-ss' if ss else ''),p,f,ss) for p in ps for f in ((1.,.6) if p==m else (1.,)) for ss in ((False,True) if p==m else (False,))]
-    R=giri('confronto',"sviluppo.json",lista,lambda nome,ss:valuta(nome,sv,2,ss)); k,_=scegli(R,'oggi-ss',sorted((v[0] for v in lista[2:]),key=lambda k:not k.startswith(f'p{m}-'))); salva_json('riassunti.json',R)
+    R=giri('confronto',"sviluppo.json",lista,lambda nome,ss:valuta(nome,sv,2,ss),2*len(sv)); k,_=scegli(R,'oggi-ss',sorted((v[0] for v in lista[2:]),key=lambda k:not k.startswith(f'p{m}-'))); salva_json('riassunti.json',R)
     ST['punto']=int(k[1:].split('-')[0]); ST['fase']='esame'
     for p in ps:
         if p!=ST['punto']: os.remove(f'{FIN}/lora-{p}.pt')
@@ -353,7 +361,7 @@ def esame():
     """frasi mai viste: più prese a testa per la voce di oggi e per le nuove"""
     if ST['fase']!='esame': return
     p=ST['punto']; es=[(f'e{i}',a,b,None) for i,(a,b) in enumerate(FRASI['esame'])]+VERE[CFG['vere_sviluppo']:]; N={'nuova':(1.,False),'nuovass':(1.,True),'mezza':(.6,False),'mezzass':(.6,True)}
-    R=giri('esame','esame.json',[('oggi',p,0.,True)]+[(k,p,f,ss) for k,(f,ss) in N.items()],lambda nome,ss:valuta(nome,es,CFG['prese'],ss,True)); k,passa=scegli(R,'oggi',list(N)); salva_json('riassunti-esame.json',R)
+    R=giri('esame','esame.json',[('oggi',p,0.,True)]+[(k,p,f,ss) for k,(f,ss) in N.items()],lambda nome,ss:valuta(nome,es,CFG['prese'],ss,True),CFG['prese']*len(es)); k,passa=scegli(R,'oggi',list(N)); salva_json('riassunti-esame.json',R)
     ST['scelta']=dict(nome=k,forza=N[k][0],ss=N[k][1],passa=passa); ST['fase']='fine'; os.rename(f'{FIN}/lora-{p}.pt',FIN+'/lora.pt'); chiudi()
 esito='errore imprevisto'
 # ===== lavoro

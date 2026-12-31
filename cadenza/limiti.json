@@ -4,5 +4,6 @@
  "ram_minima": 1.0,
  "lora": { "rango": 16, "alfa": 32, "lr": 0.0001, "lotto": 8, "giri": 5 },
  "vere_sviluppo": 8,
- "prese": 6
+ "prese": 6,
+ "ascolto_mb": 40
 }

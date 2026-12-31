@@ -5,6 +5,7 @@ Torch e numpy restano quelli della macchina di Kaggle. La sessione installa solo
 import json, os, re, sys, urllib.request as U
 from pip._vendor.packaging.requirements import Requirement as Q
 from pip._vendor.packaging.utils import canonicalize_name as C, parse_wheel_filename as W
+from pip._vendor.packaging.specifiers import SpecifierSet
 from pip._vendor.packaging.version import Version as V, InvalidVersion
 try:
     from pip._vendor import truststore; truststore.inject_into_ssl()
@@ -23,6 +24,7 @@ def adatti(files):   # ruote per Linux x86_64 e Python 3.11-3.13
             m = re.match(r'(?:manylinux_2_(\d+)|manylinux(?:1|2010|2014)|linux)_x86_64$', t.platform)
             if t.platform != 'any' and not (m and int(m[1] or 0) <= 35): continue
             for p in PY:
+                if not SpecifierSet(f.get('requires_python') or '').contains(p + '.9'): continue   # una ruota py3 può chiedere un Python più nuovo
                 c = 'cp' + p.replace('.', ''); abi3 = t.abi == 'abi3' and re.match(r'cp3\d+$', t.interpreter) and int(t.interpreter[3:]) <= int(p[2:])
                 if t.interpreter in ('py3', 'py2.py3') or (t.interpreter == c and t.abi in (c, 'none')) or abi3: o.setdefault(p, set()).add(f['digests']['sha256'])
     return set().union(*o.values()) if set(o) == set(PY) else set()
@@ -58,6 +60,8 @@ def prova():
     tutti = m(b, lambda n: None); assert set(nomi(tutti)) <= set(b['pacchetti']) and len(nomi(tutti)) > 60 and all(re.fullmatch(r'[a-z0-9-]+==[\w.]+( --hash=sha256:[0-9a-f]{64})+', r) for r in tutti.splitlines())
     assert m(b, lambda n: b['pacchetti'][n]['v']) == '', 'macchina gia a posto: niente da installare'
     v = lambda n: '4.0.0' if n == 'transformers' else b['pacchetti'][n]['v']; assert nomi(m(b, v)) == ['transformers'], 'versione vecchia: solo quella'
+    w = lambda rp: [dict(packagetype='bdist_wheel', yanked=False, filename='x-1.0-py3-none-any.whl', digests=dict(sha256='a'), requires_python=rp)]
+    assert adatti(w(None)) == adatti(w('>=3.9')) == {'a'} and not adatti(w('>=3.13')), 'requires_python non guardato'
     print('pacchetti.py: prova ok,', len(b['pacchetti']), 'pacchetti')
 def scrivi(rad, file, chiave, valore):
     """Versioni e impronte di quelle radici e di tutto cio che serve loro (usata anche da cadenza/pacchetti.py)."""

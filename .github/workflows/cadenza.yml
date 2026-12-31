@@ -18,7 +18,9 @@ name: Cadenza della voce (addestramento)
 # Risposta: artefatto cadenza-<id> (1 giorno):
 #   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova: "mai" | "domani", salvo, fatto, spenta }
 #                   codice: ok, avanti (a metà, si riprende), dati, configurazione, ingresso, colab, calcolo, consegna, annullato, errore
-#                   salvo: nel Drive c'è un lavoro nuovo, anche con esito ko. fatto: { fase, giri, voci } e, alla fine, { passa, forza, ss }
+#                   salvo: nel Drive c'è un lavoro nuovo, anche con esito ko. fatto: { fase, giri, voci } e, alla fine, { passa, forza, ss, ascolto }
+#                   ascolto: "tutto", "ridotto" (voce di oggi e scelta), "misure" o "no": le parti cadenza-N tornano sempre
+#                   colab con salvo false: la scheda non è mai partita (negata, occupata, conto), non è un tentativo di calcolo
 #   foglietto.json  se è arrivato qualcosa nel Drive, come per gli altri video
 # L'artefatto può mancare: lancio annullato in coda o macchina di GitHub persa. Allora vale annullato e lo stato di prima resta buono.
 # Stesso gruppo dei lanci dell'avatar: mai due T4 insieme. K-Hub lancia solo se nessuna clip è in corso o in attesa.

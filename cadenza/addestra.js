@@ -15,7 +15,7 @@ const RIPROVA = { ok: 'mai', avanti: 'domani', dati: 'mai', configurazione: 'mai
 const MOTIVI = { ok: 'Addestramento finito: resta da ascoltare.', avanti: 'Addestramento a metà: il lavoro fatto è salvo e si riprende da lì.', dati: 'I dati del lancio non sono validi.', configurazione: 'Manca un segreto o non è accettato.', ingresso: 'I dati cifrati non sono arrivati o non si aprono.', colab: 'Colab non ha fatto il calcolo.', calcolo: 'Il calcolo non è riuscito.', consegna: 'I file non sono arrivati nel Drive privato.', annullato: 'Il lancio è stato annullato.', errore: 'Errore imprevisto.' };
 class No extends Error { constructor(codice, m) { super(m || MOTIVI[codice]); this.codice = codice; } }
 /** Righe della sessione che possono stare nel log pubblico: solo frasi nostre e numeri di giri e voci, mai misure, testi o errori dei programmi. */
-const SICURE = /^\[ *\d+s\] (programmi pronti|modelli pronti|certificato di questa sessione|chiave ricevuta|aspetto la chiave|ingresso aperto$|ripresa: giri fatti \d+, voci provate \d+$|dati pronti$|giro \d+ di \d+$|(confronto|esame) \d+ di \d+$|uscita cifrata \d+$|guasto alle righe[ \d]*$|FINE: [a-zà-ù' ,]+[A-Za-z]*$)|^\[installa\]/;
+const SICURE = /^\[ *\d+s\] (programmi pronti|modelli pronti|certificato di questa sessione|chiave ricevuta|aspetto la chiave|ingresso aperto$|ripresa: giri fatti \d+, voci provate \d+$|il lavoro di prima è di altri dati, si riparte da zero$|dati pronti$|giro \d+ di \d+$|(confronto|esame) \d+ di \d+$|uscita cifrata \d+$|guasto alle righe[ \d]*$|FINE: [a-zà-ù' ,]+[A-Za-z]*$)|^\[installa\]/;
 
 function richiesta() { const d = consegna.datiEvento(); if (!d || !ID.test(String(d.id || ''))) throw new No('dati'); return d; }
 async function ingresso(casa) {
@@ -50,6 +50,12 @@ async function calcola(casa, E) {
   let ultimo = 0, preso = 0; const prendi = r => { const m = /uscita cifrata (\d+)/.exec(r || ''); if (m) ultimo = Number(m[1]); if (ultimo > preso && porta(casa, ultimo)) { preso = ultimo; console.log('lavoro fatto fin qui al sicuro, ancora cifrato'); } };
   E.sicure = SICURE; try { await C.calcola(T, k, sigla, LIMITI.minuti, E, prendi); } finally { prendi(); }   // se la macchina c'è ancora, l'ultimo salvataggio rimasto indietro
 }
+/** Frasi e misure da ascoltare sotto il massimo (un file più grande K-Hub non lo ritira): tutte le voci, poi solo quella di oggi e la scelta, poi le sole misure. */
+function ascolto(W, scelta, max) {
+  const E = path.join(W, 'esame'), via = tieni => { for (const f of fs.existsSync(E) ? fs.readdirSync(E) : []) if (!tieni.some(n => f.startsWith(n + '-'))) fs.rmSync(path.join(E, f)); };
+  for (const [come, tieni] of [['tutto', null], ['ridotto', ['oggi', scelta]], ['misure', []]]) { if (tieni) via(tieni); const a = spawnSync('tar', ['-cf', '-', '.'], { cwd: W, maxBuffer: 1 << 29 }); if (a.status === 0 && a.stdout.length <= max) return [come, a.stdout]; }
+  return ['no', null];
+}
 /** Dall'ultimo salvataggio: a metà, lo stato in parti per ripartire; finito, la cadenza pronta per i montaggi più ascolto e file intero, chiusi per il PC di Dino. */
 function prepara(casa, fuori) {
   const s = path.join(casa, 'salvo'); if (!fs.existsSync(path.join(s, 'u.enc'))) return null; const W = path.join(casa, 'a'); fs.rmSync(W, { recursive: true, force: true }); fs.mkdirSync(W, { recursive: true, mode: 0o700 }); fs.mkdirSync(fuori, { recursive: true });
@@ -62,8 +68,11 @@ function prepara(casa, fuori) {
     const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'video', 'adattamento.js'), 'prepara', path.join(W, 'lora.pt'), pem, dc, 'rango=' + LIMITI.lora.rango, 'alfa=' + LIMITI.lora.alfa, 'forza=' + c.forza, 'ss=' + (c.ss ? 'si' : 'no')], { encoding: 'utf8' }); if (r.status !== 0) throw new Error('parti');
     for (const f of fs.readdirSync(dc)) fs.copyFileSync(path.join(dc, f), path.join(fuori, f));
     const chiuso = (b, f) => { const q = spawnSync('openssl', ['cms', '-encrypt', '-aes-256-cbc', '-binary', '-outform', 'DER', '-recip', path.join(casa, 'uscita.pem'), '-keyopt', 'rsa_padding_mode:oaep', '-out', path.join(fuori, f)], { input: b }); if (q.status !== 0) throw new Error('cms'); };
-    chiuso(fs.readFileSync(path.join(W, 'lora.pt')), 'lora.cms'); fs.rmSync(path.join(W, 'lora.pt')); const a = spawnSync('tar', ['-cf', '-', '.'], { cwd: W, maxBuffer: 1 << 28 }); if (a.status !== 0) throw new Error('tar'); chiuso(a.stdout, 'ascolto.cms');
-    return { fase: 'fine', giri: S.giro, voci: S.fatti.length, passa: c.passa === true, forza: c.forza, ss: c.ss === true };
+    // da qui le parti per i video ci sono: quello che resta è in più e non deve mai farle scartare
+    const max = Number(process.env.ASCOLTO_MAX) || LIMITI.ascolto_mb * 1024 * 1024, forse = (b, f) => { try { if (b.length > max) return false; chiuso(b, f); return true; } catch (e) { fs.rmSync(path.join(fuori, f), { force: true }); return false; } };
+    if (!forse(fs.readFileSync(path.join(W, 'lora.pt')), 'lora.cms')) console.log('file intero non preparato'); fs.rmSync(path.join(W, 'lora.pt'));
+    let [come, a] = ascolto(W, c.nome, max); if (a && !forse(a, 'ascolto.cms')) come = 'no'; console.log('ascolto: ' + come);
+    return { fase: 'fine', giri: S.giro, voci: S.fatti.length, passa: c.passa === true, forza: c.forza, ss: c.ss === true, ascolto: come };
   } catch (e) { fs.rmSync(fuori, { recursive: true, force: true }); throw new No('consegna', 'L\'ultimo salvataggio non si apre o non si prepara (' + (/^(chiuso|tar|parti|cms)$/.test(e.message) ? e.message : e.name) + ').'); } finally { fs.rmSync(W, { recursive: true, force: true }); }
 }
 /** Esito unico: vale quello che è arrivato nel Drive, poi il primo passo che si è fermato. */
@@ -77,7 +86,7 @@ function esito(x) {
   if (!RIPROVA[codice]) codice = come('ingresso') ? 'errore' : 'annullato';
   return { v: 1, id: o('ingresso').id || 'senza-id', run: process.env.GITHUB_RUN_ID || '', esito: codice === 'ok' ? 'ok' : 'ko', codice, motivo: (motivo || MOTIVI[codice]).slice(0, 300), riprova: RIPROVA[codice], salvo: dopo, fatto: dopo ? f : null, spenta: !come('spegni') || come('spegni') === 'skipped' || o('spegni').spenta === 'true' };
 }
-module.exports = { SICURE, esito, prepara, porta };
+module.exports = { SICURE, esito, prepara, porta, ascolto };
 if (require.main === module) (async () => {
   const [c, a, b] = process.argv.slice(2), E = {}, ferma = (codice, motivo) => { out({ codice, motivo }); console.log('FERMO: ' + motivo); process.exitCode = 1; };
   try {
