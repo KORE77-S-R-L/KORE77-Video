@@ -168,13 +168,18 @@ def frasi(cop):
     return out
 
 
+def soglia_scatto(cop):
+    """23/12, audit: in 5 minuti la soglia dei reel (30) lascia passare per caso prese al bordo; nei video lunghi una presa con lo scatto
+    oltre 25 si rifa (stessa misura V.scatto). Voce nuova: 28, come SCATTO_PRESA del mix; 25 resta la mira (voce5_lungo.SCATTO_MIRA): fra 25 e 28
+    la presa vale solo se non ce n e una migliore (31/12: una frase su 48 ferma il video 52861942901; 2 delle 9 prese approvate stanno a 25,1)."""
+    return float(os.environ.get('SCATTO_VOCE') or (28 if cop.get('metodo') == 5 else 25))
+
+
 def main(cop_f, parte, parti, rif, uscita):
     cop = json.load(open(cop_f, encoding='utf-8'))
     V.dati_voce({'diz': cop.get('diz', []), 'dino': cop.get('dino', [])})   # 24/12: il dizionario del copione sostituisce quello di voce.py (scelte di Dino escluse), come nei reel
     V.DIZ.sort(key=lambda x: -len(x[0]))
-    # 23/12, audit: in 5 minuti la soglia dei reel (30) lascia passare per caso prese al bordo; nei video lunghi una presa con lo scatto
-    # oltre 25 si rifa (stessa misura V.scatto). Solo questo processo: i reel restano a 30.
-    V.SCATTO_MAX = float(os.environ.get('SCATTO_VOCE', '25'))
+    V.SCATTO_MAX = soglia_scatto(cop)   # solo questo processo: i reel restano a 30
     tutte = frasi(cop)
     if cop.get('metodo') == 5:   # voce nuova (29/12), solo se i dati di K-Hub la chiedono: lungo/prepara.js
         import voce5_lungo; return voce5_lungo.main(cop, tutte, parte, parti, rif, uscita)

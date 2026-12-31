@@ -140,7 +140,7 @@ jobs:
           node --check lungo/palco.js; node lungo/palco.js prova
           node --check lungo/prepara.js; node --check lungo/montaggio.js; node --check lungo/mostra.js; node --check lungo/controllo.js
           node tutorial/controlla_catene.js --prova; node tutorial/controlla_catene.js .github/workflows/video-lungo.yml   # && a meta passo (24/12)
-          # scatto a 25 solo nei video lunghi (23/12, audit): il processo dei reel resta a 30 e solo voce_tutorial.py lo cambia
+          # scatto a 25 (28 con la voce nuova) solo nei video lunghi (23/12, audit): il processo dei reel resta a 30 e solo voce_tutorial.py lo cambia
           python3 -c "import sys; sys.path.insert(0, 'video'); import voce as V; assert V.SCATTO_MAX == 30.0, V.SCATTO_MAX"
           test "$(grep -rlE 'SCATTO_MAX *= ' video tutorial lungo | sort | tr '\n' ' ')" = 'tutorial/voce_tutorial.py video/voce.py '
           python3 -c "import ast; [ast.parse(open(f).read()) for f in ('tutorial/voce_tutorial.py', 'tutorial/controllo_mix.py', 'tutorial/audio.py', 'tutorial/misura_tutorial.py', 'tutorial/sotto_musica.py', 'tutorial/giunture.py')]"

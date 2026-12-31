@@ -6,8 +6,8 @@ Ogni lavoro della matrice prende un pezzo di frasi vicine (pezzi), non una ogni 
 scelgono ascoltando tutte e due le frasi. Timbro, tono e ritmo restano uguali fra i pezzi perche ogni lavoro misura contro lo stesso
 riferimento, mai contro le frasi degli altri: somiglianza, tono di base entro TONO_ST semitoni dal riferimento, sillabe al secondo di voce5.py.
 
-Una presa vale se passa le regole di voce5.py e tutte quelle di oggi dei video lunghi (scatto 25, tratto piatto, fondo, rilettura della finale,
-parole che cambiano il senso, fine della presa): nessuna soglia cambia. Fra le prese valide migliori() sceglie la serie con le giunture piu
+Una presa vale se passa le regole di voce5.py e tutte quelle di oggi dei video lunghi (tratto piatto, fondo, rilettura della finale, parole che
+cambiano il senso, fine della presa) con le stesse soglie; solo lo scatto passa da 25 a 28 (voce_tutorial.soglia_scatto), con 25 come mira. Fra le prese valide migliori() sceglie la serie con le giunture piu
 morbide. Una frase senza nessuna presa valida ferma la parte e va fra le non capite, con il motivo, come con la voce di sempre.
 Nel log solo numeri (repository pubblico).        python tutorial/voce5_lungo.py --prova
 """
@@ -16,6 +16,7 @@ sys.path.insert(0, 'video'); sys.path.insert(0, os.path.dirname(os.path.abspath(
 import voce as V
 import voce_tutorial as VT
 
+SCATTO_MIRA = 25.0                    # oltre si riprova come per ogni misura non giusta; fino a V.SCATTO_MAX la presa vale, misurata anche come nel mix
 TONO_ST = 3.0                         # tono di base di una frase contro quello del riferimento: oltre si riprova, da solo non boccia
 MINUTI, MINUTI_FINE = 52, 62          # dall avvio: ultima presa per migliorare; oltre MINUTI_FINE nemmeno per chi non ha una presa valida
 MINUTI_RIPARA = 35                    # riparazione nel lavoro audio (al massimo 4 frasi)
@@ -139,7 +140,11 @@ def abbassa_pause(f, db):
 def completa(cop, wm, r, i, testo, base, durate, sotto):
     """Aggiunge a una presa di voce5 le regole dei video lunghi. r['perche'] dice la prima che non passa."""
     import controllo_mix as CM, senso as SE, sotto_musica as SM, giunture as G, numpy as np, librosa, soundfile as sf
-    f = r['f']; r['perche'] = '' if r['valida'] else 'voce5'
+    f = r['f']
+    if r['scatto'] > SCATTO_MIRA:
+        r['manca'].append('scatto')
+        if r['valida'] and scatto_mix(r, CM.scatti_presa(f)['corpo'][0], CM.SCATTO_PRESA): r['valida'] = False
+    r['perche'] = '' if r['valida'] else 'voce5'
     fo = VT.fondo_presa(f); r['pause'] = 0
     if fo > VT.FONDO_MAX and r['valida']:
         shutil.copyfile(f, f + '.intera')
@@ -161,6 +166,12 @@ def completa(cop, wm, r, i, testo, base, durate, sotto):
     if abs(r['tono']) > TONO_ST: r['manca'].append('tono')
     if r['riletta'] is not None and r['riletta'] < VT.RV_COMODO: r['manca'].append('riletta')
     r['valida'] = not r['perche']; r['buona'] = r['valida'] and not r['manca']; return r
+
+
+def scatto_mix(r, x, limite):
+    """Scatto della presa posata nel mix (due posizioni, la peggiore): oltre il limite la presa non vale e il motivo resta uno scatto."""
+    if x <= limite: return False
+    r['scatto'] = max(r['scatto'], x, V.SCATTO_MAX + .1); return True
 
 
 def motivo(r, sbagli):
@@ -259,6 +270,12 @@ def coerenza(clip, testi, salta=()):
 
 def prova():
     import giunture as G
+    assert 'SCATTO_VOCE' in os.environ or (VT.soglia_scatto({'metodo': 5}), VT.soglia_scatto({})) == (28.0, 25.0)
+    # scatto: 25 e la mira, fra 25 e 28 vale ma perde contro una presa piu pulita; oltre il limite del mix cade, e il motivo resta lo scatto
+    a, b = dict(scatto=26.0), dict(scatto=26.0)
+    assert not scatto_mix(a, 27.9, 28.0) and a['scatto'] == 26.0 and scatto_mix(b, 29.5, 28.0) and b['scatto'] > V.SCATTO_MAX   # qui 30, quella dei reel: la cambia solo voce_tutorial.py
+    assert motivo(dict(b, no=None, voto=1.0, grave=None, sim=.6, sporca=0, manca=['scatto'], perche='voce5'), [])[0].startswith('uno scatto')
+    assert costo(dict(buona=False, manca=['scatto'])) > costo(dict(buona=True, manca=[]))
     # pezzi: tutte le frasi una volta, vicine, bilanciate, tagli fra le scene se si puo; meno frasi che parti
     par, sc = [10] * 16, [0] * 4 + [1] * 5 + [2] * 3 + [3] * 4; Q = pezzi(par, sc, 4)
     assert sum(Q, []) == list(range(16)) and [len(q) for q in Q] == [4, 5, 3, 4], Q
