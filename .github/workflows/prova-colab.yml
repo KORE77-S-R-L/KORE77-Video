@@ -51,7 +51,7 @@ jobs:
         run: node avatar/colab-prova.js prova /tmp/voce-prova.wav /tmp/esito
       - name: Spegni e verifica, anche dopo un errore o un annullamento
         if: always()
-        timeout-minutes: 10
+        timeout-minutes: 5   # dopo un annullamento GitHub lascia 5 minuti in tutto: ferma ne usa al massimo quattro e mezzo
         env:
           COLAB_TOKEN: ${{ secrets.COLAB_TOKEN }}
         run: node avatar/colab-prova.js ferma

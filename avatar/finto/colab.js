@@ -4,13 +4,15 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 const F = process.env.FINTO_STATO, S = JSON.parse(fs.readFileSync(F, 'utf8')), D = S.dir, a = process.argv.slice(2), salva = () => fs.writeFileSync(F, JSON.stringify(S)), dopo = k => a[a.indexOf(k) + 1], dillo = t => fs.writeSync(1, t + '\n');
 const ssl = (x, input) => { const r = spawnSync('openssl', x, { input, maxBuffer: 1 << 27, env: Object.assign({}, process.env, { MSYS_NO_PATHCONV: '1' }) }); if (r.status !== 0) throw new Error('openssl'); return r.stdout; }, muori = (t, c) => { fs.writeSync(2, t + '\n'); process.exit(c || 1); };
 S.chiamate.push(a.filter(x => !/[\\/]/.test(x)).join(' ')); if (process.env.COLAB_TOKEN) S.gettoneVisto = true; if (!fs.existsSync(path.join(process.env.HOME, '.config', 'colab-cli', 'token.json'))) S.senzaGettone = true; salva();
-const rem = x => path.join(D, x.replace(/^content[\\/]/, '')), c = a[0], dormi = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const DINO = { nome: '?', id: 'di-dino', scheda: 'T4' }, rem = x => path.join(D, x.replace(/^content[\\/]/, '')), c = a[0], dormi = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 if (c === 'usage') dillo(`Current balance: ${S.unita || 0}.00 compute units\nUsage rate: 0.00/hr\nActive assignments: 0`);
-else if (c === 'sessions') { if (S.elencoMuto) muori('HTTP 500'); if (!S.mac.length) dillo('[colab] No active sessions found on server.'); for (const m of S.mac) dillo(`[${m.nome}] ${m.id} | Hardware: ${m.scheda} | Shape: Standard | Variant: GPU`); }
+else if (c === 'sessions') { if (S.compare >= 0 && S.chiesta && S.compare-- === 0) { S.mac.push({ nome: '?', id: 'm-s-1', scheda: 'T4' }); } salva(); if (S.elencoMuto) muori('HTTP 500'); if (!S.mac.length) dillo('[colab] No active sessions found on server.'); for (const m of S.mac) dillo(`[${m.nome}] ${m.id} | Hardware: ${m.scheda} | Shape: Standard | Variant: GPU`); }
 else if (c === 'new') {
   if (S.negata) muori('[colab] Allocation refused (precondition failed). https://colab.research.google.com/x?token=' + 'a'.repeat(60));
-  S.mac.push({ nome: S.persa ? '?' : dopo('-s'), id: 'm-s-1', scheda: S.altraScheda || 'T4' }); if (S.elencoPoi) S.elencoMuto = true; salva(); if (S.persa) muori('timed out'); dillo('[colab] Session READY.');
-} else if (c === 'stop') { if (!S.nonSiSpegne) S.mac = S.mac.filter(m => m.nome !== dopo('-s') && m.id !== dopo('-s')); salva(); }
+  S.chiesta = true; if (S.compare >= 0) { salva(); if (S.annullato) process.kill(process.ppid, 'SIGKILL'); muori('timed out'); }
+  S.mac.push({ nome: S.persa ? '?' : dopo('-s'), id: 'm-s-1', scheda: S.altraScheda || 'T4' }); if (S.ancheDino) S.mac.push(DINO); if (S.elencoPoi) S.elencoMuto = true; salva(); if (S.persa) muori('timed out');
+  fs.writeFileSync(path.join(process.env.HOME, '.config', 'colab-cli', 'sessions.json'), JSON.stringify({ [dopo('-s')]: { endpoint: 'm-s-1' } })); dillo('[colab] Session READY.');
+} else if (c === 'stop') { if (!S.nonSiSpegne) S.mac = S.mac.filter(m => m.nome !== dopo('-s') && m.id !== dopo('-s')); if (S.dinoDopo) { S.mac.push(DINO); S.dinoDopo = false; } salva(); }
 else if (c === 'upload') { const f = rem(a[a.length - 1]); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(a[a.length - 2], f); }
 else if (c === 'download') { const f = rem(a[a.length - 2]); if (!fs.existsSync(f)) muori('404'); fs.copyFileSync(f, a[a.length - 1]); }
 else if (c === 'exec' && /misura/.test(dopo('-f'))) dillo('[prova] ' + JSON.stringify(Object.assign({ ram: 12.67, libera: 11.4, schede: 1, scheda: 'Tesla T4', memoria: 15360, disco: 70, shm: 5.8, processori: 2, python: '3.12.12' }, S.macchina)));

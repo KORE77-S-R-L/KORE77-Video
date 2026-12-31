@@ -80,14 +80,16 @@ jobs:
           node avatar/prova-colab.js
       - name: La riga di comando di Kaggle si installa con le impronte
         run: pip install -q --require-hashes --no-deps -r avatar/dipendenze-kaggle.txt && KAGGLE_API_TOKEN=finto kaggle --version
-      - name: La riga di comando di Colab si installa con le impronte
-        run: |
-          python3.12 -m venv /tmp/colab && /tmp/colab/bin/pip install -q --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r avatar/dipendenze-colab.txt
-          /tmp/colab/bin/colab version
       - name: Librerie e modelli veri della misura
         run: |
           bash avatar/librerie-misura.sh
           /tmp/mis/bin/python avatar/misura.py --librerie /tmp/modelli
+      - name: La riga di comando di Colab si installa con le impronte
+        continue-on-error: true   # serve solo alla prova di Colab: non deve fermare i controlli di Kaggle
+        timeout-minutes: 5
+        run: |
+          python3.12 -m venv /tmp/colab && /tmp/colab/bin/pip install -q --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r avatar/dipendenze-colab.txt
+          /tmp/colab/bin/colab version
 
   prepara:
     if: github.event_name == 'workflow_dispatch'

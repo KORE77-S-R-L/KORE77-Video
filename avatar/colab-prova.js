@@ -9,7 +9,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), zlib = require('zlib'), { spawnSync, spawn } = require('child_process');
 const G = require('./colab-gettone.js'), { Stop } = G, P = require('./ponte.js'), { out } = require('./uscita.js'), LIMITI = require('./limiti.json'), L = LIMITI.colab;
 const NOME = 'avatar-prova-' + (process.env.GITHUB_RUN_ID || '0') + '-' + (process.env.GITHUB_RUN_ATTEMPT || '1'), KH = 'content/kh';
-const CASA = process.env.HOME || os.homedir(), CONF = path.join(CASA, '.config', 'colab-cli'), PRIMA = path.join(CONF, 'prima.json');
+const CASA = process.env.HOME || os.homedir(), CONF = path.join(CASA, '.config', 'colab-cli'), LANCIO = path.join(CONF, 'lancio.json');
 const CLI = process.env.COLAB_FINTO ? [process.execPath, process.env.COLAB_FINTO] : ['colab'], T = Number(process.env.AVATAR_TEMPO || 1), MIN = 60000 * T;
 // il gettone non passa ai programmi di Colab dall'ambiente; fail: su GitHub non c'è un portachiavi. Nessun nuovo tentativo se la scheda è negata
 const AMB = Object.assign({}, process.env, { PYTHON_KEYRING_BACKEND: 'keyring.backends.fail.Keyring', COLAB_CLI_ASSIGN_RETRIES: '0', COLAB_CLI_REQUEST_TIMEOUT: '300', PYTHONIOENCODING: 'utf8', NO_COLOR: '1' }); delete AMB.COLAB_TOKEN;
@@ -17,13 +17,15 @@ const pulito = t => String(t).replace(/https?:\/\/\S+/g, '<indirizzo>').replace(
 const coda = t => pulito(t).split('\n').map(x => x.trim()).filter(x => x && !/keyring/i.test(x)).slice(-4).join(' | ').slice(0, 500);
 function colab(a, s) { const r = spawnSync(CLI[0], CLI.slice(1).concat(a), { encoding: 'utf8', timeout: (s || 120) * 1000, maxBuffer: 1 << 26, env: AMB, input: '' }); return { ok: r.status === 0, t: r.stdout || '', tutto: (r.stdout || '') + '\n' + (r.stderr || '') }; }
 /** Macchine accese sull'account; null se non si leggono. */
-function accese() {
-  const r = colab(['sessions']); if (!r.ok) return null;
+function accese(s) {
+  const r = colab(['sessions'], s); if (!r.ok) return null;
   const v = [...r.t.matchAll(/^\[([^\]]+)\] (\S+) \| Hardware: (\S+) \| Shape: (\S+)/gm)].map(m => ({ nome: m[1], id: m[2], scheda: m[3], taglia: m[4] }));
   return v.length || /No active sessions found on server/.test(r.t) ? v : null;
 }
-/** Quella di questo lancio: per nome, o la sola T4 comparsa dopo la partenza se la risposta si è persa. Le altre macchine dell'account non si toccano. */
-function mia(ora) { const n = ora.filter(x => x.nome === NOME); if (n.length) return n; let p; try { p = JSON.parse(fs.readFileSync(PRIMA, 'utf8')); } catch (e) { return []; } return ora.filter(x => x.nome === '?' && x.scheda === 'T4' && !p.includes(x.id)); }
+/** Che cosa si sa della macchina di questo lancio: chiesta, negata o accesa con il suo id. Sta su file perché il passo che spegne è un altro programma. */
+const segna = o => fs.writeFileSync(LANCIO, JSON.stringify(o)), leggi = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+/** L'id che la riga di comando scrive appena Colab risponde: vale anche se il lancio si è interrotto subito dopo. */
+const idNostro = () => { const x = (leggi(path.join(CONF, 'sessions.json')) || {})[NOME]; return x && x.endpoint || ''; };
 async function entra() {
   const g = (process.env.COLAB_TOKEN || '').trim(), p = await G.programma(), j = await G.rinnova(p, g); console.log('::add-mask::' + j.access_token); await G.risponde(j.access_token);
   fs.mkdirSync(CONF, { recursive: true }); fs.writeFileSync(path.join(CONF, 'token.json'), JSON.stringify({ refresh_token: g, token_uri: 'https://oauth2.googleapis.com/token', client_id: p.client_id, client_secret: p.client_secret, scopes: G.SCOPI }), { mode: 0o600 });
@@ -86,9 +88,13 @@ async function prova(voce, dir, E) {
   const fot = Number(process.env.FOTOGRAMMI || 81), tetto = L.minuti[fot]; if (!tetto) throw new Stop('uso', 'Fotogrammi non previsti.'); E.fotogrammi = fot;
   await entra(); gratis(); const prima = accese(); if (!prima) throw new Stop('colab', 'Le macchine accese non si leggono: non si parte.');
   if (prima.length) throw new Stop('occupato', 'Sull\'account c\'è già una macchina Colab accesa: non si tocca e non si parte.');
-  fs.writeFileSync(PRIMA, JSON.stringify(prima.map(x => x.id)));
-  const t0 = Date.now(), n = colab(['new', '-s', NOME, '--gpu', 'T4'], 400); if (!n.ok) throw new Stop('negata', 'Colab non ha dato la T4: ' + coda(n.tutto) + '. Nessun altro tentativo.');
-  E.attesa_s = Math.round((Date.now() - t0) / 1000); const m = (accese() || []).find(x => x.nome === NOME); if (!m || m.scheda !== 'T4' || m.taglia !== 'Standard') throw new Stop('macchina', 'La macchina non è una T4 normale.');
+  segna({ stato: 'chiesta' });
+  const t0 = Date.now(), n = colab(['new', '-s', NOME, '--gpu', 'T4'], 400); if (!n.ok) {
+    if (/Allocation refused|Backend rejected accelerator/.test(n.tutto)) { segna({ stato: 'negata' }); throw new Stop('negata', 'Colab non ha dato la T4: ' + coda(n.tutto) + '. Nessun altro tentativo.'); }
+    throw new Stop('incerta', 'Colab non ha risposto in modo chiaro alla richiesta: ' + coda(n.tutto) + '. Nessun altro tentativo.');
+  }
+  const id = idNostro(); if (!id) throw new Stop('incerta', 'La macchina accesa non si riconosce.'); segna({ stato: 'accesa', id });
+  E.attesa_s = Math.round((Date.now() - t0) / 1000); const m = (accese() || []).find(x => x.id === id); if (!m || m.scheda !== 'T4' || m.taglia !== 'Standard') throw new Stop('macchina', 'La macchina non è una T4 normale.');
   gratis(); console.log('T4 gratuita accesa');
   const r = colab(['exec', '-s', NOME, '-f', path.join(__dirname, 'colab-misura.py'), '--timeout', '300'], 600), j = /^\[prova\] (\{.*\})/m.exec(r.t); if (!r.ok || !j) throw new Stop('colab', 'La macchina non risponde: ' + coda(r.tutto) + '.');
   E.macchina = JSON.parse(j[1]); console.log('macchina: ' + pulito(j[1])); basta(E.macchina);
@@ -101,12 +107,25 @@ async function prova(voce, dir, E) {
     await calcola(W, k, sigla, tetto, E); apri(W, dir, c.privateKey); console.log('clip di prova ritirata');
   } finally { fs.rmSync(W, { recursive: true, force: true }); }
 }
+/**
+ * Spegne solo la macchina di questo lancio. Con l'id: quella e basta. Senza id, cioè se la richiesta non ha avuto risposta, si guarda per più di due
+ * minuti, perché può comparire tardi: una sola T4 nuova è la nostra, più d'una non si toccano. Tutto sotto i 5 minuti che GitHub lascia dopo un annullamento.
+ */
 async function ferma() {
-  if (!fs.existsSync(path.join(CONF, 'token.json'))) { console.log('niente da spegnere: non si è mai entrati'); return; }
-  let r = null; const dormi = s => new Promise(q => setTimeout(q, s * 1000 * T));
-  for (let i = 0; i < 4; i++) { const o = accese(); if (o) { r = mia(o); if (!r.length) break; for (const x of r) colab(['stop', '-s', x.nome === NOME ? NOME : x.id]); } await dormi(10); }
-  if (r && r.length) { const o = accese(); r = o && mia(o); }
-  fs.rmSync(CONF, { recursive: true, force: true }); const b = !!r && !r.length; out({ spenta: b }); console.log(b ? 'su Colab non resta niente di questo lancio' : 'ATTENZIONE: non è certo che la macchina sia spenta, guardare colab.research.google.com > Gestisci sessioni'); if (!b) process.exitCode = 1;
+  const l = leggi(LANCIO), dormi = s => new Promise(q => setTimeout(q, s * 1000 * T)), t0 = Date.now(), passati = () => (Date.now() - t0) / 1000;
+  const fine = (b, t) => { fs.rmSync(CONF, { recursive: true, force: true }); out({ spenta: b }); console.log(b ? t : 'ATTENZIONE: ' + t + ' Guardare colab.research.google.com > Gestisci sessioni.'); if (!b) process.exitCode = 1; };
+  if (!l) return fine(true, 'niente da spegnere: non è stata chiesta nessuna macchina'); if (l.stato === 'negata') return fine(true, 'niente da spegnere: Colab ha negato la macchina');
+  let id = l.id || idNostro();
+  if (!id) {
+    const viste = new Set(); let lette = 0, ultima = false;
+    for (let i = 0; i < 11 && passati() < 150; i++) { if (i) await dormi(14); if ((id = idNostro())) break; const o = accese(25); ultima = !!o; if (o) { lette++; o.filter(x => x.scheda === 'T4').forEach(x => viste.add(x.id)); } }
+    if (!id && viste.size > 1) return fine(false, 'sono comparse più macchine e non si sa quale sia di questo lancio: non ne è stata spenta nessuna.');
+    if (!id && !viste.size) return lette >= 4 && ultima ? fine(true, `su Colab non è comparsa nessuna macchina in ${lette} letture`) : fine(false, 'le macchine accese non si leggono.');
+    id = id || [...viste][0];
+  }
+  let vuote = 0;
+  for (let i = 0; i < 8 && passati() < 200 && vuote < 2; i++) { if (i) await dormi(5); const o = accese(25); if (!o) { vuote = 0; continue; } if (o.some(x => x.id === id)) { vuote = 0; colab(['stop', '-s', id], 40); } else vuote++; }
+  fine(vuote >= 2, vuote >= 2 ? 'su Colab non resta niente di questo lancio' : 'non è certo che la macchina di questo lancio sia spenta.');
 }
 module.exports = { ricetta, volto, basta, pulito };
 if (require.main === module) (async () => {
