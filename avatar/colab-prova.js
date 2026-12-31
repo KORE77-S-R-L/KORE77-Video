@@ -34,6 +34,7 @@ async function entra() {
 function gratis() {
   const r = colab(['usage']), n = k => { const m = new RegExp(k + ': ([\\d.]+)').exec(r.t); return m ? Number(m[1]) : NaN; }, s = n('Current balance'), c = n('Usage rate');
   if (!r.ok || !(s >= 0) || !(c >= 0)) throw new Stop('conto', 'Non si legge se l\'uso è gratuito: ci si ferma.');
+  console.log('Conto di Colab: saldo ' + s + ', consumo ' + c + '/ora.');
   if (s > 0 || c > 0) throw new Stop('conto', 'Sull\'account ci sono unità a pagamento: la prova usa solo il piano gratuito.');
 }
 /** Volto disegnato, 512x512: ovale, capelli, occhi, naso e bocca. Non somiglia a nessuno. */
