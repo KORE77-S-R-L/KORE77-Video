@@ -74,6 +74,8 @@ function provaMercati() {
   const as = require('assert'), ok = { tipo: 'mercati', larga: true, esempio: true, fonte: 'Gestionale', base: '189 €', centro: 'K-Orchestrator', mercati: [['Italia', 'prezzo base', '189 €'], ['Francia', '+ 10 €', '199 €'], ['Germania', '+ 5%', '198 €']], nota: 'Una regola per ogni mercato' };
   const no = (x, re) => { const l = M.controllaScena(Object.assign({}, ok, x)).join(); as.ok(re.test(l), re + ' | ' + l); };
   as.deepStrictEqual(M.controllaScena(ok), []); no({ mercati: [['Italia', 'prezzo base', '189 €'], ['Francia', '+ 10 €', '209 €']] }, /il prezzo e 199/); no({ mercati: [['Italia', 'prezzo base', '189 €'], ['Francia', 'prezzo base', '189 €']] }, /stesso prezzo/); no({ mercati: [['Italia', 'maggiorato', '189 €'], ['Francia', '+ 10 €', '199 €']] }, /non e un conto/); no({ larga: false }, /solo nei video lunghi/); no({ esempio: undefined }, /esempio/);
+  // stessi casi in K-Hub (youtube-schermi.test.js): base, regola, prezzo, passa
+  [['20 €', '+ 1 €', '21,90 €', 0], ['20 €', '+ 1 €', '21 €', 1], ['20 €', '+ 4%', '20 €', 0], ['20 €', '+ 4%', '20,80 €', 1], ['20 €', '+ 4%', '21 €', 1], ['20 €', '+ 1%', '20 €', 0], ['189 €', '+ 10 €', '200 €', 0], ['189 €', '+ 10 €', '199 €', 1], ['189 €', '+ 5%', '198 €', 1], ['95 €', '+ 5%', '99,75 €', 1], ['95 €', '+ 5%', '99,80 €', 0], ['189 €', '+ 0%', '189 €', 0], ['1.250 €', '+ 10%', '1.375 €', 1], ['1250 €', '+ 10%', '1.375 €', 1], ['1.250 €', '- 250 €', '1.000 €', 1], ['1.250 €', '+ 10 €', '1.250 €', 0], ['20 €', '+ 1 €', '21.90 €', 0], ['189 €', 'listino', '189 €', 0]].forEach(([b, r, p, si]) => { const l = M.controllaScena(Object.assign({}, ok, { base: b, mercati: [['Italia', 'prezzo base', b], ['Francia', r, p]] })).filter(x => !/stesso prezzo/.test(x)); as.strictEqual(!l.length, !!si, [b, r, p, l].join(' ')); });
   as.ok(!M.TIPI.includes('mercati'), 'i reel non la conoscono');
   // la corsa: chi e indietro continua fino in fondo alla scena e il traguardo si vede; senza viva (reel) il disegno e quello di sempre
   const c = { tipo: 'corsa', larga: true, evento: 'Apertura', corsie: [['A mano', 'Settimane', false], ['Regole', 'Collegato', true]], tempi: [] }, f = x => { const tl = [], h = M.scena('q', Object.assign({}, c, x), { x: 120, y: 190, w: 1680, h: 728 }, 0, 10, tl, false, { scala: 1.5 }); return h + tl.join(); };
@@ -81,6 +83,7 @@ function provaMercati() {
   // il primo fotogramma del video: struttura e primo prezzo gia in scena
   const g = (a, x) => { const tl = [], el = []; disegna({ ok: [{ n: 'S1', a, b: a + 6, v: [a + 1, a + 3], i: 0, scena: { tipo: 'confronto', esempio: true, capo: 'Blazer blu notte', disegno: 'blazer blu', canali: [['Sito', '189 €'], ['Email', '159 €']] } }], tema: 'avorio', el, tl }); return tl.join('\n'); };
   as.ok(!/sch1s-p0', \{"opacity":0/.test(g(0)) && /sch1s-p0', \{"opacity":0/.test(g(8)) && /sch1s-p1', \{"opacity":0/.test(g(0)));
+  as.ok(/sch1s-d1', \{"opacity":0/.test(g(0)) && !/sch1s-d0|sch2s-d/.test(g(0)) && !/sch1s-d1/.test(g(8)), 'in apertura il prezzo non ancora detto ha il suo segnaposto, che sparisce quando arriva');
 }
 function prova() {
   provaMercati();

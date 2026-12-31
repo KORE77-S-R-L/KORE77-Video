@@ -26,7 +26,8 @@ module.exports = {
       const y = b.y + j * (h + gap), t = quando(j, 0.3 + j * 0.75), wr = j === n - 1 ? w - (b.w - fondo(c, s)) : w;
       box('v' + j, x, y, wr, h, 'mo', `box-sizing:border-box;border-radius:22px;border:3px dashed ${C.bordo};${nasc}`); entra('v' + j, { opacity: 0 }, { opacity: 0.7, duration: 0.3 }, 0.1 + j * 0.08);
       box('r' + j, x, y, wr, h, 'mo-c', 'box-sizing:border-box;' + nasc, `<div class="mo mo-t" style="left:34px;${nome}">${esc(v[0])}</div>` +
-        `<div class="mo mo-t" id="${c.id}-p${j}" style="${prezzo}">${esc(v[1])}</div>`);
+        `<div class="mo mo-t" id="${c.id}-p${j}" style="${prezzo}">${esc(v[1])}</div>` + (s.subito && j ? `<div class="mo mo-t" id="${c.id}-d${j}" style="${prezzo}opacity:0.45;">? \u20ac</div>` : ''));
+      if (s.subito && j) to('d' + j, { opacity: 0, duration: 0.15 }, t);   // primo fotogramma di un video lungo: il prezzo che la voce non ha ancora detto e un segno di domanda, non una casella vuota
       if (entra('r' + j, { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t)) { if (!s.subito || j) { tw('p' + j, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t); ev('comparsa', 'p' + j); } } else ev('comparsa', 'r' + j);   // in apertura i nomi ci sono gia, arriva il prezzo
       to('r' + j, { borderColor: C.oro, duration: 0.2 }, t); to('p' + j, { color: C.oro, duration: 0.2 }, t);
       if (j) { to('r' + (j - 1), { borderColor: C.bordo, duration: 0.3 }, t); to('p' + (j - 1), { color: C.avorio, duration: 0.3 }, t); }
