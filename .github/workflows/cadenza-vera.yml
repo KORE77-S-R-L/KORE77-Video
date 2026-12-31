@@ -18,12 +18,12 @@ jobs:
   prova:
     name: ${{ matrix.parte }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        parte: [giro, orecchio]
+        parte: [allena, esame, orecchio]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
