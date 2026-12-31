@@ -151,6 +151,13 @@ L'esito del video ha `avatar: { messi, motivi, etichetta_ai }`.
 - Su Colab vale la stessa cifratura, senza release: la chiave, chiusa per il certificato della sessione, si carica nella macchina. Nel log vanno solo frasi nostre.
 - Durante il calcolo volto e voce sono in chiaro nella macchina di Kaggle o di Colab. Non si può evitare.
 
+**Guardare una clip.** Una clip in Drive, buona o bocciata, si guarda dal PC di KORE77 senza montare un video. La clip non passa da GitHub: ci va solo la sua chiave cifrata, che `guarda-clip.yml` richiude per quel PC (`avatar/pc.pem`, fissa nel repository).
+
+1. `node avatar/guarda.js chiedi <clip.ke1>` scrive il comando di lancio. Il file tiene il nome che ha in Drive.
+2. A run finito si scarica l'artefatto `chiave-clip` (dura un giorno).
+3. `node avatar/guarda.js apri <clip.ke1> <chiave.bin> <chiave privata del PC> <uscita.mp4>`.
+4. Dopo averla guardata si cancellano il video in chiaro, `chiave.bin` e il run.
+
 **Prova di Google Colab.** `prova-colab.yml`, solo a mano, misura memoria e tempi di una T4 gratuita di Colab. Usa la stessa sessione, una versione sola, su un volto disegnato e una voce di sintesi. Un tentativo solo: se Colab nega la scheda, o ci sono unità a pagamento o un'altra macchina accesa, si ferma. Senza il segreto `COLAB_TOKEN` resta spenta; lo crea `node avatar/colab-accesso.js <indirizzo google>`, che chiede a Google solo email e Colab e si ferma se i permessi sono di più.
 
 **Segreti.** Ambiente GitHub `avatar`, limitato a `main`: `KAGGLE_TOKEN` e `COLAB_TOKEN`.
@@ -208,6 +215,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 | `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio, in sei parti insieme |
 | `avatar.yml` | Una frase con il volto, calcolata su Kaggle o su Colab. Su push e PR solo le prove |
 | `cadenza.yml` | Addestra la cadenza della voce su Colab, con ripresa. Su push e PR solo le prove |
+| `guarda-clip.yml` | A mano: riapre per il PC la chiave di una clip dell'avatar già in Drive |
 | `prova-colab.yml` | A mano: misura se Google Colab gratuito può fare da riserva a Kaggle |
 | `prove-scene.yml` | Prova scene e montaggio dei reel a ogni modifica |
 | `taratura.yml` | Affina la pronuncia delle parole difficili, con la stessa voce che poi le dice nei video (il metodo nuovo se i dati hanno `metodo: 5`) |
@@ -255,6 +263,7 @@ node video/adattamento.js --prova
 python video/cadenza.py --prova
 node avatar/prova.js             # alcuni minuti
 node avatar/prova-colab.js
+node avatar/guarda.js --prova
 node cadenza/prova.js            # alcuni minuti, serve numpy
 ```
 
