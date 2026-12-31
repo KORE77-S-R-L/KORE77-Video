@@ -41,6 +41,8 @@ function colloca(regia, cop, T, pezzi) {
     if (b - a < MIN) return no(`dura ${r2(Math.max(0, b - a))} s`);
     // le ultime cose si vedono almeno LETTURA secondi: se la voce le dice in fondo entrano un attimo prima
     v = v.map((t, j) => r2(Math.max(a + 0.15, Math.min(t, b - LETTURA - (v.length - 1 - j) * PASSO)))); if (v.length && b - a < LETTURA + v.length * PASSO) return no('troppo breve per ' + v.length + ' cose');
+    // tabella: la prima riga c e subito. In attesa della parola restavano solo le intestazioni, uno schermo quasi vuoto per un secondo (31/12/2026)
+    if (x.scena.tipo === 'tabella' && !x.scena.riempie && v.length) v[0] = r2(a + 0.02);
     ok.push(Object.assign({}, x, { a: Math.floor(a * 100 + 1e-6) / 100, b: r2(b), v, i }));
   };
   l.forEach((x, k) => { try { una(x, k); } catch (e) { ko.push(`schermata ${k + 1}: dati non validi`); } });   // una schermata sbagliata non ferma mai il video
@@ -52,7 +54,7 @@ function disegna(o) {
   const { ok, tema, el, tl } = o, veri = o.veri || [], C = M.TEMI[tema], q = {}, dati = ok.map(x => Object.assign({ larga: true }, x.scena));
   if (ok.length) M.scritte({ copertina: dati[0], punti: dati.slice(1) }).forEach((y, j) => { q[j] = y; });
   return ok.map((x, k) => {
-    const D = r2(x.b - x.a), id = 'sch' + (k + 1), tempi = x.v.map(t => r2(Math.max(0.15, t - x.a)));
+    const D = r2(x.b - x.a), id = 'sch' + (k + 1), tempi = x.v.map((t, j) => r2(Math.max(!j && x.scena.tipo === 'tabella' && !x.scena.riempie ? 0.02 : 0.15, t - x.a)));
     const h = M.scena(id + 's', Object.assign({}, dati[k], { tempi }), BOX, x.a, D, tl, false, { tema, scala: 1.5, scritta: q[k] });
     const tit = x.titolo ? `<div class="mo mo-t" id="${id}-h" style="left:${BOX.x}px;top:76px;font-size:68px;white-space:nowrap;">${esc(x.titolo)}</div>` : '';
     // la camera si avvicina piano per tutta la schermata, come nelle schede: mai un immagine ferma
@@ -78,6 +80,9 @@ function prova() {
   q = colloca(R(S(1), S(2)), cop, T, []); as.strictEqual(q.ok.length, 1); as.ok(/sovrappone/.test(q.ko[0]));
   q = colloca(R(S(1)), cop, T, [{ f0: 150, f1: 300 }]); as.strictEqual(q.ok[0].b, 5, 'si ferma dove comincia la ripresa');
   [60, 61, 62].forEach(f => { const y = colloca(R(S(1, { tempi: [] , scena: { tipo: 'messaggi', nome: 'Ufficio', messaggi: [['noi', 'a'], ['loro', 'b'], ['noi', 'c']], esito: 'd' } })), cop, T, [{ f0: 0, f1: f }]); as.ok(y.ok[0].a <= f / 30 && y.ok[0].a > (f - 1) / 30, 'mai un fotogramma di scheda dopo la ripresa'); });
+  const TB = o => S(1, { tempi: [[1, 'posta'], [1, 'posta']], scena: Object.assign({ tipo: 'tabella', esempio: true, colonne: ['Dove', 'Cosa'], righe: [['Sito', 'Ritocchi'], ['Email', 'Promo']] }, o) });
+  q = colloca(R(TB()), cop, T, []); as.deepStrictEqual(q.ko, []); as.ok(q.ok[0].v[0] - q.ok[0].a < 0.04 && q.ok[0].v[1] > q.ok[0].v[0] + 0.3, 'tabella: la prima riga subito, la seconda con la voce');
+  q = colloca(R(Object.assign(TB({ riempie: [1, 1] }), { tempi: [[1, 'posta']] })), cop, T, []); as.deepStrictEqual(q.ko, []); as.ok(q.ok[0].v[0] - q.ok[0].a > 0.3, 'tabella da riempire: la casella aspetta la voce');
   const M4 = S(3, { da: [4], fino: [4], tempi: [], scena: { tipo: 'messaggi', nome: 'Ufficio', messaggi: [['noi', 'a'], ['loro', 'b'], ['noi', 'c']], esito: 'd' } }); q = colloca(R(M4), cop, T, []); as.deepStrictEqual(q.ko, []); as.strictEqual(q.ok[0].b, 22.2);
   const el = [], tl = []; disegna({ ok: colloca(R(S(1), M4), cop, T, []).ok, tema: 'avorio', el, tl, stringi: 0.83, veri: [[18, 20]] }); as.strictEqual(el.length, 2); as.ok(!/scale\(0.83\)/.test(el[0]) && /scale\(0.83\)/.test(el[1])); as.ok(tl.some(x => /sch1-z/.test(x)));
   as.ok(/z-index:60/.test(el[0]), 'sotto il cerchio'); [[true], ['1'], [null], []].forEach(f => as.strictEqual(colloca(R(S(1, { fino: f })), cop, T, []).ok.length, 0)); [null, 3, 'x', []].forEach(x => as.strictEqual(colloca(R(x), cop, T, []).ok.length, 0));
