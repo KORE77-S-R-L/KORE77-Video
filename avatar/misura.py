@@ -17,7 +17,8 @@ def difetti(m, s=SOG):
     if m['somiglianza_minima'] < s['somiglianza_minima']: k.append('somiglianza minima %.2f' % m['somiglianza_minima'])
     if m['sorriso'] > s['sorriso_tenuto']: k.append('sorriso %.2f' % m['sorriso'])
     if m['sopracciglia'] > s['sopracciglia_tenute']: k.append('sopracciglia %.2f' % m['sopracciglia'])
-    if m['battiti'] < s['battiti_10s'][0] or b > s['battiti_10s'][1]: k.append('battiti %d' % m['battiti'])
+    if m['battiti'] < s['battiti_10s'][0] or (b > s['battiti_10s'][1] and m['battiti'] > 6):   # su 5 secondi 5 battiti sono normali: il ritmo da solo bocciava clip approvate
+        k.append('battiti %d' % m['battiti'])
     if not sicuro(m, s): k.append('labbra non verificabili sulla voce')
     elif abs(m['ritardo']) > s['ritardo_massimo']: k.append('labbra fuori di %d fotogrammi' % m['ritardo'])
     if m['bocca'] < s['bocca_minima']: k.append('bocca quasi ferma')
@@ -101,7 +102,7 @@ def prova():
     assert [x[:6] for x in difetti(dict(b, ritardo=6, distacco=.01))] == ['labbra'], 'un ritardo non sicuro non si dichiara'
     k = dict(b, sorriso=.95); assert meno_lontana({'v1': dict(k, ritardo=9), 'v2': k}) == 'v2' and meno_lontana({'v1': dict(volto_visto=0, secondi=8)}) is None and meno_lontana({}) is None
     # approvate da Dino il 30/12 (c1b, f1b, f3b) e il sorriso tenuto che si vedeva (c1): solo numeri
-    for so, sp2, ba, se, no in ((.74, .42, 4, 8.4, 0), (.42, .46, 8, 9.88, 0), (.44, .33, 7, 9.88, 0), (.93, .20, 4, 8.4, 1)): assert len(difetti(dict(b, sorriso=so, sopracciglia=sp2, battiti=ba, secondi=se))) == no, so
+    for so, sp2, ba, se, no in ((.42, .46, 5, 5.3, 0), (.42, .46, 7, 5.3, 1), (.74, .42, 4, 8.4, 0), (.42, .46, 8, 9.88, 0), (.44, .33, 7, 9.88, 0), (.93, .20, 4, 8.4, 1)): assert len(difetti(dict(b, sorriso=so, sopracciglia=sp2, battiti=ba, secondi=se))) == no, so
     print('misura.py: prova ok')
 def librerie(modelli):
     import tempfile, numpy as np, labbra as LB
