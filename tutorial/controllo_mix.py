@@ -20,7 +20,7 @@ job (exit 1) prima del montaggio se trova:
     il brano ha da solo (le finestre da 1 s del salto non lo vedrebbero);
   - piu brani della musica di quanti ne chiede il copione, o campioni a fondo scala.
 Usa solo ffmpeg e il Python di sistema. Nel log solo tempi e numeri.
-  python3 tutorial/controllo_mix.py mix/
+  python3 tutorial/controllo_mix.py mix/        python3 tutorial/controllo_mix.py --prova   (salto di campione all attacco, suoni sintetici)
 """
 import sys, os, json, subprocess
 
@@ -35,6 +35,9 @@ SALTO_DB = 6.0
 SCATTO_PRESA, ATTACCO_PRESA = SCATTO_MAX - 2, 38.0
 # attacco delle frasi (23/12 sera, audit): escluso dallo scatto pieno solo dopo un silenzio vero, con un controllo piu leggero al suo posto
 ATTACCO_SILENZIO_DB, ATTACCO_SCATTO, ATTACCO_SALTO, ATTACCO_SALTO_ONDA = -45.0, 40.0, 0.25, 0.30
+# 31/12 (video lungo 52947471774 fermo su due S forti, 0,27 e 0,33): un salto e un clic solo se esce dal suono attorno, vedi isolamento()
+# (prese vere: S forti portate a 0,27-0,33, passano 92 su 100; un colpo di 5 volte aggiunge a 5 ms di fruscio circa 1 dB, il limite dell orecchio)
+SALTO_ISOLATO = 5.0
 CUCITURA_DB, BUCO_DB, BUCO_S = 3.0, 10.0, 0.15
 
 
@@ -98,6 +101,53 @@ def scatti_presa(f):
     return out
 
 
+def campioni(f, sr, prima=''):
+    import array
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', prima + f'aformat=sample_rates={sr}:channel_layouts=mono', '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    a = array.array('h'); a.frombytes(raw[:len(raw) // 2 * 2]); return a
+
+
+def salto_campione(A, t0, t1):
+    """(salto piu forte fra due campioni a 48 kHz, True se viene da un onda continua e non da un campione solo)"""
+    i0, i1 = max(3, int(t0 * 48000)), min(len(A) - 3, int(t1 * 48000))
+    if i1 <= i0: return 0.0, True
+    k = max(range(i0, i1), key=lambda i: abs(A[i] - A[i - 1])); dk = A[k] - A[k - 1]
+    # onda continua: i due campioni prima e i due dopo salgono (o scendono) nello stesso verso almeno a meta del salto piu forte
+    onda = all((A[i] - A[i - 1]) * dk > 0 and abs(A[i] - A[i - 1]) >= abs(dk) / 2 for i in (k - 2, k - 1, k + 1, k + 2))
+    return abs(dk) / 32768, onda
+
+
+def isolamento(B, t0, t1, minimo):
+    """(quante volte il colpo piu isolato supera il suono dei 5 ms prima e dopo, secondo). 31/12: il fruscio di una S forte fa salti da 0,25
+    in su a ogni campione, un clic uno solo. B e la voce a 24 kHz (la frequenza delle prese: sopra 12 kHz non c e niente). Un filtro di
+    predizione lineare (ordine 16, calcolato sul tratto stesso) toglie quello che la voce fa prevedere: la S si appiattisce, il clic resta
+    intero, anche dentro la S. Il resto di ogni campione si confronta con il terzo quartile dei 5 ms prima e dopo (il lato piu forte), non
+    con il massimo: una raffica di clic non si copre da sola. Sotto minimo un colpo non conta."""
+    import math
+    P, W, E = 16, 120, 10; i0, i1 = max(0, int((t0 - 0.01) * 24000)), min(len(B), int((t1 + 0.01) * 24000)); x = [v / 32768 for v in B[i0:i1]]; n = len(x)
+    if n < 4 * W: return float('inf'), t0   # tratto troppo corto per misurarlo: vale la soglia del salto da sola
+    h = [v * (0.5 - 0.5 * math.cos(2 * math.pi * i / (n - 1))) for i, v in enumerate(x)]
+    r = [sum(a * b for a, b in zip(h, h[k:])) for k in range(P + 1)]; e = r[0] = r[0] * 1.0001 + 1e-9; c = [1.0]
+    for i in range(1, P + 1):   # Levinson-Durbin
+        k = -sum(c[j] * r[i - j] for j in range(i)) / e; z = c + [0.0]; c = [a + k * b for a, b in zip(z, z[::-1])]; e *= 1 - k * k
+    y = [0.0] * P + [abs(sum(c[j] * x[i - j] for j in range(P + 1))) for i in range(P, n)]
+    q = lambda v: sorted(v)[int(len(v) * 0.75)] / 1.15 if len(v) >= W // 2 else 0.0   # 1,15: terzo quartile di un fruscio di valore efficace 1
+    meglio = (0.0, t0)
+    for k in range(max(0, int(t0 * 24000) - i0), min(n, int(t1 * 24000) - i0)):
+        if y[k] >= minimo: meglio = max(meglio, (y[k] / (max(q(y[max(0, k - W - E):max(0, k - E)]), q(y[k + E + 1:k + E + 1 + W])) + 1e-3), (i0 + k) / 24000))
+    return meglio
+
+
+def salto_presa(f, giu=0.0):
+    """(dB del salto di campione sopra la soglia, secondo) all attacco di una presa sola, come nel mix (stessa finestra); 0 se non c e o se
+    e il suono della voce. giu: quanto abbassare la soglia, come bordi.sporco."""
+    import math
+    p = 'atrim=0:0.2,asetpts=PTS-STARTPTS,adelay=200:all=1,apad=pad_dur=0.1,'; so = ATTACCO_SALTO * 10 ** (-giu / 20); sl, _ = salto_campione(campioni(f, 48000, p), 0.19, 0.26)
+    if sl < so: return 0.0, 0.0
+    iso, t = isolamento(campioni(f, 24000, p), 0.19, 0.26, so / 2)
+    return (max(0.1, 20 * math.log10(sl / so)), t - 0.2) if iso >= SALTO_ISOLATO else (0.0, 0.0)
+
+
 def mmss(t): return f'{int(t // 60)}:{t % 60:05.2f}'
 
 
@@ -159,33 +209,29 @@ def main(d):
     # 23/12 sera: i primi 60 ms di ogni frase non contano, l attacco dopo il silenzio non e uno scatto (frasi 1, 9 e 22 del tutorial:
     # tutti a 40 ms dall inizio). La fine invece conta: lo scatto vero del primo prototipo a 2:06.35 e a 30 ms dalla fine della frase 20
     # Solo se nei 100 ms prima c e silenzio vero (sotto ATTACCO_SILENZIO_DB): una frase attaccata alla precedente e una cucitura e conta.
-    import array, math
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(d, 'voce-sola.wav'), '-af', 'aformat=sample_rates=48000:channel_layouts=mono', '-f', 's16le', '-'],
-                         capture_output=True, check=True).stdout
-    A = array.array('h'); A.frombytes(raw[:len(raw) // 2 * 2])
+    import math
+    A, B = campioni(os.path.join(d, 'voce-sola.wav'), 48000), None
     def rms_db(t0, t1):
         b = A[max(0, int(t0 * 48000)):max(0, int(t1 * 48000))]
         return 20 * math.log10(max(math.sqrt(sum(x * x for x in b) / len(b)) / 32768, 1e-6)) if len(b) else -120.0
-    def salto_campione(t0, t1):   # (salto piu forte, True se viene da un onda continua e non da un campione solo)
-        i0, i1 = max(3, int(t0 * 48000)), min(len(A) - 3, int(t1 * 48000))
-        if i1 <= i0: return 0.0, True
-        k = max(range(i0, i1), key=lambda i: abs(A[i] - A[i - 1])); dk = A[k] - A[k - 1]
-        # onda continua: i due campioni prima e i due dopo salgono (o scendono) nello stesso verso almeno a meta del salto piu forte
-        onda = all((A[i] - A[i - 1]) * dk > 0 and abs(A[i] - A[i - 1]) >= abs(dk) / 2 for i in (k - 2, k - 1, k + 1, k + 2))
-        return abs(dk) / 32768, onda
     frasi_t = T.get('frasi', [])
     bordi = [(f['start'] - 0.01, f['start'] + 0.06) for f in frasi_t if rms_db(f['start'] - 0.11, f['start'] - 0.01) < ATTACCO_SILENZIO_DB]
     fuori = lambda t: any(a <= t <= b for a, b in bordi)
     # al posto dello scatto pieno, nella finestra esclusa: niente click forte (oltre ATTACCO_SCATTO) e niente salto di campione
     r0 = scatti_blocchi(os.path.join(d, 'voce-sola.wav')); att_sc = att_sl = 0.0
     for a, b in bordi:
-        sc = max([x for j, x in enumerate(r0[int(a / BLOCCO):int(b / BLOCCO) + 1]) if x is not None] or [0.0]); sl, onda = salto_campione(a, b)
+        sc = max([x for j, x in enumerate(r0[int(a / BLOCCO):int(b / BLOCCO) + 1]) if x is not None] or [0.0]); sl, onda = salto_campione(A, a, b)
         att_sc, att_sl = max(att_sc, sc), max(att_sl, sl)
         if sc >= ATTACCO_SCATTO: rotte.append(frase(T, a + 0.02)); difetti.append(f'click all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: {sc:.1f} dB (soglia {ATTACCO_SCATTO:.0f})')
         # soglia alzata a ATTACCO_SALTO_ONDA (mai oltre) solo se lo scatto resta almeno 6 dB sotto ATTACCO_SCATTO e il salto e la voce che parte forte
         if ATTACCO_SALTO <= sl < ATTACCO_SALTO_ONDA and sc <= ATTACCO_SCATTO - 6 and onda:
             print(f'voce: soglia del salto alzata a {ATTACCO_SALTO_ONDA} sulla frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: salto {sl:.2f} da onda continua, scatto {sc:.1f} dB', flush=True)
-        elif sl >= ATTACCO_SALTO: difetti.append(f'salto di campione all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: {sl:.2f} del fondo scala (soglia {ATTACCO_SALTO})')
+        elif sl >= ATTACCO_SALTO:
+            # 31/12: fermo solo se il salto esce dal suono attorno; in una frase nota va in rotte come gli altri scatti, e si ripara
+            if B is None: B = campioni(os.path.join(d, 'voce-sola.wav'), 24000)
+            iso, t = isolamento(B, a, b, ATTACCO_SALTO / 2)
+            if iso < SALTO_ISOLATO: print(f'voce: salto di campione {sl:.2f} all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: suono della voce, {iso:.1f} volte i 5 ms vicini (clic da {SALTO_ISOLATO:.0f})', flush=True)
+            else: rotte.append(frase(T, a + 0.02)); difetti.append(f'salto di campione all attacco della frase {frase(T, a + 0.02)} a {mmss(a + 0.01)}: {sl:.2f} del fondo scala (soglia {ATTACCO_SALTO}), {iso:.1f} volte i 5 ms vicini a {mmss(t)} (soglia {SALTO_ISOLATO:.0f})')
     print(f'voce: attacchi dopo un silenzio {len(bordi)} su {len(frasi_t)}, controllo leggero: scatto piu forte {att_sc:.1f} dB (soglia {ATTACCO_SCATTO:.0f}), salto di campione {att_sl:.2f} (soglia {ATTACCO_SALTO})', flush=True)
     pv, mxv = scatti_voce(os.path.join(d, 'voce-sola.wav'))
     pv = [(t, e) for t, e in pv if not fuori(t)]
@@ -290,5 +336,39 @@ def main(d):
     print(f'controllo del mix: nessun difetto (tratto piatto piu lungo nella voce {peggiore:.2f} s su {RUMORE_S})', flush=True)
 
 
+def prova():
+    """31/12: presa sintetica con 40 ms di quiete e una S (fruscio attorno a 6 kHz) che parte forte: da sola passa, con un clic vero no,
+    dentro il suono, prima, sul taglio a 40 ms o in raffica."""
+    import array, math, random, tempfile, wave
+    g = random.Random(7); n = 9600; q = 960; f = os.path.join(tempfile.mkdtemp(), 'p.wav')
+    def risuona(x, hz, r):   # un polo doppio: la forma del suono
+        y, a, b = [], 0.0, 0.0; c = 2 * r * math.cos(2 * math.pi * hz / 24000)
+        for v in x: a, b = v + c * a - r * r * b, a; y.append(a)
+        return y
+    def misura(x):
+        w = wave.open(f, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+        w.writeframes(array.array('h', [int(max(-1, min(1, v)) * 32767) for v in x]).tobytes()); w.close()
+        return salto_campione(campioni(f, 48000), 0.0, 0.06)[0], salto_presa(f)
+    def porta(x, s):   # la presa con il salto piu forte dell attacco a s
+        x = [v * min(1, max(0, k - q) / 360) for k, v in enumerate(x)]; m = max(abs(v) for v in x); x = [v / m * 0.5 for v in x]; k = s / misura(x)[0]; return [v * k + g.gauss(0, 0.0005) for v in x]
+    esse = porta(risuona([g.gauss(0, 1) for _ in range(n)], 6000, 0.9), 0.33)
+    for nome, x in (('S', esse),):
+        sl, r = misura(x); print(f'prova del salto: {nome} forte, salto {sl:.2f}, {"passa" if r[0] == 0 else "FERMATA"}', flush=True); assert sl >= ATTACCO_SALTO and r[0] == 0, (nome, sl, r)
+        for dove, k in (('nel suono', q + 400), ('10 ms prima', q - 240), ('a 40 ms', q)):
+            for tipo in ('scalino', 'campione solo', 'campione vecchio del taglio', 'raffica'):
+                for A in (0.4, 0.6, 0.9):
+                    y = list(x)
+                    if tipo == 'scalino': y[k:] = [v + A * math.exp(-j / 50) for j, v in enumerate(y[k:])]
+                    if tipo == 'campione solo': y[k] += A
+                    if tipo == 'campione vecchio del taglio': y[k] -= A / 2; y[k + 1] += A / 2
+                    if tipo == 'raffica':
+                        for j in range(0, 100, 20): y[k + j] += A
+                    sl, r = misura(y); ok = r[0] > 0 and abs(r[1] - k / 24000) < 0.005
+                    if not ok: print(f'prova del salto: {nome}, {tipo} da {A} {dove}: salto {sl:.2f}, NON PRESO {r}', flush=True)
+                    assert ok or (dove == 'nel suono' and (A < 0.6 or tipo == 'campione vecchio del taglio')), (nome, dove, tipo, A)   # coperto dal suono; quello del taglio nasce nel quieto
+    print('prova del salto di campione: ok', flush=True)
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--prova']: prova(); sys.exit(0)
     main(sys.argv[1])

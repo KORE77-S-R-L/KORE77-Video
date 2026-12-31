@@ -22,6 +22,7 @@ cmp -s <(ffmpeg -v error -i $W/musica/$M.mp3 -f s16le -) <(ffmpeg -v error -i $W
 rm -f $W/b2.mp3; echo "PROVA brano: due giri uguali, stesso brano"
 echo '{"da": 2, "bpm": 108}' > $W/musica/$M.json
 esito=0
+python3 tutorial/controllo_mix.py --prova || esito=1   # salto di campione all attacco: una S forte passa, un clic vero no (31/12)
 prova() {   # nome, atteso (0 passa, 1 si ferma), origine attesa del salto massimo della musica (facoltativa: brano, cucitura, rampa)
   # 25/12 (audit): audio.py livella le frasi nel posto (rumore: frase 12 +5 dB, poi frase 11 +3,5 nelle prove dopo). Lavora su una copia,
   # cosi ogni prova parte dalle frasi sintetiche e i passi dopo questo script le trovano come sono state fatte
