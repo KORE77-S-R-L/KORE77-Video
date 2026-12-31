@@ -31,11 +31,12 @@ async function entra() {
   fs.mkdirSync(CONF, { recursive: true }); fs.writeFileSync(path.join(CONF, 'token.json'), JSON.stringify({ refresh_token: g, token_uri: 'https://oauth2.googleapis.com/token', client_id: p.client_id, client_secret: p.client_secret, scopes: G.SCOPI }), { mode: 0o600 });
   fs.writeFileSync(path.join(CONF, 'settings.json'), JSON.stringify({ enable_update_check: false }));
 }
-function gratis() {
+/** Niente unità pagate. Il consumo di Colab conta anche le unità gratuite (31/12/2026): deve essere zero prima di accendere, non a T4 accesa. */
+function gratis(accesa) {
   const r = colab(['usage']), n = k => { const m = new RegExp(k + ': ([\\d.]+)').exec(r.t); return m ? Number(m[1]) : NaN; }, s = n('Current balance'), c = n('Usage rate');
   if (!r.ok || !(s >= 0) || !(c >= 0)) throw new Stop('conto', 'Non si legge se l\'uso è gratuito: ci si ferma.');
   console.log('Conto di Colab: saldo ' + s + ', consumo ' + c + '/ora.');
-  if (s > 0 || c > 0) throw new Stop('conto', 'Sull\'account ci sono unità a pagamento: la prova usa solo il piano gratuito.');
+  if (s > 0 || (c > 0 && !accesa)) throw new Stop('conto', 'Sull\'account ci sono unità a pagamento: la prova usa solo il piano gratuito.');
 }
 /** Volto disegnato, 512x512: ovale, capelli, occhi, naso e bocca. Non somiglia a nessuno. */
 function volto(n) {
@@ -96,7 +97,7 @@ async function prova(voce, dir, E) {
   }
   const id = idNostro(); if (!id) throw new Stop('incerta', 'La macchina accesa non si riconosce.'); segna({ stato: 'accesa', id });
   E.attesa_s = Math.round((Date.now() - t0) / 1000); const m = (accese() || []).find(x => x.id === id); if (!m || m.scheda !== 'T4' || m.taglia !== 'Standard') throw new Stop('macchina', 'La macchina non è una T4 normale.');
-  gratis(); console.log('T4 gratuita accesa');
+  gratis(true); console.log('T4 gratuita accesa');
   const r = colab(['exec', '-s', NOME, '-f', path.join(__dirname, 'colab-misura.py'), '--timeout', '300'], 600), j = /^\[prova\] (\{.*\})/m.exec(r.t); if (!r.ok || !j) throw new Stop('colab', 'La macchina non risponde: ' + coda(r.tutto) + '.');
   E.macchina = JSON.parse(j[1]); console.log('macchina: ' + pulito(j[1])); basta(E.macchina);
   const W = fs.mkdtempSync(path.join(os.tmpdir(), 'colab-')), I = path.join(W, 'i'); fs.mkdirSync(I);

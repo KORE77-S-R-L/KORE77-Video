@@ -5,7 +5,7 @@ const F = process.env.FINTO_STATO, S = JSON.parse(fs.readFileSync(F, 'utf8')), D
 const ssl = (x, input) => { const r = spawnSync('openssl', x, { input, maxBuffer: 1 << 27, env: Object.assign({}, process.env, { MSYS_NO_PATHCONV: '1' }) }); if (r.status !== 0) throw new Error('openssl'); return r.stdout; }, muori = (t, c) => { fs.writeSync(2, t + '\n'); process.exit(c || 1); };
 S.chiamate.push(a.filter(x => !/[\\/]/.test(x)).join(' ')); if (process.env.COLAB_TOKEN) S.gettoneVisto = true; if (!fs.existsSync(path.join(process.env.HOME, '.config', 'colab-cli', 'token.json'))) S.senzaGettone = true; salva();
 const DINO = { nome: '?', id: 'di-dino', scheda: 'T4' }, rem = x => path.join(D, x.replace(/^content[\\/]/, '')), c = a[0], dormi = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-if (c === 'usage') dillo(`Current balance: ${S.unita || 0}.00 compute units\nUsage rate: 0.00/hr\nActive assignments: 0`);
+if (c === 'usage') dillo(`Current balance: ${S.unita || (S.chiesta && S.unitaPoi) || 0}.00 compute units\nUsage rate: ${S.consumo || (S.mac.length ? '1.76' : '0.00')}/hr\nActive assignments: ${S.mac.length}`);
 else if (c === 'sessions') { if (S.compare >= 0 && S.chiesta && S.compare-- === 0) { S.mac.push({ nome: '?', id: 'm-s-1', scheda: 'T4' }); } salva(); if (S.elencoMuto) muori('HTTP 500'); if (!S.mac.length) dillo('[colab] No active sessions found on server.'); for (const m of S.mac) dillo(`[${m.nome}] ${m.id} | Hardware: ${m.scheda} | Shape: Standard | Variant: GPU`); }
 else if (c === 'new') {
   if (S.negata) muori('[colab] Allocation refused (precondition failed). https://colab.research.google.com/x?token=' + 'a'.repeat(60));
