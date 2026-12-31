@@ -18,6 +18,7 @@ function esito(needs, lancio, fine) {
   const colab = o('lancia').passa === 'true' || (o('prepara').dove === 'colab' && r('prepara') === 'success'), dove = colab ? 'colab' : o('lancia').partita || o('lancia').busta ? 'kaggle' : '';
   const spenta = !colab || !r('ritira') || r('ritira') === 'skipped' || o('ritira').colab === 'skipped' || o('ritira').spenta === 'true';
   if (colab && o('lancia').passa === 'true' && passo === 'ritira') motivo = (motivo || ESITI[codice].motivo) + ' Prima Kaggle non aveva fatto partire il lavoro.';
+  if (!spenta) motivo = 'Macchina di Colab forse ancora accesa. ' + (motivo || ESITI[codice].motivo);
   let misure = null; try { misure = JSON.parse(o('ritira').misure || 'null'); } catch (e) { /* resta null */ }
   return Object.assign(x, { esito: codice === 'ok' ? 'ok' : 'ko', codice, motivo: (motivo || ESITI[codice].motivo).slice(0, 300), riprova: ESITI[codice].riprova, passo, clip: o('prepara').clip || '', ore: s === null ? null : Math.max(0, Math.round(s / 36) / 100), rinnovo_ore: o('prepara').rinnovo || '', misure, pulito: fine.pulito === 'true' && spenta, dove });
 }

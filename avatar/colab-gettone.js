@@ -15,16 +15,19 @@ const NON_PARTITA = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ETIMEDOUT', 'ENE
 /** Fino a 4 tentativi se il collegamento non si è aperto. Una richiesta già partita si ripete solo se legge: il codice di Google vale una volta. */
 const chiedi = async (u, o) => {
   for (let i = 1; ; i++) {
-    try { return await fetch(u, Object.assign({ signal: AbortSignal.timeout(60000) }, o)); }
-    catch (e) {
-      const c = String((e.cause && (e.cause.code || (e.cause.errors && e.cause.errors[0] && e.cause.errors[0].code))) || e.name).replace(/[^\w]/g, '').slice(0, 40);
+    try {
+      const r = await fetch(u, Object.assign({ signal: AbortSignal.timeout(60000) }, o)); if (r.status !== 429 && r.status < 500) return r;
+      throw Object.assign(new Error('passeggero'), { cause: { code: 'risposta ' + r.status } });   // guasto loro: si riprova domani, mai un accesso da rifare
+    } catch (e) {
+      const c = String((e.cause && (e.cause.code || (e.cause.errors && e.cause.errors[0] && e.cause.errors[0].code))) || e.name).replace(/[^\w ]/g, '').slice(0, 40);
       if (i >= 4 || !(NON_PARTITA.includes(c) || !(o && o.method))) throw new Stop('rete', new URL(u).hostname + ' non risponde (' + c + ').');
       await new Promise(r => setTimeout(r, 1500 * i));
     }
   }
 };
 async function programma() {
-  const b = Buffer.from(await (await chiedi(PROGRAMMA)).arrayBuffer());
+  const r = await chiedi(PROGRAMMA); if (!r.ok) throw new Stop('rete', 'Il programma di accesso non si scarica (risposta ' + r.status + ').');
+  const b = Buffer.from(await r.arrayBuffer());
   if (crypto.createHash('sha256').update(b).digest('hex') !== IMPRONTA) throw new Stop('programma', 'Il programma di accesso non è quello previsto.');
   return JSON.parse(b).installed;
 }

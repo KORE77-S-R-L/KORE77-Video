@@ -6,7 +6,7 @@ crypto.createHash = (...a) => { const h = vero(...a), u = h.update.bind(h); let 
 const S = 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/colaboratory', R = (o, s) => new Response(typeof o === 'string' ? o : JSON.stringify(o), { status: s || 200 });
 globalThis.fetch = async (u, o) => {
   u = String(u); if (u.startsWith('https://raw.githubusercontent.com/googlecolab/')) return R(P);
-  if (u === 'https://oauth2.googleapis.com/token') { const b = new URLSearchParams(o.body), g = b.get('grant_type'); if (process.env.FINTO_SCADUTO) return R({ error: 'invalid_grant' }, 400); if (g === 'authorization_code' && !(b.get('code') === '4/codice' && b.get('code_verifier').length > 42)) return R({ error: 'invalid_grant' }, 400);
+  if (u === 'https://oauth2.googleapis.com/token') { const b = new URLSearchParams(o.body), g = b.get('grant_type'); if (process.env.FINTO_GUASTO) return R('guasto', 503); if (process.env.FINTO_SCADUTO) return R({ error: 'invalid_grant' }, 400); if (g === 'authorization_code' && !(b.get('code') === '4/codice' && b.get('code_verifier').length > 42)) return R({ error: 'invalid_grant' }, 400);
     return R({ access_token: 'ACCESSO-FINTO-SEGRETO', scope: process.env.FINTO_SCOPE || S, refresh_token: g === 'authorization_code' ? 'RINNOVO-FINTO-SEGRETO' : undefined, id_token: 'x.' + Buffer.from(JSON.stringify({ email: process.env.FINTO_POSTA || 'prova@example.com' })).toString('base64url') + '.x' }); }
   if (u.startsWith('https://colab.research.google.com/tun/m/assignments')) return R(')]}\'\n{"assignments":[]}', Number(process.env.FINTO_COLAB || 200));
   if (process.env.FINTO) return prima(u, o);
