@@ -125,6 +125,14 @@ function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
 /** Ordine in cui le voci si accendono, con la fine di ognuna: l attimo in cui parte la prossima, o la fine della voce. */
 const turni = (t, fine) => t.map((x, j) => ({ j, t: x })).sort((p, q) => p.t - q.t).map((x, n, l) => ({ j: x.j, t: x.t, u: n < l.length - 1 ? l[n + 1].t : fine }));
 
+/** Titolo della pagina di chiusura: tanto piu piccolo quanti piu capitoli ci stanno sotto, che devono finire dentro la scheda (31/12: con quattro righe l elenco usciva dal bordo). */
+const CHIUSURA = { alto: 692, sotto: 48, passo: 84, voce: 60 };
+function titoloChiusura(titolo, voci) {
+  const posto = CHIUSURA.alto - CHIUSURA.sotto - 190 - (voci ? (voci - 1) * CHIUSURA.passo + CHIUSURA.voce : 0);
+  let px = 104, t; do { t = adatta(titolo, 940, px, 40, 4, MX); px = t.px - 2; } while (t.righe.length * t.px * 1.1 > posto && px >= 40);
+  return t;
+}
+
 /** Se una scena prima ha mostrato un valore diverso per la fonte e per ogni voce attorno, la mappa li porta tutti a quello della fonte. null se non e questo il caso. */
 function allinea(cop, i, s) {
   if (s.attorno.length > 4) return null;
@@ -270,7 +278,8 @@ const SCHEDE = {
     T.forEach(({ j, t: x, u }, n) => {
       const q = `#${id}-v${j}`; c.attesa(`.${id}-v${j}u`, a + 0.1, x); c.to(q + 's', { opacity: 0, duration: 0.12 }, x); c.da(q + 't', { x: 230, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, x);
       c.to(q + 'n', { backgroundColor: K.oro, duration: 0.2 }, x); c.to(q + 'b', { scaleX: 1, duration: Math.max(0.6, u - x - 0.5), ease: 'none' }, x);
-      c.to(q + 'c', { strokeDashoffset: 0, duration: 0.35, ease: 'power1.in' }, u - 0.45); if (n < T.length - 1) c.to(q + 'b', { opacity: 0.35, duration: 0.3 }, u);
+      c.to(q + 'c', { strokeDashoffset: 0, duration: 0.35, ease: 'power1.in' }, n < T.length - 1 ? u - 0.45 : Math.min(u - 0.45, Math.max(x + 0.6, u - 1.4)));   // l ultima si vede intera per un secondo: a u - 0,45 la scena cambiava a meta disegno (31/12)
+      if (n < T.length - 1) c.to(q + 'b', { opacity: 0.35, duration: 0.3 }, u);
     });
   },
 
@@ -307,7 +316,7 @@ const SCHEDE = {
   /** La chiusura: l indirizzo si scrive nella barra, il cursore apre l articolo del video, poi il cuore di sempre. */
   finale(c) {
     c.fondo = 'avorio';
-    const { id, a, cop, F } = c, url = 'kore77.com', fin = c.fine, c0 = fin - 2.4, v1 = F.length > 1 ? F[F.length - 1].start : a + 1.4, clic = Math.min(v1 + 0.6, c0 - 1), scr = (c.s.frasi || []).slice(0, F.length > 1 ? -1 : 0).findIndex(x => /scriv(et|i)/i.test(x)), cap = cop.scene.filter(x => x.tipo === 'capitolo' && x.titolo).map(x => x.titolo).slice(0, 3), t = adatta(cop.titolo, 940, 104, 48, 4, MX);
+    const { id, a, cop, F } = c, url = 'kore77.com', fin = c.fine, c0 = fin - 2.4, v1 = F.length > 1 ? F[F.length - 1].start : a + 1.4, clic = Math.min(v1 + 0.6, c0 - 1), scr = (c.s.frasi || []).slice(0, F.length > 1 ? -1 : 0).findIndex(x => /scriv(et|i)/i.test(x)), cap = cop.scene.filter(x => x.tipo === 'capitolo' && x.titolo).map(x => x.titolo).slice(0, 3), t = titoloChiusura(cop.titolo, cap.length);
     // la copertina dell articolo: le voci con cui il video si e aperto, vere; senza, il cuore
     const apre = ((cop.scene.find(x => x.tipo === 'valori') || {}).voci || []).slice(0, 4), copertina = () => { if (apre.length < 2) return '<div class="ab" style="left:0;top:0;width:520px;height:580px;background:' + K.sabbia + ';"></div><img class="ab" src="assets/cuore.png" style="left:110px;top:130px;width:300px;">'; const h = 540 / apre.length, no = insieme(apre.map(x => x[0]), 330, 32, 18, 1, MX), va = insieme(apre.map(x => x[1]), 330, 58, 24, 1, MX); return apre.map((x, j) => `<div class="ab" id="${id}-co${j}" style="left:24px;top:${r2(26 + j * h)}px;width:472px;height:${r2(h - 14)}px;border-radius:18px;background:${K.carta};">${icona(iconaDi(x[0]), 74, K.oroScuro, `left:22px;top:${r2((h - 88) / 2)}px;`)}${testo(no[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2)}px;color:${K.tenue};`)}${testo(va[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2 + no[j].px * 1.1)}px;color:${K.testo};`)}</div>`).join(''); };
     c.h.push(`<div class="k-c" id="${id}-w" style="left:${MARGINI.x0}px;top:84px;width:1700px;height:830px;">${barra(128)}<div class="ab" style="left:130px;top:20px;width:1530px;height:88px;border-radius:44px;background:${K.carta};"></div>${icona('cerca', 50, K.oroScuro, 'left:160px;top:39px;')}` +
@@ -358,6 +367,8 @@ function prova() {
   ok('i passaggi chiave cadono dove la scheda si vede', () => { const c = contesto('k1', 1, {}, { start: 10 }, [], 40, [], es, [[9, 20], [27, 38]]); assert.deepStrictEqual(c.visibile(), [20, 27]); });
   ok('una voce coperta da una ripresa si accende quando torna a vedersi', () => { const F = [{ start: 10, dur: 5 }, { start: 16, dur: 5 }], c = contesto('k1', 1, { frasi: ['Il sito costa meno', 'Vince il sito, non il listino'] }, { start: 10 }, F, 24, [], es, [[10, 15.5]]); assert(c.momenti(['Sito', 'Listino'])[0] > 16); });
   ok('sotto una ripresa la scena finisce ferma', () => { const s = es.scene[0], F = s.frasi.map((_, j) => ({ start: 10 + j * 5, dur: 4.5 })), g = coperti => { const tl = []; scena({ s, i: 1, sc: { start: 10 }, F, fine: 32, cop: es, tl, coperti }); return tl.some(x => x.includes('"#k1-k"') && x.includes('-230')); }; assert(g([]) && !g([[32, 36]]) && !g([[28, 33]])); });
+  ok('chiusura: titolo ed elenco dei capitoli stanno nella pagina', () => { ['Breve', 'Shopify Plus e gestionale: prezzi multimercato in un solo punto', 'Un titolo molto lungo che parla di integrazione tra il gestionale, il negozio online e la logistica di magazzino'].forEach(x => [0, 1, 2, 3].forEach(n => { const t = titoloChiusura(x, n), fondo = 190 + t.righe.length * t.px * 1.1 + (n ? (n - 1) * 84 + 60 : 0); assert(fondo <= 692 - 40, x + ' ' + n + ' ' + fondo); assert(t.righe.join(' ') === x); })); assert(titoloChiusura('Breve', 3).px === 104); });
+  ok('elenco: l ultima spunta e finita un secondo prima che la scena cambi, le altre quando cambia il punto', () => { const r = una({ tipo: 'elenco', titolo: 'I segnali', frasi: ['a b c', 'd e f'], voci: [['Uno', ''], ['Due', '']] }), t = j => Number(r.tl.find(x => x.includes('v' + j + 'c') && x.includes('strokeDashoffset')).match(/, ([\d.]+)\);$/)[1]); assert(22 - (t(1) + 0.35) >= 1 && t(0) < t(1), t(0) + ' ' + t(1)); });
   ok('gli errori hanno la croce, non la spunta', () => { const v = { tipo: 'elenco', frasi: ['a b c'], voci: [['Uno', ''], ['Due', '']] }; assert(una(Object.assign({ titolo: 'Tre errori comuni' }, v)).html.includes('M6 6L18 18')); assert(!una(Object.assign({ titolo: 'Tre domande' }, v)).html.includes('M6 6L18 18')); });
   ok('icone: calzanti, e scheda se nessuna parola calza', () => { assert.strictEqual(iconaDi('Marketplace'), 'negozio'); assert.strictEqual(iconaDi('Gestionale'), 'archivio'); assert.strictEqual(iconaDi('Zzz'), 'scheda'); });
   ok('niente oscillazioni infinite', () => es.scene.forEach(s => assert(!/yoyo|repeat":-1/.test(una(s).tl.join('')))));
