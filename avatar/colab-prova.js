@@ -88,8 +88,8 @@ function apri(W, dir, privata) {
 }
 async function prova(voce, dir, E) {
   const fot = Number(process.env.FOTOGRAMMI || 81), tetto = L.minuti[fot]; if (!tetto) throw new Stop('uso', 'Fotogrammi non previsti.'); E.fotogrammi = fot;
-  await entra(); gratis(); const prima = accese(); if (!prima) throw new Stop('colab', 'Le macchine accese non si leggono: non si parte.');
-  if (prima.length) throw new Stop('occupato', 'Sull\'account c\'è già una macchina Colab accesa: non si tocca e non si parte.');
+  await entra(); const prima = accese(); if (!prima) throw new Stop('colab', 'Le macchine accese non si leggono: non si parte.');
+  if (prima.length) throw new Stop('occupato', 'Sull\'account c\'è già una macchina Colab accesa: non si tocca e non si parte.'); gratis();
   segna({ stato: 'chiesta' });
   const t0 = Date.now(), n = colab(['new', '-s', NOME, '--gpu', 'T4'], 400); if (!n.ok) {
     if (/Allocation refused|Backend rejected accelerator/.test(n.tutto)) { segna({ stato: 'negata' }); throw new Stop('negata', 'Colab non ha dato la T4: ' + coda(n.tutto) + '. Nessun altro tentativo.'); }
