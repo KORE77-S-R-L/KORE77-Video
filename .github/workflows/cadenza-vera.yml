@@ -1,0 +1,41 @@
+name: Cadenza della voce (prova con i programmi veri)
+
+# La sessione dell'addestramento intera, con le versioni e i modelli veri, senza scheda e con una voce di sintesi: cadenza/prova-vera.js. Nessun segreto.
+on:
+  push:
+    paths: ['cadenza/**', 'video/voce5.py', '.github/workflows/cadenza-vera.yml']
+  pull_request:
+    paths: ['cadenza/**', 'video/voce5.py', '.github/workflows/cadenza-vera.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cadenza-vera-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prova:
+    name: ${{ matrix.parte }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        parte: [giro, orecchio]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'   # come su Colab
+      - name: Voce di sintesi e pacchetti già presenti su Colab
+        timeout-minutes: 8
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y espeak-ng ffmpeg > /dev/null
+          node cadenza/prova-vera.js base /tmp/colab.txt
+          pip install -q --no-deps --only-binary=:all: --extra-index-url https://download.pytorch.org/whl/cpu -r /tmp/colab.txt
+      - name: Prova
+        run: node cadenza/prova-vera.js ${{ matrix.parte }}

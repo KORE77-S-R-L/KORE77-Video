@@ -34,6 +34,6 @@ chiudi_=chiudi
 def chiudi():
     chiudi_(); print('SEGNO_DEL_TESTO',flush=True)
     if FI.get('cade')==GEN: time.sleep(2); os._exit(9)
-    if FI.get('guasto')==GEN: raise ValueError('SEGNO_DEL_TESTO')
+    if FI.get('guasto')==GEN: json.loads('SEGNO_DEL_TESTO')   # un errore dentro una libreria, con un testo nel messaggio
     if FI.get('poca')==GEN: bassa[0]=True; time.sleep(6)
 def libera(): return .3 if bassa[0] else 9.

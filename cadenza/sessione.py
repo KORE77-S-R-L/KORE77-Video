@@ -214,8 +214,9 @@ def orecchio():
         return o
     return f
 def impronta_():
-    import torch,numpy as np; from speechbrain.inference.speaker import EncoderClassifier as E
-    e=E.from_hparams(source=ECAPA[0],revision=ECAPA[1],savedir='/tmp/ecapa',run_opts={'device':'cuda'})
+    """timbro: solo dalla cartella già scaricata alla revisione fissa. Nella ricetta del modello pretrained_path è il nome su Hugging Face: senza cambiarlo i pesi arriverebbero dall'ultima revisione"""
+    import torch,numpy as np; from huggingface_hub import snapshot_download as s; from speechbrain.inference.speaker import EncoderClassifier as E; from speechbrain.utils.fetching import FetchConfig
+    c=s(ECAPA[0],revision=ECAPA[1],local_files_only=True); e=E.from_hparams(source=c,savedir='/tmp/ecapa',overrides={'pretrained_path':c},fetch_config=FetchConfig(allow_network=False),run_opts={'device':'cuda'})
     return lambda x:(lambda z:z/np.linalg.norm(z))(e.encode_batch(torch.tensor(x)[None].cuda())[0,0].detach().cpu().numpy())
 def tono(x):
     """tono in semitoni sulla mediana, a passi di 10 ms, NaN dove non c'e voce (16 kHz)"""
@@ -364,6 +365,10 @@ def esame():
     R=giri('esame','esame.json',[('oggi',p,0.,True)]+[(k,p,f,ss) for k,(f,ss) in N.items()],lambda nome,ss:valuta(nome,es,CFG['prese'],ss,True),CFG['prese']*len(es)); k,passa=scegli(R,'oggi',list(N)); salva_json('riassunti-esame.json',R)
     ST['scelta']=dict(nome=k,forza=N[k][0],ss=N[k][1],passa=passa); ST['fase']='fine'; os.rename(f'{FIN}/lora-{p}.pt',FIN+'/lora.pt'); chiudi()
 esito='errore imprevisto'
+def dove(f):
+    """pacchetto, file e riga di un punto del codice: nomi di programmi, mai il messaggio"""
+    p=f.filename.replace(os.sep,'/'); q=p.split('-packages/')[-1].split('/') if '-packages/' in p else ['python' if '/python3' in p or p[:1]=='<' else 'nostro',p.split('/')[-1]]
+    return ' '.join(''.join(c for c in x if c.isascii() and (c.isalnum() or c in '_.'))[:30] or 'x' for x in (q[0],q[-1]))+f' {f.lineno}'
 # ===== lavoro
 try:
     installa(); modelli(); chiave(); apri(); threading.Thread(target=guardia,daemon=True).start()
@@ -376,7 +381,9 @@ except KeyboardInterrupt: esito='da riprendere, la memoria della macchina stava 
 except Exception as e:
     import traceback; esito='da riprendere, la memoria della scheda è finita' if 'OutOfMemory' in type(e).__name__ else 'errore imprevisto, '+type(e).__name__
     if not aperto: print('[installa]',str(e)[:500].replace('\n',' | '),flush=True)
-    dico('guasto alle righe',*[f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith('lavoro.py')])   # solo numeri: il messaggio può contenere testi
+    tb=traceback.extract_tb(e.__traceback__); dico('guasto alle righe',*[f.lineno for f in tb if f.filename.endswith('lavoro.py')])   # solo numeri: il messaggio può contenere testi
+    altri=[f for f in tb if not f.filename.endswith('lavoro.py')]
+    if altri: dico('guasto in',', '.join(map(dove,altri[-3:])))   # gli ultimi tre passaggi nelle librerie, dal più esterno
 finally:
     for d in (L,K,P): shutil.rmtree(d,ignore_errors=True)
     dico('FINE:',esito)
