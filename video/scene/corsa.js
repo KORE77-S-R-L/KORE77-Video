@@ -10,7 +10,7 @@ module.exports = {
   },
   disegna(c, s) {
     const { ev, b, k, C, box, tw, to, riga, esc } = c;
-    const testa = 84, hc = (b.h - testa) / 2, R = 34, bassa = s.sbaglia !== true && hc < 270, m = bassa ? b.w * 0.56 : b.w, pari = (j, w, f) => Math.min(...s.corsie.map(v => riga(v[j], w, f, 0.62)));   // corsie basse (video lunghi): esito a destra sulla riga del nome, se no tocca il nome della corsia sotto
+    const testa = 84, hc = (b.h - testa) / 2, R = 34, bassa = s.larga === true && s.sbaglia !== true && hc < 270, m = bassa ? b.w * 0.56 : b.w, pari = (j, w, f) => Math.min(...s.corsie.map(v => riga(v[j], w, f, 0.62)));   // solo nei video lunghi (larga), corsie basse: esito a destra sulla riga del nome, se no tocca il nome della corsia sotto
     box('t', b.x, b.y, b.w - c.nota(150), testa, 'mo mo-l', `display:flex;align-items:center;font-size:${riga(s.evento, b.w - c.nota(150) - 20, 42, 0.62)}px;`, esc(s.evento));
     box('e', b.x + b.w - c.nota(150), b.y, c.nota(150), testa, 'mo', `display:flex;align-items:center;justify-content:flex-end;font-family:Inter,sans-serif;font-size:32px;color:${C.testo};`, 'esempio');
     s.corsie.forEach((v, j) => {
