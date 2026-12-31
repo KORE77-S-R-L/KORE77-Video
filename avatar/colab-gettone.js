@@ -9,7 +9,20 @@ const PROGRAMMA = 'https://raw.githubusercontent.com/googlecolab/google-colab-cl
 const IMPRONTA = 'd3127103bea2884c9f8269d17bcfa74b21356837672bb5b46067cecfe219fc5d';
 const TOKEN = 'https://oauth2.googleapis.com/token', SERVIZIO = 'https://colab.research.google.com/tun/m/assignments?authuser=0';
 class Stop extends Error { constructor(codice, motivo) { super(motivo); this.codice = codice; } }
-const chiedi = async (u, o) => { try { return await fetch(u, Object.assign({ signal: AbortSignal.timeout(60000) }, o)); } catch (e) { throw new Stop('rete', 'Google o GitHub non rispondono.'); } };
+// node aspetta solo 250 ms per ogni indirizzo: su una rete lenta si arrende subito (accesso del 2026-12-31)
+try { require('net').setDefaultAutoSelectFamilyAttemptTimeout(5000); } catch (e) { /* versione di node senza questa scelta */ }
+const NON_PARTITA = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'];
+/** Fino a 4 tentativi se il collegamento non si è aperto. Una richiesta già partita si ripete solo se legge: il codice di Google vale una volta. */
+const chiedi = async (u, o) => {
+  for (let i = 1; ; i++) {
+    try { return await fetch(u, Object.assign({ signal: AbortSignal.timeout(60000) }, o)); }
+    catch (e) {
+      const c = String((e.cause && (e.cause.code || (e.cause.errors && e.cause.errors[0] && e.cause.errors[0].code))) || e.name).replace(/[^\w]/g, '').slice(0, 40);
+      if (i >= 4 || !(NON_PARTITA.includes(c) || !(o && o.method))) throw new Stop('rete', new URL(u).hostname + ' non risponde (' + c + ').');
+      await new Promise(r => setTimeout(r, 1500 * i));
+    }
+  }
+};
 async function programma() {
   const b = Buffer.from(await (await chiedi(PROGRAMMA)).arrayBuffer());
   if (crypto.createHash('sha256').update(b).digest('hex') !== IMPRONTA) throw new Stop('programma', 'Il programma di accesso non è quello previsto.');
