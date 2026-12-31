@@ -1,0 +1,35 @@
+name: Guarda una clip dell'avatar
+
+# Solo a mano. Riapre la chiave di una clip già in Drive e la richiude per il PC di KORE77 (avatar/pc.pem). La clip non passa da qui: resta cifrata in Drive.
+# Il comando di lancio lo scrive node avatar/guarda.js chiedi <clip.ke1>. Spiegazione: README, Avatar.
+on:
+  workflow_dispatch:
+    inputs:
+      chiave:
+        description: 'Chiave cifrata della clip, da node avatar/guarda.js chiedi'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  riapri:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: avatar
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Riapri e richiudi per il PC
+        env:
+          CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
+          DA_APRIRE: ${{ inputs.chiave }}
+        run: node avatar/guarda.js riapri chiave.bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: chiave-clip
+          path: chiave.bin
+          retention-days: 1
+          if-no-files-found: error
