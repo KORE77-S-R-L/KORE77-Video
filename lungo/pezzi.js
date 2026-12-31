@@ -25,7 +25,7 @@ const scena3d = id => SCENE_3D.find(s => s.id === id) || null;
 /** Una scena 3D arriva solo con il nome: un indirizzo o un altro campo vuol dire dati sbagliati. */
 const clip3dOk = c => !!scena3d(c.id) && Object.keys(c).every(k => k === 'id' || k === 'visto');
 /** Scene 3D una dopo l altra, senza un pezzo di un altro tipo in mezzo: i nomi delle seconde. P gia in ordine di tempo. */
-const diFila = P => P.filter((p, i) => i && p.tipo === '3d' && P[i - 1].tipo === '3d').map(p => p.n);
+const diFila = (P, inMezzo) => P.filter((p, i) => i && p.tipo === '3d' && P[i - 1].tipo === '3d' && !(inMezzo && inMezzo(P[i - 1], p))).map(p => p.n);   // inMezzo: una schermata fra le due le separa
 const r3 = x => Math.round(x * 1000) / 1000;
 
 const nudo = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -40,8 +40,8 @@ const frasiDi = cop => [].concat(...((cop || {}).scene || []).map(s => s.frasi |
 function controlla(regia, cop) {
   const ko = [], fr = frasiDi(cop);
   if (!regia || regia.v !== 1 || !Array.isArray(regia.pezzi) || !regia.pezzi.length || regia.pezzi.length > MAX_PEZZI) return ['regia non valida'];
-  const nomi = new Set(), clip = new Set(), q = regia.regole || {};
-  for (const k of Object.keys(REGOLE)) if (q[k] !== undefined && !(typeof q[k] === 'number' && (k === 'scheda' ? q[k] > 0 && q[k] <= REGOLE[k] : q[k] >= REGOLE[k]))) ko.push(`regia: regola ${k} piu larga di quella minima`);
+  const nomi = new Set(), clip = new Set(), q = regia.regole || {}, conSchermi = Array.isArray(regia.schermi) && regia.schermi.length >= 6;   // con le schermate bastano 3 riprese
+  for (const k of Object.keys(REGOLE)) if (q[k] !== undefined && !(typeof q[k] === 'number' && (k === 'scheda' ? q[k] > 0 && q[k] <= REGOLE[k] : q[k] >= (k === 'riprese' && conSchermi ? 3 : REGOLE[k])))) ko.push(`regia: regola ${k} piu larga di quella minima`);
   regia.pezzi.forEach((p, i) => {
     const n = `regia, pezzo ${p && p.n || i + 1}`;
     if (!p || !/^R[1-9][0-9]?$/.test(String(p.n)) || nomi.has(p.n)) { ko.push(`${n}: nome non valido o ripetuto`); return; } nomi.add(p.n);
@@ -57,7 +57,7 @@ function controlla(regia, cop) {
   const tre = regia.pezzi.filter(p => p && p.tipo === '3d').length; if (tre > MAX_3D) ko.push(`regia: ${tre} scene 3D, al massimo ${MAX_3D}`);
   // in ordine di voce, anche se i dati arrivano mescolati
   const dove = p => { const [f, w] = Array.isArray(p.da) ? p.da : []; return (f || 0) + (w != null && fr[f - 1] ? istante(fr[f - 1], { start: 0, dur: 1 }, w) || 0 : 0); };
-  diFila(regia.pezzi.filter(Boolean).sort((a, b) => dove(a) - dove(b))).forEach(n => ko.push(`regia, pezzo ${n}: due scene 3D di fila`));
+  diFila(regia.pezzi.filter(Boolean).sort((a, b) => dove(a) - dove(b)), (a, b) => (Array.isArray(regia.schermi) ? regia.schermi : []).some(x => x && Array.isArray(x.da) && Array.isArray(x.fino) && x.da[0] > a.fino[0] && x.fino[0] < b.da[0])).forEach(n => ko.push(`regia, pezzo ${n}: due scene 3D di fila`));
   return ko;
 }
 
@@ -122,17 +122,18 @@ function colloca(regia, cop, T) {
 }
 
 /** Le regole sul video vero: quota non scheda sulla durata intera, tratti di scheda fino alla fine della voce, riprese diverse. */
-function regole(P, T, q) {
-  const g = Object.assign({}, REGOLE, q || {}), ko = [], fine = fineVoce(T), tot = P.reduce((s, p) => s + (p.f1 - p.f0) / FPS, 0), quota = tot / T.dur;
+function regole(P, T, q, schermi) {   // schermi: schermate gia ai tempi veri (lungo/schermi.js), immagini come le altre ma non riprese
+  const S = (schermi || []).map(x => ({ f0: Math.round(x.a * FPS), f1: Math.round(x.b * FPS) })), L = P.concat(S).sort((a, b) => a.f0 - b.f0); let fin = 0;
+  const g = Object.assign({}, REGOLE, q || {}), ko = [], fine = fineVoce(T), tot = L.reduce((s, p) => { const d = Math.max(0, p.f1 - Math.max(fin, p.f0)); fin = Math.max(fin, p.f1); return s + d / FPS; }, 0), quota = tot / T.dur;
   const conta = quota + P.reduce((s, p) => s + (p.ceduti || 0), 0) / FPS / T.dur;   // vedi intere()
   if (!(conta >= g.quota)) ko.push(`riprese per il ${Math.floor(quota * 100)}% del video, almeno ${Math.round(g.quota * 100)}%`);
-  let da = 0; for (const p of P.concat([{ f0: fine * FPS, f1: Infinity }])) { const d = p.f0 / FPS - da; if (d > g.scheda + 0.05) ko.push(`scheda di ${d.toFixed(1)} s da ${da.toFixed(1)} s, al massimo ${g.scheda}`); da = Math.max(da, p.f1 / FPS); }
+  let da = 0; for (const p of L.concat([{ f0: fine * FPS, f1: Infinity }])) { const d = p.f0 / FPS - da; if (d > g.scheda + 0.05) ko.push(`scheda di ${d.toFixed(1)} s da ${da.toFixed(1)} s, al massimo ${g.scheda}`); da = Math.max(da, p.f1 / FPS); }
   const ids = P.filter(p => p.tipo === 'ripresa').map(p => p.id), diverse = new Set(ids).size;
   if (diverse < g.riprese) ko.push(`${diverse} riprese diverse, almeno ${g.riprese}`);
   if (diverse < ids.length) ko.push('una ripresa ripetuta');
   const tre = P.filter(p => p.tipo === '3d').map(p => p.id);
   if (tre.length > MAX_3D) ko.push(`${tre.length} scene 3D, al massimo ${MAX_3D}`); if (new Set(tre).size < tre.length) ko.push('una scena 3D ripetuta');
-  diFila(P).forEach(n => ko.push(`${n}: due scene 3D di fila`));
+  diFila(P, (a, b) => S.some(x => x.f0 >= a.f1 - 3 && x.f1 <= b.f0 + 3)).forEach(n => ko.push(`${n}: due scene 3D di fila`));
   return { ko, quota: r3(quota) };
 }
 module.exports = { FPS, X, REGOLE, PIXABAY, MAX_3D, SCENE_3D, scena3d, clipOk, MIN_SCHEDA, controlla, colloca, regole, fineVoce, diFila };

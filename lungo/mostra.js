@@ -186,4 +186,4 @@ function miniatura(cop) {
     `<div class="mo" style="left:402px;top:140px;">${capo(s.disegno, 476, C, 'miniatura')}</div>` +
     s.canali.map((v, j) => `<div class="mo-t" style="position:absolute;left:${posti[j][0]}px;top:${posti[j][1]}px;width:408px;height:200px;box-sizing:border-box;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:${C.pieno};color:${C.suPieno};transform:rotate(${posti[j][2]}deg);"><div style="font-size:${fn}px;line-height:1.05;${st}">${esc(v[0])}</div><div style="font-size:${fp}px;line-height:1;${st}">${esc(v[1])}</div></div>`).join('') + logo;
 }
-module.exports = { colonne, fineImmagini, ingressi, miniatura, scegli, scritte, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };
+module.exports = { inOrdine, colonne, fineImmagini, ingressi, miniatura, scegli, scritte, problemi, istante, durataClip, disegna, css: M.css, font: M.font, TEMI: M.TEMI };

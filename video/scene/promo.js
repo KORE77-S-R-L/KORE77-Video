@@ -37,7 +37,7 @@ module.exports = {
     });
     // 16:9: la scritta sta nella riga rimasta accesa, vicino al prezzo sbagliato; in verticale e una fascia sotto
     const za = y0 + s.accesa * (h + gap);
-    if (W) box('z', x + w * 0.38, za + (h - 76) / 2, w * 0.4, 76, 'mo mo-f mo-t', `border-radius:38px;background:${C.ko};color:${C.suKo};font-size:${riga(s.scritta, w * 0.4 - 40, 42, 0.6)}px;`, esc(s.scritta));
+    if (W) box('z', x + w * 0.37, za + (h - 76) / 2, w * 0.36, 76, 'mo mo-f mo-t', `border-radius:38px;background:${C.ko};color:${C.suKo};font-size:${riga(s.scritta, w * 0.36 - 40, 42, 0.6)}px;`, esc(s.scritta));
     else box('z', x, b.y + b.h - hs, w, hs, 'mo mo-f mo-t', `border-radius:20px;background:${C.ko};color:${C.suKo};font-size:${riga(s.scritta, w - 50, 48, 0.6)}px;`, esc(s.scritta));
     tw('z', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.5)' }, t2); ev('errore', 'z');
   }

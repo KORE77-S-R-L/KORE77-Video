@@ -90,6 +90,7 @@ const CURSORE = id => `<svg id="${id}" class="ab" width="134" height="134" viewB
 
 /** Contesto di una scena: tempi della voce e animazioni come righe della linea del tempo. */
 const SFONDO = /^#\w+-(z|l\d+)$/;   // camera e tratteggi: movimento continuo, fino al taglio
+const COMUNI = new Set(['della', 'delle', 'dello', 'degli', 'dalla', 'dalle', 'nella', 'nelle', 'sulla', 'sulle', 'alla', 'alle', 'agli', 'dopo', 'prima', 'ogni', 'solo', 'sono', 'come', 'quando', 'dove', 'anche', 'senza', 'questo', 'questa', 'quello', 'quella', 'tutti', 'tutto', 'loro', 'fuori']);
 const FERMA = 0.5;   // scene-finite.js guarda a 0,35 dalla fine: li la scheda e finita
 function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
   const a = sc.start, J = JSON.stringify;
@@ -113,6 +114,22 @@ function contesto(id, i, s, sc, F, fine, tl, cop, coperti) {
     if (esce) c.to(`#${id}-cu`, { x: 2050, y: -160, duration: 0.5, ease: 'power2.in' }, esce);
   };
   /** Momento in cui la voce nomina ogni voce (prima volta); se ne manca una, si distribuiscono sulle frasi dopo la prima come nel disegno di sempre. */
+  /** Voci in fila (elenco, passi, righe, colonne): ognuna nella frase che ne parla, cercata in tutto il suo testo e sempre in avanti; solo quelle mai nominate si
+   *  mettono in mezzo alle vicine (31/12: prima bastava una voce non trovata e si accendevano tutte a tempi uguali, fuori dalla voce). */
+  c.inFila = (testi) => {
+    const fr = s.frasi || [], k = testi.length, fermo = 1.6, m = fr.length; if (!F.length) return testi.map((_, j) => r2(a + 0.4 + j * 0.4));
+    const rad = t => [...new Set(nudo(t).split(/[^a-z0-9]+/).filter(x => x.length > 3 && !COMUNI.has(x)).map(x => x.slice(0, Math.max(4, Math.min(6, x.length - 1)))))], R = testi.map(t => rad([].concat(t).join(' '))), T0 = testi.map(t => rad([].concat(t)[0])), quante = r => R.filter(l => l.includes(r)).length;   // il nome della voce pesa il doppio del dettaglio
+    const P = fr.map(f => { const o = [], n = nudo(f), re = /[a-z0-9]+/g; let x; while ((x = re.exec(n))) o.push([x[0], x.index]); return o; });
+    const v = R.map((l, j) => P.map(pf => { let p = 0, q = -1; l.forEach(r => { const h = pf.find(x => x[0].startsWith(r)); if (h) { p += (T0[j].includes(r) ? 1 : 0.5) / quante(r); if (q < 0 || h[1] < q) q = h[1]; } }); return [p, q]; }));
+    // la scelta con piu parole in comune fra tutte quelle in ordine
+    const B = Array.from({ length: k + 1 }, () => Array(m).fill(0)), da = B.map(l => l.map(() => 0));
+    for (let j = k - 1; j >= 0; j--) for (let q = m - 1; q >= 0; q--) { const qui = (v[j][q][0] || -0.01) + Math.max(B[j + 1][q] - (j < k - 1 ? 0.7 : 0), q < m - 1 ? B[j + 1][q + 1] : -Infinity), poi = q < m - 1 ? B[j][q + 1] : -Infinity; if (qui >= poi) { B[j][q] = qui; da[j][q] = q; } else { B[j][q] = poi; da[j][q] = da[j][q + 1]; } }
+    let t = [], q = 0; for (let j = 0; j < k; j++) { q = da[j][q]; const [p, w] = v[j][q]; t.push(p >= 0.4 ? F[q].start + F[q].dur * (w / fr[q].length) : null); if (q < m - 1 && j < k - 1 && B[j + 1][q + 1] >= B[j + 1][q] - 0.7) q++; }   // due voci nella stessa frase solo se si parla davvero di tutte e due
+    for (let j = 0; j < k; j++) if (t[j] != null && j && t.slice(0, j).some(x => x != null && x > t[j] - 0.8)) t[j] = null;
+    const prima = F[0].start + F[0].dur * (m > k ? 0.9 : 0.1), ultimo = Math.max(prima, c.fineVoce - 1.6);
+    for (let j = 0; j < k; j++) if (t[j] == null) { let z = j; while (z < k && t[z] == null) z++; const x0 = j ? t[j - 1] : Math.min(prima, z < k ? t[z] - 0.8 : prima) , x1 = z < k ? t[z] : ultimo, n = z - j; for (let y = j; y < z; y++) t[y] = j ? x0 + ((x1 - x0) * (y - j + 1)) / (n + (z < k ? 1 : 0)) : x0 + ((x1 - x0) * (y - j)) / Math.max(1, z < k ? n : n - 1); }
+    return t.map((x, j) => r2(Math.max(a + 0.35 + j * 0.3, Math.min(x, fine - fermo - (k - 1 - j) * 0.3))));
+  };
   c.momenti = (nomi) => {
     const k = nomi.length, fr = s.frasi || [], fermo = 1.6;   // era 1,1: l ultima voce non faceva in tempo a scriversi
     const trova = n => { const p = nudo(n).split(/[^a-z0-9]+/).filter(x => x.length > 2).sort((x, y) => y.length - x.length)[0]; if (!p) return null; const rad = p.length > 5 ? p.slice(0, p.length - 1) : p; const l = []; for (let q = 0; q < fr.length; q++) { const m = nudo(fr[q]).search(new RegExp('(^|[^a-z0-9])' + rad)); if (m >= 0) l.push(F[q].start + F[q].dur * (m / fr[q].length)); } const vista = l.find(x => !(coperti || []).some(z => x > z[0] - 0.8 && x < z[1])); return vista == null ? (l.length ? l[0] : null) : vista; };
@@ -204,7 +221,7 @@ const SCHEDE = {
   /** Schermata con cursore: a sinistra le voci, a destra la voce aperta; il cursore apre quella che la voce nomina e sotto resta il riepilogo. */
   colonne(c) {
     c.fondo = 'notte';
-    const { s, id, a } = c, k = s.colonne.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, alto = 915 - y0, nomi = s.colonne.map(x => x[0]), t = c.momenti(nomi), T = turni(t, c.fine), rl = 520, cor = 64;
+    const { s, id, a } = c, k = s.colonne.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, alto = 915 - y0, nomi = s.colonne.map(x => x[0]), t = c.inFila(s.colonne), T = turni(t, c.fine), rl = 520, cor = 64;
     const h = (alto - cor - 40) / k, nn = insieme(nomi, 330, 46, 24, 2, MX), ti = insieme(nomi, 780, 92, 44, 1, MX), righe = s.colonne.map(x => x.slice(1, 4).filter(Boolean)), rr = insieme([].concat(...righe, 'x'), 960, 60, 28, 2, IB), px = Math.min(...rr.map(x => x.px));
     let g = `<div class="ab" style="left:0;top:${cor}px;width:${rl}px;height:${alto - cor}px;background:${K.sabbia};"></div>`;
     nomi.forEach((n, j) => {
@@ -269,7 +286,7 @@ const SCHEDE = {
   /** L elenco che si costruisce sul foglio: ogni punto si scrive quando la voce ci arriva, la riga si riempie finche se ne parla, poi la spunta (una croce rossa se il titolo parla di errori). */
   elenco(c) {
     c.fondo = 'notte';
-    const { s, id, a } = c, k = s.voci.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, alto = 915 - y0, T = turni(c.momenti(s.voci.map((_, j) => '#' + j)), c.fine), h = (alto - 40) / k, con = s.voci.some(v => v[1]), no = /error|sbagli|problem|rischi|pericol/.test(nudo(s.titolo || '')), grande = Math.min(100, Math.max(64, h * 0.27));
+    const { s, id, a } = c, k = s.voci.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, alto = 915 - y0, T = turni(c.inFila(s.voci), c.fine), h = (alto - 40) / k, con = s.voci.some(v => v[1]), no = /error|sbagli|problem|rischi|pericol/.test(nudo(s.titolo || '')), grande = Math.min(100, Math.max(64, h * 0.27));
     const nt = insieme(s.voci.map(v => v[0]), 1300, grande, 34, con ? 1 : 2, MX), nd = insieme(s.voci.map(v => v[1] || 'x'), 1300, Math.max(40, Math.round(grande * 0.5)), 26, h > 190 ? 2 : 1, IB); let g = '';
     s.voci.forEach((v, j) => {
       const y = 20 + j * h, q = `${id}-v${j}`, ht = nt[j].righe.length * nt[j].px * 1.1, hd = v[1] ? nd[j].righe.length * nd[j].px * 1.28 + 12 : 0, yt = (h - ht - hd) / 2;
@@ -290,7 +307,7 @@ const SCHEDE = {
   /** Il percorso: la strada si riempie da una tappa alla successiva per tutto il tempo in cui se ne parla; la tappa in corso e grande. */
   sequenza(c) {
     c.fondo = 'avorio';
-    const { s, id, a } = c, k = s.passi.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, per = k > 3 ? Math.ceil(k / 2) : k, file = Math.ceil(k / per), gap = 90, w = (1700 - gap * (per - 1)) / per, h = Math.min(560, (905 - y0 - (file - 1) * 60) / file), T = turni(c.momenti(s.passi.map((_, j) => '#' + j)), c.fine), num = Math.min(120, h * 0.28), posto = h - num - 86;
+    const { s, id, a } = c, k = s.passi.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, per = k > 3 ? Math.ceil(k / 2) : k, file = Math.ceil(k / per), gap = 90, w = (1700 - gap * (per - 1)) / per, h = Math.min(560, (905 - y0 - (file - 1) * 60) / file), T = turni(c.inFila(s.passi), c.fine), num = Math.min(120, h * 0.28), posto = h - num - 86;
     let max = 64, pp; do { pp = insieme(s.passi, w - 70, max, 24, 4, MX); max = pp[0].px - 2; } while (pp.some(x => x.righe.length * x.px * 1.1 > posto));   // mai sopra il numero
     const top = y0 + (905 - y0 - file * h - (file - 1) * 60) / 2;
     s.passi.forEach((p, j) => {
@@ -307,7 +324,7 @@ const SCHEDE = {
   /** Il confronto: la riga di cui si parla e illuminata, una luce la legge da sinistra a destra e i buchi diventano rossi. */
   tabella(c) {
     c.fondo = 'notte';
-    const { s, id, a } = c, nc = s.colonne.length, nr = s.righe.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, alto = 915 - y0, w0 = 1700 * (nc > 4 ? 0.2 : 0.26), w = (1700 - w0) / nc, hh = 110, h = (alto - hh) / nr, T = turni(c.momenti(s.righe.map(r => r[0])), c.fine);
+    const { s, id, a } = c, nc = s.colonne.length, nr = s.righe.length, y0 = s.titolo ? c.titolo(s.titolo) : 90, alto = 915 - y0, w0 = 1700 * (nc > 4 ? 0.2 : 0.26), w = (1700 - w0) / nc, hh = 110, h = (alto - hh) / nr, T = turni(c.inFila(s.righe), c.fine);
     const nh = insieme(s.colonne, w - 28, 40, 20, 2, MX), nl = insieme(s.righe.map(r => r[0]), w0 - 50, 42, 20, 3, MX), cel = insieme([].concat(...s.righe.map(r => r.slice(1))).map(x => x || 'x'), w - 36, 40, 20, 3, IB);
     let g = `<div class="ab" style="left:0;top:0;width:1700px;height:${hh}px;background:${K.scuro};"></div>` + s.colonne.map((x, q) => testo(nh[q], 'k-m', `left:${r2(w0 + q * w + 18)}px;top:${r2((hh - nh[q].righe.length * nh[q].px * 1.1) / 2)}px;color:${K.oro};`)).join('');
     s.righe.forEach((r, j) => {
@@ -323,7 +340,7 @@ const SCHEDE = {
     c.fondo = 'avorio';
     const { id, a, cop, F } = c, url = 'kore77.com', fin = c.fine, c0 = fin - 2.4, v1 = F.length > 1 ? F[F.length - 1].start : a + 1.4, clic = Math.min(v1 + 0.6, c0 - 1), scr = (c.s.frasi || []).slice(0, F.length > 1 ? -1 : 0).findIndex(x => /scriv(et|i)/i.test(x)), cap = cop.scene.filter(x => x.tipo === 'capitolo' && x.titolo).map(x => x.titolo).slice(0, 3), t = titoloChiusura(cop.titolo, cap.length);
     // la copertina dell articolo: le voci con cui il video si e aperto, vere; senza, il cuore
-    const apre = ((cop.scene.find(x => x.tipo === 'valori') || {}).voci || []).slice(0, 4), copertina = () => { if (apre.length < 2) return '<div class="ab" style="left:0;top:0;width:520px;height:580px;background:' + K.sabbia + ';"></div><img class="ab" src="assets/cuore.png" style="left:110px;top:130px;width:300px;">'; const h = 540 / apre.length, no = insieme(apre.map(x => x[0]), 330, 32, 18, 1, MX), va = insieme(apre.map(x => x[1]), 330, 58, 24, 1, MX); return apre.map((x, j) => `<div class="ab" id="${id}-co${j}" style="left:24px;top:${r2(26 + j * h)}px;width:472px;height:${r2(h - 14)}px;border-radius:18px;background:${K.carta};">${icona(iconaDi(x[0]), 74, K.oroScuro, `left:22px;top:${r2((h - 88) / 2)}px;`)}${testo(no[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2)}px;color:${K.tenue};`)}${testo(va[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2 + no[j].px * 1.1)}px;color:${K.testo};`)}</div>`).join(''); };
+    const apre = ((cop.scene.find(x => x.tipo === 'valori') || {}).voci || cop.confronto || []).slice(0, 4), copertina = () => { if (apre.length < 2) return '<div class="ab" style="left:0;top:0;width:520px;height:580px;background:' + K.sabbia + ';"></div><img class="ab" src="assets/cuore.png" style="left:110px;top:130px;width:300px;">'; const h = 540 / apre.length, no = insieme(apre.map(x => x[0]), 330, 32, 18, 1, MX), va = insieme(apre.map(x => x[1]), 330, 58, 24, 1, MX); return apre.map((x, j) => `<div class="ab" id="${id}-co${j}" style="left:24px;top:${r2(26 + j * h)}px;width:472px;height:${r2(h - 14)}px;border-radius:18px;background:${K.carta};">${icona(iconaDi(x[0]), 74, K.oroScuro, `left:22px;top:${r2((h - 88) / 2)}px;`)}${testo(no[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2)}px;color:${K.tenue};`)}${testo(va[j], 'k-m', `left:120px;top:${r2((h - 14 - (no[j].px + va[j].px) * 1.1) / 2 + no[j].px * 1.1)}px;color:${K.testo};`)}</div>`).join(''); };
     c.h.push(`<div class="k-c" id="${id}-w" style="left:${MARGINI.x0}px;top:84px;width:1700px;height:830px;">${barra(128)}<div class="ab" style="left:130px;top:20px;width:1530px;height:88px;border-radius:44px;background:${K.carta};"></div>${icona('cerca', 50, K.oroScuro, 'left:160px;top:39px;')}` +
       `<div class="ab k-m" style="left:236px;top:27px;font-size:62px;color:${K.testo};">${[...url].map((x, j) => `<span class="${id}-k${j}" style="opacity:0;">${x}</span>`).join('')}</div>` +
       `<div class="ab" id="${id}-ca" style="left:0;top:128px;width:1700px;height:10px;background:${K.oro};transform-origin:0 50%;transform:scaleX(0);"></div>` +
@@ -370,6 +387,13 @@ function prova() {
   ok('tempi sempre dentro la scena', () => es.scene.forEach(s => { const fine = 12 + Math.max(1, (s.frasi || []).length) * 5; una(s).tl.forEach(x => { const t = Number(x.match(/, (-?[\d.]+)\);$/)[1]); assert(t >= 9.3 && t <= fine, s.tipo + ' ' + x); }); }));
   ok('i prezzi diversi diventano quello della fonte, solo quando ci sono davvero', () => { const S = es.scene.find(x => x.tipo === 'schema'), i = es.scene.indexOf(S); assert(allinea(es, i, S)); assert.strictEqual(allinea(es, 0, S), null, 'senza valori prima'); assert.strictEqual(allinea({ scene: [{ tipo: 'valori', voci: [['Gestionale', '50 €'], ['Sito', '10%']] }] }, 1, { centro: 'Gestionale', attorno: ['Sito'] }), null); });
   ok('i passaggi chiave cadono dove la scheda si vede', () => { const c = contesto('k1', 1, {}, { start: 10 }, [], 40, [], es, [[9, 20], [27, 38]]); assert.deepStrictEqual(c.visibile(), [20, 27]); });
+  ok('voci in fila: ognuna nella frase che ne parla, in ordine, e solo le mai nominate in mezzo alle vicine', () => {
+    const F = [0, 1, 2, 3, 4].map(j => ({ start: 10 + j * 6, dur: 5 })), fr = ['Partiamo dai segnali.', 'Il commerciale aspetta il prezzo pieno.', 'A fine stagione gli sconti restano accesi.', 'Le estrazioni dei dati non coincidono.', 'Sono segnali comuni.'];
+    const c = contesto('k1', 1, { frasi: fr }, { start: 9, dur: 32 }, F, 41, [], {}), t = c.inFila([['Campagne', 'prezzo pieno dopo mezza giornata'], ['Fine stagione', 'sconti rimasti'], ['Dati', 'estrazioni diverse']]);
+    assert.ok(t[0] >= 16 && t[0] < 21 && t[1] >= 22 && t[1] < 27 && t[2] >= 28 && t[2] < 33, t.join());
+    const u = c.inFila(['Campagne prezzo pieno', 'Qualcosa mai detto', 'Dati estrazioni diverse']); assert.ok(u[0] >= 16 && u[0] < 21 && u[2] >= 28 && u[1] > u[0] + 1 && u[1] < u[2] - 1, u.join());
+    const w = c.inFila(['zzz', 'yyy', 'xxx']); assert.ok(w[0] < w[1] && w[1] < w[2] && w[2] <= 41 - 1.6, w.join());
+  });
   ok('una voce coperta da una ripresa si accende quando torna a vedersi', () => { const F = [{ start: 10, dur: 5 }, { start: 16, dur: 5 }], c = contesto('k1', 1, { frasi: ['Il sito costa meno', 'Vince il sito, non il listino'] }, { start: 10 }, F, 24, [], es, [[10, 15.5]]); assert(c.momenti(['Sito', 'Listino'])[0] > 16); });
   ok('sotto una ripresa la scena finisce ferma', () => { const s = es.scene[0], F = s.frasi.map((_, j) => ({ start: 10 + j * 5, dur: 4.5 })), g = coperti => { const tl = []; scena({ s, i: 1, sc: { start: 10 }, F, fine: 32, cop: es, tl, coperti }); return tl.some(x => x.includes('"#k1-k"') && x.includes('-230')); }; assert(g([]) && !g([[32, 36]]) && !g([[28, 33]])); });
   ok('chiusura: titolo ed elenco dei capitoli stanno nella pagina', () => { ['Breve', 'Shopify Plus e gestionale: prezzi multimercato in un solo punto', 'Un titolo molto lungo che parla di integrazione tra il gestionale, il negozio online e la logistica di magazzino'].forEach(x => [0, 1, 2, 3].forEach(n => { const t = titoloChiusura(x, n), fondo = 190 + t.righe.length * t.px * 1.1 + (n ? (n - 1) * 84 + 60 : 0); assert(fondo <= 692 - 40, x + ' ' + n + ' ' + fondo); assert(t.righe.join(' ') === x); })); assert(titoloChiusura('Breve', 3).px === 104); });

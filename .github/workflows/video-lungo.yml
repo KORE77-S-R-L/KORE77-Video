@@ -190,7 +190,7 @@ jobs:
           NODE_PATH=/tmp/hf/node_modules node lungo/prova-cerchio.js   # il cerchio di Dino non copre mai il disegno, in nessun tipo di immagine (27/12)
           node lungo/controllo.js --prova; node lungo/controllo-video.js --prova
           node lungo/coverr.js --prova   # clip di Coverr: solo storage.coverr.co e cdn.coverr.co, indirizzi firmati mai in chiaro
-          node lungo/pezzi.js --prova; node lungo/bordi.js --prova; node lungo/schede.js --prova; node lungo/provini.js --prova; node lungo/sopra.js --prova   # riprese vere sopra le schede: ogni regola con un caso sbagliato (28/12)
+          node lungo/pezzi.js --prova; node lungo/schermi.js --prova; node lungo/bordi.js --prova; node lungo/schede.js --prova; node lungo/provini.js --prova; node lungo/sopra.js --prova   # riprese vere sopra le schede: ogni regola con un caso sbagliato (28/12)
           node lungo/prova-regia.js   # i passi veri della regia in questo file, e il video senza regia che resta com era (28/12)
           node lungo/scritta.js --prova   # scritta della voce clonata: dalla prima frase clonata, mai su Dino, rosso se nel video non si vede (27/12)
           node -e "const p=require('./lungo/prepara.js').prepara,c=require('./lungo/esempio.json'),d=s=>p(Object.assign({id:'esempio-collaudo',copione:c},s===undefined?{}:{scritta_ai:s}));if(d().copione.scritta_ai!==undefined||d('').copione.scritta_ai!==undefined||d('Voce generata con AI').copione.scritta_ai!=='Voce generata con AI'||!d('<b>').ko)process.exit(1)"

@@ -152,7 +152,11 @@ function main() {
   if (conMostra) MO.font(assets);
   const ve = VE.scegli(cop, T, process.env.VERI_DIR || path.join(qui, 'veri')), av = AV.scegli(cop, T, process.env.AVATAR_DIR || path.join(qui, 'avatar')), fineMostra = {};   // frasi vere: solo dove l audio e gia il suo
   // con la regia (riprese sopra le schede) si usano le schede nuove (lungo/schede.js); senza, tutto come sempre
-  const nuove = !cop.tema && !conMostra && fs.existsSync(path.join(qui, 'regia.json')), disegni = [], coperti = nuove ? (r => { try { return (r.pezzi ? require('./pezzi.js').colloca(r, cop, T).pezzi : []).map(p => [p.f0 / 30, p.f1 / 30]); } catch (e) { return []; } })(JSON.parse(fs.readFileSync(path.join(qui, 'regia.json'), 'utf8'))) : [];
+  const nuove = !cop.tema && !conMostra && fs.existsSync(path.join(qui, 'regia.json')), disegni = [], regia = nuove ? JSON.parse(fs.readFileSync(path.join(qui, 'regia.json'), 'utf8')) : {}, riprese = nuove ? (r => { try { return r.pezzi ? require('./pezzi.js').colloca(r, cop, T).pezzi : []; } catch (e) { return []; } })(regia) : [];
+  // schermate (31/12, lungo/schermi.js): sopra la scheda, sotto le riprese. La scheda le conta come tratti coperti
+  const SM = require('./schermi.js'), sm = nuove ? SM.colloca(regia, cop, T, riprese) : { ok: [], ko: [] }, coperti = riprese.map(p => [p.f0 / 30, p.f1 / 30]).concat(sm.ok.map(x => [x.a, x.b])).sort((p, q) => p[0] - q[0]);
+  if (sm.ok.length) SM.font(assets);
+  sm.ko.forEach(x => console.log(x));
   let nf = 0, capitolo = null;
   const capitoli = [{ t: 0, titolo: 'Introduzione' }];
   cop.scene.forEach((s, i) => {
@@ -183,7 +187,7 @@ function main() {
     }
     if (s.tipo === 'capitolo') { capitolo = s; capitoli.push({ t: sc.start, titolo: s.titolo }); }
     if (nuove) {
-      const q = SK.scena({ s, i, sc: i ? sc : { start: 0, dur: sc.start + sc.dur }, F, fine: fineSc, cop, tl, coperti, ultima: i === cop.scene.length - 1 });
+      const q = SK.scena({ s, i, sc: i ? sc : { start: 0, dur: sc.start + sc.dur }, F, fine: fineSc, cop: sm.ok.length && !cop.confronto ? Object.assign({ confronto: SM.confronto(regia) || undefined }, cop) : cop, tl, coperti, ultima: i === cop.scene.length - 1 });
       disegni.push({ scena: i + 1, tipo: s.tipo, nuova: !q.ko, motivo: q.ko || '' });
       if (q.html) { el.push(q.html); return; }
     }
@@ -308,6 +312,7 @@ function main() {
   let barra = `<div id="barra" class="clip ab" data-start="0" data-duration="${r2(finale)}" data-track-index="6" style="left:60px;top:${H - 34}px;width:${W - 120}px;height:4px;border-radius:2px;background:rgba(201,169,98,0.18);z-index:97;">` +
     `<div id="barra-i" style="width:100%;height:100%;border-radius:2px;background:${C.oro};transform-origin:0 50%;"></div>`;
   capitoli.slice(1).forEach(c => { barra += `<div class="ab" style="left:${(c.t / T.dur) * (W - 120) - 2}px;top:-5px;width:4px;height:14px;background:${C.avorio};opacity:0.6;"></div>`; });
+  if (sm.ok.length || sm.ko.length) fs.writeFileSync(path.join(dir, 'schermi.json'), JSON.stringify({ messe: SM.disegna({ ok: sm.ok, tema: 'avorio', el, tl, stringi: VE.STRINGI, veri: ve.ok.concat(av).map(x => [x.f.start, x.f.start + x.d]) }), tolte: sm.ko }, null, 1));
   if (!conMostra && !nuove) el.push(barra + '</div>');   // con le immagini nuove niente barra ne logo piccolo: l angolo e del volto, il fondo dei sottotitoli
   if (!conMostra && !nuove) tw('#barra-i', { scaleX: 0 }, { scaleX: finale / T.dur, duration: finale, ease: 'none' }, 0);
   if (!conMostra && !nuove) el.push(`<img id="logo-p" class="clip ab" src="assets/logo.png" data-start="0" data-duration="${r2(finale)}" data-track-index="7" style="left:${W - 250}px;top:${H - 92}px;width:180px;opacity:0.55;z-index:97;">`);
@@ -321,7 +326,7 @@ function main() {
     console.log(`immagini della libreria: ${scaletta.length}, ripieghi: ${mo.ripieghi.length}`); mo.ripieghi.forEach(x => console.log(`ripiego scena ${x.scena} (${x.tipo})`));
   }
   if (nuove) { fs.writeFileSync(path.join(dir, 'schede.json'), JSON.stringify(disegni, null, 1)); disegni.filter(x => !x.nuova).forEach(x => console.log(`scheda ${x.scena} (${x.tipo}) con il disegno di sempre: ${x.motivo}`)); }
-  scrivi(dir, el, tl, T.dur, conMostra ? MO.css(tema) : nuove ? SK.CSS : '');
+  scrivi(dir, el, tl, T.dur, conMostra ? MO.css(tema) : nuove ? SK.CSS + (sm.ok.length ? SM.css('avorio') : '') : '');
   // capitoli per YouTube: 0:00 per primo, almeno 3 e ognuno di almeno 10 s, se no la descrizione non li mostra (K-Hub li toglie)
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const validi = capitoli.length >= 3 && capitoli.every((c, k) => (k < capitoli.length - 1 ? capitoli[k + 1].t : T.dur) - c.t >= 10);
@@ -363,6 +368,8 @@ tl.seek(0);
 
 /** Miniatura 1280x720: titolo grande, sottotitolo in oro, i valori della prima scena "valori" (se c e) o la prima foto, marchio. */
 function miniatura(cop, dir, media) {
+  const rf = path.join(qui, 'regia.json'), rg = !cop.confronto && fs.existsSync(rf) ? JSON.parse(fs.readFileSync(rf, 'utf8')) : {}, cf = require('./schermi.js').confronto(rg);   // schermate (31/12): i prezzi del primo confronto e la domanda della regia
+  if (cf && (cop.miniatura || (typeof rg.miniatura === 'string' && rg.miniatura && rg.miniatura.length <= 24))) cop = Object.assign({}, cop, { confronto: cf, miniatura: cop.miniatura || rg.miniatura });
   const nuova = MO.miniatura(cop);   // con le immagini della libreria: il capo, i suoi prezzi e poche parole
   if (nuova) { scrivi(dir, [`<div class="clip sc" data-start="0" data-duration="1" data-track-index="1">${nuova}</div>`], [], 1, MO.css(cop.tema || 'notte')); console.log('miniatura con il capo', dir); return; }
   let h = `<div class="fill" style="background:${C.fondo};"></div><div class="fill griglia"></div><div class="glow" style="left:-300px;top:-700px;"></div>`;
