@@ -7,11 +7,12 @@
 set -euo pipefail
 PR=$1; R=$(echo "$PR" | sed -E 's#https://github.com/([^/]+/[^/]+)/pull/.*#\1#'); N=${PR##*/}
 sha=$(gh api "repos/$R/pulls/$N" --jq .head.sha)
-tot=0; fin=-1
+tot=0; fin=-1; gia=0
 for t in $(seq 1 80); do
   Q='[.check_runs[] | select(.name != "unisci")]'   # solo gh --jq, niente jq a parte
   read -r tot fin male esempio < <(gh api "repos/$R/commits/$sha/check-runs?per_page=100" --jq "$Q"' | [length, ([.[] | select(.status == "completed")] | length), ([.[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length), ([.[] | select(.name == "esempio" and .conclusion == "success")] | length)] | @tsv')
-  if [ "$tot" -gt 0 ] && [ "$tot" = "$fin" ]; then break; fi
+  # 31/12: "esempio" parte dopo le parti del collaudo e fra le une e l altro non risulta: senza, si crede solo alla seconda lettura di fila
+  if [ "$tot" -gt 0 ] && [ "$tot" = "$fin" ]; then if [ "$esempio" -ge 1 ] || [ "$gia" = 1 ]; then break; fi; gia=1; else gia=0; fi
   sleep 30
 done
 gh api "repos/$R/commits/$sha/check-runs?per_page=100" --jq "$Q"' | .[] | "controllo \(.name): \(.conclusion // .status)"'

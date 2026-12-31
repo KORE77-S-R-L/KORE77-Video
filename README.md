@@ -202,7 +202,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 | File | Che cosa fa |
 | --- | --- |
 | `video.yml` | Reel, storia, varianti e video del sito |
-| `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio |
+| `video-lungo.yml` | Video lunghi: voce, mix, montaggio, misura e consegna. Su push e PR collauda un esempio, in sei parti insieme |
 | `avatar.yml` | Una frase con il volto, calcolata su Kaggle o su Colab. Su push e PR solo le prove |
 | `cadenza.yml` | Addestra la cadenza della voce su Colab, con ripresa. Su push e PR solo le prove |
 | `prova-colab.yml` | A mano: misura se Google Colab gratuito può fare da riserva a Kaggle |
