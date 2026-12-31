@@ -34,11 +34,13 @@ async function entra() {
   fs.writeFileSync(path.join(CONF, 'settings.json'), JSON.stringify({ enable_update_check: false }));
 }
 /** Niente unità pagate. Il consumo di Colab conta anche le unità gratuite (31/12/2026): deve essere zero prima di accendere, non a T4 accesa. */
-function gratis(accesa) {
+function gratis(accesa, ancora) {
   const r = colab(['usage']), n = k => { const m = new RegExp(k + ': ([\\d.]+)').exec(r.t); return m ? Number(m[1]) : NaN; }, s = n('Current balance'), c = n('Usage rate');
   if (!r.ok || !(s >= 0) || !(c >= 0)) throw new Stop('conto', 'Non si legge se l\'uso è gratuito: ci si ferma.');
   console.log('Conto di Colab: saldo ' + s + ', consumo ' + c + '/ora.');
+  if (s === 0 && c > 0 && ancora) return false;
   if (s > 0 || (c > 0 && !accesa)) throw new Stop('conto', `Sull'account ${s > 0 ? 'c\'è un saldo di unità di calcolo' : 'si stanno già consumando unità di calcolo'}: qui si usa solo il piano gratuito.`);
+  return true;
 }
 /** Volto disegnato, 512x512: ovale, capelli, occhi, naso e bocca. Non somiglia a nessuno. */
 function volto(n) {
@@ -97,7 +99,10 @@ function apri(W, dir, privata) {
 }
 /** Una T4 gratuita accesa, riconosciuta e misurata. Al primo dubbio ci si ferma. */
 async function accendi(E) {
-  await entra(); const prima = accese(); if (!prima) throw new Stop('colab', 'Le macchine accese non si leggono: non si parte.');
+  await entra();
+  // appena spenta una macchina gratuita, Colab ne riporta ancora il consumo: si aspetta fino a 10 minuti che torni a zero, poi ci si ferma
+  for (let i = 0; i < 10 && accese() && !accese().length && !gratis(false, true); i++) await new Promise(q => setTimeout(q, MIN));
+  const prima = accese(); if (!prima) throw new Stop('colab', 'Le macchine accese non si leggono: non si parte.');
   if (prima.length) throw new Stop('occupato', 'Sull\'account c\'è già una macchina Colab accesa: non si tocca e non si parte.'); gratis();
   segna({ stato: 'chiesta' });
   const t0 = Date.now(), n = colab(['new', '-s', NOME, '--gpu', 'T4'], 400); if (!n.ok) {
