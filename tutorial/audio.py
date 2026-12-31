@@ -82,7 +82,22 @@ def tempi_fissi(cop, voce):
     return {'dur': dur, 'scene': scene, 'frasi': frasi}
 
 
+def cartelli(cop, T):
+    """copione.cartello (31/12, voto alla cieca: cinque cartelli di quasi 3 s): il cartello del capitolo dura cosi e la scena dopo comincia prima, nella stessa pausa.
+    Frasi, durata e musica restano identiche: cambia solo quello che si vede. Senza il campo niente cambia."""
+    c = float(cop.get('cartello') or 0)
+    if not 1.2 <= c <= 3: return T
+    for i, s in enumerate(cop['scene'][:-1]):
+        x, y = T['scene'][i], T['scene'][i + 1]; d = round(x['dur'] - c, 3)
+        if s['tipo'] == 'capitolo' and d > 0: x['dur'] = c; y['start'] = round(y['start'] - d, 3); y['dur'] = round(y['dur'] + d, 3)
+    return T
+
+
 def tempi(cop, voce):
+    return cartelli(cop, tempi_veri(cop, voce))
+
+
+def tempi_veri(cop, voce):
     if cop.get('inizi'): return tempi_fissi(cop, voce)
     if cop.get('metodo') == 5: return tempi_vari(cop, voce)   # voce nuova (29/12): pause diverse, pause5.py
     t, scene, frasi, n = LEAD, [], [], 0
@@ -349,6 +364,7 @@ def prova_vari():
     p1 = P.pausa(testi[0], testi[1]); p2 = P.pausa(testi[1], testi[2], p1); assert abs(ini[1] - fin[0] - p1) < 0.03 and abs(ini[2] - fin[1] - p2) < 0.03, (ini, fin, p1, p2)
     assert all(b['start'] - a['start'] - a['dur'] >= P.STACCO - 0.002 for a, b in zip(fr, fr[1:]))
     s = V['scene']; assert all(abs(a['start'] + a['dur'] - b['start']) < 0.003 for a, b in zip(s, s[1:])) and abs(s[-1]['start'] + s[-1]['dur'] - V['dur']) < 0.003 and s[2]['start'] == fr[3]['start'], V
+    C = tempi(dict(cop, metodo=5, cartello=1.8), d); assert C['frasi'] == fr and C['dur'] == V['dur'] and C['scene'][1] == dict(s[1], dur=1.8) and abs(C['scene'][2]['start'] - s[1]['start'] - 1.8) < 0.002 and abs(C['scene'][2]['start'] + C['scene'][2]['dur'] - V['dur']) < 0.003, C   # cartello corto: stessa voce, stessa durata
     print('prova delle pause della voce nuova: ok', flush=True)
 
 

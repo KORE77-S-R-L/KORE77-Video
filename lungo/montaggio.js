@@ -157,7 +157,7 @@ function main() {
   const SM = require('./schermi.js'), sm = nuove ? SM.colloca(regia, cop, T, riprese) : { ok: [], ko: [] }, coperti = riprese.map(p => [p.f0 / 30, p.f1 / 30]).concat(sm.ok.map(x => [x.a, x.b])).sort((p, q) => p[0] - q[0]);
   if (sm.ok.length) SM.font(assets);
   sm.ko.forEach(x => console.log(x));
-  let nf = 0, capitolo = null;
+  let nf = 0, capitolo = null; const incompiute = [];
   const capitoli = [{ t: 0, titolo: 'Introduzione' }];
   cop.scene.forEach((s, i) => {
     const sc = T.scene[i], id = 's' + i, F = [];
@@ -188,7 +188,7 @@ function main() {
     if (s.tipo === 'capitolo') { capitolo = s; capitoli.push({ t: sc.start, titolo: s.titolo }); }
     if (nuove) {
       const q = SK.scena({ s, i, sc: i ? sc : { start: 0, dur: sc.start + sc.dur }, F, fine: fineSc, cop: sm.ok.length && !cop.confronto ? Object.assign({ confronto: SM.confronto(regia) || undefined }, cop) : cop, tl, coperti, ultima: i === cop.scene.length - 1 });
-      disegni.push({ scena: i + 1, tipo: s.tipo, nuova: !q.ko, motivo: q.ko || '' });
+      disegni.push({ scena: i + 1, tipo: s.tipo, nuova: !q.ko, motivo: q.ko || '' }); if (q.manca && q.manca.length) incompiute.push(`scheda ${i + 1} (${s.tipo}) incompiuta: ${q.manca.slice(0, 3).join('; ')}`);
       if (q.html) { el.push(q.html); return; }
     }
     if (s.tipo === 'capitolo') {
@@ -326,6 +326,8 @@ function main() {
     console.log(`immagini della libreria: ${scaletta.length}, ripieghi: ${mo.ripieghi.length}`); mo.ripieghi.forEach(x => console.log(`ripiego scena ${x.scena} (${x.tipo})`));
   }
   if (nuove) { fs.writeFileSync(path.join(dir, 'schede.json'), JSON.stringify(disegni, null, 1)); disegni.filter(x => !x.nuova).forEach(x => console.log(`scheda ${x.scena} (${x.tipo}) con il disegno di sempre: ${x.motivo}`)); }
+  // 31/12: una scheda vuota o con una riga a meta non arriva mai nel video: ci si ferma qui, con il motivo per K-Hub (ko/montaggio.txt)
+  if (incompiute.length) { incompiute.forEach(x => console.log('KO: ' + x)); if (process.env.GITHUB_ACTIONS) { fs.mkdirSync('ko', { recursive: true }); fs.writeFileSync('ko/montaggio.txt', incompiute.slice(0, 5).join('\n') + '\n'); } process.exit(4); }
   scrivi(dir, el, tl, T.dur, conMostra ? MO.css(tema) : nuove ? SK.CSS + (sm.ok.length ? SM.css('avorio') : '') : '');
   // capitoli per YouTube: 0:00 per primo, almeno 3 e ognuno di almeno 10 s, se no la descrizione non li mostra (K-Hub li toglie)
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;

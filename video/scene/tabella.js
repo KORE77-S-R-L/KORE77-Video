@@ -53,9 +53,10 @@ module.exports = {
       const suona = apre ? r.findIndex((x, j) => j > 0 && !(s.vuota && s.vuota[0] === i && s.vuota[1] === j)) : 0;
       r.forEach((x, j) => {
         const vu = s.vuota && s.vuota[0] === i && s.vuota[1] === j, e = `x${i}-${j}`;
-        if (!vu) { box('v' + e, X(j), y, W(j), h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); entra('v' + e, { opacity: 0 }, { opacity: 0.6, duration: reel ? 0.2 : 0.3 }, reel ? i * 0.04 : 0.15 + i * 0.06); }   // la griglia si vede subito, le parole arrivano
+        if (!vu && !s.viva) { box('v' + e, X(j), y, W(j), h, 'mo', `box-sizing:border-box;border-radius:14px;border:3px dashed ${C.bordo};`); entra('v' + e, { opacity: 0 }, { opacity: 0.6, duration: reel ? 0.2 : 0.3 }, reel ? i * 0.04 : 0.15 + i * 0.06); }   // la griglia si vede subito, le parole arrivano
         box(e, X(j), y, W(j), h, 'mo-c ' + (j ? 'mo-l' : 'mo-t'), `box-sizing:border-box;display:flex;align-items:center;padding-left:18px;font-size:${f}px;border-radius:14px;box-shadow:none;` + (j ? `color:${C.avorio};` : `background:${C.pieno};color:${C.suPieno};`) + (vu ? 'background:transparent;border-style:dashed;' : ''), esc(x));
-        (j && !vu ? tw : entra)(e, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28 }, t + j * 0.22); if (j === suona) ev('comparsa', e);   // un suono per riga
+        if (s.viva && !vu) tw(e, { opacity: 0.4, x: 0 }, { opacity: 1, x: 0, duration: 0.28 }, t + j * 0.22);   // video lunghi (31/12): la tabella si legge intera, spenta, e ogni riga si accende. Mai caselle vuote in attesa
+        else (j && !vu ? tw : entra)(e, { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28 }, t + j * 0.22); if (j === suona) ev('comparsa', e);   // un suono per riga
       });
     });
     if (s.vuota) {

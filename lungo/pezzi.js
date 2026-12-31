@@ -98,6 +98,8 @@ function colloca(regia, cop, T) {
   const fine = x => { if (x[1] != null) return istante(fr[x[0] - 1], T.frasi[x[0] - 1], x[1]); const k = x[0]; if (k === fr.length) return T.frasi[k - 1].start + T.frasi[k - 1].dur; return dove[k] === dove[k - 1] ? T.frasi[k].start : T.scene[dove[k - 1] + 1].start; };
   const P = regia.pezzi.map(p => ({ n: p.n, tipo: p.tipo, id: String(p.clip.id), tratto: p.clip.visto[0], visto: p.clip.visto[1] - p.clip.visto[0], f0: Math.round(inizio(p.da) * FPS), f1: Math.round(fine(p.fino) * FPS) })).sort((a, b) => a.f0 - b.f0);
   const margine = p => Math.floor(p.visto * FPS) - X - 2;   // fotogrammi mostrabili senza uscire dal tratto guardato
+  // cartello corto (31/12): fra il cartello del capitolo e la voce la scheda sotto si vedrebbe per un secondo. Il pezzo sulla prima frase parte con la scena, se il tratto guardato basta
+  regia.pezzi.forEach(p => { const k = p.da[0], q = P.find(x => x.n === p.n), i = dove[k - 1]; if (p.da[1] != null || k === 1 || dove[k - 2] === i || (cop.scene[i - 1] || {}).tipo !== 'capitolo') return; const a = Math.round(T.scene[i].start * FPS); if (a < q.f0 && q.f0 - a <= 1.5 * FPS && q.f1 - q.f0 + 1 <= margine(q)) q.f0 = a; });
   P.forEach((p, i) => {
     const q = P[i + 1];
     if (p.f1 - p.f0 > margine(p)) p.f1 = p.f0 + margine(p);   // la voce vera e piu lunga della stima: il resto torna alla scheda

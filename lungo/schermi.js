@@ -9,6 +9,7 @@
  */
 'use strict';
 const M = require('../video/scene'), MO = require('./mostra.js');
+M.registra(require('./scene/mercati.js'));   // scena solo di questo formato
 const FPS = 30, MIN = 2.4, LETTURA = 0.9, PASSO = 0.35, MAX = 24, ACCANTO = 1.2, TITOLO = 42;   // secondi: durata minima, ultima cosa che entra prima della fine, vuoto che si chiude verso il pezzo accanto
 const BOX = { x: 120, y: 190, w: 1680, h: 728 };
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -51,11 +52,11 @@ function colloca(regia, cop, T, pezzi) {
 
 /** Mette le schermate nella pagina, sopra le schede. Torna le scritte mostrate, per il controllo. */
 function disegna(o) {
-  const { ok, tema, el, tl } = o, veri = o.veri || [], C = M.TEMI[tema], q = {}, dati = ok.map(x => Object.assign({ larga: true }, x.scena));
+  const { ok, tema, el, tl } = o, veri = o.veri || [], C = M.TEMI[tema], q = {}, dati = ok.map(x => Object.assign({ larga: true, viva: true }, x.a === 0 ? { subito: true } : {}, x.scena));   // viva: niente posti vuoti in attesa della voce; subito: il primo fotogramma del video ha gia il primo prezzo
   if (ok.length) M.scritte({ copertina: dati[0], punti: dati.slice(1) }).forEach((y, j) => { q[j] = y; });
   return ok.map((x, k) => {
     const D = r2(x.b - x.a), id = 'sch' + (k + 1), tempi = x.v.map((t, j) => r2(Math.max(!j && x.scena.tipo === 'tabella' && !x.scena.riempie ? 0.02 : 0.15, t - x.a)));
-    const h = M.scena(id + 's', Object.assign({}, dati[k], { tempi }), BOX, x.a, D, tl, false, { tema, scala: 1.5, scritta: q[k] });
+    const h = M.scena(id + 's', Object.assign({}, dati[k], { tempi }), BOX, x.a, D, tl, false, { tema, scala: 1.5, scritta: q[k], apre: x.a === 0 || x.scena.tipo === 'confronto' });
     const tit = x.titolo ? `<div class="mo mo-t" id="${id}-h" style="left:${BOX.x}px;top:76px;font-size:68px;white-space:nowrap;">${esc(x.titolo)}</div>` : '';
     // la camera si avvicina piano per tutta la schermata, come nelle schede: mai un immagine ferma
     tl.push(`tl.fromTo('#${id}-z', { scale: 1 }, { scale: ${r2(1 + Math.min(0.06, D * 0.007))}, duration: ${D}, ease: 'none' }, ${x.a});`);
@@ -69,7 +70,20 @@ function disegna(o) {
 const confronto = regia => { const x = ((regia && Array.isArray(regia.schermi) && regia.schermi) || []).find(y => y && y.scena && y.scena.tipo === 'confronto' && !M.controllaScena(Object.assign({ larga: true }, y.scena)).length); return x ? x.scena.canali : null; };
 module.exports = { confronto, colloca, disegna, css: M.css, font: M.font, MIN, MAX };
 
+function provaMercati() {
+  const as = require('assert'), ok = { tipo: 'mercati', larga: true, esempio: true, fonte: 'Gestionale', base: '189 €', centro: 'K-Orchestrator', mercati: [['Italia', 'prezzo base', '189 €'], ['Francia', '+ 10 €', '199 €'], ['Germania', '+ 5%', '198 €']], nota: 'Una regola per ogni mercato' };
+  const no = (x, re) => { const l = M.controllaScena(Object.assign({}, ok, x)).join(); as.ok(re.test(l), re + ' | ' + l); };
+  as.deepStrictEqual(M.controllaScena(ok), []); no({ mercati: [['Italia', 'prezzo base', '189 €'], ['Francia', '+ 10 €', '209 €']] }, /il prezzo e 199/); no({ mercati: [['Italia', 'prezzo base', '189 €'], ['Francia', 'prezzo base', '189 €']] }, /stesso prezzo/); no({ mercati: [['Italia', 'maggiorato', '189 €'], ['Francia', '+ 10 €', '199 €']] }, /non e un conto/); no({ larga: false }, /solo nei video lunghi/); no({ esempio: undefined }, /esempio/);
+  as.ok(!M.TIPI.includes('mercati'), 'i reel non la conoscono');
+  // la corsa: chi e indietro continua fino in fondo alla scena e il traguardo si vede; senza viva (reel) il disegno e quello di sempre
+  const c = { tipo: 'corsa', larga: true, evento: 'Apertura', corsie: [['A mano', 'Settimane', false], ['Regole', 'Collegato', true]], tempi: [] }, f = x => { const tl = [], h = M.scena('q', Object.assign({}, c, x), { x: 120, y: 190, w: 1680, h: 728 }, 0, 10, tl, false, { scala: 1.5 }); return h + tl.join(); };
+  as.ok(/q-z0/.test(f({ viva: true })) && /"scaleX":0.59/.test(f({ viva: true })) && !/q-z0|0\.59/.test(f({})));
+  // il primo fotogramma del video: struttura e primo prezzo gia in scena
+  const g = (a, x) => { const tl = [], el = []; disegna({ ok: [{ n: 'S1', a, b: a + 6, v: [a + 1, a + 3], i: 0, scena: { tipo: 'confronto', esempio: true, capo: 'Blazer blu notte', disegno: 'blazer blu', canali: [['Sito', '189 €'], ['Email', '159 €']] } }], tema: 'avorio', el, tl }); return tl.join('\n'); };
+  as.ok(!/sch1s-p0', \{"opacity":0/.test(g(0)) && /sch1s-p0', \{"opacity":0/.test(g(8)) && /sch1s-p1', \{"opacity":0/.test(g(0)));
+}
 function prova() {
+  provaMercati();
   const as = require('assert'), fr = ['Sul sito il blazer costa di piu, per posta costa meno.', 'Il cliente chiede quale prezzo vale.', 'Qui cambia capitolo e si parla di regole.', 'La regola vale per ogni canale.'];
   const cop = { scene: [{ tipo: 'titolo', frasi: fr.slice(0, 2) }, { tipo: 'capitolo', numero: 1, titolo: 'x' }, { tipo: 'elenco', frasi: fr.slice(2) }] };
   const T = { dur: 26, frasi: [[0.8, 5], [6, 4], [13, 4], [17.2, 5]].map(x => ({ start: x[0], dur: x[1] })), scene: [{ start: 0, dur: 10.3 }, { start: 10.3, dur: 2.7 }, { start: 13, dur: 13 }] };

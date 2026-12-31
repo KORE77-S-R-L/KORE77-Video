@@ -28,6 +28,10 @@ module.exports = {
       tw('s' + j, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.25 }, a + d + (si ? 0 : sb ? 0.05 : 0.15)); ev(si ? 'conferma' : 'errore', 's' + j);
       if (si) to('p' + j, { backgroundColor: col, duration: 0.15 }, a + d);
       else if (sb) { to('p' + j, { backgroundColor: '#B23A2A', borderColor: '#B23A2A', duration: 0.12 }, a + d); to('q' + j, { opacity: 1, duration: 0.12 }, a + d); }
+      if (s.viva) {   // video lunghi (31/12): il traguardo si vede e chi e indietro continua piano. Una barra corta e ferma sembrava piu breve, non piu lenta
+        box('z' + j, b.x + b.w - 8, yb - R - 12, 8, 2 * R + 24, 'mo', `border-radius:4px;background:${C.avorio};`);
+        if (!si) { const u = a + d + 0.05, z = Math.max(0.5, c.D - u - 0.1); to('p' + j, { x: L * 0.56, duration: z, ease: 'none' }, u); to('f' + j, { scaleX: 0.59, duration: z, ease: 'none' }, u); }
+      }
       if (!si) for (let n = 0; n < 4; n++) { to('p' + j, { scale: 1.16, duration: 0.22 }, a + d + 0.3 + n * 0.6 * k); to('p' + j, { scale: 1, duration: 0.22 }, a + d + 0.52 + n * 0.6 * k); }
     });
   }

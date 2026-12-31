@@ -27,7 +27,7 @@ module.exports = {
       box('v' + j, x, y, wr, h, 'mo', `box-sizing:border-box;border-radius:22px;border:3px dashed ${C.bordo};${nasc}`); entra('v' + j, { opacity: 0 }, { opacity: 0.7, duration: 0.3 }, 0.1 + j * 0.08);
       box('r' + j, x, y, wr, h, 'mo-c', 'box-sizing:border-box;' + nasc, `<div class="mo mo-t" style="left:34px;${nome}">${esc(v[0])}</div>` +
         `<div class="mo mo-t" id="${c.id}-p${j}" style="${prezzo}">${esc(v[1])}</div>`);
-      if (entra('r' + j, { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t)) { tw('p' + j, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t); ev('comparsa', 'p' + j); } else ev('comparsa', 'r' + j);   // in apertura i nomi ci sono gia, arriva il prezzo
+      if (entra('r' + j, { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t)) { if (!s.subito || j) { tw('p' + j, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t); ev('comparsa', 'p' + j); } } else ev('comparsa', 'r' + j);   // in apertura i nomi ci sono gia, arriva il prezzo
       to('r' + j, { borderColor: C.oro, duration: 0.2 }, t); to('p' + j, { color: C.oro, duration: 0.2 }, t);
       if (j) { to('r' + (j - 1), { borderColor: C.bordo, duration: 0.3 }, t); to('p' + (j - 1), { color: C.avorio, duration: 0.3 }, t); }
       if (j === n - 1 && s.giusto != null) { to('r' + s.giusto, { borderColor: C.ok, duration: 0.3 }, t + 0.9); to('p' + s.giusto, { color: C.ok, duration: 0.3 }, t + 0.9); ev('conferma', 'p' + s.giusto); }

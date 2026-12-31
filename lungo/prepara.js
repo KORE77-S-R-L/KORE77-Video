@@ -13,6 +13,7 @@ const path = require('path');
 const { controlla } = require('./montaggio.js');
 const BL = require('./blocco.js');
 
+const CARTELLO = 1.8, CODA_PIU = 2;   // secondi, solo con la regia
 const TONI = { a: '0.45,0.4', b: '0.55,0.4', c: '0.65,0.3' };   // varianti di tono provate il 23/12 (exaggeration, cfg)
 const PIXABAY = /^https:\/\/(?:[a-z0-9-]+\.)*pixabay\.com\/[^\s"'<>\\]*$/i;   // stesso dominio di _vlPixabayOk_ in K-Hub
 const PAROLA_OK = /^[A-Za-z0-9][A-Za-z0-9 .'-]{0,39}$/, GRAFIA_OK = /^[a-zA-Z\u00c0-\u00ff' -]{1,40}$/;   // come voce.py
@@ -80,6 +81,9 @@ function prepara(dati) {
   const cadenza = require('../video/adattamento.js').parti(dati.voce); if (Number.isNaN(cadenza)) ko.push('adattamento della voce non valido');
   if (ko.length) return { ko };
   const copione = Object.assign({}, cop, { diz, dino }, scritta ? { scritta_ai: scritta } : {}, metodo === 5 ? { metodo: 5 } : {}, cadenza ? { cadenza } : {}), veri = separaVeri(copione, BL.consegnaOk(dati.consegna) || fs.existsSync(path.join(__dirname, 'consegna.pub')));
+  // 31/12 (voto alla cieca): con la regia il cartello del capitolo dura 1,8 s nella stessa pausa, e dopo la voce restano due secondi in piu per leggere la chiusura e per il video
+  // successivo di YouTube. Le frasi e i loro tempi non cambiano: la voce gia fatta (frasi_da) resta quella
+  if (regia) { if (copione.cartello === undefined) copione.cartello = CARTELLO; copione.scene = copione.scene.map(s => (s.tipo === 'finale' && s.coda === undefined ? Object.assign({}, s, { coda: CODA_PIU }) : s)); }
   if (metodo !== 5) delete copione.metodo;   // si accende solo da voce.metodo, mai dal copione
   if (!cadenza) delete copione.cadenza;
   const avatar = require('../avatar/nel-video.js').chiesti(dati, [].concat(...copione.scene.map(s => s.frasi || [])).length, BL.consegnaOk(dati.consegna));   // 30/12
