@@ -170,4 +170,6 @@ function controlla(d, reel) {
   return [m.copertina].concat(m.punti).reduce((l, s, i) => l.concat(controllaScena(s, reel && (d.durata === 'breve' ? 'breve' : 'standard'), i && m.passaggio ? inCorsa(i - 1) : null).map(x => 'scena ' + i + ': ' + x)), []);
 }
 
-module.exports = { inCorsa, scena, fineLibera, scritte, css, font, controlla, controllaScena, limitiReel, testiSpariti, CORTI, TIPI: Object.keys(SCENE), TEMI };
+/** Una scena in piu, solo per chi la aggiunge (31/12, lungo/schermi.js): i reel non la vedono, TIPI e catalogo restano questi. */
+const registra = m => { SCENE[m.tipo] = m; };
+module.exports = { registra, inCorsa, scena, fineLibera, scritte, css, font, controlla, controllaScena, limitiReel, testiSpariti, CORTI, TIPI: Object.keys(SCENE), TEMI };
