@@ -306,8 +306,9 @@ function crea(video, tempi, uscita) {
     let u = uguaglianza(c.wav, fv);
     if (!(u >= SOLO_NOSTRO)) throw new Error('nel file finito c e altro oltre al nostro suono (' + u.toFixed(3) + ')');
     // scala del volume: stesso suono, solo il guadagno; il primo gradino che passa tutto dopo la codifica prende il posto del file a -18
-    const x = c.tracce(), gw = path.join(dir, 'g.wav'), gv = path.join(dir, 'g.mp4'), gradini = [];
-    for (const t of SCALA_VOLUME) {
+    // un errore dentro la scala (ffmpeg, disco) non deve far perdere il file a -18 gia buono: la scala si ferma e resta quello
+    const gw = path.join(dir, 'g.wav'), gv = path.join(dir, 'g.mp4'), gradini = [];
+    try { const x = c.tracce(); for (const t of SCALA_VOLUME) {
       let k = c.k * Math.pow(10, (t - MISURE.lufs) / 20), r = null;
       for (let giro = 0; giro < 3; giro++) { wav(mescola(x, c.e * k, c.f * k, dur), gw); r = misura(gw); if (!r || Math.abs(r.lufs - t) <= 0.2) break; k *= Math.pow(10, (t - r.lufs) / 20); }
       let male = fuori(r, c.stacco, t);
@@ -315,7 +316,7 @@ function crea(video, tempi, uscita) {
         if (!male.length) { const q = uguaglianza(gw, gv); if (q >= SOLO_NOSTRO) { fs.copyFileSync(gv, fv); finale = m; u = q; bersaglio = t; } else male = ['altro audio']; } }
       gradini.push(t + (male.length ? ' ' + male.join(', ') : ' ok'));
       if (bersaglio === t) break;
-    }
+    } } catch (eS) { gradini.push('errore'); }
     if (immagine(fv) !== chi) throw new Error('immagine cambiata');
     if (sonda(fv, ['-show_entries', 'stream=codec_type']).split(/\s+/).sort().join() !== 'audio,video') throw new Error('flussi non previsti');
     if (Math.abs(Number(sonda(fv, ['-show_entries', 'format=duration'])) - dur) > 0.1) throw new Error('durata cambiata');
