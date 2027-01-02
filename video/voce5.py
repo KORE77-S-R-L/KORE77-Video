@@ -456,6 +456,7 @@ def prova_testo(V):
     for t in ('Il merchandising e l’advertising online.', 'KORE77 e kore77.com', 'Il SEO di fashion e Shopify'): assert grafia_ss(V, t) == (t, set()), t
     detto, c = testo_modello(V, 'Con KORE77 la causa è chiara.'); assert detto == V.pron('Con KORE77 la caussa è chiara.') and 'kòresettantasette' in detto and c == {'causa'}
     assert testo_modello(V, 'Oggi il mese no.')[0] == 'Oggi il messe, no.', 'pausa prima del no'
+    assert testo_modello(V, 'La base è su AWS.') == ('La basse è su èi dàbliu ès.', {'base'}) and parole_dette(V, 'Su AWS.') == ['Su', 'èi', 'dàbliu', 'ès.'], 'sigla del dizionario: grafia intatta, senza ss'
     assert testo_modello(V, 'Oggi il mese no.', False) == ('Oggi il mese, no.', {'mese'}), 'adattamento senza grafia ss: stesse parole da misurare'
     assert parole_dette(V, "L'uso cala del 20% in 3 mesi.") == ["L'uso", 'cala', 'del', 'venti', 'per', 'cento', 'in', 'tre', 'mesi.'], parole_dette(V, "L'uso cala del 20% in 3 mesi.")
     assert doppia_sentita(V, 'anche da cassa', 'Anche da casa.', {'casa'}) == 'casa' and doppia_sentita(V, 'anche da casa', 'Anche da casa.', {'casa'}) is None

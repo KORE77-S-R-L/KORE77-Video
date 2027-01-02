@@ -375,7 +375,19 @@ def prova():
         prova_nuova(mod, Wh, Ta)
     finally:
         subprocess.run = run
+    prova_aws()
     print('prova della taratura: ok')
+
+
+def prova_aws():
+    """Grafie di AWS da provare (2/1/2027, video/taratura-aws.json): dati che la taratura accetta cosi come sono, con la voce nuova, una run sola."""
+    d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'taratura-aws.json'), encoding='utf-8')); diz0, var0 = list(V.DIZ), {k: list(x) for k, x in V.VARIANTI.items()}
+    try: multi, voci = leggi(d, tetto=False)
+    finally: V.DIZ[:] = diz0; V.VARIANTI.clear(); V.VARIANTI.update(var0)
+    assert ID_OK.fullmatch(d['id']) and metodo5(d) and multi and len(voci) == 1 and not isinstance(voci[0], Errore), 'dati di AWS non validi'
+    parola, frasi, grafie = voci[0]
+    assert parola == 'AWS' and dict(V.DIZ)['aws'] == grafie[0] and len(frasi) * len(grafie) <= LETTURE_5, 'la grafia del dizionario e la prima, tutte le letture in una run'
+    assert 'aws' not in dict(senza(parola)) and all(voto(f.replace('{}', parola), f.replace('{}', 'AWS')) == 1.0 and parola_pura(parola, f.replace('{}', 'A.W.S.')) for f in frasi)
 
 
 def prova_nuova(mod, Wh, Ta):

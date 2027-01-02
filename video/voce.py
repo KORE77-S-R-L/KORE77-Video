@@ -364,6 +364,7 @@ def rifinisci(src, out):
 # prodotti K-: la K si legge chèi (Dino, 22/12)
 DIZ = [('kore77.com', 'kòresettantasette puntocòm'), ('kore77', 'kòresettantasette'), ('shopify', 'sciopifài'), ('brand', 'brènd'),
        ('fashion', 'fescion'), ('luxury', 'luxury'), ('digital core', 'digital còr'), ('kpi', 'kèipiài'), ('api', 'èi pi ài'),
+       ('aws', 'èi dàbliu ès'),   # all inglese, come la dice Dino (ascolto del 2/1/2027); grafia di partenza, la taratura prova le altre (video/taratura-aws.json)
        ('b2b', 'bitubì'), ('roi', 'ròi'), ('seo', 'sèo'), ('lock-in', 'lòk-in'), ('know-how', 'nóuhau'), ('tech', 'tèk'),
        ('e-commerce', 'i-còmmers'), ('marketplace', 'màrket-pleis'), ('pricing', 'praising'), ('retail', 'reteil'), ('team', 'tìm'), ('ai', 'intelligenza artificiale'),
        ('k-hub', 'chèi-hab'), ('k-orchestrator', 'chèi-orchestrèitor'), ('k-platform', 'chèi-plàtform')]
@@ -1736,6 +1737,8 @@ def prova():
     assert pron('Il brand KORE77 su kore77.com') == 'Il brènd kòresettantasette su kòresettantasette puntocòm'   # attaccato, scelta di Dino del 2026-12-22
     assert pron('AI e API nel team B2B') == 'intelligenza artificiale e èi pi ài nel tìm bitubì'
     assert pron('Said, aida, brandy') == 'Said, aida, brandy'   # solo parole intere
+    assert pron('I servizi AWS, poi aws: laws e AWS-like.') == 'I servizi èi dàbliu ès, poi èi dàbliu ès: laws e AWS-like.'   # sigla detta all inglese (2/1/2027), solo da sola
+    assert straniera('AWS') and sbagliate('I servizi AWS crescono.', 'i servizi a vu esse crescono') == ['AWS'] and norm('Su AWS.') == ['su', 'aws']
     for t in ('Un ordine bloccato a Natale si nota, una novità spostata a gennaio{} no.', 'Le novità aspettano, la stabilità{} no',
               'Un ordine bloccato a Natale{} no.', "Ad agosto l'ufficio chiude. Il vostro ecommerce{} no.", 'La vetrina può aspettare, il magazzino{} sì.'):
         assert pron(t.format('')) == t.format(',') and pron(t.format(',')) == t.format(','), t   # testi veri del registro: una virgola, mai due
