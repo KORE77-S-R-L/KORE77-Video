@@ -2,7 +2,8 @@
  * La sessione dell'addestramento con i programmi e i modelli veri, senza scheda: stesso Python e stessi pacchetti della macchina di Colab, voce di sintesi
  * (espeak-ng), pochissimi passi. Qui si vede se una versione nuova di una libreria rompe un passo, prima di accendere una T4. Gira in cadenza-vera.yml.
  *   node cadenza/prova-vera.js base <file>    pacchetti già presenti su Colab che la sessione guarda o usa, per pip
- *   node cadenza/prova-vera.js allena         dati, un giro, macchina persa, ripresa, secondo giro, inizio del confronto
+ *   node cadenza/prova-vera.js allena         dati, un giro, macchina persa, ripresa, secondo giro, inizio del confronto; poi il solo ascolto (2/1/2027):
+ *                                             due voci a forza diversa dalla cadenza appena salvata, senza addestrare
  *   node cadenza/prova-vera.js esame          dati, confronto, esame, chiusura e consegna; l'addestramento qui è saltato, i pesi restano quelli iniziali
  *   node cadenza/prova-vera.js tutto          una cosa dopo l'altra come su Colab, con due riprese e tutte le voci: circa mezz'ora, solo a mano
  *   node cadenza/prova-vera.js orecchio       Whisper large-v3, quello vero: nel giro intero ce n'è uno piccolo
@@ -48,10 +49,10 @@ function sessione(cfg, whisper, cade, senza) {
   return s.replace('__CFG__', () => JSON.stringify(cfg)).replace('__PUBBLICA__', () => K.publicKey.trim() + '\n').replace('__PACCHETTI__', () => testo('pacchetti.json').trim());
 }
 /** Un lancio: ingresso cifrato, sessione, chiave per il suo certificato, ultimo salvataggio. Le righe devono passare anche dal filtro del log pubblico. */
-async function lancio(nome, cade, stato, senza) {
+async function lancio(nome, cade, stato, senza, piu) {
   const I = W + '/i', casa = W + '/casa', k = Buffer.from(crypto.randomBytes(32).toString('hex')); for (const d of [I, KH, casa]) fs.rmSync(d, { recursive: true, force: true }); for (const d of [I, KH + '/input', KH + '/working', casa + '/salvo']) fs.mkdirSync(d, { recursive: true });
   fs.copyFileSync(W + '/dati.tar', I + '/dati.tar'); if (stato) fs.writeFileSync(I + '/stato.tar', stato); const b = P.impacchetta(I, ['dati.tar'].concat(stato ? ['stato.tar'] : []), k); fs.writeFileSync(KH + '/input/ingresso-000', b);
-  const cfg = Object.assign({}, LIMITI, { sigla: 'prova', canale: 'file://' + KH + '/chiave', cartella: KH, impronta: sha(b), passo_chiave: 1, lora: Object.assign({}, LIMITI.lora, { giri: 2 }), vere_sviluppo: 1, prese: 1 }); fs.writeFileSync(KH + '/lavoro.py', sessione(cfg, PICCOLO, cade, senza));
+  const cfg = Object.assign({}, LIMITI, { sigla: 'prova', canale: 'file://' + KH + '/chiave', cartella: KH, impronta: sha(b), passo_chiave: 1, lora: Object.assign({}, LIMITI.lora, { giri: 2 }), vere_sviluppo: 1, prese: 1 }, piu); fs.writeFileSync(KH + '/lavoro.py', sessione(cfg, PICCOLO, cade, senza));
   console.log(`::group::${nome}`); const log = [], t = Date.now(); await new Promise(bene => { const c = spawn(PY, ['-u', KH + '/lavoro.py'], { stdio: ['ignore', 'pipe', 'inherit'] }); let r = ''; c.stdout.setEncoding('utf8').on('data', d => { r += d; let i; while ((i = r.indexOf('\n')) >= 0) { const x = r.slice(0, i); r = r.slice(i + 1); log.push(x); const m = /CERT (\S+ \S+\|.*-----END CERTIFICATE-----)\|/.exec(x); if (m) fs.writeFileSync(KH + '/chiave', P.chiusa(k, m[1].replace(/\|/g, '\n') + '\n')); else console.log(x); } }); c.on('close', bene); });
   console.log('::endgroup::'); console.log(`${nome}: ${Math.round((Date.now() - t) / 1000)} s`); const L = log.join('\n'), nn = fs.readdirSync(KH + '/working').map(f => /^u(\d+)\.json$/.exec(f)).filter(Boolean).map(m => +m[1]), g = Math.max(0, ...nn);
   assert.ok(g, nome + ': nessun salvataggio'); const u = JSON.parse(fs.readFileSync(`${KH}/working/u${g}.json`, 'utf8')), pp = u.pezzi.map((p, i) => fs.readFileSync(`${KH}/working/u${g}-${String(i).padStart(3, '0')}`)); pp.forEach((p, i) => assert.strictEqual(sha(p), u.pezzi[i].sha256)); fs.writeFileSync(casa + '/salvo/u.enc', Buffer.concat(pp)); fs.writeFileSync(casa + '/salvo/u.key', Buffer.from(u.chiave, 'base64'));
@@ -71,6 +72,7 @@ async function allena() {
   const b = await lancio('2. ripresa: secondo giro e prime due voci, poi la macchina si perde', 3, a.tar); vedi('ripresa dal giro 1', /ripresa: giri fatti 1, voci provate 0/.test(b.L) && !/giro 1 di/.test(b.L) && /giro 2 di 2/.test(b.L)); vedi('due voci salvate', b.ST.fase === 'confronto' && b.ST.fatti.length === 2); vedi('misure delle frasi vere', b.json('vere.json').every(q => numero(q.timbro) && numero(q.pr.tono_esc) && numero(q.pr.sc)));
   pulite(a, b); return b;
 }
+async function allenaEAscolto() { await soloAscolto(await allena()); }   // insieme: l'esame da solo sta già vicino al tempo massimo del lavoro
 function finita(c, esame) {
   vedi('finita', /FINE: riuscito/.test(c.L) && c.ST.fase === 'fine' && !!c.ST.scelta);
   const Q = c.json('sviluppo.json').concat(c.json('esame.json')); console.log(`prese: ${Q.length}, misurate ${Q.filter(q => numero(q.ritmo5)).length}, con tono ${Q.filter(q => numero(q.tono_esc)).length}, confrontate con la frase vera ${Q.filter(q => q.vic).length}, con parole ${Q.filter(q => q.letto).length}`); console.log(JSON.stringify(c.json('riassunti-esame.json')));
@@ -79,6 +81,14 @@ function finita(c, esame) {
   pulite(c);
 }
 async function esame() { nuova(); finita(await lancio('dati, confronto, esame e chiusura', 0, null, true), 8); }
+/** Solo ascolto (2/1/2027): dalla cadenza già pronta, senza addestrare, due voci a forza diversa; torna soltanto l'ascolto. Come lo prepara addestra.js ingresso. */
+async function soloAscolto(c) {
+  const voci = { nuovass: [1, true], mix: [0.8, true] }, d = W + '/sa'; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d); fs.copyFileSync(c.S + '/' + fs.readdirSync(c.S).filter(f => /^lora-\d+\.pt$/.test(f)).sort()[0], d + '/lora-1.pt'); fai('tar', '-C', d, '-cf', W + '/sa.tar', 'lora-1.pt');
+  const a = await lancio('solo ascolto: due voci dalla cadenza pronta', 0, fs.readFileSync(W + '/sa.tar'), true, { ascolto: voci }); vedi('solo ascolto finito senza addestrare', /FINE: riuscito/.test(a.L) && a.ST.fase === 'fine' && a.ST.giro === 0 && !/giro \d|confronto \d/.test(a.L) && /esame 2 di 2/.test(a.L));
+  const Q = a.json('esame.json'), n = fs.readdirSync(a.S + '/esame').map(f => f.split('-')[0]).sort().join(); vedi('solo le voci chieste, stesse frasi', a.ST.fatti.join() === 'esame nuovass,esame mix' && n === 'mix,mix,nuovass,nuovass' && Q.length === 4 && Q.every(q => numero(q.timbro)) && new Set(Q.map(q => q.i)).size === 2 && a.ST.scelta.nome === 'nuovass' && a.ST.scelta.forza === 1);
+  fs.copyFileSync(W + '/d/uscita.pem', a.casa + '/uscita.pem'); fs.writeFileSync(W + '/ev.json', JSON.stringify({ inputs: { dati: JSON.stringify({ ascolto: { voci } }) } })); process.env.GITHUB_EVENT_PATH = W + '/ev.json'; fs.rmSync(W + '/fuori', { recursive: true, force: true });
+  const f = A.prepara(a.casa, W + '/fuori'), nn = fs.readdirSync(W + '/fuori'); delete process.env.GITHUB_EVENT_PATH; console.log(JSON.stringify(f), nn.join(' ')); vedi('consegna: solo ascolto.cms', f.solo_ascolto === true && f.ascolto === 'tutto' && nn.join() === 'ascolto.cms'); pulite(a);
+}
 async function tutto() {
   const b = await allena(), c = await lancio('3. ripresa: resto del confronto, esame e chiusura', 0, b.tar); vedi('ripresa dalla terza voce', /voci provate 2/.test(c.L) && !/confronto [12] di/.test(c.L)); finita(c, 10);
 }
@@ -88,4 +98,4 @@ async function orecchio() {
   const s = sessione({ cartella: KH, entro: 9e9, ram_minima: .1 }).split('# ===== lavoro\n')[0] + `installa(); os.makedirs(P,exist_ok=True)\nfrom huggingface_hub import snapshot_download as s\ns(WHIS[0],revision=WHIS[1],allow_patterns=['*.json','*.txt','model.safetensors']); dico('modello pronto'); import numpy as np\nx=carica16('${W}/e.flac'); o=orecchio()([x,np.zeros(16000,np.float32)]); dico('letto',o); assert 'editrice' in o[0].lower() and len(o)==2; dico('ORECCHIO A POSTO')\n`;
   fs.writeFileSync(W + '/o.py', s); assert.strictEqual(spawnSync(PY, ['-u', W + '/o.py'], { stdio: 'inherit' }).status, 0);
 }
-const [c, x] = process.argv.slice(2); ({ base, allena, esame, tutto, orecchio })[c](x).then(() => console.log('PROVA RIUSCITA'), e => { console.log(e && e.stack); process.exitCode = 1; });
+const [c, x] = process.argv.slice(2); ({ base, allena: allenaEAscolto, esame, tutto, orecchio })[c](x).then(() => console.log('PROVA RIUSCITA'), e => { console.log(e && e.stack); process.exitCode = 1; });

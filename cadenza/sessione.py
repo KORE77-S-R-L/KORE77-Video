@@ -359,10 +359,10 @@ def confronta():
         if p!=ST['punto']: os.remove(f'{FIN}/lora-{p}.pt')
     chiudi()
 def esame():
-    """frasi mai viste: più prese a testa per la voce di oggi e per le nuove"""
+    """frasi mai viste: più prese a testa per la voce di oggi e per le nuove. Solo ascolto (CFG['ascolto'], { nome: [forza, ss] }): soltanto le voci chieste, niente scelta"""
     if ST['fase']!='esame': return
-    p=ST['punto']; es=[(f'e{i}',a,b,None) for i,(a,b) in enumerate(FRASI['esame'])]+VERE[CFG['vere_sviluppo']:]; N={'nuova':(1.,False),'nuovass':(1.,True),'mezza':(.6,False),'mezzass':(.6,True)}
-    R=giri('esame','esame.json',[('oggi',p,0.,True)]+[(k,p,f,ss) for k,(f,ss) in N.items()],lambda nome,ss:valuta(nome,es,CFG['prese'],ss,True),CFG['prese']*len(es)); k,passa=scegli(R,'oggi',list(N)); salva_json('riassunti-esame.json',R)
+    A=CFG.get('ascolto'); p=ST['punto']; es=[(f'e{i}',a,b,None) for i,(a,b) in enumerate(FRASI['esame'])]+VERE[CFG['vere_sviluppo']:]; N={k:(float(v[0]),bool(v[1])) for k,v in A.items()} if A else {'nuova':(1.,False),'nuovass':(1.,True),'mezza':(.6,False),'mezzass':(.6,True)}
+    R=giri('esame','esame.json',([] if A else [('oggi',p,0.,True)])+[(k,p,f,ss) for k,(f,ss) in N.items()],lambda nome,ss:valuta(nome,es,CFG['prese'],ss,True),CFG['prese']*len(es)); k,passa=(next(iter(N)),True) if A else scegli(R,'oggi',list(N)); salva_json('riassunti-esame.json',R)
     ST['scelta']=dict(nome=k,forza=N[k][0],ss=N[k][1],passa=passa); ST['fase']='fine'; os.rename(f'{FIN}/lora-{p}.pt',FIN+'/lora.pt'); chiudi()
 esito='errore imprevisto'
 def dove(f):
@@ -373,6 +373,7 @@ def dove(f):
 try:
     installa(); modelli(); chiave(); apri(); threading.Thread(target=guardia,daemon=True).start()
     if ST['fase']=='dati': dati()
+    if CFG.get('ascolto') and ST['fase']=='addestramento': ST['fase']='esame'; ST['punto']=1   # solo ascolto: la cadenza è già in lora-1.pt (cadenza/addestra.js ingresso), non si addestra
     allena()
     if ST['fase']!='fine': strumenti(); confronta(); esame()
     esito='riuscito'
