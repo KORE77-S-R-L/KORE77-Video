@@ -121,7 +121,7 @@ jobs:
         run: |
           echo '{"esito": "errore", "motivo": "librerie della voce non installate"}' > esito.json
           pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 av==19.1.0
+          pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 av==18.1.1
 
       # unico passo che vede i segreti della voce nuova, solo libreria standard (video/riferimento.py)
       - name: Voce nuova, riferimento
