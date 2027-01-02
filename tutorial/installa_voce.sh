@@ -5,7 +5,7 @@
 set -e
 L=$(df --output=avail -BG / | tail -1 | tr -dc 0-9); if [ "$L" -lt 15 ]; then sudo rm -rf /usr/share/dotnet /usr/local/lib/android; fi
 pip install -q --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1
+pip install -q --no-cache-dir chatterbox-tts==0.1.7 faster-whisper==1.1.1 av==19.1.0
 # somiglianza (23/12, schema di prova-montaggio): speechbrain senza dipendenze nuove, ECAPA a revisione e sha256 fissati
 pip install -q --no-cache-dir --no-deps speechbrain==1.0.3 hyperpyyaml==1.2.2 ruamel.yaml==0.18.6 ruamel.yaml.clib==0.2.12 sentencepiece==0.2.0
 mkdir -p /tmp/ecapa-src; cd /tmp/ecapa-src; H=https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
