@@ -12,7 +12,7 @@
  * Nel file solo numeri e codici, mai testo libero: il repository e pubblico. Soglie e motivi in video/controllo-reel.limiti.json.
  *
  * Uso: node video/controllo-reel.js [--lufs -14] [--esito controllo.json] [--limiti file.json] [--formato 1080x1920] [--blocca] video.mp4 [altri.mp4]
- *   --lufs    bersaglio del volume (di serie quello dei limiti, -14). Dal 2/1/2027 anche TikTok con il suono nostro esce a -14 (prima -18): --lufs resta per un file con un altro bersaglio
+ *   --lufs    bersaglio del volume (di serie quello dei limiti, -14). TikTok con il suono nostro ha il suo intervallo nei limiti (scala del volume di suono.js, da -14 a -18), se non si da --lufs
  *   --esito   dove scrivere; se il file esiste gia le voci nuove si aggiungono (piu lanci con bersagli diversi, un file solo)
  *   --blocca  esce con 1 se c e almeno un avviso. Senza, ESCE SEMPRE CON 0, anche se ffmpeg manca o il file non si legge
  * ffmpeg e ffprobe dal PATH o dalle variabili FFMPEG e FFPROBE.
@@ -96,10 +96,13 @@ function esamina(d, L, o) {
   const dur = num(Number(d.durata));
 
   // volume e picco vero
-  const sV = { lufs, scarto: V.scarto }, sP = { max: V.piccoMax };
+  const base = path.basename(String(o.nome || '')).replace(/\.mp4$/i, ''), I = isFinite(num(o.lufs)) ? null : (V.intervalli || {})[base] || null;
+  const sV = I ? { min: I.min, max: I.max, avvisoSotto: I.avvisoSotto } : { lufs, scarto: V.scarto }, sP = { max: V.piccoMax };
   if (!d.volume) { nonLetto('volume', sV); nonLetto('picco', sP); }
   else {
-    voce('volume', d.volume.lufs, sV, Math.abs(d.volume.lufs - lufs) <= V.scarto + 1e-9 ? [] : [d.volume.lufs > lufs ? 'alto' : 'basso']);
+    // file con un intervallo suo (reel-tt-suono: scala del volume di suono.js): dentro va bene, sotto avvisoSotto lo dice con un codice suo
+    if (I) voce('volume', d.volume.lufs, sV, d.volume.lufs > I.max + 1e-9 ? ['alto'] : d.volume.lufs < I.min - 1e-9 ? ['basso'] : d.volume.lufs < I.avvisoSotto - 1e-9 ? ['scala'] : []);
+    else voce('volume', d.volume.lufs, sV, Math.abs(d.volume.lufs - lufs) <= V.scarto + 1e-9 ? [] : [d.volume.lufs > lufs ? 'alto' : 'basso']);
     voce('picco', d.volume.picco, sP, d.volume.picco <= V.piccoMax + 1e-9 ? [] : ['alto']);
   }
   // nero, silenzio, fermo: un elenco di tratti; vuoto = ok

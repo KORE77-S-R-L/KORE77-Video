@@ -314,7 +314,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          F=""; for v in reel reel-45 storia reel-tt reel-tt-suono; do [ -f $v.mp4 ] && F="$F $v.mp4"; done   # 2/1/2027: anche il suono nostro di TikTok a -14
+          F=""; for v in reel reel-45 storia reel-tt reel-tt-suono; do [ -f $v.mp4 ] && F="$F $v.mp4"; done   # 2/1/2027: anche il suono nostro di TikTok, con il suo intervallo nei limiti (scala del volume)
           [ -n "$F" ] && node video/controllo-reel.js --esito controllo.json $F
           true
 

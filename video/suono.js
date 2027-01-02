@@ -18,13 +18,12 @@
  * sugli alti, 1,5 su medi e bassi). Se la tonalita e gli accordi di sempre non passano senza correggere i toni si
  * provano altre quattro combinazioni dello stesso elenco, in ordine fisso: ci si ferma alla prima con i toni giusti, se no vince quella corretta di meno. I limiti non si allargano mai. Questi valori dicono che il suono e simile a quelli approvati, non che sia bello.
  *
- * Volume (2027-01-02, scelta di Dino): il file esce a -14 LUFS come gli altri canali (video/rifinitura.js), non piu a -18. Cambia solo
- * il volume finale: dinamica, picco, stacco e toni restano nei valori approvati. I toni di BANDE restano scritti come a -18 LUFS
- * (RIF_TONI): e solo il volume a cui si riportano le misure per confrontarle, non quello del file. Il volume lo da il guadagno k in
- * crea(); con 4 dB in piu il limite morbido dei picchi di mescola() lavora di piu sui colpi dei cambi di scena. Misurato il 2/1 sul
- * catalogo delle scene: dinamica e toni uguali entro 0,1, picco su media da circa 19 a 16 dB, picco vero del file da circa -1,7 a -1,2 dB.
- * In qualche equilibrio la codifica AAC porta un effetto oltre il picco ammesso (visto fino a +3,3 dB): esce() lo scarta come sempre e
- * si prova l equilibrio o la combinazione dopo, quindi qualche reel in piu cambia accordi o si ferma (catalogo: 4 su 8 invece di 5).
+ * Scala del volume (2027-01-02, scelta di Dino: volume come gli altri canali, -14 LUFS, senza perdere reel). Il suono si sceglie come
+ * sempre a -18 (MISURE): equilibrio, correzioni, tonalita e accordi sono quelli di prima, e se a -18 non passa non esce. Solo sul
+ * suono scelto si riapplica il guadagno, senza rifare il mix, a -14, poi -15, -16 e -17 (SCALA_VOLUME): si tiene il volume piu alto
+ * il cui file, dopo la codifica AAC, sta in tutti i limiti approvati (dinamica, picco, toni, stacco; il volume entro 1 LU dal gradino).
+ * Se nessun gradino passa resta il file a -18 di sempre. A -14 il limite morbido dei picchi di mescola() lavora di piu e in qualche
+ * reel la codifica AAC porta un effetto oltre il picco ammesso (visto fino a +3,3 dB): per questo la scala. L esito dice il volume tenuto.
  */
 'use strict';
 const fs = require('fs');
@@ -34,11 +33,12 @@ const crypto = require('crypto');
 const { execFileSync, spawnSync } = require('child_process');
 
 const SR = 48000, TAU = 2 * Math.PI;
-const MISURE = { lufs: -14, lufsMin: -15, lufsMax: -13, lra: 4.2, lraMax: 4.8, picco: -1, stacco: 12 };   // stacco: dB dell effetto sul fondo, sopra 200 Hz (telefono)
-const BANDE = [['bassi', 'lowpass=f=250', -25.4, -25.1], ['medi', 'highpass=f=250,lowpass=f=2000', -23.5, -23.4], ['alti', 'highpass=f=2000', -36.8, -36.5]], BANDA_OLTRE = 0.5, RIF_TONI = -18;   // dB medi dei tre approvati, minimo e massimo, riportati a -18 LUFS (RIF_TONI: il volume a cui erano stati misurati)
+const MISURE = { lufs: -18, lufsMin: -19, lufsMax: -17, lra: 4.2, lraMax: 4.8, picco: -1, stacco: 12 };   // stacco: dB dell effetto sul fondo, sopra 200 Hz (telefono)
+const BANDE = [['bassi', 'lowpass=f=250', -25.4, -25.1], ['medi', 'highpass=f=250,lowpass=f=2000', -23.5, -23.4], ['alti', 'highpass=f=2000', -36.8, -36.5]], BANDA_OLTRE = 0.5;   // dB medi dei tre approvati, minimo e massimo, a -18 LUFS
 const LIVELLI = { meta: 4.5, forza: 1.5, tetto: 1.5, liscio: 0.8 };   // correzione della dinamica: valore a cui si punta, spinta, dB massimi, secondi
 const TIMBRO = { margine: 0.15, tetto: [1.5, 1.5, 2], freq: [250, 700, 1000], q: 0.7 };   // correzione dei toni (audit, 26/12): bassi, medi, alti
-const IMPRONTA = '9948700e2ce853c4';   // strumenti, accordi e parametri approvati (26/12: errore "Nota che scende", scelta di Dino; 2/1/2027: solo il volume, da -18 a -14 LUFS, scelta di Dino): si cambia solo dopo un nuovo si di Dino sul suono
+const SCALA_VOLUME = [-14, -15, -16, -17];   // LUFS provati, dal piu alto, sul suono gia scelto a MISURE.lufs: il primo (-14) e il volume degli altri canali (rifinitura.js)
+const IMPRONTA = '8c0c1f51a8676ccc';   // strumenti, accordi e parametri approvati (26/12: errore "Nota che scende", scelta di Dino): si cambia solo dopo un nuovo si di Dino sul suono
 const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti e fondo, dal preferito
 const SOLO_NOSTRO = 0.995;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
 const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
@@ -203,9 +203,9 @@ function misureDaLog(log) {
 }
 const analisi = (file, filtro) => spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', filtro, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1e8 }).stderr;
 function misura(file) { return misureDaLog(analisi(file, 'ebur128=peak=true')); }
-/** Toni: dB medi di ogni banda, senza silenzi e come se il volume fosse -18 LUFS (RIF_TONI), qualunque sia quello del file. */
+/** Toni: dB medi di ogni banda, senza silenzi e come se il volume fosse -18 LUFS. */
 function bande(file, lufs) {
-  return BANDE.map(b => { const m = /mean_volume: (-?[\d.]+) dB/.exec(analisi(file, 'silenceremove=stop_periods=-1:stop_duration=0.4:stop_threshold=-45dB,' + b[1] + ',volumedetect')); return m ? Math.round((Number(m[1]) + RIF_TONI - lufs) * 10) / 10 : NaN; });
+  return BANDE.map(b => { const m = /mean_volume: (-?[\d.]+) dB/.exec(analisi(file, 'silenceremove=stop_periods=-1:stop_duration=0.4:stop_threshold=-45dB,' + b[1] + ',volumedetect')); return m ? Math.round((Number(m[1]) + MISURE.lufs - lufs) * 10) / 10 : NaN; });
 }
 /** Toni fuori dai tre approvati: elenco vuoto = va bene. */
 function stonati(v) { return BANDE.filter((b, i) => !(v[i] >= b[2] - BANDA_OLTRE - 1e-6 && v[i] <= b[3] + BANDA_OLTRE + 1e-6)).map(b => b[0] + ' ' + v[BANDE.indexOf(b)] + ' dB'); }
@@ -223,7 +223,7 @@ function accompagna(m, g) { const fai = tr => tr.map(ch => ch.map((v, i) => v * 
 /** Impronta di strumenti, accordi e parametri: cambia se cambia il codice che fa il suono, non i commenti o gli spazi. */
 function improntaSuono() {
   const pulito = f => String(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1').replace(/\s+/g, '');
-  const valori = [SR, EQUILIBRI, PRESENZE, TIPI, INSIEME, EVENTI_MAX, GUASTO_OGNI, RAFFICA, GIRI, PIENO_ACC, FINE_ACC, SCALA, SALITA, TONI, MISURE, BANDE, BANDA_OLTRE, RIF_TONI, LIVELLI, TIMBRO, ORECCHIO, TENTATIVI];
+  const valori = [SR, EQUILIBRI, PRESENZE, TIPI, INSIEME, EVENTI_MAX, GUASTO_OGNI, RAFFICA, GIRI, PIENO_ACC, FINE_ACC, SCALA, SALITA, TONI, MISURE, BANDE, BANDA_OLTRE, LIVELLI, TIMBRO, ORECCHIO, TENTATIVI];
   return crypto.createHash('sha256').update(JSON.stringify(valori) + [hz, cl, sm, rnd, svf, riduci, risolto, impronta, semi, componi, riverbero, mescola, stacchi, guadagno, accompagna, filtro, risposta, mensole, spettro, correzione, intona].map(pulito).join('\n')).digest('hex').substring(0, 16);
 }
 /** Coefficienti di un filtro semplice (b0 b1 b2 a1 a2); g in dB per campana e mensole. */
@@ -271,11 +271,11 @@ function intona(m, g) {
   return Object.assign({}, m, { effetti: fai(m.effetti), fondo: fai(m.fondo), alti: null });
 }
 const coperto = db => 'un effetto coperto dal fondo (' + db.toFixed(1) + ' dB)';
-/** Problemi delle misure: elenco vuoto = va bene. */
-function fuori(m, minimo) {
+/** Problemi delle misure: elenco vuoto = va bene. bersaglio: gradino della scala del volume (di serie MISURE.lufs), sposta solo la finestra del volume. */
+function fuori(m, minimo, bersaglio) {
   if (!m) return ['misure non lette'];
-  const p = [];
-  if (m.lufs < MISURE.lufsMin || m.lufs > MISURE.lufsMax) p.push('volume ' + m.lufs + ' LUFS');
+  const p = [], d = num(bersaglio) ? bersaglio - MISURE.lufs : 0;
+  if (m.lufs < MISURE.lufsMin + d || m.lufs > MISURE.lufsMax + d) p.push('volume ' + m.lufs + ' LUFS');
   if (m.lra < MISURE.lra || m.lra > MISURE.lraMax) p.push('dinamica ' + m.lra + ' LU');
   if (m.picco > MISURE.picco) p.push('picco ' + m.picco + ' dB');
   if (minimo < MISURE.stacco) p.push(coperto(minimo));
@@ -296,18 +296,32 @@ function crea(video, tempi, uscita) {
   const dur = Number(sonda(video, ['-select_streams', 'v:0', '-show_entries', 'stream=duration'])), T = leggi(JSON.parse(fs.readFileSync(tempi, 'utf8')), dur), chi = immagine(video);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'suono-')), fw = path.join(dir, 'a.wav'), fv = path.join(dir, 'v.mp4'), scarti = [], buone = [];
   /** Copia nel video la combinazione scelta e controlla il file che esce, non la prova; null se dopo la codifica e fuori misura. */
+  /** Le tracce di una combinazione rifatte quando servono (scala del volume): tenerle in memoria per ogni candidata costa tempo. */
+  const rifai = (m, g, timbro) => () => { const y = g ? accompagna(m, g) : m; return timbro ? intona(y, timbro) : y; };
+  const codifica = (w, v) => execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', video, '-i', w, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', v]);
   const esce = c => {
-    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', video, '-i', c.wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', fv]);
-    const finale = misura(fv), guai = fuori(finale, c.stacco).concat(finale ? stonati(bande(fv, finale.lufs)) : []);
+    codifica(c.wav, fv);
+    let finale = misura(fv), bersaglio = MISURE.lufs; const guai = fuori(finale, c.stacco).concat(finale ? stonati(bande(fv, finale.lufs)) : []);
     if (guai.length) { scarti.push(c.nome + ' dopo la codifica ' + guai.join(', ')); return null; }
-    const u = uguaglianza(c.wav, fv);
+    let u = uguaglianza(c.wav, fv);
     if (!(u >= SOLO_NOSTRO)) throw new Error('nel file finito c e altro oltre al nostro suono (' + u.toFixed(3) + ')');
+    // scala del volume: stesso suono, solo il guadagno; il primo gradino che passa tutto dopo la codifica prende il posto del file a -18
+    const x = c.tracce(), gw = path.join(dir, 'g.wav'), gv = path.join(dir, 'g.mp4'), gradini = [];
+    for (const t of SCALA_VOLUME) {
+      let k = c.k * Math.pow(10, (t - MISURE.lufs) / 20), r = null;
+      for (let giro = 0; giro < 3; giro++) { wav(mescola(x, c.e * k, c.f * k, dur), gw); r = misura(gw); if (!r || Math.abs(r.lufs - t) <= 0.2) break; k *= Math.pow(10, (t - r.lufs) / 20); }
+      let male = fuori(r, c.stacco, t);
+      if (!male.length) { codifica(gw, gv); const m = misura(gv); male = fuori(m, c.stacco, t).concat(m ? stonati(bande(gv, m.lufs)) : []);
+        if (!male.length) { const q = uguaglianza(gw, gv); if (q >= SOLO_NOSTRO) { fs.copyFileSync(gv, fv); finale = m; u = q; bersaglio = t; } else male = ['altro audio']; } }
+      gradini.push(t + (male.length ? ' ' + male.join(', ') : ' ok'));
+      if (bersaglio === t) break;
+    }
     if (immagine(fv) !== chi) throw new Error('immagine cambiata');
     if (sonda(fv, ['-show_entries', 'stream=codec_type']).split(/\s+/).sort().join() !== 'audio,video') throw new Error('flussi non previsti');
     if (Math.abs(Number(sonda(fv, ['-show_entries', 'format=duration'])) - dur) > 0.1) throw new Error('durata cambiata');
     fs.copyFileSync(fv, uscita);
     return Object.assign({ equilibrio: c.equilibrio, presenza: c.presenza, piano: c.piano, uguale: Math.round(u * 1000) / 1000, stacco: Math.round(c.stacco * 10) / 10, toniPrima: c.toniPrima, toni: c.toni, timbro: c.timbro,
-      livelli: Math.round(c.livelli * 100) / 100, dinamicaPrima: c.prima, tentativi, passate: buone.length, eventi: T.eventi.length, pieno: c.m.pieno, tono: c.m.tono, giro: c.m.giro }, finale);
+      livelli: Math.round(c.livelli * 100) / 100, dinamicaPrima: c.prima, tentativi, passate: buone.length, eventi: T.eventi.length, pieno: c.m.pieno, tono: c.m.tono, giro: c.m.giro, bersaglio, gradini }, finale);
   };
   let tentativi = 0;
   try {
@@ -322,17 +336,18 @@ function crea(video, tempi, uscita) {
       if (alta !== Infinity && f / e < alta) continue;
       const nome = presenza + '/' + e + ':' + f, distacco = x => Math.min(99, ...stacchi(x, e, f).map(y => y.db)), minimo = distacco(m);
       if (minimo < MISURE.stacco) { scarti.push(nome + ' ' + coperto(minimo)); continue; }   // gia escluso: niente misure
+      let kUltimo = 1, gLivelli = null;
       const prova = x => { let k = 1, r = null;
         for (let giro = 0; giro < 3; giro++) {   // il limite dei picchi cambia un po il volume: si corregge e si rimisura
           wav(mescola(x, e * k, f * k, dur), fw); r = misura(fw);
           if (!r || Math.abs(r.lufs - MISURE.lufs) <= 0.2) break;
           k *= Math.pow(10, (MISURE.lufs - r.lufs) / 20);
         }
-        return r; };
+        kUltimo = k; return r; };
       let r = prova(m), livelli = 0, stacco = minimo, x = m; const prima = r && r.lra;
       if (r && (r.lra < MISURE.lra || r.lra > MISURE.lraMax)) {   // una sola correzione dei livelli, poi si rimisura tutto
         const g = guadagno(curva(fw), r.lra);
-        if (g) { x = accompagna(m, g); r = prova(x); stacco = distacco(x); for (let t = 0; t < dur; t += 0.1) livelli = Math.max(livelli, Math.abs(g(t))); }
+        if (g) { gLivelli = g; x = accompagna(m, g); r = prova(x); stacco = distacco(x); for (let t = 0; t < dur; t += 0.1) livelli = Math.max(livelli, Math.abs(g(t))); }
       }
       let toni = r ? bande(fw, r.lufs) : [], timbro = [0, 0, 0]; const toniPrima = toni;
       if (r && !fuori(r, stacco).length && stonati(toni).length) {   // resta fuori solo un tono: una sola correzione, poi si rimisura tutto
@@ -341,7 +356,7 @@ function crea(video, tempi, uscita) {
       }
       const corretto = timbro.some(Boolean), male = fuori(r, stacco).concat(r ? stonati(toni) : []);
       if (male.length) { scarti.push(nome + ' ' + male.join(', ') + (livelli ? ' (dinamica prima ' + prima + ')' : '') + (corretto ? ' (toni prima ' + toniPrima.join(' ') + ')' : '')); if (prima > MISURE.lraMax * 2) alta = f / e; continue; }
-      const c = { nome, m, equilibrio: e + ':' + f, presenza, piano: deboli.length, stacco, toni, toniPrima, timbro, livelli, prima, peso: Math.max(...timbro.map(Math.abs)) + livelli / 1000, wav: path.join(dir, 'c' + buone.length + '.wav') };
+      const c = { nome, m, e, f, k: kUltimo, tracce: rifai(m, gLivelli, corretto ? timbro : null), equilibrio: e + ':' + f, presenza, piano: deboli.length, stacco, toni, toniPrima, timbro, livelli, prima, peso: Math.max(...timbro.map(Math.abs)) + livelli / 1000, wav: path.join(dir, 'c' + buone.length + '.wav') };
       fs.copyFileSync(fw, c.wav);
       if (!corretto) { const fatto = esce(c); if (fatto) return fatto; continue; }   // toni gia nello stile: e questa, come prima della correzione dei toni (stesso file)
       buone.push(c);
@@ -369,9 +384,9 @@ function main() {
   esito({ esito: 'fermato', motivi: ['tempo'] });   // resta questo se il passo viene interrotto a meta
   try {
     const r = crea(video, tempi, uscita);
-    esito({ esito: 'ok', combinazione: { tono: r.tono, accordi: r.giro }, tentativi: r.tentativi, correzione: { toni: r.timbro, livelli: r.livelli } });
-    console.log('suono ok: ' + r.lufs + ' LUFS, dinamica ' + r.lra + ', picco ' + r.picco + ', stacco minimo ' + r.stacco + ' dB, toni ' + r.toni.join(' ') + ' (prima ' + r.toniPrima.join(' ') + ', corretti di ' + r.timbro.join(' ') + ' dB), livelli ' + r.livelli + ' dB, eventi ' + r.eventi + ', equilibrio ' + r.equilibrio + ', presenza ' + r.presenza + ', tono ' + r.tono + ', accordi ' + r.giro + ', tentativi ' + r.tentativi);
+    esito({ esito: 'ok', combinazione: { tono: r.tono, accordi: r.giro }, tentativi: r.tentativi, correzione: { toni: r.timbro, livelli: r.livelli }, volume: { bersaglio: r.bersaglio, lufs: r.lufs } });   // volume tenuto dalla scala
+    console.log('suono ok: ' + r.lufs + ' LUFS (scala: ' + r.gradini.join('; ') + '), dinamica ' + r.lra + ', picco ' + r.picco + ', stacco minimo ' + r.stacco + ' dB, toni ' + r.toni.join(' ') + ' (prima ' + r.toniPrima.join(' ') + ', corretti di ' + r.timbro.join(' ') + ' dB), livelli ' + r.livelli + ' dB, eventi ' + r.eventi + ', equilibrio ' + r.equilibrio + ', presenza ' + r.presenza + ', tono ' + r.tono + ', accordi ' + r.giro + ', tentativi ' + r.tentativi);
   } catch (e) { fs.rmSync(uscita, { force: true }); esito({ esito: 'fermato', motivi: motivi(e.message) }); console.error('suono non riuscito, nessun file: ' + e.message); process.exit(1); }
 }
 if (require.main === module) main();
-module.exports = { motivi, semi, TENTATIVI, TIMBRO, filtro, risposta, spettro, correzione, intona, BANDE, IMPRONTA, LIVELLI, improntaSuono, bande, stonati, curva, guadagno, accompagna, misura, wav, MISURE, RIF_TONI, TIPI, leggi, riduci, risolto, componi, mescola, stacchi, misureDaLog, fuori, uguaglianza, SOLO_NOSTRO, crea };
+module.exports = { motivi, semi, TENTATIVI, TIMBRO, filtro, risposta, spettro, correzione, intona, BANDE, IMPRONTA, LIVELLI, improntaSuono, bande, stonati, curva, guadagno, accompagna, misura, wav, MISURE, SCALA_VOLUME, TIPI, leggi, riduci, risolto, componi, mescola, stacchi, misureDaLog, fuori, uguaglianza, SOLO_NOSTRO, crea };
