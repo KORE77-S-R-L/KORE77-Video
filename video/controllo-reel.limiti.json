@@ -1,0 +1,43 @@
+{
+  "nota": "Soglie di video/controllo-reel.js (2027-01-02). PRIMA FASE: solo avvisi, niente ferma un reel. Proposte da tarare sui reel approvati: non sono ancora state misurate su video veri. Ogni voce ha il suo perche.",
+  "formato": {
+    "larghezza": 1080,
+    "altezza": 1920,
+    "altezze": { "reel-45": 1350 },
+    "fps": 30,
+    "video": "h264",
+    "pix": "yuv420p",
+    "audio": "aac",
+    "hz": 48000,
+    "canali": 2,
+    "scartoAudio": 0.1,
+    "perche": "Sono i valori che hf-reel.js e storia.js producono per costruzione (1080x1920 a 30 fotogrammi, 1080x1350 per il reel 4:5 di LinkedIn, AAC 48 kHz stereo). Nessuno li rileggeva dopo rifinitura, voce e scritta: un file con fotogrammi variabili o senza audio viene rifiutato o ricodificato male al caricamento. scartoAudio: secondi ammessi fra la durata della traccia audio e quella del video, come SCARTO_AUDIO di lungo/controllo-finito.js."
+  },
+  "volume": {
+    "lufs": -14,
+    "scarto": 1,
+    "piccoMax": -1,
+    "perche": "lufs e il bersaglio di rifinitura.js per Instagram, Facebook e LinkedIn, ed e solo il valore di partenza: si cambia con --lufs (TikTok con il suono nostro esce apposta a -18, stile approvato, e suono.js lo tiene fra -19 e -17). scarto: 1 LU, la stessa larghezza della finestra di suono.js. piccoMax: picco vero in dBFS; rifinitura.js punta a -1,5 ma la codifica AAC lo alza (visto da -1,5 a -0,9), quindi l avviso parte sopra -1, come in voce.py."
+  },
+  "nero": {
+    "pix_th": 0.04,
+    "pic_th": 0.98,
+    "durata": 0.5,
+    "perche": "Una foto non caricata o una clip che non si decodifica lasciano fotogrammi neri. pix_th basso apposta: con il valore di serie di ffmpeg (0,10) scatta il fondo notte dei reel (#0F172A, blu molto scuro, luminanza circa 0,09 sopra il nero video); 0,04 prende solo il nero quasi puro. durata: mezzo secondo, sotto e uno stacco."
+  },
+  "silenzio": {
+    "db": -50,
+    "durata": 0.7,
+    "coda": 1,
+    "perche": "Nei reel la musica copre tutta la durata: un buco vuol dire musica non decifrata, mix non riuscito o traccia piu corta. -50 dB per 0,7 secondi sta sopra le dissolvenze di inizio (0,6 s in storia.js). coda: nell ultimo secondo la musica sfuma, un silenzio che comincia li non conta. Su reel-tt-suono.mp4 il fondo puo partire da zero: li l avviso va letto con prudenza."
+  },
+  "fermo": {
+    "db": -60,
+    "durata": 3,
+    "perche": "movimento.js guarda la pagina HyperFrames, non il file: una resa bloccata sullo stesso fotogramma oggi passa. 3 secondi come dead_stretch di movimento.js. Le schede lasciate ferme per essere lette possono dare avvisi: per questo resta un avviso."
+  },
+  "qualita": {
+    "fps": 2,
+    "perche": "Sfocatura (blurdetect) e blocchi di compressione (blockdetect): nessuna soglia. I valori dipendono dal contenuto e non c e un numero assoluto onesto; si registrano mediana e valore alto (95 per cento) per poterli tarare sui reel approvati. fps: fotogrammi al secondo guardati."
+  }
+}

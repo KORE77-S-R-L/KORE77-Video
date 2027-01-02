@@ -179,6 +179,7 @@ Uno scatto è un colpo secco di pochi millesimi di secondo. La soglia che ferma 
 - Montaggio: `hf-reel.js` (principale), `storia.js` (riserva con ffmpeg), `scene/` (le animazioni: flussi, confronti, tabelle, codice, messaggi e altre), `racconto/` (reel con un filo narrativo).
 - Video del sito: `sito-ripresa.js`, `sito-montaggio.js`, `hf-sito.js`.
 - Audio: `musica/`, `suono.js`, `rifinitura.js` (effetti e volume uniforme).
+- File finito: `controllo-reel.js` misura il video così come esce e scrive `controllo.json`, con le soglie in `controllo-reel.limiti.json`.
 - Dati e consegna: `prepara.js`, `consegna.js`.
 - Prove: i file `prova-*.js`.
 
@@ -238,6 +239,7 @@ Le azioni di terzi sono fissate a una versione precisa e Dependabot propone gli 
 **Avvisano senza fermare:**
 
 - tratti fermi o vuoti nei reel;
+- nel file finito di reel e storie (`video/controllo-reel.js`, prima fase: solo avvisi): formato, volume e picco vero, tratti neri, silenzi, immagine ferma. Sfocatura e blocchi di compressione si registrano soltanto, senza soglia. Le soglie e il loro perché stanno in `video/controllo-reel.limiti.json` e vanno ancora tarate sui reel approvati. Il bersaglio del volume è un parametro (`--lufs`, di serie -14; TikTok con il suono nostro esce apposta a -18). Lo script non cambia il video ed esce sempre con 0, salvo `--blocca`;
 - alcune regole sulla scaletta e sull'immagine dei video lunghi, ancora in osservazione;
 - attacco degli effetti sonori fuori tempo.
 
@@ -253,6 +255,7 @@ node video/prova-artefatti.js
 node video/prova-ambiente.js
 node video/scritta.js --prova
 node video/prova-movimento.js
+node video/prova-controllo-reel.js   # circa un minuto: monta con ffmpeg piccoli video finti, uno buono e uno per difetto
 node video/prova-eventi.js
 node video/consegna.js --prova
 node lungo/controllo.js --prova
