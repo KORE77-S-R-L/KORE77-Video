@@ -14,6 +14,8 @@
  *   node video/adattamento.js prendi          nel lavoro: CHIAVE nell ambiente, scrive /tmp/voce5/cadenza.pt e cadenza.json
  *   node video/adattamento.js --prova         senza rete, con un sito finto
  * ss=si se l addestramento ha letto i testi con la grafia ss di voce5.py, no se li ha letti come sono scritti.
+ * Forza scelta da K-Hub (2/1/2027): voce { metodo: 5, cadenza: N, forza: 0.8 } usa la stessa cadenza con quella forza al posto di quella scritta nelle parti
+ * (fra 0 e 2). Senza il campo tutto resta com e. Serve per il mix: mezza e nuova dell ascolto del 2/1 erano la stessa cadenza a forza 0,6 e 1,0.
  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -27,12 +29,13 @@ class No extends Error {}
 /** Numero di parti chieste dai dati: 0 se il campo non c e, NaN se non vale. Solo con il metodo 5. */
 function parti(voce) {
   const v = voce && typeof voce === 'object' ? voce : {};
-  if (v.cadenza === undefined || v.cadenza === null) return 0;
-  return v.metodo === 5 && Number.isInteger(v.cadenza) && v.cadenza >= 1 && v.cadenza <= PARTI ? v.cadenza : NaN;
+  const senza = v.forza === undefined || v.forza === null;   // forza: solo insieme alla cadenza, mai da sola
+  if (v.cadenza === undefined || v.cadenza === null) return senza ? 0 : NaN;
+  return v.metodo === 5 && Number.isInteger(v.cadenza) && v.cadenza >= 1 && v.cadenza <= PARTI && (senza || forzaOk(v.forza)) ? v.cadenza : NaN;
 }
-const intero = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
+const intero = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, forzaOk = f => typeof f === 'number' && f > 0 && f <= 2;
 function valido(m) {
-  return !!m && m.v === 1 && intero(m.rango, 1, 128) && typeof m.alfa === 'number' && m.alfa > 0 && m.alfa <= 512 && typeof m.forza === 'number' && m.forza > 0 && m.forza <= 2 &&
+  return !!m && m.v === 1 && intero(m.rango, 1, 128) && typeof m.alfa === 'number' && m.alfa > 0 && m.alfa <= 512 && forzaOk(m.forza) &&
     typeof m.ss === 'boolean' && intero(m.byte, 1, PARTI * PEZZO) && /^[0-9a-f]{64}$/.test(String(m.sha256));
 }
 function dividi(b, misure) {
@@ -61,8 +64,9 @@ async function prendi(casa, ko, dati, chiave, opz) {
     const manca = ids.filter(id => !fs.existsSync(path.join(rit, id + '.mp4')));
     if (manca.length) throw new No(`parti arrivate ${n - manca.length} su ${n}` + (motivi.length ? ' (' + [...new Set(motivi)].join(', ') + ')' : ''));
     const { m, b } = unisci(ids.map(id => fs.readFileSync(path.join(rit, id + '.mp4')))), scrivi = (f, x) => fs.writeFileSync(path.join(casa, f), x, { mode: 0o600 });
-    scrivi('cadenza.pt', b); scrivi('cadenza.json', JSON.stringify({ rango: m.rango, alfa: m.alfa, forza: m.forza, ss: m.ss }));
-    console.log(`adattamento della voce: ${n} parti, ${b.length} byte, rango ${m.rango}, forza ${m.forza}`); return true;
+    const forza = forzaOk(dati.voce.forza) ? dati.voce.forza : m.forza;   // quella chiesta da K-Hub, se c e (gia controllata da parti)
+    scrivi('cadenza.pt', b); scrivi('cadenza.json', JSON.stringify({ rango: m.rango, alfa: m.alfa, forza, ss: m.ss }));
+    console.log(`adattamento della voce: ${n} parti, ${b.length} byte, rango ${m.rango}, forza ${forza}` + (forza !== m.forza ? ' al posto di ' + m.forza : '')); return true;
   } catch (e) {
     const t = 'adattamento della voce: ' + (e instanceof No ? e.message : 'errore imprevisto'); ['cadenza.pt', 'cadenza.json'].forEach(f => fs.rmSync(path.join(casa, f), { force: true }));
     fs.writeFileSync(ko, t + '\n'); console.log(t); return false;
@@ -104,11 +108,15 @@ async function prova() {
     serve = { [nome(0)]: enc[0], [nome(1)]: enc[1] }; const due = { metodo: 5, cadenza: 2 };
     let g = await caso(due, [ripresa, e(1), e(0)]); assert.ok(g.ok && !g.ko && chiamate === 2, 'solo le sue parti, in qualunque ordine'); assert.deepStrictEqual(g.f, ['cadenza.json', 'cadenza.pt']);
     assert.ok(fs.readFileSync(path.join(casa, 'cadenza.pt')).equals(pesi)); assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(casa, 'cadenza.json'), 'utf8')), { rango: 16, alfa: 32, forza: 0.6, ss: false });
+    // forza scelta da K-Hub: stessi pesi, cambia solo quel numero; se non vale ci si ferma, mai la forza di prima di nascosto
+    g = await caso({ metodo: 5, cadenza: 2, forza: 0.8 }, [e(0), e(1)]); assert.ok(g.ok && fs.readFileSync(path.join(casa, 'cadenza.pt')).equals(pesi) && /forza 0\.8 al posto di 0\.6$/.test(righe.join('\n'))); assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(casa, 'cadenza.json'), 'utf8')), { rango: 16, alfa: 32, forza: 0.8, ss: false });
+    g = await caso({ metodo: 5, cadenza: 2, forza: null }, [e(0), e(1)]); assert.ok(g.ok && JSON.parse(fs.readFileSync(path.join(casa, 'cadenza.json'), 'utf8')).forza === 0.6 && !/al posto/.test(righe.join()));
     const male = async (perche, ...x) => { const r = await caso(...x); assert.ok(!r.ok && perche.test(r.ko) && !r.f.length, r.ko + ' ' + r.f); assert.ok(!/c{64}|0{33}|1{33}|resta la voce/.test(righe.filter(s => !/^::add-mask::/.test(s)).join())); };
     await male(/^adattamento della voce: parti arrivate 1 su 2$/, due, [e(0)]);
     await male(/parti arrivate 1 su 2 \(scaduto\)/, due, [e(0), e(1, { scadenza: Date.now() - 1 })]);
     await male(/impronta diversa/, due, [e(0), e(1, { sha256: 'b'.repeat(64) })]);
     await male(/richiesta non valida/, { metodo: 5 }, [e(0), e(1)]); await male(/richiesta non valida/, { cadenza: 2 }, [e(0), e(1)]);
+    for (const f of ['0.8', 0, 2.5, -1, true, NaN]) await male(/richiesta non valida/, { metodo: 5, cadenza: 2, forza: f }, [e(0), e(1)]);
     await male(/parti arrivate 0 su 2/, due, [e(0), e(1)], coppia().privateKey); await male(/parti arrivate 0 su 2/, due, [e(0), e(1)], '');
     serve[nome(1)] = null; await male(/HTTP 404/, due, [e(0), e(1)]);
     // ritiro paziente: le misure vere con le attese accorciate. Sito fermo per sette tentativi = la voce c e lo stesso; un 404 non si ripete all infinito
@@ -124,8 +132,8 @@ async function prova() {
     fs.writeFileSync(f, crypto.randomBytes(PEZZO + 5000)); prepara(f, pem, path.join(W, 'enc2'), MIS); serve = { [nome(0)]: enc[0], [nome(1)]: fs.readFileSync(path.join(W, 'enc2', 'cadenza-2.ke1')) };
     await male(/impronta del file intero diversa/, due, [e(0), e(1)]);
     const solo = PE.cifra(Buffer.from('non una testata'), 'cadenza-1', K.publicKey); serve = { [nome(0)]: solo }; await male(/misure non leggibili/, { metodo: 5, cadenza: 1 }, [e(0)]);
-    for (const [v, n] of [[null, 0], [{}, 0], [{ metodo: 5 }, 0], [{ metodo: 5, cadenza: null }, 0], [{ metodo: 5, cadenza: 1 }, 1], [{ metodo: 5, cadenza: 4 }, 4]]) assert.strictEqual(parti(v), n);
-    for (const v of [{ metodo: 5, cadenza: 0 }, { metodo: 5, cadenza: 5 }, { metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: true }, { metodo: 5, cadenza: 1.5 }, { cadenza: 1 }, { metodo: 4, cadenza: 1 }]) assert.ok(Number.isNaN(parti(v)), JSON.stringify(v));
+    for (const [v, n] of [[null, 0], [{}, 0], [{ metodo: 5 }, 0], [{ metodo: 5, cadenza: null }, 0], [{ metodo: 5, cadenza: 1 }, 1], [{ metodo: 5, cadenza: 4 }, 4], [{ metodo: 5, cadenza: 1, forza: 0.8 }, 1], [{ metodo: 5, cadenza: 1, forza: 2 }, 1], [{ metodo: 5, cadenza: 1, forza: null }, 1]]) assert.strictEqual(parti(v), n);
+    for (const v of [{ metodo: 5, cadenza: 0 }, { metodo: 5, cadenza: 5 }, { metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: true }, { metodo: 5, cadenza: 1.5 }, { cadenza: 1 }, { metodo: 4, cadenza: 1 }, { metodo: 5, forza: 0.8 }, { forza: 0.8 }, { metodo: 5, cadenza: 1, forza: '0.8' }, { metodo: 5, cadenza: 1, forza: 0 }, { metodo: 5, cadenza: 1, forza: 2.1 }]) assert.ok(Number.isNaN(parti(v)), JSON.stringify(v));
     const no = (perche, ...x) => assert.throws(() => prepara(...x), er => perche.test(er.message)); fs.writeFileSync(path.join(W, 'priv.pem'), K.privateKey);
     no(/PUBBLICA/, f, path.join(W, 'priv.pem'), path.join(W, 'n'), MIS); no(/ss=si/, f, pem, path.join(W, 'n'), MIS.slice(0, 3)); no(/misure/, f, pem, path.join(W, 'n'), ['ss=no', 'rango=16', 'alfa=32']); no(/esiste/, f, pem, path.join(W, 'enc'), MIS); assert.ok(!fs.existsSync(path.join(W, 'n')));
     // le riprese non si prendono l adattamento: resta fuori dalla scelta di serie
@@ -144,4 +152,4 @@ if (require.main === module) {
     fs.rmSync(KO, { force: true }); prendi(CASA, KO, d, chiave, RITIRO).then(ok => process.exit(ok ? 0 : 1));
   } else { console.log('uso: prepara | prendi | --prova'); process.exit(2); }
 }
-module.exports = { parti };
+module.exports = { parti, unisci };

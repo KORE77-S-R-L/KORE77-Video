@@ -18,7 +18,8 @@ assert.deepStrictEqual(prepara(dati({ voce: { metodo: 5 } })).ko, ['la voce nuov
 const n5 = JSON.stringify(prepara(dati({ consegna, voce: { metodo: 5 } })));
 [{ cadenza: null }, {}].forEach(x => assert.strictEqual(JSON.stringify(prepara(dati({ consegna, voce: Object.assign({ metodo: 5 }, x) }))), n5));
 const pc = prepara(dati({ consegna, voce: { metodo: 5, cadenza: 2 } })); assert.ok(pc.cadenza === 2 && pc.copione.cadenza === 2); delete pc.cadenza; delete pc.copione.cadenza; assert.strictEqual(JSON.stringify(pc), n5, 'solo il suo campo');
-[{ metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: 9 }, { cadenza: 2 }].forEach(v => assert.deepStrictEqual(prepara(dati({ consegna, voce: v })).ko, ['adattamento della voce non valido']));
+{ const pf = prepara(dati({ consegna, voce: { metodo: 5, cadenza: 2, forza: 0.8 } })); assert.ok(!pf.ko && pf.cadenza === 2, 'forza della cadenza scelta da K-Hub (2/1/2027): la legge video/adattamento.js dai dati del lancio'); }
+[{ metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: 9 }, { cadenza: 2 }, { metodo: 5, cadenza: 2, forza: 3 }, { metodo: 5, forza: 0.8 }].forEach(v => assert.deepStrictEqual(prepara(dati({ consegna, voce: v })).ko, ['adattamento della voce non valido']));
 { const q = cop(); q.cadenza = 2; assert.ok(!('cadenza' in prepara(dati({ consegna, copione: q, voce: { metodo: 5 } })).copione)); }
 // un brano solo, sempre (30/12): senza il campo il lavoro audio cadeva dopo un quarto d ora, ora si ferma qui con il suo motivo
 [undefined, null, [], 'x', [cop().musica[0], cop().musica[0]]].forEach(m => { const q = cop(); if (m === undefined) delete q.musica; else q.musica = m; assert.deepStrictEqual(prepara(dati({ copione: q })).ko, ['serve un brano solo nella musica'], JSON.stringify(m)); });

@@ -139,7 +139,7 @@ function scalettaCliente(id, r, d) {
  * (al massimo 16 parole, 8 per TikTok); altrimenti niente voce e il reel resta solo musica, come oggi. Null se non c e voce.
  */
 const metodoOk = v => v.metodo === undefined || v.metodo === null || v.metodo === 5;
-const cadenza = v => v.cadenza === undefined || v.cadenza === null ? 0 : require('./adattamento.js').parti(v);   // 30/12: adattamento della voce nuova, parti da ritirare; NaN = non valido
+const cadenza = v => (v.cadenza === undefined || v.cadenza === null) && (v.forza === undefined || v.forza === null) ? 0 : require('./adattamento.js').parti(v);   // 30/12: adattamento della voce nuova, parti da ritirare; NaN = non valido
 function voceDati(d) {
   const v = d && typeof d.voce === 'object' && d.voce ? d.voce : null;
   if (!v) return null;
@@ -368,7 +368,7 @@ function prova() {
     [undefined, null].forEach(m => assert.deepStrictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), voceDati({ voce: { testi: cinque } })));
     assert.ok(!('metodo' in voceDati({ voce: { testi: cinque } })) && voceDati({ voce: { testi: cinque, metodo: 5 } }).metodo === 5 && voceMotivo({ voce: { testi: cinque, metodo: 5 } }) === '');
     [undefined, null].forEach(c => assert.deepStrictEqual(voceDati({ voce: { testi: cinque, metodo: 5, cadenza: c } }), voceDati({ voce: { testi: cinque, metodo: 5 } }))); assert.strictEqual(voceDati({ voce: { testi: cinque, metodo: 5, cadenza: 2 } }).cadenza, 2);
-    [{ metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: 0 }, { cadenza: 2 }].forEach(x => { const d = { voce: Object.assign({ testi: cinque }, x) }; assert.strictEqual(voceDati(d), null); assert.strictEqual(voceMotivo(d), 'adattamento della voce non valido'); });
+    [{ metodo: 5, cadenza: '2' }, { metodo: 5, cadenza: 0 }, { cadenza: 2 }, { metodo: 5, cadenza: 2, forza: 3 }, { metodo: 5, forza: 0.8 }].forEach(x => { const d = { voce: Object.assign({ testi: cinque }, x) }; assert.strictEqual(voceDati(d), null); assert.strictEqual(voceMotivo(d), 'adattamento della voce non valido'); });
     [4, '5', true].forEach(m => { assert.strictEqual(voceDati({ voce: { testi: cinque, metodo: m } }), null); assert.strictEqual(voceMotivo({ voce: { testi: cinque, metodo: m } }), 'metodo della voce sconosciuto'); });
   }
   assert.strictEqual(voceMotivo({ voce: { testi: cinque.slice(0, 4).concat([new Array(16).fill('parola').join(' ')]) } }), '');
