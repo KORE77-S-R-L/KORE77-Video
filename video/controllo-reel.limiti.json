@@ -17,7 +17,7 @@
     "lufs": -14,
     "scarto": 1,
     "piccoMax": -1,
-    "perche": "lufs e il bersaglio di rifinitura.js per Instagram, Facebook e LinkedIn, ed e solo il valore di partenza: si cambia con --lufs (TikTok con il suono nostro esce apposta a -18, stile approvato, e suono.js lo tiene fra -19 e -17). scarto: 1 LU, la stessa larghezza della finestra di suono.js. piccoMax: picco vero in dBFS; rifinitura.js punta a -1,5 ma la codifica AAC lo alza (visto da -1,5 a -0,9), quindi l avviso parte sopra -1, come in voce.py."
+    "perche": "lufs e il bersaglio di rifinitura.js per Instagram, Facebook e LinkedIn, ed e solo il valore di partenza: si cambia con --lufs. Dal 2/1/2027 (scelta di Dino) anche TikTok con il suono nostro esce a -14, come gli altri canali: suono.js lo tiene fra -15 e -13 (prima -18, fra -19 e -17). scarto: 1 LU, la stessa larghezza della finestra di suono.js. piccoMax: picco vero in dBFS; rifinitura.js punta a -1,5 ma la codifica AAC lo alza (visto da -1,5 a -0,9), quindi l avviso parte sopra -1, come in voce.py."
   },
   "nero": {
     "pix_th": 0.04,

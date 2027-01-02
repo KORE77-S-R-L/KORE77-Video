@@ -12,7 +12,7 @@
  * Nel file solo numeri e codici, mai testo libero: il repository e pubblico. Soglie e motivi in video/controllo-reel.limiti.json.
  *
  * Uso: node video/controllo-reel.js [--lufs -14] [--esito controllo.json] [--limiti file.json] [--formato 1080x1920] [--blocca] video.mp4 [altri.mp4]
- *   --lufs    bersaglio del volume (di serie quello dei limiti, -14). TikTok con il suono nostro esce apposta a -18: --lufs -18
+ *   --lufs    bersaglio del volume (di serie quello dei limiti, -14). Dal 2/1/2027 anche TikTok con il suono nostro esce a -14 (prima -18): --lufs resta per un file con un altro bersaglio
  *   --esito   dove scrivere; se il file esiste gia le voci nuove si aggiungono (piu lanci con bersagli diversi, un file solo)
  *   --blocca  esce con 1 se c e almeno un avviso. Senza, ESCE SEMPRE CON 0, anche se ffmpeg manca o il file non si legge
  * ffmpeg e ffprobe dal PATH o dalle variabili FFMPEG e FFPROBE.

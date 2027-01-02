@@ -50,10 +50,16 @@ const prove = {
     assert.ok(new Set(['a', 'b', 'c', 'd', 'e', 'f'].map(k => { const m = S.componi(S.leggi({ tagli: [2, 4, 5] }, 6), k); return m.tono + '/' + m.giro; })).size > 2);
   },
   'misure: fuori limite sempre detto, valori illeggibili bocciati': () => {
-    const log = 'x I: -40.0 LUFS\nSummary:\n  Integrated loudness:\n    I:         -18.0 LUFS\n    Threshold: -28.5 LUFS\n  Loudness range:\n    LRA:         4.6 LU\n    LRA low:   -21.0 LUFS\n  True peak:\n    Peak:       -1.7 dBFS';
-    const m = S.misureDaLog(log); assert.deepStrictEqual(m, { lufs: -18, lra: 4.6, picco: -1.7 }); assert.deepStrictEqual(S.fuori(m, 13), []);
+    const log = 'x I: -40.0 LUFS\nSummary:\n  Integrated loudness:\n    I:         -14.0 LUFS\n    Threshold: -24.5 LUFS\n  Loudness range:\n    LRA:         4.6 LU\n    LRA low:   -17.0 LUFS\n  True peak:\n    Peak:       -1.7 dBFS';
+    const m = S.misureDaLog(log); assert.deepStrictEqual(m, { lufs: -14, lra: 4.6, picco: -1.7 }); assert.deepStrictEqual(S.fuori(m, 13), []);
     assert.strictEqual(S.misureDaLog('niente'), null); assert.strictEqual(S.misureDaLog('Summary: I: -inf LUFS'), null); assert.strictEqual(S.fuori(null, 9).length, 1);
-    [[{ lufs: -19.1 }, 13], [{ lufs: -16.9 }, 13], [{ lra: 4.1 }, 13], [{ lra: 4.9 }, 13], [{ picco: -0.9 }, 13], [{}, 11.9]].forEach(([x, s]) => assert.strictEqual(S.fuori(Object.assign({}, m, x), s).length, 1, JSON.stringify(x)));
+    [[{ lufs: -15.1 }, 13], [{ lufs: -12.9 }, 13], [{ lufs: -18 }, 13], [{ lra: 4.1 }, 13], [{ lra: 4.9 }, 13], [{ picco: -0.9 }, 13], [{}, 11.9]].forEach(([x, s]) => assert.strictEqual(S.fuori(Object.assign({}, m, x), s).length, 1, JSON.stringify(x)));
+  },
+  'volume come gli altri canali: -14 LUFS, lo stesso di rifinitura.js e del controllo del file finito, toni sempre riportati a -18': () => {
+    const L = require('./controllo-reel.limiti.json').volume, rif = /const LUFS = (-?\d+),/.exec(fs.readFileSync(path.join(__dirname, 'rifinitura.js'), 'utf8'));
+    assert.deepStrictEqual([S.MISURE.lufs, S.MISURE.lufsMin, S.MISURE.lufsMax], [-14, -15, -13]); assert.strictEqual(rif && Number(rif[1]), S.MISURE.lufs, 'rifinitura.js');
+    assert.deepStrictEqual([L.lufs, L.lufs - L.scarto, L.lufs + L.scarto], [S.MISURE.lufs, S.MISURE.lufsMin, S.MISURE.lufsMax], 'limiti del controllo');
+    assert.strictEqual(S.RIF_TONI, -18); assert.ok(S.MISURE.picco === -1 && S.MISURE.lra === 4.2 && S.MISURE.lraMax === 4.8 && S.MISURE.stacco === 12, 'dinamica, picco e stacco approvati');
   },
   'toni: i tre approvati passano, mezzo dB oltre passa, di piu si ferma, in tutte e tre le bande': () => {
     [[-25.1, -23.4, -36.5], [-25.4, -23.5, -36.6], [-25.4, -23.5, -36.8]].forEach(v => assert.deepStrictEqual(S.stonati(v), []));

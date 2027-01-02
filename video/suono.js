@@ -17,6 +17,14 @@
  * fuori solo un tono, una sola correzione larga e dolce, uguale per effetti e fondo, quanto basta a rientrare (TIMBRO: al massimo 2 dB
  * sugli alti, 1,5 su medi e bassi). Se la tonalita e gli accordi di sempre non passano senza correggere i toni si
  * provano altre quattro combinazioni dello stesso elenco, in ordine fisso: ci si ferma alla prima con i toni giusti, se no vince quella corretta di meno. I limiti non si allargano mai. Questi valori dicono che il suono e simile a quelli approvati, non che sia bello.
+ *
+ * Volume (2027-01-02, scelta di Dino): il file esce a -14 LUFS come gli altri canali (video/rifinitura.js), non piu a -18. Cambia solo
+ * il volume finale: dinamica, picco, stacco e toni restano nei valori approvati. I toni di BANDE restano scritti come a -18 LUFS
+ * (RIF_TONI): e solo il volume a cui si riportano le misure per confrontarle, non quello del file. Il volume lo da il guadagno k in
+ * crea(); con 4 dB in piu il limite morbido dei picchi di mescola() lavora di piu sui colpi dei cambi di scena. Misurato il 2/1 sul
+ * catalogo delle scene: dinamica e toni uguali entro 0,1, picco su media da circa 19 a 16 dB, picco vero del file da circa -1,7 a -1,2 dB.
+ * In qualche equilibrio la codifica AAC porta un effetto oltre il picco ammesso (visto fino a +3,3 dB): esce() lo scarta come sempre e
+ * si prova l equilibrio o la combinazione dopo, quindi qualche reel in piu cambia accordi o si ferma (catalogo: 4 su 8 invece di 5).
  */
 'use strict';
 const fs = require('fs');
@@ -26,11 +34,11 @@ const crypto = require('crypto');
 const { execFileSync, spawnSync } = require('child_process');
 
 const SR = 48000, TAU = 2 * Math.PI;
-const MISURE = { lufs: -18, lufsMin: -19, lufsMax: -17, lra: 4.2, lraMax: 4.8, picco: -1, stacco: 12 };   // stacco: dB dell effetto sul fondo, sopra 200 Hz (telefono)
-const BANDE = [['bassi', 'lowpass=f=250', -25.4, -25.1], ['medi', 'highpass=f=250,lowpass=f=2000', -23.5, -23.4], ['alti', 'highpass=f=2000', -36.8, -36.5]], BANDA_OLTRE = 0.5;   // dB medi dei tre approvati, minimo e massimo, a -18 LUFS
+const MISURE = { lufs: -14, lufsMin: -15, lufsMax: -13, lra: 4.2, lraMax: 4.8, picco: -1, stacco: 12 };   // stacco: dB dell effetto sul fondo, sopra 200 Hz (telefono)
+const BANDE = [['bassi', 'lowpass=f=250', -25.4, -25.1], ['medi', 'highpass=f=250,lowpass=f=2000', -23.5, -23.4], ['alti', 'highpass=f=2000', -36.8, -36.5]], BANDA_OLTRE = 0.5, RIF_TONI = -18;   // dB medi dei tre approvati, minimo e massimo, riportati a -18 LUFS (RIF_TONI: il volume a cui erano stati misurati)
 const LIVELLI = { meta: 4.5, forza: 1.5, tetto: 1.5, liscio: 0.8 };   // correzione della dinamica: valore a cui si punta, spinta, dB massimi, secondi
 const TIMBRO = { margine: 0.15, tetto: [1.5, 1.5, 2], freq: [250, 700, 1000], q: 0.7 };   // correzione dei toni (audit, 26/12): bassi, medi, alti
-const IMPRONTA = '8c0c1f51a8676ccc';   // strumenti, accordi e parametri approvati (26/12: errore "Nota che scende", scelta di Dino): si cambia solo dopo un nuovo si di Dino sul suono
+const IMPRONTA = '9948700e2ce853c4';   // strumenti, accordi e parametri approvati (26/12: errore "Nota che scende", scelta di Dino; 2/1/2027: solo il volume, da -18 a -14 LUFS, scelta di Dino): si cambia solo dopo un nuovo si di Dino sul suono
 const EQUILIBRI = [[1.6, 1], [2, 1], [1.3, 1], [2.5, 1], [3.2, 1]];   // effetti e fondo, dal preferito
 const SOLO_NOSTRO = 0.995;   // l audio del file finito deve coincidere con quello generato (codifica a parte)
 const PRESENZE = [0, 0.4, 0.8];   // quanto il fondo e gia presente all inizio: si alza solo se il salto col finale e troppo grande
@@ -195,9 +203,9 @@ function misureDaLog(log) {
 }
 const analisi = (file, filtro) => spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', filtro, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1e8 }).stderr;
 function misura(file) { return misureDaLog(analisi(file, 'ebur128=peak=true')); }
-/** Toni: dB medi di ogni banda, senza silenzi e come se il volume fosse -18 LUFS. */
+/** Toni: dB medi di ogni banda, senza silenzi e come se il volume fosse -18 LUFS (RIF_TONI), qualunque sia quello del file. */
 function bande(file, lufs) {
-  return BANDE.map(b => { const m = /mean_volume: (-?[\d.]+) dB/.exec(analisi(file, 'silenceremove=stop_periods=-1:stop_duration=0.4:stop_threshold=-45dB,' + b[1] + ',volumedetect')); return m ? Math.round((Number(m[1]) + MISURE.lufs - lufs) * 10) / 10 : NaN; });
+  return BANDE.map(b => { const m = /mean_volume: (-?[\d.]+) dB/.exec(analisi(file, 'silenceremove=stop_periods=-1:stop_duration=0.4:stop_threshold=-45dB,' + b[1] + ',volumedetect')); return m ? Math.round((Number(m[1]) + RIF_TONI - lufs) * 10) / 10 : NaN; });
 }
 /** Toni fuori dai tre approvati: elenco vuoto = va bene. */
 function stonati(v) { return BANDE.filter((b, i) => !(v[i] >= b[2] - BANDA_OLTRE - 1e-6 && v[i] <= b[3] + BANDA_OLTRE + 1e-6)).map(b => b[0] + ' ' + v[BANDE.indexOf(b)] + ' dB'); }
@@ -215,7 +223,7 @@ function accompagna(m, g) { const fai = tr => tr.map(ch => ch.map((v, i) => v * 
 /** Impronta di strumenti, accordi e parametri: cambia se cambia il codice che fa il suono, non i commenti o gli spazi. */
 function improntaSuono() {
   const pulito = f => String(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1').replace(/\s+/g, '');
-  const valori = [SR, EQUILIBRI, PRESENZE, TIPI, INSIEME, EVENTI_MAX, GUASTO_OGNI, RAFFICA, GIRI, PIENO_ACC, FINE_ACC, SCALA, SALITA, TONI, MISURE, BANDE, BANDA_OLTRE, LIVELLI, TIMBRO, ORECCHIO, TENTATIVI];
+  const valori = [SR, EQUILIBRI, PRESENZE, TIPI, INSIEME, EVENTI_MAX, GUASTO_OGNI, RAFFICA, GIRI, PIENO_ACC, FINE_ACC, SCALA, SALITA, TONI, MISURE, BANDE, BANDA_OLTRE, RIF_TONI, LIVELLI, TIMBRO, ORECCHIO, TENTATIVI];
   return crypto.createHash('sha256').update(JSON.stringify(valori) + [hz, cl, sm, rnd, svf, riduci, risolto, impronta, semi, componi, riverbero, mescola, stacchi, guadagno, accompagna, filtro, risposta, mensole, spettro, correzione, intona].map(pulito).join('\n')).digest('hex').substring(0, 16);
 }
 /** Coefficienti di un filtro semplice (b0 b1 b2 a1 a2); g in dB per campana e mensole. */
@@ -366,4 +374,4 @@ function main() {
   } catch (e) { fs.rmSync(uscita, { force: true }); esito({ esito: 'fermato', motivi: motivi(e.message) }); console.error('suono non riuscito, nessun file: ' + e.message); process.exit(1); }
 }
 if (require.main === module) main();
-module.exports = { motivi, semi, TENTATIVI, TIMBRO, filtro, risposta, spettro, correzione, intona, BANDE, IMPRONTA, LIVELLI, improntaSuono, bande, stonati, curva, guadagno, accompagna, misura, wav, MISURE, TIPI, leggi, riduci, risolto, componi, mescola, stacchi, misureDaLog, fuori, uguaglianza, SOLO_NOSTRO, crea };
+module.exports = { motivi, semi, TENTATIVI, TIMBRO, filtro, risposta, spettro, correzione, intona, BANDE, IMPRONTA, LIVELLI, improntaSuono, bande, stonati, curva, guadagno, accompagna, misura, wav, MISURE, RIF_TONI, TIPI, leggi, riduci, risolto, componi, mescola, stacchi, misureDaLog, fuori, uguaglianza, SOLO_NOSTRO, crea };

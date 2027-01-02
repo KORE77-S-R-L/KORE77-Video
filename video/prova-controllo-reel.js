@@ -42,9 +42,9 @@ const casi = [
   ['volume basso', d => { d.volume.lufs = -19; }, {}, 'volume', 'basso'],
   ['volume alto', d => { d.volume.lufs = -11.5; }, {}, 'volume', 'alto'],
   ['al limite dello scarto', d => { d.volume.lufs = -15; }, {}, ''],
-  ['TikTok a -18 con il suo bersaglio', d => { d.volume.lufs = -18.2; }, { lufs: -18 }, ''],
-  ['TikTok a -18 con il bersaglio di serie', d => { d.volume.lufs = -18.2; }, {}, 'volume', 'basso'],
-  ['reel a -14 con il bersaglio di TikTok', () => {}, { lufs: -18 }, 'volume', 'alto'],
+  ['file a -18 con il suo bersaglio (--lufs)', d => { d.volume.lufs = -18.2; }, { lufs: -18 }, ''],
+  ['TikTok rimasto a -18 con il bersaglio di serie', d => { d.volume.lufs = -18.2; }, {}, 'volume', 'basso'],
+  ['reel a -14 con il bersaglio a -18', () => {}, { lufs: -18 }, 'volume', 'alto'],
   ['picco vero oltre -1', d => { d.volume.picco = -0.4; }, {}, 'picco', 'alto'],
   ['nero di 1,2 s', d => { d.nero = [{ da: 8, durata: 1.2 }]; }, {}, 'nero', 'trovato'],
   ['silenzio a meta', d => { d.silenzio = [{ da: 10, durata: 0.9 }]; }, {}, 'silenzio', 'trovato'],
@@ -73,7 +73,8 @@ try {
   // il seno di ffmpeg (ampiezza 1/8) misurato qui sta a -21,8 LUFS con il picco a -20,8 dBFS: +7,8 dB lo porta a -14, +3,8 a -18, +20,5 oltre il picco
   const video = {
     'reel.mp4': [[].concat(IMM(), SUONO(), ['-af', 'volume=7.8dB'], AAC), ''],
-    'reel-tt-suono.mp4': [[].concat(IMM(), SUONO(), ['-af', 'volume=3.8dB'], AAC), ''],   // a -18: buono solo con --lufs -18
+    'reel-tt-suono.mp4': [[].concat(IMM(), SUONO(), ['-af', 'volume=7.8dB'], AAC), ''],   // dal 2/1/2027 a -14 come gli altri: stesso lancio, bersaglio di serie
+    'basso.mp4': [[].concat(IMM(), SUONO(), ['-af', 'volume=3.8dB'], AAC), ''],   // a -18: buono solo con --lufs -18
     'nero.mp4': [[].concat(IMM(), SUONO(), ['-vf', "drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='between(t,1,2.3)'", '-af', 'volume=7.8dB'], AAC), 'nero'],
     'silenzio.mp4': [[].concat(IMM(), SUONO(), ['-af', "volume=7.8dB,volume='if(between(t,1,2.2),0,1)':eval=frame"], AAC), 'silenzio'],
     'fermo.mp4': [[].concat(IMM(null, 5), SUONO(5), ['-vf', 'loop=loop=105:size=1:start=30', '-t', '5', '-af', 'volume=7.8dB'], AAC), 'fermo'],
@@ -89,15 +90,15 @@ try {
   Object.keys(video).forEach(k => fa(k, video[k][0]));
   const prima = {}; Object.keys(video).forEach(k => { prima[k] = sha(c(k)); });
 
-  const tt = 'reel-tt-suono.mp4', altri = Object.keys(video).filter(k => k !== tt);
+  const tt = 'basso.mp4', altri = Object.keys(video).filter(k => k !== tt);
   const r1 = lancia(['--esito', 'controllo.json'].concat(altri, ['non-esiste.mp4']));
   const r2 = lancia(['--esito', 'controllo.json', '--lufs', '-18', tt]);
   esito(r1.status === 0 && r2.status === 0, 'esce con 0 anche con difetti e file mancanti' + (r1.status === 0 ? '' : ': ' + r1.status + ' ' + r1.stderr));
   const J = JSON.parse(fs.readFileSync(c('controllo.json'), 'utf8')).file;
-  esito(Object.keys(J).length === altri.length + 2 && J[tt] && J[tt].lufs === -18 && J['reel.mp4'].lufs === -14, 'un file solo per i due lanci, ognuno con il suo bersaglio');
+  esito(Object.keys(J).length === altri.length + 2 && J[tt] && J[tt].lufs === -18 && J['reel.mp4'].lufs === -14 && J['reel-tt-suono.mp4'].lufs === -14, 'un file solo per i due lanci, ognuno con il suo bersaglio');
   Object.keys(video).forEach(k => esito(avvisi(J[k]) === video[k][1], 'vero, ' + k + ': ' + (video[k][1] || 'nessun avviso') + (avvisi(J[k]) === video[k][1] ? '' : ', trovato ' + (avvisi(J[k]) || 'niente') + ' ' + JSON.stringify(J[k].misure))));
   const vicino = (x, y, s) => Math.abs(x - y) <= s, tr = (k, m) => (J[k].misure[m].valore || [])[0] || {};
-  esito(vicino(J['reel.mp4'].misure.volume.valore, -14, 0.6) && vicino(J[tt].misure.volume.valore, -18, 0.6) && J['reel.mp4'].misure.formato.valore.fps === 30 && vicino(J['reel.mp4'].misure.formato.valore.durata, 4, 0.1), 'vero: volume, fotogrammi e durata misurati');
+  esito(vicino(J['reel.mp4'].misure.volume.valore, -14, 0.6) && vicino(J['reel-tt-suono.mp4'].misure.volume.valore, -14, 0.6) && vicino(J[tt].misure.volume.valore, -18, 0.6) && J['reel.mp4'].misure.formato.valore.fps === 30 && vicino(J['reel.mp4'].misure.formato.valore.durata, 4, 0.1), 'vero: volume, fotogrammi e durata misurati');
   esito(vicino(tr('nero.mp4', 'nero').da, 1, 0.1) && vicino(tr('nero.mp4', 'nero').durata, 1.3, 0.15), 'vero: il nero sta dove e stato messo ' + JSON.stringify(tr('nero.mp4', 'nero')));
   esito(vicino(tr('silenzio.mp4', 'silenzio').da, 1, 0.1) && vicino(tr('silenzio.mp4', 'silenzio').durata, 1.2, 0.15), 'vero: il silenzio sta dove e stato messo ' + JSON.stringify(tr('silenzio.mp4', 'silenzio')));
   esito(vicino(tr('fermo.mp4', 'fermo').da, 1, 0.15) && vicino(tr('fermo.mp4', 'fermo').durata, 3.5, 0.2), 'vero: il fermo sta dove e stato messo ' + JSON.stringify(tr('fermo.mp4', 'fermo')));
