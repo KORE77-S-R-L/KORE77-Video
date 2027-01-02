@@ -85,7 +85,7 @@ def apri():
     da=hashlib.sha256(open(L+'/dati.tar','rb').read()+json.dumps(CFG['lora'],sort_keys=True).encode()).hexdigest()
     r(f'tar -xf {L}/dati.tar -C {IN}; rm {L}/dati.tar; if [ -f {L}/stato.tar ]; then tar -xf {L}/stato.tar -C {FIN}; rm {L}/stato.tar; fi')
     os.remove(K+'/i'); [os.remove(f) for f in pp]
-    dico('ingresso aperto'); S=json.load(open(FIN+'/stato.json')) if os.path.exists(FIN+'/stato.json') else None
+    dico('ingresso aperto'); S=json.load(open(FIN+'/stato.json')) if os.path.exists(FIN+'/stato.json') and not CFG.get('ascolto') else None   # solo ascolto: mai una ripresa
     if S and S.get('da')==da: ST.update(S)
     elif S: shutil.rmtree(FIN); os.makedirs(FIN); dico('il lavoro di prima è di altri dati, si riparte da zero')   # mai pesi e misure di due materiali insieme
     ST['da']=da
