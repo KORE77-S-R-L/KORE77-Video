@@ -5,7 +5,7 @@
  */
 'use strict';
 const fs = require('fs'), path = require('path');
-const VIDEO = ['storia.mp4', 'reel.mp4', 'reel-45.mp4', 'reel-tt.mp4', 'reel-tt-suono.mp4', 'reel-tt-suono.json', 'reel-tt.tempi.json', 'voce.json', 'regia.json', 'copertina.json', 'controllo-*.jpg', 'verifica-*.jpg'];
+const VIDEO = ['storia.mp4', 'reel.mp4', 'reel-45.mp4', 'reel-tt.mp4', 'reel-tt-suono.mp4', 'reel-tt-suono.json', 'reel-tt.tempi.json', 'voce.json', 'regia.json', 'controllo.json', 'copertina.json', 'controllo-*.jpg', 'verifica-*.jpg'];
 const CON_VOCE = ['reel-voce.mp4', 'reel-45-voce.mp4', 'reel-tt-voce.mp4'];   // mai in un artefatto: solo con la consegna privata (2026-12-27)
 const AMMESSI = {
   'video.yml': { artefatti: { 'Foglietto della consegna privata': { se: /consegna == 'true'/, percorsi: ['foglietto.json'] }, Artefatto: { se: /^steps\.dati\.outputs\.consegna != 'true'$/, percorsi: VIDEO } }, cache: ['~/ffmpeg-statico', '~/ecapa-0f99f2d0'], giorni: 1, chiaveConConsegna: true },

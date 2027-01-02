@@ -307,6 +307,18 @@ jobs:
           # 28/12 (scelta di Dino): senza scritta_ai nei dati la voce esce cosi, con le sole etichette dei canali: un guasto qui non la toglie
           if ! node video/scritta.js metti && grep -Eq '"scritta_ai": *"[^"]' lavoro/voce.json; then rm -f ./*-voce.mp4; echo '{"esito": "paracadute", "motivo": "scritta della voce non messa"}' > voce.json; fi
 
+      # controllo tecnico dei file finiti (2027-01-02, video/controllo-reel.js), PRIMA FASE: SOLO AVVISI. Misura i file cosi come escono (formato,
+      # volume, nero, silenzio, fermo) e scrive controllo.json, solo numeri e codici. Non cambia i video e non ferma niente: esce sempre con 0
+      - name: Controllo dei file finiti
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          F=""; for v in reel reel-45 storia reel-tt; do [ -f $v.mp4 ] && F="$F $v.mp4"; done
+          [ -n "$F" ] && node video/controllo-reel.js --esito controllo.json $F
+          [ -f reel-tt-suono.mp4 ] && node video/controllo-reel.js --esito controllo.json --lufs -18 reel-tt-suono.mp4   # suono nostro di TikTok: -18 apposta
+          true
+
       # fotogrammi di verifica di tutti gli altri video (2026-12-18): K-Hub li fa guardare a Claude prima di usare reel e storia
       # (K-Hub - Social Video Controllo.gs); i video del sito di un cliente hanno gia i loro controllo-N.jpg
       - name: Fotogrammi di verifica
@@ -331,7 +343,7 @@ jobs:
         env:
           CHIAVE: ${{ secrets.CONSEGNA_CHIAVE }}
         run: |
-          rm -f resto.zip; zip -q resto.zip $(ls reel-tt-suono.json reel-tt.tempi.json voce.json regia.json copertina.json foglio-reel.jpg controllo-*.jpg verifica-*.jpg 2> /dev/null) || echo "resto.zip non fatto"
+          rm -f resto.zip; zip -q resto.zip $(ls reel-tt-suono.json reel-tt.tempi.json voce.json regia.json controllo.json copertina.json foglio-reel.jpg controllo-*.jpg verifica-*.jpg 2> /dev/null) || echo "resto.zip non fatto"
           node video/consegna.js invia .
 
       - name: Foglietto della consegna privata
@@ -359,6 +371,7 @@ jobs:
             reel-tt.tempi.json
             voce.json
             regia.json
+            controllo.json
             copertina.json
             controllo-*.jpg
             verifica-*.jpg
