@@ -13,7 +13,8 @@ const G = require('./colab-gettone.js'), { Stop } = G, P = require('./ponte.js')
 const NOME = 'avatar-prova-' + (process.env.GITHUB_RUN_ID || '0') + '-' + (process.env.GITHUB_RUN_ATTEMPT || '1'), KH = 'content/kh';
 const CASA = process.env.HOME || os.homedir(), CONF = path.join(CASA, '.config', 'colab-cli'), LANCIO = path.join(CONF, 'lancio.json');
 const CLI = process.env.COLAB_FINTO ? [process.execPath, process.env.COLAB_FINTO] : ['colab'], T = Number(process.env.AVATAR_TEMPO || 1), MIN = 60000 * T;
-// il gettone non passa ai programmi di Colab dall'ambiente; fail: su GitHub non c'è un portachiavi. Nessun nuovo tentativo se la scheda è negata
+// il gettone non passa ai programmi di Colab dall'ambiente; fail: su GitHub non c'è un portachiavi. Nessun nuovo tentativo se la scheda è negata o non c'è:
+// un 503 può essere un limite d'uso o un blocco dell'account, e richieste ravvicinate possono allungarlo (google-colab-cli, segnalazione 432 di un utente)
 const AMB = Object.assign({}, process.env, { PYTHON_KEYRING_BACKEND: 'keyring.backends.fail.Keyring', COLAB_CLI_ASSIGN_RETRIES: '0', COLAB_CLI_REQUEST_TIMEOUT: '300', PYTHONIOENCODING: 'utf8', NO_COLOR: '1' }); delete AMB.COLAB_TOKEN;
 const pulito = t => String(t).replace(/https?:\/\/\S+/g, '<indirizzo>').replace(/[A-Za-z0-9_\-./+=]{36,}/g, '<...>').replace(/^::/gm, ': :');
 const coda = t => pulito(t).split('\n').map(x => x.trim()).filter(x => x && !/keyring/i.test(x)).slice(-4).join(' | ').slice(0, 500);
@@ -24,6 +25,8 @@ function accese(s) {
   const v = [...r.t.matchAll(/^\[([^\]]+)\] (\S+) \| Hardware: (\S+) \| Shape: (\S+)/gm)].map(m => ({ nome: m[1], id: m[2], scheda: m[3], taglia: m[4] }));
   return v.length || /No active sessions found on server/.test(r.t) ? v : null;
 }
+/** Numero di esito che Colab mette nella risposta 503 alla richiesta della scheda, dal registro della riga di comando. Dal registro esce solo quel numero. */
+const esitoColab = () => { try { const t = fs.readFileSync(path.join(CONF, 'colab.log'), 'utf8'), i = t.lastIndexOf('Response: 50'), m = i < 0 ? null : /"outcome"\s*:\s*(\d{1,2})\b/.exec(t.slice(i, i + 20000)); return m ? Number(m[1]) : null; } catch (e) { return null; } };
 /** Che cosa si sa della macchina di questo lancio: chiesta, negata o accesa con il suo id. Sta su file perché il passo che spegne è un altro programma. */
 const segna = o => fs.writeFileSync(LANCIO, JSON.stringify(o)), leggi = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 /** L'id che la riga di comando scrive appena Colab risponde: vale anche se il lancio si è interrotto subito dopo. */
@@ -107,6 +110,8 @@ async function accendi(E) {
   segna({ stato: 'chiesta' });
   const t0 = Date.now(), n = colab(['new', '-s', NOME, '--gpu', 'T4'], 400); if (!n.ok) {
     if (/Allocation refused|Backend rejected accelerator/.test(n.tutto)) { segna({ stato: 'negata' }); throw new Stop('negata', 'Colab non ha dato la T4: ' + coda(n.tutto) + '. Nessun altro tentativo.'); }
+    // 502, 503, 504: Colab risponde che adesso la scheda non c'è. Lo stato resta chiesta: chi spegne guarda lo stesso se una macchina compare in ritardo
+    const m = /Backend returned HTTP (50[234]) while allocating/.exec(n.tutto); if (m) { const o = esitoColab(); throw new Stop('occupata', `Colab non dà la T4 gratuita adesso (HTTP ${m[1]}${o === null ? '' : ', esito ' + o}): limite d'uso dell'account o posti finiti. Nessun altro tentativo in questo lancio, si riprova più tardi.`); }
     throw new Stop('incerta', 'Colab non ha risposto in modo chiaro alla richiesta: ' + coda(n.tutto) + '. Nessun altro tentativo.');
   }
   const id = idNostro(); if (!id) throw new Stop('incerta', 'La macchina accesa non si riconosce.'); segna({ stato: 'accesa', id });
@@ -146,6 +151,7 @@ function perKhub(x, E) {
   const poca = E.memoria || (E.picchi && E.picchi.libera < 0.7);
   if (['accesso', 'permessi', 'programma'].includes(x.codice)) return ['configurazione', 'Colab: ' + x.message]; if (x.codice === 'uso') return ['errore', x.message];
   if (x.codice === 'negata') return ['colab', 'Colab ha negato la scheda: oggi non dà una T4 gratuita. ' + x.message];
+  if (x.codice === 'occupata') return ['occupata', x.message];
   if (x.codice === 'macchina') return ['colab', (/RAM/.test(x.message) ? 'RAM insufficiente su Colab. ' : 'Macchina di Colab non adatta. ') + x.message];
   if (['perso', 'calcolo'].includes(x.codice)) return ['calcolo', (poca ? 'RAM insufficiente su Colab, il calcolo si è chiuso. ' : 'Calcolo su Colab non riuscito. ') + x.message];
   return [['tempo', 'ritiro'].includes(x.codice) ? 'calcolo' : 'colab', 'Colab: ' + x.message];

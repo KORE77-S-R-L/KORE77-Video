@@ -102,6 +102,7 @@ function esito(x) {
     for (const k of ['ingresso', 'calcola', 'prepara', 'invia']) { if (o(k).codice) { codice = o(k).codice; motivo = o(k).motivo; break; } if (come(k) === 'cancelled') { codice = 'annullato'; break; } if (come(k) === 'failure') { codice = k === 'invia' ? 'consegna' : 'errore'; break; } }
     if (codice === 'calcolo' && dopo && /da riprendere/.test(motivo)) { codice = 'avanti'; motivo = ''; }
   }
+  if (codice === 'occupata') codice = 'colab';   // scheda non data da Colab (HTTP 503): per la cadenza resta colab con salvo false, il motivo dice 503
   if (!RIPROVA[codice]) codice = come('ingresso') ? 'errore' : 'annullato';
   return { v: 1, id: o('ingresso').id || 'senza-id', run: process.env.GITHUB_RUN_ID || '', esito: codice === 'ok' ? 'ok' : 'ko', codice, motivo: (motivo || MOTIVI[codice]).slice(0, 300), riprova: RIPROVA[codice], salvo: dopo, fatto: dopo ? f : null, spenta: !come('spegni') || come('spegni') === 'skipped' || o('spegni').spenta === 'true' };
 }

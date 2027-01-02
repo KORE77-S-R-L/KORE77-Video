@@ -30,7 +30,9 @@ name: Avatar (una frase con il volto)
 #   esito.json      { v, id, run, esito: "ok" | "ko", codice, motivo, riprova, passo, clip, ore, rinnovo_ore, misure, pulito, dove }
 #   foglietto.json  con ok, e con bocciata se c è una clip da guardare: { v, lancio, esito, file: { "avatar.ke1": { byte, sha256 } } }, come per gli altri video
 #              con bocciata avatar.ke1 è la versione meno lontana e si apre solo come <clip>-KO (clip accorciata a 17 caratteri): da guardare, mai in un video
-#   codice: ok, dati, doppio, configurazione, ingresso, quota, privato, kaggle, coda, chiave, calcolo, colab, bocciata, consegna, annullato, errore
+#   codice: ok, dati, doppio, configurazione, ingresso, quota, privato, kaggle, coda, chiave, calcolo, colab, occupata, bocciata, consegna, annullato, errore
+#   occupata: Colab ha risposto 502, 503 o 504 alla richiesta della scheda gratuita (limite d uso o posti finiti). Non è partito niente e non è un
+#             tentativo di calcolo: si riprova più tardi, a distanza di ore, mai a raffica. Nel motivo c è il numero di esito di Colab, se si legge
 #   ore      ore di Kaggle di questa clip, dal log della sessione; 0 se non è partita o se il calcolo è su Colab, null se non si sa
 #   dove     facoltativo: kaggle, colab, o vuoto se non è partito niente
 #   riprova: mai, subito, domani, rinnovo (dalla data rinnovo_ore). motivo è una frase da mostrare così com è

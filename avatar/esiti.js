@@ -13,6 +13,7 @@ const ESITI = {
   chiave: { riprova: 'domani', motivo: 'La sessione non ha ricevuto la chiave.' },
   calcolo: { riprova: 'domani', motivo: 'Il calcolo su Kaggle non è riuscito o ha superato il tempo.' },
   colab: { riprova: 'domani', motivo: 'Colab non ha fatto il calcolo.' },
+  occupata: { riprova: 'domani', motivo: 'Colab non dà la scheda gratuita in questo momento: non è partito niente.' },
   bocciata: { riprova: 'subito', motivo: 'Nessuna versione supera i controlli.' },
   consegna: { riprova: 'subito', motivo: 'La clip è buona ma non è arrivata nel Drive privato.' },
   annullato: { riprova: 'domani', motivo: 'Il lancio è stato annullato.' },

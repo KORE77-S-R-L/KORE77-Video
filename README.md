@@ -100,6 +100,7 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 - Prima di passare a Colab il lavoro si toglie da Kaggle e si verifica. Se non è certo, Colab non parte: mai due calcoli della stessa clip.
 - Colab dà una T4 sola: le due versioni vanno una dopo l'altra, in 150 minuti al massimo. La seconda parte solo se ci sta, e la prima è già al sicuro.
 - Un tentativo solo. Se Colab nega la scheda, la RAM non basta, c'è un saldo di unità di calcolo o un'altra macchina accesa, il lancio finisce con il motivo.
+- Se Colab risponde 503 alla richiesta della scheda, l'esito è `occupata`: limite d'uso dell'account gratuito o posti finiti, non si sa quale. Nello stesso lancio non si richiede: richieste ravvicinate possono allungare il rifiuto. Si riprova a distanza di ore.
 - La macchina si spegne sempre alla fine e si verifica. Se non è certo, `pulito` è `false`; `solo_pulizia` guarda solo Kaggle.
 
 **Lancio di `avatar.yml`.** Un solo input `dati`, in JSON. L'elenco completo dei campi è in cima al workflow.
@@ -126,6 +127,7 @@ Una clip di 1-9 secondi in cui un volto dice una frase del video con la voce sin
 | `ingresso`, `consegna` | File non arrivati | subito |
 | `bocciata` | Nessuna versione passa i controlli | subito, con un altro `seme` e un altro `id` |
 | `coda`, `chiave`, `calcolo`, `kaggle`, `colab`, `annullato`, `errore` | Kaggle, Colab, rete o imprevisti | domani |
+| `occupata` | Colab non dà la scheda gratuita (503): niente è partito | domani, o più tardi a distanza di ore |
 
 **Nel video.** `video-lungo.yml` accetta `avatar: { etichetta_ai: true, clip: [{ frase, id }] }`, con i file nella busta della consegna. Regole in `avatar/nel-video.js` e `avatar/limiti.json`:
 
